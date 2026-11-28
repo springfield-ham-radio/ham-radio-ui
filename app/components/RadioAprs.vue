@@ -17,6 +17,7 @@ import {
   APRS_OWN_BEACON_MARKER_COLOR,
   APRS_OWN_BEACON_RING_COLOR,
   APRS_STATION_SELECTED_COLOR,
+  APRS_STATION_SENT_MARKER_COLOR,
   aprsMapCaption,
   aprsMapDetailsCall,
   aprsMapFeatures,
@@ -565,6 +566,10 @@ function onClear(): void {
             <span class="inline-flex items-center gap-1.5">
               <span class="aprs-map__swatch" :style="{ backgroundColor: APRS_STATION_DIGI_MARKER_COLOR }" />
               Via digipeater
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="aprs-map__swatch" :style="{ backgroundColor: APRS_STATION_SENT_MARKER_COLOR }" />
+              Sent
             </span>
             <span class="inline-flex items-center gap-1.5">
               <span class="aprs-map__swatch" :style="{ backgroundColor: APRS_STATION_SELECTED_COLOR }" />

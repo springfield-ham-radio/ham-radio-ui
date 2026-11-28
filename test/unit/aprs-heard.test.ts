@@ -7,7 +7,8 @@ import {
   classifyAprsHeardPath,
 } from '../../app/utils/aprs-heard.ts';
 import { createAprsFoldState, foldAprsLine, mergeAprsStationHeardFields, type AprsStation } from '../../app/utils/aprs-stations.ts';
-import { aprsMapFeatures, APRS_STATION_MARKER_COLOR, aprsStationCirclePaint } from '../../app/utils/aprs-map.ts';
+import { aprsMapFeatures, APRS_STATION_SENT_MARKER_COLOR, aprsStationCirclePaint } from '../../app/utils/aprs-map.ts';
+import { MAP_STATION_OTHER_PIN_COLOR } from '../../app/utils/map-page-layers.ts';
 import { mapAprsHeardStations } from '../../app/utils/map-page-layers.ts';
 
 function kissHeard(sourceCall: string, info: string, path: Array<{ call: string; repeated?: boolean }> = []) {
@@ -163,7 +164,9 @@ describe('aprsStationCirclePaint', () => {
     const color = aprsStationCirclePaint()['circle-color'];
 
     expect(color?.[1]).toEqual(['==', ['get', 'selected'], 1]);
-    expect(color?.at(-1)).toBe(APRS_STATION_MARKER_COLOR);
+    expect(color?.at(-1)).toBe(APRS_STATION_SENT_MARKER_COLOR);
+    expect(color).not.toContain(MAP_STATION_OTHER_PIN_COLOR);
+    expect(APRS_STATION_SENT_MARKER_COLOR).not.toBe(MAP_STATION_OTHER_PIN_COLOR);
   });
 });
 

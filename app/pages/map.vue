@@ -48,7 +48,12 @@ import {
   APRS_STATION_DIGI_MARKER_COLOR,
   APRS_STATION_DIRECT_MARKER_COLOR,
 } from '~/utils/aprs-heard';
-import { aprsStationCirclePaint, aprsStationLabelLayout, aprsStationLabelPaint } from '~/utils/aprs-map';
+import {
+  APRS_STATION_SENT_MARKER_COLOR,
+  aprsStationCirclePaint,
+  aprsStationLabelLayout,
+  aprsStationLabelPaint,
+} from '~/utils/aprs-map';
 import type { AprsStation } from '~/utils/aprs-stations';
 import { antennaTypeById } from '~/utils/antenna-types';
 import { formatStationLocation, type RadioStation } from '~/utils/antenna-station';
@@ -1687,6 +1692,10 @@ watch(usingEmptyStyle, () => {
         <span class="inline-flex items-center gap-1.5 text-xs text-muted">
           <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_DIGI_MARKER_COLOR }" />
           Via digipeater
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+          <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_SENT_MARKER_COLOR }" />
+          Sent
         </span>
       </div>
     </section>

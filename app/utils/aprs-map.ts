@@ -13,8 +13,11 @@ import {
 } from '~/utils/aprs-heard';
 import type { AprsStation } from '~/utils/aprs-stations';
 
-/** Legacy default marker color when heard status is unknown (tests and fallbacks). */
-export const APRS_STATION_MARKER_COLOR = '#0f766e';
+/**
+ * Fill for a plotted station with no RF heard-path yet (a frame we transmitted).
+ * Not `#0f766e`: that teal is the Map page “Other stations” pin.
+ */
+export const APRS_STATION_SENT_MARKER_COLOR = '#78716c';
 
 /** Marker color used when the APRS map has that callsign selected. */
 export const APRS_STATION_SELECTED_COLOR = '#c2410c';
@@ -45,7 +48,7 @@ export function aprsStationCirclePaint(): NonNullable<CircleLayerSpecification['
       APRS_STATION_DIRECT_MARKER_COLOR,
       ['==', ['get', 'heard'], 'digi'],
       APRS_STATION_DIGI_MARKER_COLOR,
-      APRS_STATION_MARKER_COLOR,
+      APRS_STATION_SENT_MARKER_COLOR,
     ],
     'circle-stroke-width': 2,
     'circle-stroke-color': '#ffffff',
