@@ -10,12 +10,13 @@ import {
   type AprsReceiveSession,
   type AprsSessionSnapshot,
 } from '~/utils/aprs-session';
+import type { AprsFoldOrigin } from '~/utils/aprs-stations';
 
 const sessions = new Map<string, AprsReceiveSession>();
 
 /** Fold a KISS UI payload into the station list. No port is opened and nothing is written. */
-export function ingestAprsAx25Ui(cardId: string, payload: Uint8Array): void {
-  sessionFor(cardId).ingestAx25Ui(payload);
+export function ingestAprsAx25Ui(cardId: string, payload: Uint8Array, options?: { origin?: AprsFoldOrigin }): void {
+  sessionFor(cardId).ingestAx25Ui(payload, options);
 }
 
 function sessionFor(cardId: string): AprsReceiveSession {
@@ -125,8 +126,8 @@ export function useAprs() {
     publish(cardId);
   }
 
-  function ingestAx25Ui(cardId: string, payload: Uint8Array): void {
-    ingestAprsAx25Ui(cardId, payload);
+  function ingestAx25Ui(cardId: string, payload: Uint8Array, options?: { origin?: AprsFoldOrigin }): void {
+    ingestAprsAx25Ui(cardId, payload, options);
     publish(cardId);
   }
 

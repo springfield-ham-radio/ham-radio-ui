@@ -2,7 +2,7 @@
 
 **Status:** accepted  
 **Date:** 2026-11-07  
-**Related:** [aprs.md](../aprs.md), [cat.md](../cat.md)
+**Related:** [aprs.md](../aprs.md), [cat.md](../cat.md), [0031](./0031-aprs-heard-path.md)
 
 ## Context
 

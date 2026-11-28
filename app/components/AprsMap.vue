@@ -33,6 +33,7 @@ const props = defineProps<{
   selectedCall?: string;
   detailsCall?: string;
   ownBeacon?: AprsMapOwnBeaconPosition;
+  nowMs?: number;
 }>();
 
 const emit = defineEmits<{
@@ -41,7 +42,8 @@ const emit = defineEmits<{
 }>();
 
 const mapCanvas = useTemplateRef('mapCanvas');
-const collection = computed(() => aprsMapFeatures(props.stations, props.selectedCall));
+const heardNowMs = computed(() => props.nowMs ?? Date.now());
+const collection = computed(() => aprsMapFeatures(props.stations, props.selectedCall, heardNowMs.value));
 const ownCollection = computed(() => {
   const feature = aprsMapOwnBeaconFeature(props.ownBeacon);
 
@@ -172,7 +174,7 @@ function buildPopupContent(station: AprsStation): HTMLDivElement {
   root.style.fontSize = '12px';
   root.style.lineHeight = '1.4';
 
-  for (const [index, line] of aprsMapPopupLines(station).entries()) {
+  for (const [index, line] of aprsMapPopupLines(station, heardNowMs.value).entries()) {
     const row = document.createElement('div');
 
     if (index === 0) {

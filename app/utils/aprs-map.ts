@@ -4,9 +4,16 @@ import type { SavedRadioAprsBeacon } from '~/utils/aprs-beacon';
 import { formatAprsBeaconSummaryPosition, resolveAprsBeaconLocation } from '~/utils/aprs-beacon-location';
 import type { StationAntennaStore } from '~/utils/antenna-station';
 import { formatAprsHeardAt } from '~/utils/aprs-display';
+import {
+  APRS_STATION_DIGI_MARKER_COLOR,
+  APRS_STATION_DIRECT_MARKER_COLOR,
+  aprsHeardPopupLine,
+  aprsMapHeardProperty,
+  aprsStationHeardStatus,
+} from '~/utils/aprs-heard';
 import type { AprsStation } from '~/utils/aprs-stations';
 
-/** Marker color used for a heard station that is not the selected call. */
+/** Legacy default marker color when heard status is unknown (tests and fallbacks). */
 export const APRS_STATION_MARKER_COLOR = '#0f766e';
 
 /** Marker color used when the APRS map has that callsign selected. */
@@ -18,6 +25,9 @@ export const APRS_OWN_BEACON_MARKER_COLOR = '#2563eb';
 /** Accent ring for the own-beacon marker. */
 export const APRS_OWN_BEACON_RING_COLOR = '#fbbf24';
 
+export const APRS_MAP_HEARD_LEGEND_FOOTNOTE =
+  'A digipeater that repeats without marking the path still shows as direct.';
+
 /**
  * Circle paint shared by the APRS tab map and the main Map APRS layer.
  *
@@ -27,7 +37,16 @@ export const APRS_OWN_BEACON_RING_COLOR = '#fbbf24';
 export function aprsStationCirclePaint(): NonNullable<CircleLayerSpecification['paint']> {
   return {
     'circle-radius': ['case', ['==', ['get', 'selected'], 1], 8, 6],
-    'circle-color': ['case', ['==', ['get', 'selected'], 1], APRS_STATION_SELECTED_COLOR, APRS_STATION_MARKER_COLOR],
+    'circle-color': [
+      'case',
+      ['==', ['get', 'selected'], 1],
+      APRS_STATION_SELECTED_COLOR,
+      ['==', ['get', 'heard'], 'direct'],
+      APRS_STATION_DIRECT_MARKER_COLOR,
+      ['==', ['get', 'heard'], 'digi'],
+      APRS_STATION_DIGI_MARKER_COLOR,
+      APRS_STATION_DIRECT_MARKER_COLOR,
+    ],
     'circle-stroke-width': 2,
     'circle-stroke-color': '#ffffff',
   };
@@ -79,6 +98,8 @@ export interface AprsMapFeatureProperties {
   lastHeardAt: string;
   /** 1 when this callsign is the selected station. */
   selected: 0 | 1;
+  /** MapLibre paint key: direct, digi, or none. */
+  heard: 'direct' | 'digi' | 'none';
 }
 
 export interface AprsMapFeature {
@@ -136,7 +157,11 @@ export function isPlottableAprsPosition(position: { latitude: number; longitude:
  *
  * A later packet updates that point. An object position on the station is not plotted.
  */
-export function aprsMapFeatures(stations: readonly AprsStation[], selectedCall?: string): AprsMapFeatureCollection {
+export function aprsMapFeatures(
+  stations: readonly AprsStation[],
+  selectedCall?: string,
+  nowMs: number = Date.now(),
+): AprsMapFeatureCollection {
   const features: AprsMapFeature[] = [];
   const seen = new Set<string>();
 
@@ -159,6 +184,7 @@ export function aprsMapFeatures(stations: readonly AprsStation[], selectedCall?:
         label: position.label,
         lastHeardAt: station.position?.heardAt ?? station.lastHeardAt,
         selected: station.callsign === selectedCall ? 1 : 0,
+        heard: aprsMapHeardProperty(aprsStationHeardStatus(station, nowMs)),
       },
     });
   }
@@ -228,6 +254,7 @@ export function aprsMapOwnBeaconFeature(position: AprsMapOwnBeaconPosition | und
       label: position.label,
       lastHeardAt: '',
       selected: 0,
+      heard: 'none',
     },
   };
 }
@@ -366,11 +393,17 @@ export function aprsMapDetailsCall(
 /**
  * Lines for the selected marker. Omitted when that field was not decoded.
  */
-export function aprsMapPopupLines(station: AprsStation): string[] {
+export function aprsMapPopupLines(station: AprsStation, nowMs: number = Date.now()): string[] {
   const lines = [station.callsign];
 
   if (station.position) {
     lines.push(station.position.value.label);
+  }
+
+  const heardLine = aprsHeardPopupLine(station, nowMs);
+
+  if (heardLine) {
+    lines.push(heardLine);
   }
 
   lines.push(`Last heard ${formatAprsHeardAt(station.lastHeardAt)}`);

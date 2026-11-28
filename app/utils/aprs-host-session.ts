@@ -260,7 +260,7 @@ export function createAprsHostSession(options?: {
   allowHardwareTransmit?: boolean;
   useRetryClock?: boolean;
   /** Parsed UI payload. The callback must not write to the port. */
-  onAx25Ui?: (payload: Uint8Array) => void;
+  onAx25Ui?: (payload: Uint8Array, origin?: 'received' | 'transmitted') => void;
   /** Absent means command buttons write nothing. */
   host?: AprsHostLink;
 }): AprsHostSession {
@@ -494,7 +494,7 @@ export function createAprsHostSession(options?: {
     }
 
     record('tx-frame', frame, 'Position beacon. Not a KISS enter command.');
-    options?.onAx25Ui?.(ax25);
+    options?.onAx25Ui?.(ax25, 'transmitted');
     lastBeaconAt = clock;
     lastBeaconDetail = 'Sent';
     return { ok: true, detail: 'Sent' };
@@ -2066,7 +2066,7 @@ export function createAprsHostSession(options?: {
       kissConfirmed = true;
       commandTextAtConfirm = commandText.length;
       notes.push('AX.25 UI');
-      options?.onAx25Ui?.(payload);
+      options?.onAx25Ui?.(payload, 'received');
     }
 
     const openLeftover = unframedOpenBuffer(decoded.ignoredBytes, dataFrames.length);

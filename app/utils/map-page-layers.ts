@@ -14,7 +14,9 @@ import {
   type RadioStation,
   type StationAntenna,
 } from '~/utils/antenna-station';
+import { aprsHeardPopupLine } from '~/utils/aprs-heard';
 import { aprsMapFeatures, type AprsMapFeatureProperties } from '~/utils/aprs-map';
+import { mergeAprsStationHeardFields } from '~/utils/aprs-stations';
 import { formatAprsHeardAt } from '~/utils/aprs-display';
 import type { AprsStation } from '~/utils/aprs-stations';
 import { MAP_PAGE_ALL_STORED_GROUPS, type MapPageGroupSelection } from '~/utils/map-page-settings';
@@ -750,8 +752,19 @@ export function mapAprsHeardStations(groups: readonly (readonly AprsStation[])[]
     for (const station of stations) {
       const existing = byCall.get(station.callsign);
 
-      if (!existing || station.lastHeardAt > existing.lastHeardAt) {
-        byCall.set(station.callsign, station);
+      if (!existing) {
+        byCall.set(station.callsign, { ...station });
+        continue;
+      }
+
+      if (station.lastHeardAt > existing.lastHeardAt) {
+        const merged = { ...station };
+        mergeAprsStationHeardFields(merged, existing);
+        byCall.set(station.callsign, merged);
+      } else {
+        const merged = { ...existing };
+        mergeAprsStationHeardFields(merged, station);
+        byCall.set(station.callsign, merged);
       }
     }
   }
@@ -765,9 +778,9 @@ export function mapAprsHeardStations(groups: readonly (readonly AprsStation[])[]
  * Object reports and stations without a plottable position are omitted.
  * `lastHeardAt` is the station's latest packet, and `comment` is the decoded comment.
  */
-export function mapAprsFeatures(stations: readonly AprsStation[]): MapPageAprsFeatureCollection {
+export function mapAprsFeatures(stations: readonly AprsStation[], nowMs: number = Date.now()): MapPageAprsFeatureCollection {
   const byCall = new Map(stations.map((station) => [station.callsign, station]));
-  const plotted = aprsMapFeatures(stations);
+  const plotted = aprsMapFeatures(stations, undefined, nowMs);
 
   return {
     type: 'FeatureCollection',
@@ -782,6 +795,7 @@ export function mapAprsFeatures(stations: readonly AprsStation[]): MapPageAprsFe
           label: feature.properties.label,
           lastHeardAt: station?.lastHeardAt ?? feature.properties.lastHeardAt,
           selected: 0,
+          heard: feature.properties.heard,
           comment: station?.comment?.value ?? '',
         },
       };
@@ -792,8 +806,22 @@ export function mapAprsFeatures(stations: readonly AprsStation[]): MapPageAprsFe
 /**
  * Popup text for a heard APRS station: callsign, local last-heard time, and comment.
  */
-export function mapAprsPopupLines(input: { callsign: string; lastHeardAt: string; comment?: string }): string[] {
-  const lines = [input.callsign, `Last heard ${formatAprsHeardAt(input.lastHeardAt)}`];
+export function mapAprsPopupLines(
+  input: { callsign: string; lastHeardAt: string; comment?: string },
+  station?: AprsStation,
+  nowMs: number = Date.now(),
+): string[] {
+  const lines = [input.callsign];
+
+  if (station) {
+    const heardLine = aprsHeardPopupLine(station, nowMs);
+
+    if (heardLine) {
+      lines.push(heardLine);
+    }
+  }
+
+  lines.push(`Last heard ${formatAprsHeardAt(input.lastHeardAt)}`);
   const comment = input.comment?.trim();
 
   if (comment) {

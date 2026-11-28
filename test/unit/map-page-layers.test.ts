@@ -653,6 +653,8 @@ describe('mapAprsFeatures', () => {
     expect(aprsStationLabelLayout()['text-font']).toEqual(['Noto Sans Bold']);
     expect(aprsStationLabelPaint()['text-color']).toBe('#f8fafc');
     expect(aprsStationCirclePaint()['circle-stroke-color']).toBe('#ffffff');
-    expect(aprsStationCirclePaint()['circle-color']).toEqual(['case', ['==', ['get', 'selected'], 1], '#c2410c', '#0f766e']);
+    expect(aprsStationCirclePaint()['circle-color']?.[0]).toBe('case');
+    expect(aprsStationCirclePaint()['circle-color']).toContain('#22c55e');
+    expect(aprsStationCirclePaint()['circle-color']).toContain('#a855f7');
   });
 });

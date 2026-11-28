@@ -44,6 +44,10 @@ import {
   mapAprsPopupLines,
   storedLibraryGroups,
 } from '~/utils/map-page-layers';
+import {
+  APRS_STATION_DIGI_MARKER_COLOR,
+  APRS_STATION_DIRECT_MARKER_COLOR,
+} from '~/utils/aprs-heard';
 import { aprsStationCirclePaint, aprsStationLabelLayout, aprsStationLabelPaint } from '~/utils/aprs-map';
 import type { AprsStation } from '~/utils/aprs-stations';
 import { antennaTypeById } from '~/utils/antenna-types';
@@ -276,12 +280,16 @@ const aprsByCall = computed(() => {
   return byCall;
 });
 
+const aprsNowMs = ref(Date.now());
+
+let aprsNowTimer: ReturnType<typeof setInterval> | undefined;
+
 const aprsFeatureCollection = computed(() => {
   if (!pageSettings.value.aprs) {
     return { type: 'FeatureCollection' as const, features: [] };
   }
 
-  return mapAprsFeatures(heardAprsStations.value);
+  return mapAprsFeatures(heardAprsStations.value, aprsNowMs.value);
 });
 
 const tripNeedsStartMessage = computed(() => {
@@ -1097,11 +1105,15 @@ function openAprsPopup(callsign: string, lngLat: LngLatLike): void {
   const root = document.createElement('div');
   root.style.color = '#0f172a';
 
-  const lines = mapAprsPopupLines({
-    callsign: station.callsign,
-    lastHeardAt: station.lastHeardAt,
-    comment: station.comment?.value,
-  });
+  const lines = mapAprsPopupLines(
+    {
+      callsign: station.callsign,
+      lastHeardAt: station.lastHeardAt,
+      comment: station.comment?.value,
+    },
+    station,
+    aprsNowMs.value,
+  );
 
   for (const [index, line] of lines.entries()) {
     const row = document.createElement('div');
@@ -1490,6 +1502,10 @@ function flushCameraSave(): void {
 }
 
 onMounted(() => {
+  aprsNowTimer = setInterval(() => {
+    aprsNowMs.value = Date.now();
+  }, 60_000);
+
   if (useFixture.value) {
     return;
   }
@@ -1508,6 +1524,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  if (aprsNowTimer !== undefined) {
+    clearInterval(aprsNowTimer);
+  }
+
   flushCameraSave();
 });
 
@@ -1657,6 +1677,18 @@ watch(usingEmptyStyle, () => {
       <p v-if="contactUnmappedMessage" class="text-xs text-muted">
         {{ contactUnmappedMessage }}
       </p>
+
+      <div v-if="pageSettings.aprs" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span class="text-xs font-medium text-muted">APRS</span>
+        <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+          <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_DIRECT_MARKER_COLOR }" />
+          Direct
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+          <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_DIGI_MARKER_COLOR }" />
+          Via digipeater
+        </span>
+      </div>
     </section>
 
     <section class="flex min-h-0 flex-1 flex-col gap-2" aria-label="Map">

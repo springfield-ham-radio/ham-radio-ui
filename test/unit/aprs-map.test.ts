@@ -14,6 +14,7 @@ import {
   aprsMapPopupLines,
   aprsMapUnlocatedCount,
   aprsOwnBeaconCirclePaint,
+  aprsStationCirclePaint,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
   isPlottableAprsPosition,
@@ -27,6 +28,7 @@ import {
   updateRadioStation,
 } from '../../app/utils/antenna-station.ts';
 import { createAprsFoldState, foldAprsLine, type AprsStation } from '../../app/utils/aprs-stations.ts';
+import { APRS_STATION_DIGI_MARKER_COLOR, APRS_STATION_DIRECT_MARKER_COLOR } from '../../app/utils/aprs-heard.ts';
 
 function stationsFrom(text: string): AprsStation[] {
   const state = createAprsFoldState();
@@ -189,6 +191,7 @@ describe('APRS map points', () => {
     expect(k5ktf?.properties).toMatchObject({ selected: 1, label: '30° 31.12′ N 97° 52.74′ W' });
     expect(k5ktf?.geometry.coordinates[0]).toBeCloseTo(-(97 + 52.74 / 60), 5);
     expect(k5ktf?.geometry.coordinates[1]).toBeCloseTo(30 + 31.12 / 60, 5);
+    expect(k5ktf?.properties.heard).toBe('direct');
     expect(isPlottableAprsPosition({ latitude: 91, longitude: 0 })).toBe(false);
     expect(isPlottableAprsPosition({ latitude: Number.NaN, longitude: 0 })).toBe(false);
   });
@@ -232,12 +235,21 @@ describe('APRS map points', () => {
     const station = stations[0];
 
     expect(station).toBeDefined();
-    expect(aprsMapPopupLines(station!).slice(0, 3)).toEqual([
+    expect(aprsMapPopupLines(station!, Date.parse('2026-11-07T18:00:00.000Z')).slice(0, 4)).toEqual([
       'K5KTF-4',
       '30° 31.12′ N 97° 52.74′ W',
+      'Heard Direct',
       `Last heard ${formatAprsHeardAt('2026-11-07T18:00:00.000Z')}`,
     ]);
     expect(aprsMapPopupLines(station!)).toContain('K5KTF TX/RX-iGate');
+  });
+
+  it('paints selected markers first, then direct and digipeated fills', () => {
+    const paint = aprsStationCirclePaint();
+
+    expect(paint['circle-color']).toContain(APRS_STATION_DIRECT_MARKER_COLOR);
+    expect(paint['circle-color']).toContain(APRS_STATION_DIGI_MARKER_COLOR);
+    expect(paint['circle-color']?.[1]).toEqual(['==', ['get', 'selected'], 1]);
   });
 });
 
@@ -380,6 +392,10 @@ describe('APRS map click-only details wiring', () => {
     expect(radioAprs).toContain('@dismiss="dismissMapDetails"');
     expect(radioAprs).toContain('aprsMapDetailsCall');
     expect(radioAprs).toMatch(/detailsCall\.value = aprsMapDetailsCall[\s\S]*type: 'retain'/);
+    expect(radioAprs).toContain('Direct only');
+    expect(radioAprs).toContain('APRS_MAP_HEARD_LEGEND_FOOTNOTE');
+    expect(radioAprs).toContain('aprsHeardBadgeText');
+    expect(radioAprs).toContain(':now-ms="aprsNowMs"');
   });
 
   it('keeps callsign labels on the symbol layer', () => {
