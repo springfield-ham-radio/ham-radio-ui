@@ -8,7 +8,63 @@ Docs: [User guide](https://springfield-ham-radio.github.io/ham-radio-docs/guide/
 
 ## Downloads
 
-Installers for macOS (Apple Silicon), Windows, and Linux are on [GitHub Releases](https://github.com/springfield-ham-radio/ham-radio-ui/releases). Packaged builds check that feed on launch. Builds are **unsigned** (macOS: right-click → Open; Windows: More info → Run anyway).
+Installers for macOS (Apple Silicon and Intel), Windows, and Linux are on [GitHub Releases](https://github.com/springfield-ham-radio/ham-radio-ui/releases/latest).
+
+| System | Download |
+| --- | --- |
+| macOS Apple Silicon | `HamBench-X.Y.Z-macOS-Apple-Silicon.dmg` |
+| macOS Intel | `HamBench-X.Y.Z-macOS-Intel.dmg` |
+| Windows | `HamBench-X.Y.Z-Windows-x64.exe` and `HamBench-X.Y.Z-Windows-x64.msi` |
+| Linux x64 | `HamBench-X.Y.Z-Linux-x64.AppImage`, `.deb`, and `.rpm` |
+| Linux ARM64 | `HamBench-X.Y.Z-Linux-arm64.AppImage`, `.deb`, and `.rpm` |
+
+Packaged builds check that release for updates on launch (when automatic updates are enabled in Preferences). See [Installing](#installing) before the first open. macOS and Windows warn because these builds are unsigned.
+
+## Installing
+
+### Unsigned builds
+
+HamBench is a hobby project. The release builds are not signed with an Apple Developer ID, they are not notarized, and they are not signed with a Microsoft Authenticode certificate. Those certificates cost money, and this project does not have them yet. Gatekeeper and SmartScreen warn on purpose. The download is intact.
+
+You can build the app yourself. Follow [Development](#development), then run `yarn tauri:build`. A build from source is unsigned too, so the steps below still apply.
+
+### macOS
+
+Open the disk image that matches your Mac and drag HamBench to Applications. The bundle name is `HamBench.app`. Gatekeeper then says the app is damaged or can’t be opened. That message is the quarantine flag on the copy you just dragged over.
+
+In Terminal:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/HamBench.app
+```
+
+Open HamBench from Applications.
+
+You can also try to open the app once, then choose **System Settings → Privacy & Security → Open Anyway**.
+
+### Windows
+
+Starting the `.exe` or the `.msi` brings up **Windows protected your PC**. Choose **More info**, then **Run anyway**.
+
+To clear the downloaded file first, right-click it, open **Properties**, and check **Unblock**. In PowerShell, from the folder that contains the installer:
+
+```powershell
+Unblock-File .\HamBench-*-Windows-x64.exe
+Unblock-File .\HamBench-*-Windows-x64.msi
+```
+
+### Linux
+
+Make the AppImage executable, then run the one for your machine:
+
+```sh
+chmod +x HamBench-*-Linux-*.AppImage
+./HamBench-*-Linux-x64.AppImage
+```
+
+On 64-bit Raspberry Pi OS, run `HamBench-*-Linux-arm64.AppImage` instead. Install the `.deb` or `.rpm` with your package manager.
+
+The `.sig` files on the release are Tauri updater signatures used by the in-app updater. Package managers ignore them, so you do not need a `.sig` file to install.
 
 ## Development
 
