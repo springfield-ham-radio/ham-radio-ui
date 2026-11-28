@@ -1,3 +1,9 @@
+## [3.27.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.26.1...v3.27.0) (2026-11-28)
+
+### Features
+
+* **aprs:** color map pins by direct vs digipeated heard path ([#260](https://github.com/springfield-ham-radio/ham-radio-ui/issues/260)) ([ca3b0a1](https://github.com/springfield-ham-radio/ham-radio-ui/commit/ca3b0a119cc10336aa0331c1231d3966205e2965)), references [#0f766e](https://github.com/springfield-ham-radio/ham-radio-ui/issues/0f766e) [#78716c](https://github.com/springfield-ham-radio/ham-radio-ui/issues/78716c)
+
 ## [3.26.1](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.26.0...v3.26.1) (2026-11-28)
 
 ### Bug Fixes
