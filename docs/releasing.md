@@ -33,8 +33,8 @@ Unsigned builds (no Apple notarization or Windows Authenticode yet). After the p
 - **macOS (Apple Silicon):** `HamBench-X.Y.Z-macOS-Apple-Silicon.dmg`
 - **macOS (Intel):** `HamBench-X.Y.Z-macOS-Intel.dmg`
 - **Windows:** `HamBench-X.Y.Z-Windows-x64.exe` and `HamBench-X.Y.Z-Windows-x64.msi`
-- **Linux (x64):** `HamBench-X.Y.Z-Linux-x64.deb`, `.rpm`, and `.AppImage`
-- **Linux (ARM64):** `HamBench-X.Y.Z-Linux-arm64.deb`, `.rpm`, and `.AppImage` — 64-bit Raspberry Pi OS (Pi 3, 4, 5, and Zero 2 W)
+- **Linux (x64):** `HamBench-X.Y.Z-Linux-x64.deb`, `HamBench-X.Y.Z-Linux-x64.rpm`, and `HamBench-X.Y.Z-Linux-x64.AppImage`
+- **Linux (ARM64):** `HamBench-X.Y.Z-Linux-arm64.deb`, `HamBench-X.Y.Z-Linux-arm64.rpm`, and `HamBench-X.Y.Z-Linux-arm64.AppImage` — 64-bit Raspberry Pi OS (Pi 3, 4, 5, and Zero 2 W)
 
 The ARM64 job uses the `ubuntu-22.04-arm` runner, the same Ubuntu release as the x64 job, so the binary links glibc 2.35 and runs on Raspberry Pi OS Bookworm and later.
 
@@ -44,20 +44,14 @@ Updater payloads (`.app.tar.gz`, `.sig`, and `latest.json`) keep the names Tauri
 
 CI builds installers in the same workflow run after semantic-release (via `workflow_call`). Publishing a release from the GitHub UI does not start this workflow; rebuild that tag with **Release Tauri** → Run workflow.
 
-macOS Gatekeeper and Windows SmartScreen will warn. Current macOS often reports an unsigned Safari download as **“HamBench” is damaged and can’t be opened**. That is quarantine, not a corrupt file. Users should not move it to the Trash. Clear the quarantine, then open it:
+macOS Gatekeeper and Windows SmartScreen will warn. Current macOS often reports an unsigned Safari download as **“HamBench” is damaged and can’t be opened**. That is quarantine on `HamBench.app`, not a corrupt file. Users should not move it to the Trash. After dragging HamBench to Applications, clear the quarantine, then open it:
 
 ```sh
-xattr -cr ~/Downloads/HamBench*.dmg
-```
-
-If the app is already in Applications:
-
-```sh
-xattr -cr /Applications/HamBench.app
+xattr -dr com.apple.quarantine /Applications/HamBench.app
 open /Applications/HamBench.app
 ```
 
-Right-click → Open often does not dismiss this dialog. On Windows, choose **More info** → **Run anyway**. User-facing copy also lives in the [HamBench install guide](https://springfield-ham-radio.github.io/ham-radio-docs/guide/getting-started).
+Right-click → Open often does not dismiss this dialog. On Windows, choose **More info** → **Run anyway**. User-facing copy also lives in the [README](../README.md#installing) and the [HamBench install guide](https://springfield-ham-radio.github.io/ham-radio-docs/guide/getting-started).
 
 ## Auto-update
 
