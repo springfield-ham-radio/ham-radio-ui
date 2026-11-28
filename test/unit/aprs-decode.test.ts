@@ -137,6 +137,7 @@ describe('APRS station updates', () => {
     expect(packet?.source).toBe('K5KTF-4');
     expect(packet?.destination).toBe('APRS');
     expect(packet?.path).toEqual(['WIDE1-1*']);
+    expect(packet?.heard).toEqual({ kind: 'digipeated', via: 'WIDE1-1' });
     expect(packet?.position?.symbolTable).toBe('I');
     expect(packet?.position?.symbolCode).toBe('&');
     expect(packet?.position?.label).toBe('30° 31.12′ N 97° 52.74′ W');

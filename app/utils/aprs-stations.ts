@@ -15,6 +15,11 @@ export interface AprsStation {
   callsign: string;
   packetCount: number;
   lastHeardAt: string;
+  lastHeardDirectAt?: string;
+  lastHeardDigiAt?: string;
+  lastHeardDigipeater?: string;
+  lastHeardInternetAt?: string;
+  lastHeardGate?: string;
   position?: AprsTimed<AprsPosition>;
   comment?: AprsTimed<string>;
   message?: AprsTimed<{ addressee: string; text: string; kind: 'text' | 'ack' | 'rej' }>;
@@ -47,6 +52,12 @@ export function createAprsFoldState(): AprsFoldState {
   return { stations: [], log: [], nextLogId: 1 };
 }
 
+export type AprsFoldOrigin = 'received' | 'transmitted';
+
+export interface FoldAprsLineOptions {
+  origin?: AprsFoldOrigin;
+}
+
 /**
  * Fold one finished line into the station list and the raw log.
  *
@@ -54,7 +65,13 @@ export function createAprsFoldState(): AprsFoldState {
  * keeps the earlier position. An object position is stored separately and
  * does not replace the transmitting station's position.
  */
-export function foldAprsLine(state: AprsFoldState, text: string, packet: AprsDecodedPacket, receivedAt: string): void {
+export function foldAprsLine(
+  state: AprsFoldState,
+  text: string,
+  packet: AprsDecodedPacket,
+  receivedAt: string,
+  options?: FoldAprsLineOptions,
+): void {
   state.log.push({
     id: state.nextLogId,
     receivedAt,
@@ -110,6 +127,24 @@ export function foldAprsLine(state: AprsFoldState, text: string, packet: AprsDec
     };
   }
 
+  if (options?.origin !== 'transmitted' && packet.heard) {
+    if (packet.heard.kind === 'direct') {
+      station.lastHeardDirectAt = receivedAt;
+    } else if (packet.heard.kind === 'digipeated') {
+      station.lastHeardDigiAt = receivedAt;
+
+      if (packet.heard.via) {
+        station.lastHeardDigipeater = packet.heard.via;
+      }
+    } else if (packet.heard.kind === 'internet') {
+      station.lastHeardInternetAt = receivedAt;
+
+      if (packet.heard.via) {
+        station.lastHeardGate = packet.heard.via;
+      }
+    }
+  }
+
   if (!existing) {
     state.stations.push(station);
   }
@@ -148,4 +183,40 @@ function logDisposition(packet: AprsDecodedPacket): AprsLogLine['disposition'] {
   }
 
   return 'decoded';
+}
+
+function mergeHeardTimestamp(
+  leftAt: string | undefined,
+  leftVia: string | undefined,
+  rightAt: string | undefined,
+  rightVia: string | undefined,
+): { at?: string; via?: string } {
+  if (!rightAt) {
+    return { at: leftAt, via: leftVia };
+  }
+
+  if (!leftAt || rightAt > leftAt) {
+    return { at: rightAt, via: rightVia ?? leftVia };
+  }
+
+  return { at: leftAt, via: leftVia };
+}
+
+/** Combine heard-path timestamps from two snapshots of the same callsign. */
+export function mergeAprsStationHeardFields(target: AprsStation, other: AprsStation): void {
+  const direct = mergeHeardTimestamp(target.lastHeardDirectAt, undefined, other.lastHeardDirectAt, undefined);
+  target.lastHeardDirectAt = direct.at;
+
+  const digi = mergeHeardTimestamp(
+    target.lastHeardDigiAt,
+    target.lastHeardDigipeater,
+    other.lastHeardDigiAt,
+    other.lastHeardDigipeater,
+  );
+  target.lastHeardDigiAt = digi.at;
+  target.lastHeardDigipeater = digi.via;
+
+  const internet = mergeHeardTimestamp(target.lastHeardInternetAt, target.lastHeardGate, other.lastHeardInternetAt, other.lastHeardGate);
+  target.lastHeardInternetAt = internet.at;
+  target.lastHeardGate = internet.via;
 }

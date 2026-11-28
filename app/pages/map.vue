@@ -39,12 +39,22 @@ import {
   mapTripFeatures,
   mapTripHasSelectedTripGroups,
   mapTripNeedsStartMessage,
+  mapAprsDismissPopupOnBackgroundClick,
   mapAprsFeatures,
   mapAprsHeardStations,
   mapAprsPopupLines,
   storedLibraryGroups,
 } from '~/utils/map-page-layers';
-import { aprsStationCirclePaint, aprsStationLabelLayout, aprsStationLabelPaint } from '~/utils/aprs-map';
+import {
+  APRS_STATION_DIGI_MARKER_COLOR,
+  APRS_STATION_DIRECT_MARKER_COLOR,
+} from '~/utils/aprs-heard';
+import {
+  APRS_STATION_SENT_MARKER_COLOR,
+  aprsStationCirclePaint,
+  aprsStationLabelLayout,
+  aprsStationLabelPaint,
+} from '~/utils/aprs-map';
 import type { AprsStation } from '~/utils/aprs-stations';
 import { antennaTypeById } from '~/utils/antenna-types';
 import { formatStationLocation, type RadioStation } from '~/utils/antenna-station';
@@ -276,12 +286,16 @@ const aprsByCall = computed(() => {
   return byCall;
 });
 
+const aprsNowMs = ref(Date.now());
+
+let aprsNowTimer: ReturnType<typeof setInterval> | undefined;
+
 const aprsFeatureCollection = computed(() => {
   if (!pageSettings.value.aprs) {
     return { type: 'FeatureCollection' as const, features: [] };
   }
 
-  return mapAprsFeatures(heardAprsStations.value);
+  return mapAprsFeatures(heardAprsStations.value, aprsNowMs.value);
 });
 
 const tripNeedsStartMessage = computed(() => {
@@ -387,6 +401,7 @@ const selectedGroupIds = computed({
 });
 
 let popup: Popup | undefined;
+let aprsPopupCallsign: string | undefined;
 let listenersBound = false;
 let stationNicknamesShown: boolean | undefined;
 let tripLabelsShown: boolean | undefined;
@@ -839,6 +854,7 @@ function onAprsClick(event: MapLayerMouseEvent): void {
     return;
   }
 
+  event.originalEvent?.stopPropagation();
   openAprsPopup(callsign, event.lngLat);
 }
 
@@ -983,9 +999,10 @@ function channelFromFeature(feature: MapGeoJSONFeature): SavedChannel | undefine
   );
 }
 
-function setPopup(next: Popup | undefined): void {
+function setPopup(next: Popup | undefined, openAprsCallsign?: string): void {
   popup?.remove();
   popup = next;
+  aprsPopupCallsign = next ? openAprsCallsign : undefined;
   mapCanvas.value?.registerPopup(popup);
 }
 
@@ -1081,9 +1098,7 @@ function openStationPopup(stationId: string, lngLat: LngLatLike): void {
     root.append(list);
   }
 
-  setPopup(
-    new Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(lngLat).setDOMContent(root).addTo(instance),
-  );
+  setPopup(new Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(lngLat).setDOMContent(root).addTo(instance));
 }
 
 function openAprsPopup(callsign: string, lngLat: LngLatLike): void {
@@ -1097,11 +1112,15 @@ function openAprsPopup(callsign: string, lngLat: LngLatLike): void {
   const root = document.createElement('div');
   root.style.color = '#0f172a';
 
-  const lines = mapAprsPopupLines({
-    callsign: station.callsign,
-    lastHeardAt: station.lastHeardAt,
-    comment: station.comment?.value,
-  });
+  const lines = mapAprsPopupLines(
+    {
+      callsign: station.callsign,
+      lastHeardAt: station.lastHeardAt,
+      comment: station.comment?.value,
+    },
+    station,
+    aprsNowMs.value,
+  );
 
   for (const [index, line] of lines.entries()) {
     const row = document.createElement('div');
@@ -1116,7 +1135,34 @@ function openAprsPopup(callsign: string, lngLat: LngLatLike): void {
 
   setPopup(
     new Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(lngLat).setDOMContent(root).addTo(instance),
+    callsign,
   );
+}
+
+function onMapAprsBackgroundClick(event: MapLayerMouseEvent): void {
+  if (!pageSettings.value.aprs) {
+    return;
+  }
+
+  const instance = mapInstance();
+
+  if (!instance) {
+    return;
+  }
+
+  const layers = [APRS_CIRCLE_LAYER_ID, APRS_LABEL_LAYER_ID].filter((layerId) => instance.getLayer(layerId));
+
+  if (layers.length === 0) {
+    return;
+  }
+
+  const aprsHits = instance.queryRenderedFeatures(event.point, { layers }).length;
+
+  if (!mapAprsDismissPopupOnBackgroundClick(aprsHits, aprsPopupCallsign)) {
+    return;
+  }
+
+  setPopup(undefined);
 }
 
 function contactPopupTitle(point: StationLogMapPoint): string {
@@ -1269,6 +1315,8 @@ function bindPointer(instance: MapLibreMap): void {
   instance.on('moveend', () => {
     scheduleCameraSave(instance);
   });
+
+  instance.on('click', onMapAprsBackgroundClick);
 
   for (const ids of [REPEATER_LAYER_IDS, CHANNEL_LAYER_IDS, CONTACT_LAYER_IDS]) {
     instance.on('click', ids.clusterLayerId, (event) => {
@@ -1490,6 +1538,10 @@ function flushCameraSave(): void {
 }
 
 onMounted(() => {
+  aprsNowTimer = setInterval(() => {
+    aprsNowMs.value = Date.now();
+  }, 60_000);
+
   if (useFixture.value) {
     return;
   }
@@ -1508,6 +1560,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  if (aprsNowTimer !== undefined) {
+    clearInterval(aprsNowTimer);
+  }
+
   flushCameraSave();
 });
 
@@ -1657,6 +1713,22 @@ watch(usingEmptyStyle, () => {
       <p v-if="contactUnmappedMessage" class="text-xs text-muted">
         {{ contactUnmappedMessage }}
       </p>
+
+      <div v-if="pageSettings.aprs" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span class="text-xs font-medium text-muted">APRS</span>
+        <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+          <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_DIRECT_MARKER_COLOR }" />
+          Direct
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+          <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_DIGI_MARKER_COLOR }" />
+          Via digipeater
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+          <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_SENT_MARKER_COLOR }" />
+          Sent
+        </span>
+      </div>
     </section>
 
     <section class="flex min-h-0 flex-1 flex-col gap-2" aria-label="Map">

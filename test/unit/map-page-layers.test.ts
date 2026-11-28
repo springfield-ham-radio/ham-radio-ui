@@ -25,6 +25,7 @@ import {
   mapRepeaterChannels,
   mapRepeaterFeatures,
   mapRepeaterUnlocatedCount,
+  mapAprsDismissPopupOnBackgroundClick,
   mapAprsFeatures,
   mapAprsHeardStations,
   mapAprsPopupLines,
@@ -597,12 +598,20 @@ function heardStations(text: string, receivedAt = '2026-11-07T18:00:00.000Z'): A
   return state.stations;
 }
 
+describe('mapAprsDismissPopupOnBackgroundClick', () => {
+  it('closes only when a popup is open and the click missed APRS pins', () => {
+    expect(mapAprsDismissPopupOnBackgroundClick(0, 'K5KTF-4')).toBe(true);
+    expect(mapAprsDismissPopupOnBackgroundClick(1, 'K5KTF-4')).toBe(false);
+    expect(mapAprsDismissPopupOnBackgroundClick(0, undefined)).toBe(false);
+  });
+});
+
 describe('mapAprsFeatures', () => {
   it('plots the same positioned stations the APRS map plots, with the decoded comment', () => {
     const stations = heardStations(`${APRS_MAP_EXAMPLE_TEXT}\n`);
     const features = mapAprsFeatures(stations);
 
-    expect(features.features.map((feature) => feature.properties.callsign).sort()).toEqual(['K5KTF-4', 'W5XYZ']);
+    expect(features.features.map((feature) => feature.properties.callsign).sort()).toEqual(['K5KTF-4', 'N5DIGI', 'W5XYZ']);
     const k5ktf = features.features.find((feature) => feature.properties.callsign === 'K5KTF-4');
 
     expect(k5ktf?.properties.comment).toBe('K5KTF TX/RX-iGate');
@@ -653,6 +662,8 @@ describe('mapAprsFeatures', () => {
     expect(aprsStationLabelLayout()['text-font']).toEqual(['Noto Sans Bold']);
     expect(aprsStationLabelPaint()['text-color']).toBe('#f8fafc');
     expect(aprsStationCirclePaint()['circle-stroke-color']).toBe('#ffffff');
-    expect(aprsStationCirclePaint()['circle-color']).toEqual(['case', ['==', ['get', 'selected'], 1], '#c2410c', '#0f766e']);
+    expect(aprsStationCirclePaint()['circle-color']?.[0]).toBe('case');
+    expect(aprsStationCirclePaint()['circle-color']).toContain('#22c55e');
+    expect(aprsStationCirclePaint()['circle-color']).toContain('#a855f7');
   });
 });

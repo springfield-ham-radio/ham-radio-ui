@@ -1,4 +1,5 @@
 import { formatAx25Call, type Ax25UiFrame } from '~/utils/aprs-ax25';
+import { classifyAprsHeardPath, type AprsHeardPath } from '~/utils/aprs-heard';
 
 /**
  * Decode TNC2 monitor lines and APRS information fields.
@@ -71,6 +72,7 @@ export interface AprsDecodedPacket {
   /** Mic-E standard/custom position comment, when the destination encodes one. */
   positionComment?: string;
   unsupportedReason?: string;
+  heard?: AprsHeardPath;
 }
 
 const CALL = String.raw`[A-Za-z0-9]{1,6}(?:-\d{1,2})?`;
@@ -114,6 +116,7 @@ export function decodeAprsMonitorLine(line: string): AprsDecodedPacket {
       path,
       raw: line,
       unsupportedReason: 'TNC2 header without an information field',
+      heard: classifyAprsHeardPath(path),
     };
   }
 
@@ -125,6 +128,7 @@ export function decodeAprsMonitorLine(line: string): AprsDecodedPacket {
     destination,
     path,
     raw: line,
+    heard: classifyAprsHeardPath(path),
   };
 }
 
@@ -171,6 +175,7 @@ export function decodeAx25UiAprs(frame: Ax25UiFrame): AprsDecodedPacket {
     destination,
     path,
     raw: `${source}>${destination}${via}:${frame.info}`,
+    heard: classifyAprsHeardPath(path),
   };
 }
 

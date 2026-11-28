@@ -9,11 +9,14 @@ import {
   aprsMapCaption,
   aprsMapClickResult,
   aprsMapDetailsCall,
+  aprsMapDismissSelection,
+  aprsMapSelectedCallAfterListChange,
   aprsMapFeatures,
   aprsMapOwnBeaconFeature,
   aprsMapPopupLines,
   aprsMapUnlocatedCount,
   aprsOwnBeaconCirclePaint,
+  aprsStationCirclePaint,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
   isPlottableAprsPosition,
@@ -27,6 +30,7 @@ import {
   updateRadioStation,
 } from '../../app/utils/antenna-station.ts';
 import { createAprsFoldState, foldAprsLine, type AprsStation } from '../../app/utils/aprs-stations.ts';
+import { APRS_STATION_DIGI_MARKER_COLOR, APRS_STATION_DIRECT_MARKER_COLOR } from '../../app/utils/aprs-heard.ts';
 
 function stationsFrom(text: string): AprsStation[] {
   const state = createAprsFoldState();
@@ -96,6 +100,27 @@ describe('APRS map caption', () => {
     ).toBe(
       '1 on the map. Includes this radio’s beacon position; not heard this session. The radio does not export its stored station list.',
     );
+  });
+});
+
+describe('APRS map selection dismiss', () => {
+  it('clears selectedCall and detailsCall on dismiss', () => {
+    expect(aprsMapDismissSelection('K5KTF-4')).toEqual({
+      selectedCall: undefined,
+      detailsCall: undefined,
+    });
+  });
+
+  it('keeps no selection without auto-picking the first row', () => {
+    expect(aprsMapSelectedCallAfterListChange(undefined, ['K5KTF-4', 'W5XYZ'])).toBeUndefined();
+  });
+
+  it('retains an explicit selection while it stays in the list', () => {
+    expect(aprsMapSelectedCallAfterListChange('K5KTF-4', ['K5KTF-4', 'W5XYZ'])).toBe('K5KTF-4');
+  });
+
+  it('moves selection when the callsign leaves the filtered list', () => {
+    expect(aprsMapSelectedCallAfterListChange('N0CALL', ['W5XYZ'])).toBe('W5XYZ');
   });
 });
 
@@ -182,13 +207,14 @@ describe('APRS map points', () => {
     const stations = stationsFrom(`${APRS_MAP_EXAMPLE_TEXT}\n`);
     const map = aprsMapFeatures(stations, 'K5KTF-4');
 
-    expect(map.features.map((feature) => feature.properties.callsign).sort()).toEqual(['K5KTF-4', 'W5XYZ']);
+    expect(map.features.map((feature) => feature.properties.callsign).sort()).toEqual(['K5KTF-4', 'N5DIGI', 'W5XYZ']);
     expect(aprsMapUnlocatedCount(stations)).toBe(2);
     const k5ktf = map.features.find((feature) => feature.properties.callsign === 'K5KTF-4');
 
     expect(k5ktf?.properties).toMatchObject({ selected: 1, label: '30° 31.12′ N 97° 52.74′ W' });
     expect(k5ktf?.geometry.coordinates[0]).toBeCloseTo(-(97 + 52.74 / 60), 5);
     expect(k5ktf?.geometry.coordinates[1]).toBeCloseTo(30 + 31.12 / 60, 5);
+    expect(k5ktf?.properties.heard).toBe('direct');
     expect(isPlottableAprsPosition({ latitude: 91, longitude: 0 })).toBe(false);
     expect(isPlottableAprsPosition({ latitude: Number.NaN, longitude: 0 })).toBe(false);
   });
@@ -232,12 +258,21 @@ describe('APRS map points', () => {
     const station = stations[0];
 
     expect(station).toBeDefined();
-    expect(aprsMapPopupLines(station!).slice(0, 3)).toEqual([
+    expect(aprsMapPopupLines(station!, Date.parse('2026-11-07T18:00:00.000Z')).slice(0, 4)).toEqual([
       'K5KTF-4',
       '30° 31.12′ N 97° 52.74′ W',
+      'Heard Direct',
       `Last heard ${formatAprsHeardAt('2026-11-07T18:00:00.000Z')}`,
     ]);
     expect(aprsMapPopupLines(station!)).toContain('K5KTF TX/RX-iGate');
+  });
+
+  it('paints selected markers first, then direct and digipeated fills', () => {
+    const paint = aprsStationCirclePaint();
+
+    expect(paint['circle-color']).toContain(APRS_STATION_DIRECT_MARKER_COLOR);
+    expect(paint['circle-color']).toContain(APRS_STATION_DIGI_MARKER_COLOR);
+    expect(paint['circle-color']?.[1]).toEqual(['==', ['get', 'selected'], 1]);
   });
 });
 
@@ -346,6 +381,16 @@ describe('APRS map details card state', () => {
 });
 
 describe('APRS map click-only details wiring', () => {
+  it('dismisses the main Map page APRS popup on a background click', () => {
+    const mapPage = readFileSync(new URL('../../app/pages/map.vue', import.meta.url), 'utf8');
+
+    expect(mapPage).toContain('mapAprsDismissPopupOnBackgroundClick');
+    expect(mapPage).toContain('onMapAprsBackgroundClick');
+    expect(mapPage).toContain("instance.on('click', onMapAprsBackgroundClick)");
+    expect(mapPage).toContain('queryRenderedFeatures(event.point, { layers })');
+    expect(mapPage).toMatch(/function onAprsClick[\s\S]*stopPropagation/);
+  });
+
   it('uses detailsCall, dismiss, and no hover popup in AprsMap', () => {
     const aprsMap = readFileSync(new URL('../../app/components/AprsMap.vue', import.meta.url), 'utf8');
 
@@ -353,6 +398,7 @@ describe('APRS map click-only details wiring', () => {
     expect(aprsMap).toContain("emit('dismiss')");
     expect(aprsMap).toContain("event.key !== 'Escape'");
     expect(aprsMap).toContain('aprsMapClickResult');
+    expect(aprsMap).toMatch(/function onMapClick[\s\S]*stopPropagation[\s\S]*emit\('select'/);
     expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [CIRCLE_ID, LABEL_ID] })');
     expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [OWN_CIRCLE_ID, OWN_LABEL_ID] })');
     expect(aprsMap).toContain('suppressPopupCloseEmit');
@@ -378,8 +424,15 @@ describe('APRS map click-only details wiring', () => {
     expect(radioAprs).toContain(':own-beacon="ownMapBeacon"');
     expect(radioAprs).toContain(':details-call="detailsCall"');
     expect(radioAprs).toContain('@dismiss="dismissMapDetails"');
+    expect(radioAprs).toContain('aprsMapDismissSelection');
+    expect(radioAprs).toContain('aprsMapSelectedCallAfterListChange');
     expect(radioAprs).toContain('aprsMapDetailsCall');
+    expect(radioAprs).toMatch(/function dismissMapDetails\(\)[\s\S]*selectedCall\.value = next\.selectedCall/);
     expect(radioAprs).toMatch(/detailsCall\.value = aprsMapDetailsCall[\s\S]*type: 'retain'/);
+    expect(radioAprs).toContain('Direct only');
+    expect(radioAprs).toContain('APRS_MAP_HEARD_LEGEND_FOOTNOTE');
+    expect(radioAprs).toContain('aprsHeardBadgeText');
+    expect(radioAprs).toContain(':now-ms="aprsNowMs"');
   });
 
   it('keeps callsign labels on the symbol layer', () => {

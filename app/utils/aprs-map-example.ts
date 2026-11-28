@@ -10,5 +10,6 @@ export const APRS_MAP_EXAMPLE_TEXT = [
   'N0CALL>T4SQZZ:`(_fn"Oj/',
   'not a packet',
   'W5XYZ>APRS:!3028.00N/09740.00W-Example station',
+  'N5DIGI>APRS,KT5TK-1*,WIDE2-1:!3032.00N/09753.00W-Digipeated example',
   'K5KTF-4>APRS,WIDE1-1:!3031.12N/09752.74W-K5KTF TX/RX-iGate',
 ].join('\n');
