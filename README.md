@@ -15,10 +15,10 @@ Installers for macOS (Apple Silicon and Intel), Windows, and Linux are on [GitHu
 | macOS Apple Silicon | `HamBench-X.Y.Z-macOS-Apple-Silicon.dmg` |
 | macOS Intel | `HamBench-X.Y.Z-macOS-Intel.dmg` |
 | Windows | `HamBench-X.Y.Z-Windows-x64.exe` and `HamBench-X.Y.Z-Windows-x64.msi` |
-| Linux x64 | `HamBench-X.Y.Z-Linux-x64.AppImage`, `.deb`, and `.rpm` |
-| Linux ARM64 | `HamBench-X.Y.Z-Linux-arm64.AppImage`, `.deb`, and `.rpm` |
+| Linux x64 | `HamBench-X.Y.Z-Linux-x64.AppImage`, `HamBench-X.Y.Z-Linux-x64.deb`, and `HamBench-X.Y.Z-Linux-x64.rpm` |
+| Linux ARM64 | `HamBench-X.Y.Z-Linux-arm64.AppImage`, `HamBench-X.Y.Z-Linux-arm64.deb`, and `HamBench-X.Y.Z-Linux-arm64.rpm` |
 
-Packaged builds check that release for updates on launch (when automatic updates are enabled in Preferences). See [Installing](#installing) before the first open. macOS and Windows warn because these builds are unsigned.
+Packaged builds check that release for updates on launch. See [Installing](#installing) before the first open. macOS and Windows warn because these builds are unsigned.
 
 ## Installing
 
@@ -62,7 +62,16 @@ chmod +x HamBench-*-Linux-*.AppImage
 ./HamBench-*-Linux-x64.AppImage
 ```
 
-On 64-bit Raspberry Pi OS, run `HamBench-*-Linux-arm64.AppImage` instead. Install the `.deb` or `.rpm` with your package manager.
+On 64-bit Raspberry Pi OS, run `./HamBench-*-Linux-arm64.AppImage` instead.
+
+Install a `.deb` or `.rpm` from the directory that contains the download. The leading `./` makes apt and dnf use that file:
+
+```sh
+sudo apt install ./HamBench-*-Linux-x64.deb
+sudo dnf install ./HamBench-*-Linux-x64.rpm
+```
+
+On Raspberry Pi OS, use `sudo apt install ./HamBench-*-Linux-arm64.deb`. The arm64 `.rpm` installs the same way with dnf.
 
 The `.sig` files on the release are Tauri updater signatures used by the in-app updater. Package managers ignore them, so you do not need a `.sig` file to install.
 

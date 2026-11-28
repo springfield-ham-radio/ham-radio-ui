@@ -33,8 +33,8 @@ Unsigned builds (no Apple notarization or Windows Authenticode yet). After the p
 - **macOS (Apple Silicon):** `HamBench-X.Y.Z-macOS-Apple-Silicon.dmg`
 - **macOS (Intel):** `HamBench-X.Y.Z-macOS-Intel.dmg`
 - **Windows:** `HamBench-X.Y.Z-Windows-x64.exe` and `HamBench-X.Y.Z-Windows-x64.msi`
-- **Linux (x64):** `HamBench-X.Y.Z-Linux-x64.deb`, `.rpm`, and `.AppImage`
-- **Linux (ARM64):** `HamBench-X.Y.Z-Linux-arm64.deb`, `.rpm`, and `.AppImage` — 64-bit Raspberry Pi OS (Pi 3, 4, 5, and Zero 2 W)
+- **Linux (x64):** `HamBench-X.Y.Z-Linux-x64.deb`, `HamBench-X.Y.Z-Linux-x64.rpm`, and `HamBench-X.Y.Z-Linux-x64.AppImage`
+- **Linux (ARM64):** `HamBench-X.Y.Z-Linux-arm64.deb`, `HamBench-X.Y.Z-Linux-arm64.rpm`, and `HamBench-X.Y.Z-Linux-arm64.AppImage` — 64-bit Raspberry Pi OS (Pi 3, 4, 5, and Zero 2 W)
 
 The ARM64 job uses the `ubuntu-22.04-arm` runner, the same Ubuntu release as the x64 job, so the binary links glibc 2.35 and runs on Raspberry Pi OS Bookworm and later.
 
