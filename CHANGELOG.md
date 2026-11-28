@@ -1,3 +1,9 @@
+## [3.26.1](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.26.0...v3.26.1) (2026-11-28)
+
+### Bug Fixes
+
+* **aprs:** own-beacon map caption and pin clicks ([#258](https://github.com/springfield-ham-radio/ham-radio-ui/issues/258)) ([2b1a6a9](https://github.com/springfield-ham-radio/ham-radio-ui/commit/2b1a6a9729f381f87e57d6cbb249561d425bed51))
+
 ## [3.26.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.25.0...v3.26.0) (2026-11-28)
 
 ### Features
