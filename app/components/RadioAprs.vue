@@ -154,13 +154,11 @@ const filteredStations = computed(() => {
   return stations.value.filter((station) => aprsStationPassesDirectOnlyFilter(station, aprsNowMs.value));
 });
 
-const selected = computed(
-  () =>
-    filteredStations.value.find((station) => station.callsign === selectedCall.value)
-    ?? filteredStations.value[0]
-    ?? stations.value.find((station) => station.callsign === selectedCall.value)
-    ?? stations.value[0],
-);
+const selected = computed(() => {
+  const pool = directOnlyFilter.value ? filteredStations.value : stations.value;
+
+  return pool.find((station) => station.callsign === selectedCall.value) ?? pool[0];
+});
 const stationCount = computed(() => filteredStations.value.length);
 const heardDetailPrimary = computed(() => (selected.value ? aprsHeardDetailPrimary(selected.value, aprsNowMs.value) : undefined));
 const heardDetailSecondary = computed(() => (selected.value ? aprsHeardDetailSecondary(selected.value, aprsNowMs.value) : undefined));
@@ -187,7 +185,7 @@ const ownMapBeacon = computed(() =>
 const heardPlottedCount = computed(() => aprsMapFeatures(filteredStations.value, undefined, aprsNowMs.value).features.length);
 const hasOwnMapBeacon = computed(() => aprsMapOwnBeaconFeature(ownMapBeacon.value) !== undefined);
 const plottedCount = computed(() => heardPlottedCount.value + (hasOwnMapBeacon.value ? 1 : 0));
-const unlocatedCount = computed(() => aprsMapUnlocatedCount(stations.value));
+const unlocatedCount = computed(() => aprsMapUnlocatedCount(filteredStations.value));
 const mapCaption = computed(() =>
   aprsMapCaption({
     plottedCount: plottedCount.value,

@@ -7,33 +7,78 @@ import {
   classifyAprsHeardPath,
 } from '../../app/utils/aprs-heard.ts';
 import { createAprsFoldState, foldAprsLine, mergeAprsStationHeardFields, type AprsStation } from '../../app/utils/aprs-stations.ts';
+import { aprsMapFeatures, APRS_STATION_MARKER_COLOR, aprsStationCirclePaint } from '../../app/utils/aprs-map.ts';
 import { mapAprsHeardStations } from '../../app/utils/map-page-layers.ts';
+
+function kissHeard(sourceCall: string, info: string, path: Array<{ call: string; repeated?: boolean }> = []) {
+  const source = canonicalAx25Call(sourceCall);
+  const hops = path.map((hop) => {
+    const parsed = canonicalAx25Call(hop.call);
+
+    return parsed ? { ...parsed, repeated: hop.repeated } : undefined;
+  });
+
+  if (!source || hops.some((hop) => !hop)) {
+    return undefined;
+  }
+
+  const frame = encodeAx25Ui(source, info, hops.filter((hop) => hop !== undefined));
+  const parsed = frame ? parseAx25Ui(frame) : undefined;
+
+  return parsed ? decodeAx25UiAprs(parsed) : undefined;
+}
 
 describe('classifyAprsHeardPath', () => {
   it('marks an empty path and unmarked WIDE hops as direct', () => {
     expect(classifyAprsHeardPath([])).toEqual({ kind: 'direct' });
     expect(classifyAprsHeardPath(['WIDE1-1', 'WIDE2-1'])).toEqual({ kind: 'direct' });
+    expect(decodeAprsMonitorLine('N0CALL>APRS:!4903.50N/07201.75W-Test').heard).toEqual({ kind: 'direct' });
+    expect(decodeAprsMonitorLine('N0CALL>APRS,WIDE1-1,WIDE2-1:!4903.50N/07201.75W-').heard).toEqual({ kind: 'direct' });
+    expect(kissHeard('N0CALL', '>hi')?.heard).toEqual({ kind: 'direct' });
+    expect(kissHeard('N0CALL', '>hi', [{ call: 'WIDE1-1' }, { call: 'WIDE2-1' }])?.heard).toEqual({ kind: 'direct' });
   });
 
   it('uses the last H-marked hop as the via call', () => {
     expect(classifyAprsHeardPath(['DIGI1*', 'DIGI2*', 'WIDE2-1'])).toEqual({ kind: 'digipeated', via: 'DIGI2' });
     expect(classifyAprsHeardPath(['KT5TK-1*', 'WIDE2-1'])).toEqual({ kind: 'digipeated', via: 'KT5TK-1' });
+    expect(decodeAprsMonitorLine('N0CALL>APRS,DIGI1*,DIGI2*,WIDE2-1:>hi').heard).toEqual({ kind: 'digipeated', via: 'DIGI2' });
+    expect(decodeAprsMonitorLine('N0CALL>APRS,WIDE1*:>hi').heard).toEqual({ kind: 'digipeated', via: 'WIDE1' });
+    expect(kissHeard('N0CALL', '>hi', [{ call: 'DIGI1', repeated: true }, { call: 'WIDE2-1' }])?.heard).toEqual({
+      kind: 'digipeated',
+      via: 'DIGI1',
+    });
+    expect(kissHeard('K5KTF-4', '>hi', [{ call: 'KT5TK-1', repeated: true }, { call: 'WIDE2-1' }])?.path).toEqual([
+      'KT5TK-1*',
+      'WIDE2-1',
+    ]);
+  });
+
+  it('does not treat the destination command bit as a digipeater H bit', () => {
+    const packet = kissHeard('N0CALL', '>hi');
+    const source = canonicalAx25Call('N0CALL');
+    const frame = source ? encodeAx25Ui(source, '>hi') : undefined;
+    const parsed = frame ? parseAx25Ui(frame) : undefined;
+
+    expect(parsed?.destination.repeated).toBeUndefined();
+    expect(parsed?.source.repeated).toBeUndefined();
+    expect(parsed?.path).toEqual([]);
+    expect(packet?.heard).toEqual({ kind: 'direct' });
+    expect(packet?.path).toEqual([]);
   });
 
   it('detects q-constructs and TCPIP as internet', () => {
     expect(classifyAprsHeardPath(['qAR', 'K5KTF-4'])).toEqual({ kind: 'internet', via: 'K5KTF-4' });
     expect(classifyAprsHeardPath(['TCPIP*'])).toEqual({ kind: 'internet', via: 'TCPIP' });
-  });
-
-  it('decodes TNC2 and KISS paths the same way', () => {
-    const tnc2 = decodeAprsMonitorLine('K5KTF-4>APRS,KT5TK-1*,WIDE2-1:>hi');
-    const source = canonicalAx25Call('K5KTF-4');
-    const via = canonicalAx25Call('KT5TK-1');
-    const frame = source && via ? encodeAx25Ui(source, '>hi', [{ ...via, repeated: true }, canonicalAx25Call('WIDE2-1')!]) : undefined;
-    const kiss = frame ? decodeAx25UiAprs(parseAx25Ui(frame)!) : undefined;
-
-    expect(tnc2.heard).toEqual({ kind: 'digipeated', via: 'KT5TK-1' });
-    expect(kiss?.heard).toEqual({ kind: 'digipeated', via: 'KT5TK-1' });
+    expect(decodeAprsMonitorLine('N0CALL>APRS,qAR,K5KTF-4:!4903.50N/07201.75W-').heard).toEqual({
+      kind: 'internet',
+      via: 'K5KTF-4',
+    });
+    expect(decodeAprsMonitorLine('N0CALL>APRS,TCPIP*:>hi').heard).toEqual({ kind: 'internet', via: 'TCPIP' });
+    expect(kissHeard('N0CALL', '>hi', [{ call: 'QAR' }, { call: 'K5KTF-4' }])?.heard).toEqual({
+      kind: 'internet',
+      via: 'K5KTF-4',
+    });
+    expect(kissHeard('N0CALL', '>hi', [{ call: 'TCPIP', repeated: true }])?.heard).toEqual({ kind: 'internet', via: 'TCPIP' });
   });
 });
 
@@ -106,6 +151,19 @@ describe('foldAprsLine heard timestamps', () => {
 
     expect(state.stations[0]?.lastHeardDirectAt).toBeUndefined();
     expect(state.stations[0]?.position?.value.label).toContain('49° 03.50′ N');
+
+    const feature = aprsMapFeatures(state.stations, undefined, Date.parse('2026-01-01T00:00:00.000Z')).features[0];
+
+    expect(feature?.properties.heard).toBe('none');
+  });
+});
+
+describe('aprsStationCirclePaint', () => {
+  it('keeps selected first and leaves an unclassified pin off the direct green', () => {
+    const color = aprsStationCirclePaint()['circle-color'];
+
+    expect(color?.[1]).toEqual(['==', ['get', 'selected'], 1]);
+    expect(color?.at(-1)).toBe(APRS_STATION_MARKER_COLOR);
   });
 });
 

@@ -45,7 +45,7 @@ export function aprsStationCirclePaint(): NonNullable<CircleLayerSpecification['
       APRS_STATION_DIRECT_MARKER_COLOR,
       ['==', ['get', 'heard'], 'digi'],
       APRS_STATION_DIGI_MARKER_COLOR,
-      APRS_STATION_DIRECT_MARKER_COLOR,
+      APRS_STATION_MARKER_COLOR,
     ],
     'circle-stroke-width': 2,
     'circle-stroke-color': '#ffffff',

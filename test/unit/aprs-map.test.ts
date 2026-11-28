@@ -184,7 +184,7 @@ describe('APRS map points', () => {
     const stations = stationsFrom(`${APRS_MAP_EXAMPLE_TEXT}\n`);
     const map = aprsMapFeatures(stations, 'K5KTF-4');
 
-    expect(map.features.map((feature) => feature.properties.callsign).sort()).toEqual(['K5KTF-4', 'W5XYZ']);
+    expect(map.features.map((feature) => feature.properties.callsign).sort()).toEqual(['K5KTF-4', 'N5DIGI', 'W5XYZ']);
     expect(aprsMapUnlocatedCount(stations)).toBe(2);
     const k5ktf = map.features.find((feature) => feature.properties.callsign === 'K5KTF-4');
 

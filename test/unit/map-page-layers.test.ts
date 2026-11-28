@@ -602,7 +602,7 @@ describe('mapAprsFeatures', () => {
     const stations = heardStations(`${APRS_MAP_EXAMPLE_TEXT}\n`);
     const features = mapAprsFeatures(stations);
 
-    expect(features.features.map((feature) => feature.properties.callsign).sort()).toEqual(['K5KTF-4', 'W5XYZ']);
+    expect(features.features.map((feature) => feature.properties.callsign).sort()).toEqual(['K5KTF-4', 'N5DIGI', 'W5XYZ']);
     const k5ktf = features.features.find((feature) => feature.properties.callsign === 'K5KTF-4');
 
     expect(k5ktf?.properties.comment).toBe('K5KTF TX/RX-iGate');
