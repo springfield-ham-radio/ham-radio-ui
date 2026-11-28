@@ -20,6 +20,8 @@ import {
   APRS_STATION_SENT_MARKER_COLOR,
   aprsMapCaption,
   aprsMapDetailsCall,
+  aprsMapDismissSelection,
+  aprsMapSelectedCallAfterListChange,
   aprsMapFeatures,
   aprsMapOwnBeaconFeature,
   aprsMapUnlocatedCount,
@@ -156,9 +158,13 @@ const filteredStations = computed(() => {
 });
 
 const selected = computed(() => {
+  if (!selectedCall.value) {
+    return undefined;
+  }
+
   const pool = directOnlyFilter.value ? filteredStations.value : stations.value;
 
-  return pool.find((station) => station.callsign === selectedCall.value) ?? pool[0];
+  return pool.find((station) => station.callsign === selectedCall.value);
 });
 const stationCount = computed(() => filteredStations.value.length);
 const heardDetailPrimary = computed(() => (selected.value ? aprsHeardDetailPrimary(selected.value, aprsNowMs.value) : undefined));
@@ -236,11 +242,10 @@ watch([stations, directOnlyFilter, aprsNowMs], () => {
     callsigns: rows.map((station) => station.callsign),
   });
 
-  if (selectedCall.value && rows.some((station) => station.callsign === selectedCall.value)) {
-    return;
-  }
-
-  selectedCall.value = rows[0]?.callsign;
+  selectedCall.value = aprsMapSelectedCallAfterListChange(
+    selectedCall.value,
+    rows.map((station) => station.callsign),
+  );
 });
 
 const ackCall = computed(() => {
@@ -301,7 +306,9 @@ function selectStation(callsign: string | undefined): void {
 }
 
 function dismissMapDetails(): void {
-  detailsCall.value = aprsMapDetailsCall(detailsCall.value, { type: 'dismiss' });
+  const next = aprsMapDismissSelection(detailsCall.value);
+  selectedCall.value = next.selectedCall;
+  detailsCall.value = next.detailsCall;
 }
 
 async function onCopyTrace(): Promise<void> {
@@ -591,7 +598,7 @@ function onClear(): void {
             ref="aprsMap"
             class="min-h-64 flex-1"
             :stations="filteredStations"
-            :selected-call="selected?.callsign"
+            :selected-call="selectedCall"
             :details-call="detailsCall"
             :own-beacon="ownMapBeacon"
             :now-ms="aprsNowMs"

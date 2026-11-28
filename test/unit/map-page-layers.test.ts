@@ -25,6 +25,7 @@ import {
   mapRepeaterChannels,
   mapRepeaterFeatures,
   mapRepeaterUnlocatedCount,
+  mapAprsDismissPopupOnBackgroundClick,
   mapAprsFeatures,
   mapAprsHeardStations,
   mapAprsPopupLines,
@@ -596,6 +597,14 @@ function heardStations(text: string, receivedAt = '2026-11-07T18:00:00.000Z'): A
 
   return state.stations;
 }
+
+describe('mapAprsDismissPopupOnBackgroundClick', () => {
+  it('closes only when a popup is open and the click missed APRS pins', () => {
+    expect(mapAprsDismissPopupOnBackgroundClick(0, 'K5KTF-4')).toBe(true);
+    expect(mapAprsDismissPopupOnBackgroundClick(1, 'K5KTF-4')).toBe(false);
+    expect(mapAprsDismissPopupOnBackgroundClick(0, undefined)).toBe(false);
+  });
+});
 
 describe('mapAprsFeatures', () => {
   it('plots the same positioned stations the APRS map plots, with the decoded comment', () => {

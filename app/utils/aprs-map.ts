@@ -374,6 +374,36 @@ export type AprsMapDetailsEvent =
  *
  * Row highlight and marker selection are separate; this tracks only the popup.
  */
+/** Clears map/list selection and the details popup after an empty-map dismiss. */
+export function aprsMapDismissSelection(detailsCall: string | undefined): {
+  selectedCall: undefined;
+  detailsCall: undefined;
+} {
+  return {
+    selectedCall: undefined,
+    detailsCall: aprsMapDetailsCall(detailsCall, { type: 'dismiss' }),
+  };
+}
+
+/**
+ * Keeps the current selection while it stays in the list; drops an explicit pick
+ * when cleared. Does not auto-select the first row.
+ */
+export function aprsMapSelectedCallAfterListChange(
+  selectedCall: string | undefined,
+  callsigns: readonly string[],
+): string | undefined {
+  if (!selectedCall) {
+    return undefined;
+  }
+
+  if (callsigns.includes(selectedCall)) {
+    return selectedCall;
+  }
+
+  return callsigns[0];
+}
+
 export function aprsMapDetailsCall(
   open: string | undefined,
   event: AprsMapDetailsEvent,

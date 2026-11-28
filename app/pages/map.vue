@@ -39,6 +39,7 @@ import {
   mapTripFeatures,
   mapTripHasSelectedTripGroups,
   mapTripNeedsStartMessage,
+  mapAprsDismissPopupOnBackgroundClick,
   mapAprsFeatures,
   mapAprsHeardStations,
   mapAprsPopupLines,
@@ -400,6 +401,7 @@ const selectedGroupIds = computed({
 });
 
 let popup: Popup | undefined;
+let aprsPopupCallsign: string | undefined;
 let listenersBound = false;
 let stationNicknamesShown: boolean | undefined;
 let tripLabelsShown: boolean | undefined;
@@ -852,6 +854,7 @@ function onAprsClick(event: MapLayerMouseEvent): void {
     return;
   }
 
+  event.originalEvent?.stopPropagation();
   openAprsPopup(callsign, event.lngLat);
 }
 
@@ -996,9 +999,10 @@ function channelFromFeature(feature: MapGeoJSONFeature): SavedChannel | undefine
   );
 }
 
-function setPopup(next: Popup | undefined): void {
+function setPopup(next: Popup | undefined, openAprsCallsign?: string): void {
   popup?.remove();
   popup = next;
+  aprsPopupCallsign = next ? openAprsCallsign : undefined;
   mapCanvas.value?.registerPopup(popup);
 }
 
@@ -1094,9 +1098,7 @@ function openStationPopup(stationId: string, lngLat: LngLatLike): void {
     root.append(list);
   }
 
-  setPopup(
-    new Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(lngLat).setDOMContent(root).addTo(instance),
-  );
+  setPopup(new Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(lngLat).setDOMContent(root).addTo(instance));
 }
 
 function openAprsPopup(callsign: string, lngLat: LngLatLike): void {
@@ -1133,7 +1135,34 @@ function openAprsPopup(callsign: string, lngLat: LngLatLike): void {
 
   setPopup(
     new Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(lngLat).setDOMContent(root).addTo(instance),
+    callsign,
   );
+}
+
+function onMapAprsBackgroundClick(event: MapLayerMouseEvent): void {
+  if (!pageSettings.value.aprs) {
+    return;
+  }
+
+  const instance = mapInstance();
+
+  if (!instance) {
+    return;
+  }
+
+  const layers = [APRS_CIRCLE_LAYER_ID, APRS_LABEL_LAYER_ID].filter((layerId) => instance.getLayer(layerId));
+
+  if (layers.length === 0) {
+    return;
+  }
+
+  const aprsHits = instance.queryRenderedFeatures(event.point, { layers }).length;
+
+  if (!mapAprsDismissPopupOnBackgroundClick(aprsHits, aprsPopupCallsign)) {
+    return;
+  }
+
+  setPopup(undefined);
 }
 
 function contactPopupTitle(point: StationLogMapPoint): string {
@@ -1286,6 +1315,8 @@ function bindPointer(instance: MapLibreMap): void {
   instance.on('moveend', () => {
     scheduleCameraSave(instance);
   });
+
+  instance.on('click', onMapAprsBackgroundClick);
 
   for (const ids of [REPEATER_LAYER_IDS, CHANNEL_LAYER_IDS, CONTACT_LAYER_IDS]) {
     instance.on('click', ids.clusterLayerId, (event) => {

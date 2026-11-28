@@ -778,6 +778,14 @@ export function mapAprsHeardStations(groups: readonly (readonly AprsStation[])[]
  * Object reports and stations without a plottable position are omitted.
  * `lastHeardAt` is the station's latest packet, and `comment` is the decoded comment.
  */
+/** True when a background click should close an open APRS popup (no pin under the cursor). */
+export function mapAprsDismissPopupOnBackgroundClick(
+  aprsHitCount: number,
+  openAprsCallsign: string | undefined,
+): boolean {
+  return typeof openAprsCallsign === 'string' && openAprsCallsign.length > 0 && aprsHitCount === 0;
+}
+
 export function mapAprsFeatures(stations: readonly AprsStation[], nowMs: number = Date.now()): MapPageAprsFeatureCollection {
   const byCall = new Map(stations.map((station) => [station.callsign, station]));
   const plotted = aprsMapFeatures(stations, undefined, nowMs);

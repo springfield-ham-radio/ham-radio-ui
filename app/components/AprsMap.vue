@@ -285,6 +285,7 @@ function onMapClick(event: MapLayerMouseEvent): void {
   });
 
   if (click.kind === 'select') {
+    event.originalEvent?.stopPropagation();
     emit('select', click.callsign);
     return;
   }

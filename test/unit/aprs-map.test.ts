@@ -9,6 +9,8 @@ import {
   aprsMapCaption,
   aprsMapClickResult,
   aprsMapDetailsCall,
+  aprsMapDismissSelection,
+  aprsMapSelectedCallAfterListChange,
   aprsMapFeatures,
   aprsMapOwnBeaconFeature,
   aprsMapPopupLines,
@@ -98,6 +100,27 @@ describe('APRS map caption', () => {
     ).toBe(
       '1 on the map. Includes this radio’s beacon position; not heard this session. The radio does not export its stored station list.',
     );
+  });
+});
+
+describe('APRS map selection dismiss', () => {
+  it('clears selectedCall and detailsCall on dismiss', () => {
+    expect(aprsMapDismissSelection('K5KTF-4')).toEqual({
+      selectedCall: undefined,
+      detailsCall: undefined,
+    });
+  });
+
+  it('keeps no selection without auto-picking the first row', () => {
+    expect(aprsMapSelectedCallAfterListChange(undefined, ['K5KTF-4', 'W5XYZ'])).toBeUndefined();
+  });
+
+  it('retains an explicit selection while it stays in the list', () => {
+    expect(aprsMapSelectedCallAfterListChange('K5KTF-4', ['K5KTF-4', 'W5XYZ'])).toBe('K5KTF-4');
+  });
+
+  it('moves selection when the callsign leaves the filtered list', () => {
+    expect(aprsMapSelectedCallAfterListChange('N0CALL', ['W5XYZ'])).toBe('W5XYZ');
   });
 });
 
@@ -358,6 +381,16 @@ describe('APRS map details card state', () => {
 });
 
 describe('APRS map click-only details wiring', () => {
+  it('dismisses the main Map page APRS popup on a background click', () => {
+    const mapPage = readFileSync(new URL('../../app/pages/map.vue', import.meta.url), 'utf8');
+
+    expect(mapPage).toContain('mapAprsDismissPopupOnBackgroundClick');
+    expect(mapPage).toContain('onMapAprsBackgroundClick');
+    expect(mapPage).toContain("instance.on('click', onMapAprsBackgroundClick)");
+    expect(mapPage).toContain('queryRenderedFeatures(event.point, { layers })');
+    expect(mapPage).toMatch(/function onAprsClick[\s\S]*stopPropagation/);
+  });
+
   it('uses detailsCall, dismiss, and no hover popup in AprsMap', () => {
     const aprsMap = readFileSync(new URL('../../app/components/AprsMap.vue', import.meta.url), 'utf8');
 
@@ -365,6 +398,7 @@ describe('APRS map click-only details wiring', () => {
     expect(aprsMap).toContain("emit('dismiss')");
     expect(aprsMap).toContain("event.key !== 'Escape'");
     expect(aprsMap).toContain('aprsMapClickResult');
+    expect(aprsMap).toMatch(/function onMapClick[\s\S]*stopPropagation[\s\S]*emit\('select'/);
     expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [CIRCLE_ID, LABEL_ID] })');
     expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [OWN_CIRCLE_ID, OWN_LABEL_ID] })');
     expect(aprsMap).toContain('suppressPopupCloseEmit');
@@ -390,7 +424,10 @@ describe('APRS map click-only details wiring', () => {
     expect(radioAprs).toContain(':own-beacon="ownMapBeacon"');
     expect(radioAprs).toContain(':details-call="detailsCall"');
     expect(radioAprs).toContain('@dismiss="dismissMapDetails"');
+    expect(radioAprs).toContain('aprsMapDismissSelection');
+    expect(radioAprs).toContain('aprsMapSelectedCallAfterListChange');
     expect(radioAprs).toContain('aprsMapDetailsCall');
+    expect(radioAprs).toMatch(/function dismissMapDetails\(\)[\s\S]*selectedCall\.value = next\.selectedCall/);
     expect(radioAprs).toMatch(/detailsCall\.value = aprsMapDetailsCall[\s\S]*type: 'retain'/);
     expect(radioAprs).toContain('Direct only');
     expect(radioAprs).toContain('APRS_MAP_HEARD_LEGEND_FOOTNOTE');
