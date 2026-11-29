@@ -68,6 +68,10 @@ export function useSavedRadios() {
   }
 
   function persist(next: typeof store.value): void {
+    if (landingFixtureActiveOnClient()) {
+      return;
+    }
+
     store.value = next;
     writeSavedRadioStore(next);
   }

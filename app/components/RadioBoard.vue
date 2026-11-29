@@ -17,7 +17,9 @@ const {
   seedLandingDevFixture,
   landingFixtureProgrammed,
   landingFixtureChannelCount,
+  landingFixtureHeroReady,
 } = useRadio();
+const landingHeroEditorReady = useState('landing-hero-editor-ready', () => false);
 const { entry, run } = useImportExportRunner();
 const readFromRadio = entry(IMPORT_EXPORT_IDS.readFromRadio);
 const {
@@ -40,6 +42,10 @@ const landingFixtureOpened = ref(false);
 const landingFixtureActive = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
 
 const landingRadioReady = computed(() => {
+  if (route.query.hero === 'memory') {
+    return false;
+  }
+
   if (
     !landingFixtureActive.value ||
     !landingFixtureOpened.value ||
@@ -54,7 +60,29 @@ const landingRadioReady = computed(() => {
   return landingFixtureChannelCount.value >= 15;
 });
 
+const landingHeroRadioReady = computed(() => {
+  if (route.query.hero !== 'memory') {
+    return false;
+  }
+
+  if (
+    !landingFixtureActive.value ||
+    !landingFixtureOpened.value ||
+    !landingFixtureProgrammed.value ||
+    !landingFixtureHeroReady.value ||
+    !landingHeroEditorReady.value ||
+    !onboardingSettled.value ||
+    modulesInstallOpen.value ||
+    route.query.tab === 'aprs'
+  ) {
+    return false;
+  }
+
+  return landingFixtureChannelCount.value >= 15;
+});
+
 useLandingReady(() => 'radio', () => landingRadioReady.value);
+useLandingReady(() => 'radio-hero', () => landingHeroRadioReady.value);
 const {
   seedWriteReviewDevFixture,
   seedUndoMemoryDevFixture,

@@ -303,17 +303,18 @@ function landingRepeaterMemoryName(channel: SavedChannel): string {
 /** VHF/UHF Austin repeaters for landing radio memory screenshots. */
 export function landingRadioMemoryChannelSources(): Array<Partial<RadioChannel>> {
   const channels = landingDevFixture().channels;
-  const vhfUhf = channels.filter(
-    (channel) => channel.receiveFrequency >= 144_000_000 && channel.receiveFrequency <= 450_000_000,
-  );
 
-  const picked = (vhfUhf.length >= 15 ? vhfUhf : channels).slice(0, 22);
-
-  return picked.map((channel) => ({
-    name: landingRepeaterMemoryName(channel),
-    receiveFrequency: channel.receiveFrequency,
-    transmitFrequency: channel.transmitFrequency,
-    receiveTone: channel.receiveTone,
-    transmitTone: channel.transmitTone,
-  }));
+  return channels
+    .filter(
+      (channel) =>
+        (channel.receiveFrequency >= 144_000_000 && channel.receiveFrequency <= 148_000_000) ||
+        (channel.receiveFrequency >= 420_000_000 && channel.receiveFrequency <= 450_000_000),
+    )
+    .map((channel) => ({
+      name: landingRepeaterMemoryName(channel),
+      receiveFrequency: channel.receiveFrequency,
+      transmitFrequency: channel.transmitFrequency,
+      receiveTone: channel.receiveTone,
+      transmitTone: channel.transmitTone,
+    }));
 }

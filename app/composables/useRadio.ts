@@ -271,6 +271,11 @@ export function useRadio() {
   const addToRadioFixtureCardId = useState<string | undefined>('add-to-radio-fixture-card', () => undefined);
   const landingFixtureProgrammed = useState('landing-fixture-programmed', () => false);
   const landingFixtureChannelCount = useState('landing-fixture-channel-count', () => 0);
+  const landingFixtureHeroReady = useState('landing-fixture-hero-ready', () => false);
+  const landingHeroOpenEditorChannel = useState<number | undefined>(
+    'landing-hero-open-editor-channel',
+    () => undefined,
+  );
   const injectedCardId = getCurrentInstance() ? inject(radioCardIdKey, undefined) : undefined;
   /** Card this component belongs to. Read and Write dialogs use `transferCardId` instead. */
   const cardId = computed(() => injectedCardId?.value ?? focusedCardId.value);
@@ -2848,14 +2853,15 @@ export function useRadio() {
       return;
     }
 
+    const { applyLandingHeroChannelEdit, programLandingRadioMemory } = await import(
+      '~/utils/landing-hero-memory'
+    );
     const memoryMap = memoryMapFromConfig(config);
     const sources = landingRadioMemoryChannelSources();
-    const slots = sources.map((_channel, index) => index);
-    const assignment = programLibraryChannelsIntoSlots(sources, slots, memoryMap);
-    const programmed: RadioProgram = {
-      ...session.program,
-      channels: assignment.programmed,
-    };
+    const programmed = programLandingRadioMemory(session.program, sources, memoryMap);
+
+    landingFixtureHeroReady.value = false;
+    landingHeroOpenEditorChannel.value = undefined;
 
     patchSession(cardId, {
       program: programmed,
@@ -2864,25 +2870,21 @@ export function useRadio() {
       memoryHistory: resetRadioMemoryHistory(programmed),
     });
 
-    if (options?.heroMemoryEdit && programmed.channels[0]) {
-      const baseline = cloneRadioProgram(programmed);
-      const edited: RadioProgram = {
-        ...programmed,
-        channels: programmed.channels.map((channel, index) =>
-          index === 0 && channel
-            ? { ...channel, name: 'Buckman 146.94*' }
-            : channel,
-        ),
-      };
+    if (options?.heroMemoryEdit) {
+      const { edited, history, channelNumber, baseline } = applyLandingHeroChannelEdit(programmed, memoryMap);
 
       patchSession(cardId, {
         program: edited,
-        loadedProgram: baseline,
+        loadedProgram: cloneRadioProgram(baseline),
         channels: rowsFromProgram(edited),
+        memoryHistory: history,
       });
+      landingHeroOpenEditorChannel.value = channelNumber;
+      landingFixtureHeroReady.value =
+        isRadioMemoryHistoryUnsaved(history) && undoLabelForHistory(history) !== undefined;
     }
 
-    landingFixtureChannelCount.value = assignment.programmed.filter((channel) => channel !== undefined).length;
+    landingFixtureChannelCount.value = programmed.channels.filter((channel) => channel !== undefined).length;
     landingFixtureProgrammed.value = true;
     await sessionQueue(cardId);
     focusCard(cardId);
@@ -3268,6 +3270,8 @@ export function useRadio() {
     seedLandingDevFixture,
     landingFixtureProgrammed,
     landingFixtureChannelCount,
+    landingFixtureHeroReady,
+    landingHeroOpenEditorChannel,
     seedUndoMemoryDevFixture,
     seedChannelPrintDevFixture,
     seedWriteReviewDevFixture,
