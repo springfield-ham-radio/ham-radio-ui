@@ -5,11 +5,19 @@ import { useImportExportRunner } from '~/importExport/runner';
 import type { RadioBoardLayout } from '~/utils/radio-board';
 import { savedRadioModelLabel, type SavedRadio } from '~/utils/saved-radios';
 import { DEV_FIXTURE_SERIAL_PORT } from '~/utils/add-to-radio-dev-fixture';
+import { LANDING_TM_D710_FIXTURE_MODEL } from '~/utils/landing-tm-d710-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
 
 const { radios } = useSavedRadios();
-const { configurations, clearCardSession, modulesInstallOpen } = useRadio();
+const {
+  configurations,
+  clearCardSession,
+  modulesInstallOpen,
+  seedLandingDevFixture,
+  landingFixtureProgrammed,
+  landingFixtureChannelCount,
+} = useRadio();
 const { entry, run } = useImportExportRunner();
 const readFromRadio = entry(IMPORT_EXPORT_IDS.readFromRadio);
 const {
@@ -31,14 +39,20 @@ const packetFixtureOpened = ref(false);
 const landingFixtureOpened = ref(false);
 const landingFixtureActive = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
 
-const landingRadioReady = computed(
-  () =>
-    landingFixtureActive.value &&
-    landingFixtureOpened.value &&
-    onboardingSettled.value &&
-    !modulesInstallOpen.value &&
-    route.query.tab !== 'aprs',
-);
+const landingRadioReady = computed(() => {
+  if (
+    !landingFixtureActive.value ||
+    !landingFixtureOpened.value ||
+    !landingFixtureProgrammed.value ||
+    !onboardingSettled.value ||
+    modulesInstallOpen.value ||
+    route.query.tab === 'aprs'
+  ) {
+    return false;
+  }
+
+  return landingFixtureChannelCount.value >= 15;
+});
 
 useLandingReady(() => 'radio', () => landingRadioReady.value);
 const {
@@ -104,10 +118,10 @@ function maybeOpenLandingFixture(): void {
   const id = openGuestCard({
     name: 'TM-D710A',
     manufacturer: 'Kenwood',
-    model: 'TM-D710A',
+    model: LANDING_TM_D710_FIXTURE_MODEL,
     serialPort: DEV_FIXTURE_SERIAL_PORT,
   });
-  focusCard(id);
+  void seedLandingDevFixture(id, { heroMemoryEdit: route.query.hero === 'memory' });
 
   if (onboardingSettled.value) {
     hideLandingGuides();
@@ -133,7 +147,7 @@ function maybeOpenPacketFixture(): void {
   const id = openGuestCard({
     name: 'TM-D710A',
     manufacturer: 'Kenwood',
-    model: 'TM-D710A',
+    model: LANDING_TM_D710_FIXTURE_MODEL,
     serialPort: DEV_FIXTURE_SERIAL_PORT,
   });
   focusCard(id);

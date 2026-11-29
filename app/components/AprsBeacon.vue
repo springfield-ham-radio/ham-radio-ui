@@ -21,6 +21,8 @@ import {
   formatAprsBeaconSummaryPosition,
   resolveAprsBeaconLocation,
 } from '~/utils/aprs-beacon-location';
+import { landingDevFixture } from '~/utils/landing-dev-fixture';
+import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import { canonicalAx25Call } from '~/utils/aprs-ax25';
 import { callsignError } from '~/utils/aprs-message';
 import { formatAprsHeardAt } from '~/utils/aprs-display';
@@ -40,6 +42,7 @@ const props = defineProps<{
 const host = useAprsHost();
 const { radioById, rememberSavedRadioAprsBeacon } = useSavedRadios();
 const { store: antennaStore, selectedStationId } = useStationAntennas();
+const landingFixture = computed(() => landingFixtureActiveOnClient());
 
 if (props.cardId) {
   host.watchCard(props.cardId);
@@ -177,8 +180,13 @@ function buildSettingsFromFormSnapshot(snapshot: FormSnapshot): SavedRadioAprsBe
 }
 
 watch(
-  () => radioById(props.cardId)?.aprsBeacon,
-  (stored) => {
+  () => [landingFixture.value, radioById(props.cardId)?.aprsBeacon] as const,
+  ([landing, stored]) => {
+    if (landing) {
+      applyStored(landingDevFixture().aprsBeacon);
+      return;
+    }
+
     if (stored) {
       applyStored(stored);
       return;
@@ -190,6 +198,11 @@ watch(
 );
 
 watch(selectedStationId, () => {
+  if (landingFixture.value) {
+    applyStored(landingDevFixture().aprsBeacon);
+    return;
+  }
+
   if (!radioById(props.cardId)?.aprsBeacon) {
     applyPrefill();
   }

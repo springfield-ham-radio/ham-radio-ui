@@ -8,6 +8,7 @@ import { linkedNodeBadges } from '../../app/utils/linked-nodes.ts';
 import {
   clearLandingDevFixtureCacheForTests,
   landingDevFixture,
+  landingRadioMemoryChannelSources,
   landingRepeaterCoordinateKey,
   lookupLandingRepeaterCoordinate,
   LANDING_STATION_BUCKMAN_ID,
@@ -112,9 +113,24 @@ describe('landing dev fixture', () => {
     expect(aprsStationHeardStatus(w5xyz!, Date.parse(receivedAt))).toBe('direct');
     expect(aprsStationHeardStatus(n0call!, Date.parse(receivedAt))).toBe('digipeated');
 
-    for (const station of state.stations) {
-      expect(['W5XYZ', 'N0CALL']).toContain(station.callsign);
+    const callsigns = state.stations.map((station) => station.callsign);
+    expect(callsigns).toContain('W5XYZ');
+    expect(callsigns).toContain('N0CALL');
+    expect(callsigns.length).toBeGreaterThanOrEqual(3);
+    expect(callsigns.some((call) => call.includes('K5KTF') || call.includes('KF5UFJ'))).toBe(false);
+  });
+
+  it('builds VHF/UHF memory sources with callsign labels', () => {
+    clearLandingDevFixtureCacheForTests();
+    const sources = landingRadioMemoryChannelSources();
+
+    expect(sources.length).toBeGreaterThanOrEqual(15);
+
+    for (const source of sources) {
+      expect((source.name ?? '').length).toBeGreaterThan(0);
     }
+
+    expect(sources.some((source) => (source.name ?? '').includes('W5KA'))).toBe(true);
   });
 
   it('lists read-kind backup file names', () => {

@@ -1,3 +1,4 @@
+import type { RadioChannel } from '@springfield/ham-radio-api';
 import { RadioChannelId } from '@springfield/ham-radio-api';
 import type { ChannelGroup, ChannelGroupMembership } from '~/utils/channel-groups';
 import type { AprsHostMessage } from '~/utils/aprs-host-session';
@@ -9,6 +10,7 @@ import {
 } from '~/utils/repeater-import';
 import type { RadioStation } from '~/utils/antenna-station';
 import type { RadioImageBackupListing } from '~/utils/radio-image-backup';
+import type { SavedRadioAprsBeacon } from '~/utils/aprs-beacon';
 import { radioChannelToSavedChannel, type SavedChannel } from '~/utils/saved-channels-db';
 // Dev-only fixture data; not shipped when `import.meta.dev` is false.
 import austinRepeatersCsv from '../../test/fixtures/austin-repeaters.csv?raw';
@@ -133,6 +135,7 @@ export interface LandingDevFixture {
   stations: RadioStation[];
   aprsPacketText: string;
   aprsMessages: AprsHostMessage[];
+  aprsBeacon: SavedRadioAprsBeacon;
   backupListings: RadioImageBackupListing[];
 }
 
@@ -201,31 +204,61 @@ export function landingDevFixture(): LandingDevFixture {
   ];
 
   const aprsPacketText = [
-    'W5XYZ>APRS:!3029.25N/09752.80W-Direct station (fixture)',
-    'N0CALL>APRS,N0DIGI-1*,WIDE2-1:!3031.40N/09743.60W-Digipeated station (fixture)',
+    'W5XYZ>APRS:!3029.25N/09752.80W-Westlake ops base',
+    'W5XYZ-7>APRS,WIDE1-1:!3027.10N/09748.20W-Autotracker on I-35',
+    'N0CALL>APRS,N0DIGI-1*,WIDE2-1:!3031.40N/09743.60W-Digi via N0DIGI-1',
+    'N0CALL-9>APRS,N0DIGI-1:!3033.55N/09751.10W-Portable at Zilker',
+    'N0DIGI-1>APRS:!3032.00N/09746.50W-Club site iGate',
   ].join('\n');
 
   const aprsMessages: AprsHostMessage[] = [
     {
-      key: 'landing-msg-in',
+      key: 'landing-msg-in-1',
       direction: 'in',
       other: 'W5XYZ',
-      text: 'Heading to the club site. QRV on 146.94.',
+      text: 'Heading to Buckman for the 2m net. You QRV on 146.94?',
       addressee: 'N0CALL',
       status: 'heard',
       at: LANDING_NOW,
     },
     {
-      key: 'landing-msg-out',
+      key: 'landing-msg-in-2',
+      direction: 'in',
+      other: 'W5XYZ',
+      text: 'Weather looks fine on 222. Repeater is up at the site.',
+      addressee: 'N0CALL',
+      status: 'heard',
+      at: LANDING_NOW + 45_000,
+    },
+    {
+      key: 'landing-msg-out-acked',
       direction: 'out',
       other: 'W5XYZ',
-      text: 'Acknowledged. Fixture only — not transmitted.',
+      text: '73 — see you on the hill.',
       addressee: 'W5XYZ',
-      status: 'blocked',
-      detail: 'Fixture only. Send was not used.',
-      at: LANDING_NOW + 60_000,
+      status: 'acked',
+      at: LANDING_NOW + 90_000,
+    },
+    {
+      key: 'landing-msg-in-3',
+      direction: 'in',
+      other: 'W5XYZ',
+      text: 'Copy that. 73 from Westlake.',
+      addressee: 'N0CALL',
+      status: 'heard',
+      at: LANDING_NOW + 120_000,
     },
   ];
+
+  const aprsBeacon: SavedRadioAprsBeacon = {
+    latitude: 30.3012,
+    longitude: -97.7481,
+    symbolTable: '/',
+    symbolCode: '-',
+    path: 'WIDE1-1,WIDE2-1',
+    comment: 'HamBench landing',
+    intervalMinutes: 30,
+  };
 
   const backupListings: RadioImageBackupListing[] = [
     { fileName: 'Kenwood_TM-D710A_20261128-143000_read.img', modifiedAtMs: LANDING_NOW },
@@ -240,6 +273,7 @@ export function landingDevFixture(): LandingDevFixture {
     stations,
     aprsPacketText,
     aprsMessages,
+    aprsBeacon,
     backupListings,
   };
 
@@ -248,4 +282,38 @@ export function landingDevFixture(): LandingDevFixture {
 
 export function landingAprsExampleMessages(): AprsHostMessage[] {
   return landingDevFixture().aprsMessages;
+}
+
+function landingRepeaterMemoryName(channel: SavedChannel): string {
+  const place = (channel.city ?? channel.landmark ?? '')
+    .replace(/^Austin - /i, '')
+    .trim();
+
+  if (channel.callsign && place) {
+    return `${channel.callsign} ${place}`;
+  }
+
+  if (channel.callsign) {
+    return channel.callsign;
+  }
+
+  return channel.name ?? 'Repeater';
+}
+
+/** VHF/UHF Austin repeaters for landing radio memory screenshots. */
+export function landingRadioMemoryChannelSources(): Array<Partial<RadioChannel>> {
+  const channels = landingDevFixture().channels;
+  const vhfUhf = channels.filter(
+    (channel) => channel.receiveFrequency >= 144_000_000 && channel.receiveFrequency <= 450_000_000,
+  );
+
+  const picked = (vhfUhf.length >= 15 ? vhfUhf : channels).slice(0, 22);
+
+  return picked.map((channel) => ({
+    name: landingRepeaterMemoryName(channel),
+    receiveFrequency: channel.receiveFrequency,
+    transmitFrequency: channel.transmitFrequency,
+    receiveTone: channel.receiveTone,
+    transmitTone: channel.transmitTone,
+  }));
 }

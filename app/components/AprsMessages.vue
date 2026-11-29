@@ -141,7 +141,7 @@ watch(
       conversations.value.some((row) => row.callsign === 'W5XYZ') &&
       selectedCall.value === 'W5XYZ' &&
       showChat.value &&
-      thread.value.length >= 2 &&
+      thread.value.length >= 3 &&
       !drafting.value;
   },
   { immediate: true },
@@ -227,9 +227,15 @@ function onCancel(key: string): void {
                 <span class="truncate font-mono text-sm text-highlighted">{{ row.callsign }}</span>
                 <span class="shrink-0 text-xs text-muted">{{ formatAprsChatTime(row.latest.at) }}</span>
               </span>
-              <span class="flex items-center justify-between gap-2">
-                <span class="min-w-0 flex-1 truncate text-xs text-muted">{{ row.latest.text }}</span>
-                <UBadge :label="statusLabel[row.latest.status]" :color="statusColor[row.latest.status]" variant="subtle" />
+              <span class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <span class="min-w-0 truncate text-xs text-muted">{{ row.latest.text }}</span>
+                <UBadge
+                  v-if="!landingFixture || row.latest.status !== 'blocked'"
+                  class="max-w-full shrink-0 self-start"
+                  :label="statusLabel[row.latest.status]"
+                  :color="statusColor[row.latest.status]"
+                  variant="subtle"
+                />
               </span>
             </button>
           </div>
@@ -243,7 +249,7 @@ function onCancel(key: string): void {
             <UButton v-if="selectedCall" size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" label="Back" @click="onBack" />
             <p class="min-w-0 truncate font-mono text-sm text-highlighted">{{ selectedCall ?? 'No callsign selected' }}</p>
           </div>
-          <div class="flex min-h-24 flex-1 flex-col gap-2 overflow-auto">
+          <div class="flex min-h-24 flex-1 flex-col gap-2 overflow-auto pb-6">
             <p v-if="!selectedCall" class="text-sm text-muted">Choose a callsign. That does not send.</p>
             <p v-else-if="thread.length === 0" class="text-sm text-muted">No messages with {{ selectedCall }} yet. Send is the only control that writes.</p>
             <div
@@ -271,7 +277,9 @@ function onCancel(key: string): void {
                 />
               </div>
               <p class="text-sm">{{ message.text }}</p>
-              <p v-if="message.detail" class="text-xs text-muted">{{ message.detail }}</p>
+              <p v-if="message.detail && !(landingFixture && message.status === 'blocked')" class="text-xs text-muted">
+                {{ message.detail }}
+              </p>
               <p class="text-xs text-muted">{{ formatAprsChatTime(message.at) }}</p>
             </div>
           </div>

@@ -269,6 +269,8 @@ export function useRadio() {
   const { transferCardId, focusedCardId, cards, openGuestCard, focusCard, beginTransfer, clearTransfer, setLayout } =
     useRadioBoard();
   const addToRadioFixtureCardId = useState<string | undefined>('add-to-radio-fixture-card', () => undefined);
+  const landingFixtureProgrammed = useState('landing-fixture-programmed', () => false);
+  const landingFixtureChannelCount = useState('landing-fixture-channel-count', () => 0);
   const injectedCardId = getCurrentInstance() ? inject(radioCardIdKey, undefined) : undefined;
   /** Card this component belongs to. Read and Write dialogs use `transferCardId` instead. */
   const cardId = computed(() => injectedCardId?.value ?? focusedCardId.value);
@@ -2790,6 +2792,102 @@ export function useRadio() {
     await seedUndoMemoryDevFixture();
   }
 
+  async function seedLandingDevFixture(
+    cardId: string,
+    options?: {
+      heroMemoryEdit?: boolean;
+    },
+  ): Promise<void> {
+    if (!import.meta.dev) {
+      return;
+    }
+
+    await waitForRadioCatalog();
+
+    const { landingRadioMemoryChannelSources } = await import('~/utils/landing-dev-fixture');
+    const {
+      landingTmD710FixtureConfig,
+      landingTmD710FixtureMemory,
+      LANDING_TM_D710_FIXTURE_MODEL,
+    } = await import('~/utils/landing-tm-d710-dev-fixture');
+
+    let config = configurations.value.find((item) => String(item.id.model) === LANDING_TM_D710_FIXTURE_MODEL);
+
+    if (!config) {
+      config = landingTmD710FixtureConfig();
+      configurations.value = [...configurations.value, config];
+    }
+
+    modulesInstallRequired.value = false;
+    modulesInstallOpen.value = false;
+
+    let session = readSession(cardId);
+
+    if (!session?.program || !session.activeRadioId) {
+      const loaded = landingTmD710FixtureMemory(config);
+      const radioId: RadioId = {
+        model: config.id.model,
+        name: config.id.name,
+        manufacturer: config.id.manufacturer,
+      };
+
+      patchSession(cardId, {
+        memory: loaded.memory,
+        activeRadioId: radioId,
+        program: loaded.program,
+        loadedProgram: cloneRadioProgram(loaded.program),
+        settingsMemoryMap: memoryMapFromConfig(config),
+        channels: rowsFromProgram(loaded.program),
+        memoryHistory: resetRadioMemoryHistory(loaded.program),
+      });
+    }
+
+    session = readSession(cardId);
+
+    if (!session?.program) {
+      return;
+    }
+
+    const memoryMap = memoryMapFromConfig(config);
+    const sources = landingRadioMemoryChannelSources();
+    const slots = sources.map((_channel, index) => index);
+    const assignment = programLibraryChannelsIntoSlots(sources, slots, memoryMap);
+    const programmed: RadioProgram = {
+      ...session.program,
+      channels: assignment.programmed,
+    };
+
+    patchSession(cardId, {
+      program: programmed,
+      loadedProgram: cloneRadioProgram(programmed),
+      channels: rowsFromProgram(programmed),
+      memoryHistory: resetRadioMemoryHistory(programmed),
+    });
+
+    if (options?.heroMemoryEdit && programmed.channels[0]) {
+      const baseline = cloneRadioProgram(programmed);
+      const edited: RadioProgram = {
+        ...programmed,
+        channels: programmed.channels.map((channel, index) =>
+          index === 0 && channel
+            ? { ...channel, name: 'Buckman 146.94*' }
+            : channel,
+        ),
+      };
+
+      patchSession(cardId, {
+        program: edited,
+        loadedProgram: baseline,
+        channels: rowsFromProgram(edited),
+      });
+    }
+
+    landingFixtureChannelCount.value = assignment.programmed.filter((channel) => channel !== undefined).length;
+    landingFixtureProgrammed.value = true;
+    await sessionQueue(cardId);
+    focusCard(cardId);
+  }
+
   async function seedUndoMemoryDevFixture(): Promise<void> {
     if (!import.meta.dev) {
       return;
@@ -3167,6 +3265,9 @@ export function useRadio() {
     activeRadioId,
     addTargets,
     seedAddToRadioDevFixture,
+    seedLandingDevFixture,
+    landingFixtureProgrammed,
+    landingFixtureChannelCount,
     seedUndoMemoryDevFixture,
     seedChannelPrintDevFixture,
     seedWriteReviewDevFixture,

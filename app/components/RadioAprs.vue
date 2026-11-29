@@ -233,8 +233,11 @@ watch(
   { immediate: true },
 );
 
+const landingBeacon = computed(() => (landingFixture.value ? landingDevFixture().aprsBeacon : undefined));
+
 const ownMapBeacon = computed(() =>
-  resolveAprsMapOwnBeaconPosition(mine.value, savedRadio.value?.aprsBeacon, antennaStore.value));
+  resolveAprsMapOwnBeaconPosition(mine.value, landingBeacon.value ?? savedRadio.value?.aprsBeacon, antennaStore.value),
+);
 const heardPlottedCount = computed(() => aprsMapFeatures(filteredStations.value, undefined, aprsNowMs.value).features.length);
 const hasOwnMapBeacon = computed(() => aprsMapOwnBeaconFeature(ownMapBeacon.value) !== undefined);
 const plottedCount = computed(() => heardPlottedCount.value + (hasOwnMapBeacon.value ? 1 : 0));
@@ -249,6 +252,21 @@ const mapCaption = computed(() =>
 );
 
 const landingAprsMessagesReady = useState('landing-aprs-messages-ready', () => false);
+const landingAprsMapIdle = useState('landing-aprs-map-idle', () => false);
+
+watch(
+  () => [landingFixture.value, activeTab.value, heardPlottedCount.value, hasOwnMapBeacon.value] as const,
+  ([landing, tab, plotted]) => {
+    if (!landing || tab !== 'map' || plotted < 4) {
+      landingAprsMapIdle.value = false;
+      return;
+    }
+
+    nextTick(() => {
+      aprsMap.value?.fit();
+    });
+  },
+);
 
 useLandingReady(
   () => (route.query.aprs === 'messages' ? 'aprs-messages' : 'aprs-map'),
@@ -261,7 +279,7 @@ useLandingReady(
       return landingAprsMessagesReady.value;
     }
 
-    return activeTab.value === 'map' && heardPlottedCount.value >= 2;
+    return activeTab.value === 'map' && heardPlottedCount.value >= 4 && hasOwnMapBeacon.value && landingAprsMapIdle.value;
   },
 );
 

@@ -224,8 +224,7 @@ watch(
       (tab === 'aprs' ||
         route.query.fixture === 'aprs-host-trace' ||
         route.query.fixture === 'aprs-map' ||
-        route.query.fixture === 'aprs-tnc-badge' ||
-        route.query.fixture === 'landing') &&
+        route.query.fixture === 'aprs-tnc-badge') &&
       activeTab.value !== 'aprs'
     ) {
       activeTab.value = 'aprs';
