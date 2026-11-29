@@ -1,3 +1,4 @@
+import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import {
   focusedCardAfterHydrate,
   hydratedBoardCards,
@@ -35,6 +36,10 @@ export function useRadioBoard() {
   const openIds = computed(() => persistedBoardOpenIds(cards.value));
 
   function persist(): void {
+    if (landingFixtureActiveOnClient()) {
+      return;
+    }
+
     writeRadioBoardSettings({
       layout: layout.value,
       openIds: openIds.value,

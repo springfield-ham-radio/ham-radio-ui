@@ -1,5 +1,6 @@
 import { defaultStationAntennaStore } from '~/utils/antenna-station';
 import { adoptLegacyAprsConnection } from '~/utils/aprs-d710';
+import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import {
   clearSavedRadioStationLinks,
   createSavedRadio,
@@ -49,7 +50,7 @@ export function useSavedRadios() {
     const adopted = adoptLegacyAprsConnection(read.radios, localStorage);
     store.value = adopted.changed ? { radios: adopted.radios } : read;
 
-    if (adopted.changed) {
+    if (adopted.changed && !landingFixtureActiveOnClient()) {
       writeSavedRadioStore(store.value);
     }
 

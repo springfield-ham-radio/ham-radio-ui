@@ -1,3 +1,5 @@
+import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
+
 /** @deprecated Legacy View-menu flag; migration only. */
 export const LEGACY_DEVELOPER_MODE_STORAGE_KEY = 'ham-radio-developer-mode';
 
@@ -109,7 +111,9 @@ export function readDeveloperPanels(): DeveloperPanels {
     }
 
     const migrated = migrateDeveloperPanelsFromLegacy();
-    writeDeveloperPanels(migrated);
+    if (!landingFixtureActiveOnClient()) {
+      writeDeveloperPanels(migrated);
+    }
     return migrated;
   } catch {
     return defaultDeveloperPanels();
@@ -117,7 +121,7 @@ export function readDeveloperPanels(): DeveloperPanels {
 }
 
 export function writeDeveloperPanels(panels: DeveloperPanels): void {
-  if (!import.meta.client) {
+  if (!import.meta.client || landingFixtureActiveOnClient()) {
     return;
   }
 

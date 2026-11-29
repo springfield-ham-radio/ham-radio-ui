@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { aprsConversationCall, aprsConversations, aprsHeardAudience, formatAprsChatTime } from '~/utils/aprs-conversations';
 import type { AprsHostMessage } from '~/utils/aprs-host-session';
+import { landingAprsExampleMessages } from '~/utils/landing-dev-fixture';
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import {
   APRS_MESSAGE_ATTEMPTS,
   APRS_MESSAGE_RETRY_MS,
@@ -20,7 +22,9 @@ const emit = defineEmits<{
 
 const route = useRoute();
 const { panels: developerPanels } = useDeveloperPanels();
+const landingFixture = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
 const example = computed(() => import.meta.dev && (route.query.fixture === 'aprs-messages' || route.query.fixture === 'aprs-host-trace'));
+const landingAprsMessagesReady = useState('landing-aprs-messages-ready', () => false);
 const host = useAprsHost();
 const { send, cancel } = host;
 const snapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
@@ -67,7 +71,10 @@ const exampleMessages: AprsHostMessage[] = [
   },
 ];
 
-const messages = computed(() => [...(example.value ? exampleMessages : []), ...(snapshot.value?.messages ?? [])]);
+const messages = computed(() => [
+  ...(landingFixture.value ? landingAprsExampleMessages() : example.value ? exampleMessages : []),
+  ...(snapshot.value?.messages ?? []),
+]);
 const conversations = computed(() => aprsConversations(messages.value));
 const thread = computed(() => conversations.value.find((row) => row.callsign === selectedCall.value)?.messages ?? []);
 const sendBlocked = computed(() => aprsOwnCallsignBlock(props.mine));
@@ -121,6 +128,40 @@ function onBack(): void {
   showChat.value = false;
   selectedCall.value = undefined;
 }
+
+watch(
+  () => [landingFixture.value, conversations.value.length, drafting.value, selectedCall.value] as const,
+  () => {
+    if (!landingFixture.value) {
+      landingAprsMessagesReady.value = false;
+      return;
+    }
+
+    landingAprsMessagesReady.value =
+      conversations.value.some((row) => row.callsign === 'W5XYZ') &&
+      selectedCall.value === 'W5XYZ' &&
+      showChat.value &&
+      thread.value.length >= 2 &&
+      !drafting.value;
+  },
+  { immediate: true },
+);
+
+watch(
+  landingFixture,
+  (active) => {
+    if (!active) {
+      return;
+    }
+
+    const thread = conversations.value.find((row) => row.callsign === 'W5XYZ');
+
+    if (thread) {
+      openCall('W5XYZ');
+    }
+  },
+  { immediate: true },
+);
 
 async function onSend(): Promise<void> {
   if (!props.cardId || sendBlocked.value) {
