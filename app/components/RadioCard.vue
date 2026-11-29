@@ -4,6 +4,7 @@ import { serialPortLabel } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import { savedRadioAntennaDetailNames } from '~/utils/antenna-station';
 import { savedRadioModelLabel, type SavedRadio } from '~/utils/saved-radios';
+import { isDevFixtureSerialPort } from '~/utils/add-to-radio-dev-fixture';
 
 const props = defineProps<{
   radio: SavedRadio;
@@ -21,9 +22,13 @@ provide(radioCardIdKey, cardId);
 
 const { configurations, memoryUnsaved } = useRadio();
 const { stations, store: stationAntennaStore } = useStationAntennas();
-const driverInstalled = computed(() =>
-  configurations.value.some((config) => String(config.id.model) === props.radio.model),
-);
+const driverInstalled = computed(() => {
+  if (import.meta.dev && isDevFixtureSerialPort(props.radio.serialPort)) {
+    return true;
+  }
+
+  return configurations.value.some((config) => String(config.id.model) === props.radio.model);
+});
 const modelLabel = computed(() => savedRadioModelLabel(props.radio, configurations.value));
 const detail = computed(() => {
   const parts = [

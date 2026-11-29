@@ -71,6 +71,9 @@ import {
   TRIP_START_COORDINATES,
   TRIP_START_NONE,
 } from '~/utils/trip-channels';
+import { landingDevFixture, LANDING_STATION_BUCKMAN_ID } from '~/utils/landing-dev-fixture';
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
+import { useLandingReady } from '~/composables/useLandingReady';
 
 useHead({ title: 'Channels' });
 
@@ -100,6 +103,8 @@ const {
 } = useSavedChannels();
 
 const route = useRoute();
+const landingFixtureActive = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
+const { settled: onboardingSettled } = useOnboarding();
 const { addTargets, seedAddToRadioDevFixture } = useRadio();
 const { radios } = useSavedRadios();
 const { choiceForRadio, assessmentFor, amateurIdentity, amateurCallSignOptions } = useOperatorLicense();
@@ -118,7 +123,11 @@ const { entry, run } = useImportExportRunner();
 const addToRadio = entry(IMPORT_EXPORT_IDS.addToRadio);
 const { focusedCardId } = useRadioBoard();
 const { stations, selectedStationId } = useStationAntennas();
-const { unit: distanceUnit } = useDistanceUnit();
+const { unit: storedDistanceUnit } = useDistanceUnit();
+const distanceUnit = computed(() => (landingFixtureActive.value ? 'mi' : storedDistanceUnit.value));
+const distanceStations = computed(() =>
+  landingFixtureActive.value ? landingDevFixture().stations : stations.value,
+);
 
 const importExportOpen = ref(false);
 const importExportPendingId = ref<string | undefined>();
@@ -369,7 +378,7 @@ const distanceStartPoint = computed(() => {
     return parseTypedTripCoordinates(distanceLatitudeText.value, distanceLongitudeText.value);
   }
 
-  const station = stations.value.find((entry) => entry.id === distanceStartId.value);
+  const station = distanceStations.value.find((entry) => entry.id === distanceStartId.value);
   return station ? stationStartPoint(station) : undefined;
 });
 const scopedChannels = computed(() => channelsForGroup(activeGroupId.value));
@@ -792,13 +801,26 @@ watch(displayChannels, (rows) => {
 });
 
 watch(
-  [stations, selectedStationId],
+  [distanceStations, selectedStationId, landingFixtureActive],
   () => {
+  const stationList = distanceStations.value;
+
+    if (landingFixtureActive.value) {
+      distanceStartId.value = LANDING_STATION_BUCKMAN_ID;
+      distanceStartChosen.value = true;
+
+      if (!sorting.value.some((entry) => entry.id === 'distance')) {
+        sorting.value = [{ id: 'distance', desc: false }];
+      }
+
+      return;
+    }
+
     const current = distanceStartId.value;
     const missingStation =
       current !== TRIP_START_NONE &&
       current !== TRIP_START_COORDINATES &&
-      !stations.value.some((station) => station.id === current);
+      !stationList.some((station) => station.id === current);
 
     if (missingStation) {
       distanceStartChosen.value = false;
@@ -808,7 +830,7 @@ watch(
       return;
     }
 
-    distanceStartId.value = defaultDistanceStartId(stations.value, {
+    distanceStartId.value = defaultDistanceStartId(stationList, {
       selectedStationId: selectedStationId.value,
       homeStationId: HOME_STATION_ID,
     });
@@ -1313,6 +1335,31 @@ function openLibraryPrintDialog(): void {
   openPrintDialog(context);
 }
 
+const landingChannelsReady = computed(() => {
+  if (!landingFixtureActive.value || isLoading.value || !onboardingSettled.value) {
+    return false;
+  }
+
+  const labels = displayChannels.value.flatMap((channel) => linkedNodeBadges(channel).map((badge) => badge.label));
+  const hasAllStar = labels.some((label) => label === 'AllStar' || label.startsWith('AllStar '));
+  const hasEchoLink = labels.some((label) => label === 'EchoLink' || label.startsWith('EchoLink '));
+  const hasWires = labels.some((label) => label === 'WIRES' || label.startsWith('WIRES '));
+
+  const buckman = displayChannels.value.find(
+    (channel) => channel.callsign === 'W5KA' && Math.abs(channel.receiveFrequency - 146_940_000) < 1000,
+  );
+
+  return (
+    hasAllStar &&
+    hasEchoLink &&
+    hasWires &&
+    buckman?.distanceLabel === '0.0 mi' &&
+    Boolean(distanceStartPoint.value)
+  );
+});
+
+useLandingReady(() => 'channels', () => landingChannelsReady.value);
+
 onMounted(() => {
   void refresh();
 
@@ -1537,7 +1584,7 @@ async function onPackImportApply(): Promise<void> {
             v-model:start-id="distanceStartId"
             v-model:latitude-text="distanceLatitudeText"
             v-model:longitude-text="distanceLongitudeText"
-            :stations="stations"
+            :stations="distanceStations"
             @update:start-id="distanceStartChosen = true"
           />
         </div>

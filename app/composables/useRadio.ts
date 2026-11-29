@@ -269,6 +269,13 @@ export function useRadio() {
   const { transferCardId, focusedCardId, cards, openGuestCard, focusCard, beginTransfer, clearTransfer, setLayout } =
     useRadioBoard();
   const addToRadioFixtureCardId = useState<string | undefined>('add-to-radio-fixture-card', () => undefined);
+  const landingFixtureProgrammed = useState('landing-fixture-programmed', () => false);
+  const landingFixtureChannelCount = useState('landing-fixture-channel-count', () => 0);
+  const landingFixtureHeroReady = useState('landing-fixture-hero-ready', () => false);
+  const landingHeroOpenEditorChannel = useState<number | undefined>(
+    'landing-hero-open-editor-channel',
+    () => undefined,
+  );
   const injectedCardId = getCurrentInstance() ? inject(radioCardIdKey, undefined) : undefined;
   /** Card this component belongs to. Read and Write dialogs use `transferCardId` instead. */
   const cardId = computed(() => injectedCardId?.value ?? focusedCardId.value);
@@ -2790,6 +2797,99 @@ export function useRadio() {
     await seedUndoMemoryDevFixture();
   }
 
+  async function seedLandingDevFixture(
+    cardId: string,
+    options?: {
+      heroMemoryEdit?: boolean;
+    },
+  ): Promise<void> {
+    if (!import.meta.dev) {
+      return;
+    }
+
+    await waitForRadioCatalog();
+
+    const { landingRadioMemoryChannelSources } = await import('~/utils/landing-dev-fixture');
+    const {
+      landingTmD710FixtureConfig,
+      landingTmD710FixtureMemory,
+      LANDING_TM_D710_FIXTURE_MODEL,
+    } = await import('~/utils/landing-tm-d710-dev-fixture');
+
+    let config = configurations.value.find((item) => String(item.id.model) === LANDING_TM_D710_FIXTURE_MODEL);
+
+    if (!config) {
+      config = landingTmD710FixtureConfig();
+      configurations.value = [...configurations.value, config];
+    }
+
+    modulesInstallRequired.value = false;
+    modulesInstallOpen.value = false;
+
+    let session = readSession(cardId);
+
+    if (!session?.program || !session.activeRadioId) {
+      const loaded = landingTmD710FixtureMemory(config);
+      const radioId: RadioId = {
+        model: config.id.model,
+        name: config.id.name,
+        manufacturer: config.id.manufacturer,
+      };
+
+      patchSession(cardId, {
+        memory: loaded.memory,
+        activeRadioId: radioId,
+        program: loaded.program,
+        loadedProgram: cloneRadioProgram(loaded.program),
+        settingsMemoryMap: memoryMapFromConfig(config),
+        channels: rowsFromProgram(loaded.program),
+        memoryHistory: resetRadioMemoryHistory(loaded.program),
+      });
+    }
+
+    session = readSession(cardId);
+
+    if (!session?.program) {
+      return;
+    }
+
+    const { applyLandingHeroChannelEdit, programLandingRadioMemory } = await import(
+      '~/utils/landing-hero-memory'
+    );
+    const memoryMap = memoryMapFromConfig(config);
+    const sources = landingRadioMemoryChannelSources();
+    const programmed = programLandingRadioMemory(session.program, sources, memoryMap);
+
+    landingFixtureHeroReady.value = false;
+    landingHeroOpenEditorChannel.value = undefined;
+
+    patchSession(cardId, {
+      program: programmed,
+      loadedProgram: cloneRadioProgram(programmed),
+      channels: rowsFromProgram(programmed),
+      memoryHistory: resetRadioMemoryHistory(programmed),
+    });
+
+    if (options?.heroMemoryEdit) {
+      const { edited, history, channelNumber, baseline } = applyLandingHeroChannelEdit(programmed, memoryMap);
+
+      patchSession(cardId, {
+        program: edited,
+        loadedProgram: cloneRadioProgram(baseline),
+        channels: rowsFromProgram(edited),
+        memoryHistory: history,
+      });
+      landingHeroOpenEditorChannel.value = channelNumber;
+      landingFixtureHeroReady.value =
+        isRadioMemoryHistoryUnsaved(history) && undoLabelForHistory(history) !== undefined;
+    }
+
+    landingFixtureChannelCount.value = programmed.channels.filter((channel) => channel !== undefined).length;
+    landingFixtureProgrammed.value = true;
+    await sessionQueue(cardId);
+    focusCard(cardId);
+  }
+
   async function seedUndoMemoryDevFixture(): Promise<void> {
     if (!import.meta.dev) {
       return;
@@ -3167,6 +3267,11 @@ export function useRadio() {
     activeRadioId,
     addTargets,
     seedAddToRadioDevFixture,
+    seedLandingDevFixture,
+    landingFixtureProgrammed,
+    landingFixtureChannelCount,
+    landingFixtureHeroReady,
+    landingHeroOpenEditorChannel,
     seedUndoMemoryDevFixture,
     seedChannelPrintDevFixture,
     seedWriteReviewDevFixture,

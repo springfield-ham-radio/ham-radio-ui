@@ -50,6 +50,7 @@ import {
   type ParsedRepeater,
 } from '~/utils/repeater-import';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import {
   deleteSavedChannel,
   deleteSavedChannels,
@@ -133,6 +134,17 @@ export function useSavedChannels() {
   async function refresh(): Promise<void> {
     isLoading.value = true;
     error.value = null;
+
+    if (landingFixtureActiveOnClient()) {
+      const { landingDevFixture } = await import('~/utils/landing-dev-fixture');
+      const fixture = landingDevFixture();
+      channels.value = fixture.channels;
+      storedGroups.value = fixture.groups;
+      memberships.value = fixture.memberships;
+      ensureActiveGroup();
+      isLoading.value = false;
+      return;
+    }
 
     try {
       await reloadLibrary();

@@ -33,6 +33,9 @@ import { callsignError } from '~/utils/aprs-message';
 import type { AprsConnectionMode } from '~/utils/aprs-connection';
 import { APRS_HOST_TRACE_FIXTURE, formatTrace, serialEventHeadline, serialTranscript } from '~/utils/aprs-serial-trace';
 import { aprsMyCallField } from '~/utils/aprs-my-call';
+import { landingDevFixture } from '~/utils/landing-dev-fixture';
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
+import { useLandingReady } from '~/composables/useLandingReady';
 
 const props = defineProps<{
   cardId?: string;
@@ -49,7 +52,9 @@ const { store: antennaStore } = useStationAntennas();
 const { configurations } = useRadio();
 const { choiceForRadio, identityFor } = useOperatorLicense();
 const route = useRoute();
+const landingFixture = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
 const examplePackets = computed(() => import.meta.dev && route.query.fixture === 'aprs-map');
+const landingPackets = computed(() => landingFixture.value);
 const kissFixture = computed(() => import.meta.dev && route.query.fixture === 'aprs-kiss-feed');
 const traceFixture = computed(() => import.meta.dev && route.query.fixture === 'aprs-host-trace');
 const tncPreview = computed(() => {
@@ -70,28 +75,6 @@ if (props.cardId) {
   watchCard(props.cardId);
   host.watchCard(props.cardId);
 }
-
-onMounted(() => {
-  aprsNowTimer = setInterval(() => {
-    aprsNowMs.value = Date.now();
-  }, 60_000);
-
-  if (examplePackets.value && props.cardId) {
-    receiveText(props.cardId, `${APRS_MAP_EXAMPLE_TEXT}\n`);
-  }
-
-  if (!kissFixture.value || !props.cardId) {
-    return;
-  }
-
-  const source = canonicalAx25Call('K5KTF-4');
-  const via = canonicalAx25Call('WIDE1-1');
-  const frame = source && via ? encodeAx25Ui(source, '!3031.12NI09752.74W&K5KTF TX/RX-iGate', [via]) : undefined;
-
-  if (frame) {
-    ingestAx25Ui(props.cardId, frame);
-  }
-});
 
 const savedRadio = computed(() => radioById(props.cardId));
 const profile = computed(() => {
@@ -115,6 +98,52 @@ const mineError = computed(() => callsignError(mine.value));
 if (props.cardId) {
   host.setIdentity(props.cardId, mine.value);
 }
+
+const landingAprsPacketsSeeded = ref(false);
+
+function seedLandingAprsPackets(): void {
+  if (!landingPackets.value || !props.cardId || landingAprsPacketsSeeded.value) {
+    return;
+  }
+
+  landingAprsPacketsSeeded.value = true;
+  receiveText(props.cardId, `${landingDevFixture().aprsPacketText}\n`);
+  mine.value = 'N0CALL';
+  host.setIdentity(props.cardId, 'N0CALL');
+}
+
+watch(
+  () => props.cardId,
+  () => {
+    seedLandingAprsPackets();
+  },
+  { immediate: true },
+);
+
+onMounted(() => {
+  aprsNowTimer = setInterval(() => {
+    aprsNowMs.value = Date.now();
+  }, 60_000);
+
+  if (examplePackets.value && props.cardId) {
+    receiveText(props.cardId, `${APRS_MAP_EXAMPLE_TEXT}\n`);
+  }
+
+  seedLandingAprsPackets();
+
+  if (!kissFixture.value || !props.cardId) {
+    return;
+  }
+
+  const source = canonicalAx25Call('K5KTF-4');
+  const via = canonicalAx25Call('WIDE1-1');
+  const frame = source && via ? encodeAx25Ui(source, '!3031.12NI09752.74W&K5KTF TX/RX-iGate', [via]) : undefined;
+
+  if (frame) {
+    ingestAx25Ui(props.cardId, frame);
+  }
+});
+
 const mineInput = useTemplateRef<{ inputRef?: HTMLInputElement }>('mineInput');
 const selectedMode = computed<AprsConnectionMode>(() => {
   const chosen = props.cardId ? requestedModes.value[props.cardId] : undefined;
@@ -187,8 +216,28 @@ watch(
     }
   },
 );
+
+watch(
+  () => route.query.aprs,
+  (view) => {
+    if (!landingFixture.value) {
+      return;
+    }
+
+    if (view === 'map') {
+      activeTab.value = 'map';
+    } else if (view === 'messages') {
+      activeTab.value = 'messages';
+    }
+  },
+  { immediate: true },
+);
+
+const landingBeacon = computed(() => (landingFixture.value ? landingDevFixture().aprsBeacon : undefined));
+
 const ownMapBeacon = computed(() =>
-  resolveAprsMapOwnBeaconPosition(mine.value, savedRadio.value?.aprsBeacon, antennaStore.value));
+  resolveAprsMapOwnBeaconPosition(mine.value, landingBeacon.value ?? savedRadio.value?.aprsBeacon, antennaStore.value),
+);
 const heardPlottedCount = computed(() => aprsMapFeatures(filteredStations.value, undefined, aprsNowMs.value).features.length);
 const hasOwnMapBeacon = computed(() => aprsMapOwnBeaconFeature(ownMapBeacon.value) !== undefined);
 const plottedCount = computed(() => heardPlottedCount.value + (hasOwnMapBeacon.value ? 1 : 0));
@@ -200,6 +249,38 @@ const mapCaption = computed(() =>
     hasOwnBeacon: hasOwnMapBeacon.value,
     unlocatedCount: unlocatedCount.value,
   }),
+);
+
+const landingAprsMessagesReady = useState('landing-aprs-messages-ready', () => false);
+const landingAprsMapIdle = useState('landing-aprs-map-idle', () => false);
+
+watch(
+  () => [landingFixture.value, activeTab.value, heardPlottedCount.value, hasOwnMapBeacon.value] as const,
+  ([landing, tab, plotted]) => {
+    if (!landing || tab !== 'map' || plotted < 4) {
+      landingAprsMapIdle.value = false;
+      return;
+    }
+
+    nextTick(() => {
+      aprsMap.value?.fit();
+    });
+  },
+);
+
+useLandingReady(
+  () => (route.query.aprs === 'messages' ? 'aprs-messages' : 'aprs-map'),
+  () => {
+    if (!landingFixture.value) {
+      return false;
+    }
+
+    if (route.query.aprs === 'messages') {
+      return landingAprsMessagesReady.value;
+    }
+
+    return activeTab.value === 'map' && heardPlottedCount.value >= 4 && hasOwnMapBeacon.value && landingAprsMapIdle.value;
+  },
 );
 
 const detectFailure = computed(() => {
@@ -274,7 +355,10 @@ function onMine(value: string | number): void {
   }
 
   host.setIdentity(props.cardId, text);
-  rememberAprsMyCall(props.cardId, text);
+
+  if (!landingFixture.value) {
+    rememberAprsMyCall(props.cardId, text);
+  }
 }
 
 function focusMineCallsign(): void {

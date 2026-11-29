@@ -16,6 +16,12 @@ import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { useImportExportRunner } from '~/importExport/runner';
 import { listRadioImageBackups, showRadioImageBackups } from '~/utils/radio-image-backup-io';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+import { landingDevFixture } from '~/utils/landing-dev-fixture';
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
+import { useLandingReady } from '~/composables/useLandingReady';
+
+const route = useRoute();
+const landingFixture = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
 
 const router = useRouter();
 const toast = useToast();
@@ -45,6 +51,11 @@ const rows = computed(() =>
 );
 
 function persist(next: RadioImageBackupSettings): void {
+  if (landingFixture.value) {
+    settings.value = next;
+    return;
+  }
+
   const stored = parseRadioImageBackupSettings(serializeRadioImageBackupSettings(next));
   settings.value = stored;
   writeRadioImageBackupSettings(stored);
@@ -77,6 +88,13 @@ function retentionInput(value: string | number | undefined, current: number): nu
 }
 
 async function refreshBackups(): Promise<void> {
+  if (landingFixture.value) {
+    backups.value = landingDevFixture().backupListings;
+    loading.value = false;
+    listError.value = '';
+    return;
+  }
+
   if (!desktop) {
     backups.value = [];
     return;
@@ -113,6 +131,10 @@ async function openFolder(): Promise<void> {
 }
 
 async function restore(fileName: string): Promise<void> {
+  if (landingFixture.value) {
+    return;
+  }
+
   restoring.value = fileName;
 
   try {
@@ -125,6 +147,14 @@ async function restore(fileName: string): Promise<void> {
     restoring.value = undefined;
   }
 }
+
+useLandingReady(
+  () => 'backups',
+  () =>
+    landingFixture.value &&
+    rows.value.length >= 3 &&
+    rows.value.every((row) => row.detail.includes('Read from radio')),
+);
 
 onMounted(() => {
   void refreshBackups();
@@ -199,12 +229,12 @@ const defaults = defaultRadioImageBackupSettings();
             variant="outline"
             icon="i-lucide-folder-open"
             :loading="openingFolder"
-            :disabled="!desktop"
+            :disabled="!desktop || landingFixture"
             @click="openFolder"
           />
         </div>
 
-        <p v-if="!desktop" class="text-sm text-muted">
+        <p v-if="!desktop && !landingFixture" class="text-sm text-muted">
           Backup files are stored in the HamBench desktop app. The switch above still applies the next time you use it.
         </p>
         <p v-else-if="listError" class="text-sm text-error">{{ listError }}</p>

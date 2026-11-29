@@ -12,6 +12,7 @@ import {
 import { listRadioCatalogRecords } from '~/utils/radio-catalog-db';
 import { listRadioImageBackups } from '~/utils/radio-image-backup-io';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+import { devScreenshotFixtureOnClient } from '~/utils/landing-fixture-guard';
 import { listSavedChannels } from '~/utils/saved-channels-db';
 import { listStationLogQsos } from '~/utils/station-log-db';
 
@@ -131,6 +132,12 @@ export function useOnboarding() {
   }
 
   async function settleOnce(): Promise<void> {
+    if (devScreenshotFixtureOnClient()) {
+      persisted.value = readOnboardingState();
+      settled.value = true;
+      return;
+    }
+
     const stored = readOnboardingState();
     const local = onboardingLocalSignals(localStorage);
     const remote = await readRemoteCounts();

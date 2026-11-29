@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { aprsConversationCall, aprsConversations, aprsHeardAudience, formatAprsChatTime } from '~/utils/aprs-conversations';
 import type { AprsHostMessage } from '~/utils/aprs-host-session';
+import { landingAprsExampleMessages } from '~/utils/landing-dev-fixture';
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import {
   APRS_MESSAGE_ATTEMPTS,
   APRS_MESSAGE_RETRY_MS,
@@ -20,7 +22,9 @@ const emit = defineEmits<{
 
 const route = useRoute();
 const { panels: developerPanels } = useDeveloperPanels();
+const landingFixture = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
 const example = computed(() => import.meta.dev && (route.query.fixture === 'aprs-messages' || route.query.fixture === 'aprs-host-trace'));
+const landingAprsMessagesReady = useState('landing-aprs-messages-ready', () => false);
 const host = useAprsHost();
 const { send, cancel } = host;
 const snapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
@@ -67,7 +71,10 @@ const exampleMessages: AprsHostMessage[] = [
   },
 ];
 
-const messages = computed(() => [...(example.value ? exampleMessages : []), ...(snapshot.value?.messages ?? [])]);
+const messages = computed(() => [
+  ...(landingFixture.value ? landingAprsExampleMessages() : example.value ? exampleMessages : []),
+  ...(snapshot.value?.messages ?? []),
+]);
 const conversations = computed(() => aprsConversations(messages.value));
 const thread = computed(() => conversations.value.find((row) => row.callsign === selectedCall.value)?.messages ?? []);
 const sendBlocked = computed(() => aprsOwnCallsignBlock(props.mine));
@@ -121,6 +128,40 @@ function onBack(): void {
   showChat.value = false;
   selectedCall.value = undefined;
 }
+
+watch(
+  () => [landingFixture.value, conversations.value.length, drafting.value, selectedCall.value] as const,
+  () => {
+    if (!landingFixture.value) {
+      landingAprsMessagesReady.value = false;
+      return;
+    }
+
+    landingAprsMessagesReady.value =
+      conversations.value.some((row) => row.callsign === 'W5XYZ') &&
+      selectedCall.value === 'W5XYZ' &&
+      showChat.value &&
+      thread.value.length >= 3 &&
+      !drafting.value;
+  },
+  { immediate: true },
+);
+
+watch(
+  landingFixture,
+  (active) => {
+    if (!active) {
+      return;
+    }
+
+    const thread = conversations.value.find((row) => row.callsign === 'W5XYZ');
+
+    if (thread) {
+      openCall('W5XYZ');
+    }
+  },
+  { immediate: true },
+);
 
 async function onSend(): Promise<void> {
   if (!props.cardId || sendBlocked.value) {
@@ -186,9 +227,15 @@ function onCancel(key: string): void {
                 <span class="truncate font-mono text-sm text-highlighted">{{ row.callsign }}</span>
                 <span class="shrink-0 text-xs text-muted">{{ formatAprsChatTime(row.latest.at) }}</span>
               </span>
-              <span class="flex items-center justify-between gap-2">
-                <span class="min-w-0 flex-1 truncate text-xs text-muted">{{ row.latest.text }}</span>
-                <UBadge :label="statusLabel[row.latest.status]" :color="statusColor[row.latest.status]" variant="subtle" />
+              <span class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <span class="min-w-0 truncate text-xs text-muted">{{ row.latest.text }}</span>
+                <UBadge
+                  v-if="!landingFixture || row.latest.status !== 'blocked'"
+                  class="max-w-full shrink-0 self-start"
+                  :label="statusLabel[row.latest.status]"
+                  :color="statusColor[row.latest.status]"
+                  variant="subtle"
+                />
               </span>
             </button>
           </div>
@@ -202,7 +249,7 @@ function onCancel(key: string): void {
             <UButton v-if="selectedCall" size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" label="Back" @click="onBack" />
             <p class="min-w-0 truncate font-mono text-sm text-highlighted">{{ selectedCall ?? 'No callsign selected' }}</p>
           </div>
-          <div class="flex min-h-24 flex-1 flex-col gap-2 overflow-auto">
+          <div class="flex min-h-24 flex-1 flex-col gap-2 overflow-auto pb-6">
             <p v-if="!selectedCall" class="text-sm text-muted">Choose a callsign. That does not send.</p>
             <p v-else-if="thread.length === 0" class="text-sm text-muted">No messages with {{ selectedCall }} yet. Send is the only control that writes.</p>
             <div
@@ -230,7 +277,9 @@ function onCancel(key: string): void {
                 />
               </div>
               <p class="text-sm">{{ message.text }}</p>
-              <p v-if="message.detail" class="text-xs text-muted">{{ message.detail }}</p>
+              <p v-if="message.detail && !(landingFixture && message.status === 'blocked')" class="text-xs text-muted">
+                {{ message.detail }}
+              </p>
               <p class="text-xs text-muted">{{ formatAprsChatTime(message.at) }}</p>
             </div>
           </div>

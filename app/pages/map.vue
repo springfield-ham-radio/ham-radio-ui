@@ -15,7 +15,9 @@ import {
   channelMapLegendBands,
 } from '~/utils/channel-map';
 import { CHANNEL_MAP_EMPTY_STYLE } from '~/utils/map-canvas';
+import { landingDevFixture, LANDING_STATION_BUCKMAN_ID } from '~/utils/landing-dev-fixture';
 import { mapDevFixture } from '~/utils/map-dev-fixture';
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import {
   mapChannelFeatures,
   mapChannelRows,
@@ -34,6 +36,7 @@ import {
   mapStationFeatures,
   mapStationHomeUnlocatedMessage,
   mapStationOtherUnlocatedMessage,
+  MAP_TRIP_FEATURE_LINE,
   MAP_TRIP_LINE_CAPTION,
   mapTripDistanceStart,
   mapTripFeatures,
@@ -63,6 +66,7 @@ import {
   MAP_PAGE_LAYER_CONTROLS,
   mapTripSelectorVisible,
   nextMapPageGroupSelection,
+  DEFAULT_MAP_PAGE_SETTINGS,
   readMapPageSettings,
   writeMapPageSettings,
   type MapPageLayerControlKey,
@@ -77,6 +81,7 @@ import {
   type StationLogMapPoint,
 } from '~/utils/station-log-map';
 import type { SavedChannel } from '~/utils/saved-channels-db';
+import { useLandingReady } from '~/composables/useLandingReady';
 
 const MAP_CONTACT_POPUP_MAX_CALLS = 20;
 
@@ -126,6 +131,7 @@ const APRS_CIRCLE_LAYER_ID = 'map-aprs-circle';
 const APRS_LABEL_LAYER_ID = 'map-aprs-label';
 
 const route = useRoute();
+const { settled: onboardingSettled } = useOnboarding();
 const colorMode = useColorMode();
 const { mapStyle, customMapStyleUrl } = useAppearanceSettings();
 const { channels: libraryChannels, groups: allGroups, memberships, refresh } = useSavedChannels();
@@ -133,9 +139,32 @@ const { qsos: libraryQsos, refresh: refreshStationLog } = useStationLog();
 const { stations: libraryStations, antennas: libraryAntennas, selectedStationId } = useStationAntennas();
 const { snapshots: aprsSnapshots, watchCard: watchAprsCard } = useAprs();
 
-const useFixture = computed(() => import.meta.dev && route.query.fixture === 'map');
+const useMapFixture = computed(() => import.meta.dev && route.query.fixture === 'map');
+const useLandingFixture = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
 
-const fixture = computed(() => (useFixture.value ? mapDevFixture() : undefined));
+const fixture = computed(() => {
+  if (useMapFixture.value) {
+    return mapDevFixture();
+  }
+
+  if (useLandingFixture.value) {
+    const data = landingDevFixture();
+
+    return {
+      channels: data.channels,
+      groups: data.groups,
+      memberships: data.memberships,
+      stations: data.stations,
+      antennas: [],
+      qsos: [],
+      aprsStations: [],
+    };
+  }
+
+  return undefined;
+});
+
+const useFixture = computed(() => useMapFixture.value || useLandingFixture.value);
 
 const channels = computed(() => fixture.value?.channels ?? libraryChannels.value);
 const groups = computed(() => fixture.value?.groups ?? allGroups.value);
@@ -170,7 +199,11 @@ const heardAprsStations = computed(() => {
 
 const storedGroups = computed(() => storedLibraryGroups(groups.value));
 
-const pageSettings = ref<MapPageSettings>(readMapPageSettings());
+const pageSettings = ref<MapPageSettings>(
+  landingFixtureEnabled(import.meta.dev, route.query.fixture)
+    ? { ...DEFAULT_MAP_PAGE_SETTINGS }
+    : readMapPageSettings(),
+);
 
 const mapCanvas = useTemplateRef('mapCanvas');
 const loadError = shallowRef<string | undefined>();
@@ -260,7 +293,11 @@ const stationHomeUnlocatedMessage = computed(() => mapStationHomeUnlocatedMessag
 
 const stationOtherUnlocatedMessage = computed(() => mapStationOtherUnlocatedMessage(mapStations.value));
 
-const tripDistanceStart = computed(() => mapTripDistanceStart(mapStations.value, selectedStationId.value));
+const landingMapStationId = computed(() =>
+  useLandingFixture.value ? LANDING_STATION_BUCKMAN_ID : selectedStationId.value,
+);
+
+const tripDistanceStart = computed(() => mapTripDistanceStart(mapStations.value, landingMapStationId.value));
 
 const tripFeatureCollection = computed(() => {
   if (!pageSettings.value.trips) {
@@ -307,7 +344,7 @@ const tripNeedsStartMessage = computed(() => {
     mapStations.value,
     groups.value,
     pageSettings.value.groupSelection,
-    selectedStationId.value,
+    landingMapStationId.value,
   );
 });
 
@@ -315,6 +352,25 @@ const showTripCaption = computed(
   () =>
     pageSettings.value.trips &&
     mapTripHasSelectedTripGroups(groups.value, pageSettings.value.groupSelection),
+);
+
+const landingMapHasTripLine = computed(() =>
+  tripFeatureCollection.value.features.some((feature) => feature.properties?.featureType === MAP_TRIP_FEATURE_LINE),
+);
+
+const mapLandingIdle = shallowRef(false);
+
+useLandingReady(
+  () => 'map',
+  () =>
+    useLandingFixture.value &&
+    onboardingSettled.value &&
+    mapReady.value &&
+    mapLandingIdle.value &&
+    !usingEmptyStyle.value &&
+    !loadError.value &&
+    showTripCaption.value &&
+    landingMapHasTripLine.value,
 );
 
 const contactLegend = computed(() => {
@@ -396,7 +452,7 @@ const selectedGroupIds = computed({
         storedGroupIds: storedIds,
       }),
     };
-    writeMapPageSettings(pageSettings.value);
+    persistSettings();
   },
 });
 
@@ -407,7 +463,7 @@ let stationNicknamesShown: boolean | undefined;
 let tripLabelsShown: boolean | undefined;
 let aprsLabelsShown: boolean | undefined;
 const aprsPointerBound = new Set<string>();
-let mapReady = false;
+const mapReady = shallowRef(false);
 let suppressCameraSave = false;
 let cameraSaveTimer: ReturnType<typeof setTimeout> | undefined;
 function mapInstance(): MapLibreMap | undefined {
@@ -425,6 +481,10 @@ function geoJsonSource(instance: MapLibreMap, sourceId: string): GeoJSONSource |
 }
 
 function persistSettings(): void {
+  if (useLandingFixture.value) {
+    return;
+  }
+
   writeMapPageSettings(pageSettings.value);
 }
 
@@ -1453,11 +1513,25 @@ function bindPointer(instance: MapLibreMap): void {
 }
 
 function onMapReady(instance: MapLibreMap): void {
-  mapReady = true;
+  mapReady.value = true;
   syncData(instance);
   bindPointer(instance);
 
-  if (pageSettings.value.camera) {
+  if (useLandingFixture.value) {
+    const markIdle = (): void => {
+      mapLandingIdle.value = true;
+    };
+
+    if (instance.loaded()) {
+      instance.once('idle', markIdle);
+    } else {
+      instance.once('load', () => {
+        instance.once('idle', markIdle);
+      });
+    }
+  }
+
+  if (pageSettings.value.camera && !useLandingFixture.value) {
     restoreCamera(instance);
     return;
   }
@@ -1466,7 +1540,7 @@ function onMapReady(instance: MapLibreMap): void {
 }
 
 function onCanvasStyleLoad(instance: MapLibreMap): void {
-  if (!mapReady) {
+  if (!mapReady.value) {
     return;
   }
 
@@ -1474,7 +1548,7 @@ function onCanvasStyleLoad(instance: MapLibreMap): void {
 }
 
 function onConnectivityChange(online: boolean, instance: MapLibreMap): void {
-  if (!mapReady) {
+  if (!mapReady.value) {
     return;
   }
 
@@ -1519,7 +1593,7 @@ function flushCameraSave(): void {
 
   const instance = mapInstance();
 
-  if (!instance || suppressCameraSave || !mapReady) {
+  if (!instance || suppressCameraSave || !mapReady.value) {
     return;
   }
 
@@ -1542,7 +1616,7 @@ onMounted(() => {
     aprsNowMs.value = Date.now();
   }, 60_000);
 
-  if (useFixture.value) {
+  if (useMapFixture.value || useLandingFixture.value) {
     return;
   }
 
@@ -1570,7 +1644,7 @@ onBeforeUnmount(() => {
 watch(styleUrl, (url) => {
   const instance = mapInstance();
 
-  if (!instance || !mapReady || usingEmptyStyle.value || !url) {
+  if (!instance || !mapReady.value || usingEmptyStyle.value || !url) {
     return;
   }
 

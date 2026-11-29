@@ -63,6 +63,11 @@ const UCheckbox = resolveComponent('UCheckbox');
 
 const injectedCardId = inject(radioCardIdKey);
 const { focusedCardId } = useRadioBoard();
+const landingHeroOpenEditorChannel = useState<number | undefined>(
+  'landing-hero-open-editor-channel',
+  () => undefined,
+);
+const landingHeroEditorReady = useState('landing-hero-editor-ready', () => false);
 const { openPrintDialog, registerRadioProvider, unregisterRadioProvider } = useChannelPrint();
 
 const {
@@ -218,7 +223,15 @@ watch(activeTab, (tab) => {
 watch(
   () => [supportsCat.value, supportsAprs.value, route.query.tab, route.query.fixture] as const,
   ([supported, , tab]) => {
-    if (route.path === '/' && supportsAprs.value && (tab === 'aprs' || route.query.fixture === 'aprs-host-trace' || route.query.fixture === 'aprs-map' || route.query.fixture === 'aprs-tnc-badge') && activeTab.value !== 'aprs') {
+    if (
+      route.path === '/' &&
+      supportsAprs.value &&
+      (tab === 'aprs' ||
+        route.query.fixture === 'aprs-host-trace' ||
+        route.query.fixture === 'aprs-map' ||
+        route.query.fixture === 'aprs-tnc-badge') &&
+      activeTab.value !== 'aprs'
+    ) {
       activeTab.value = 'aprs';
     }
 
@@ -669,6 +682,46 @@ watch(editorOpen, (open) => {
     createSpecialChannelNumber.value = undefined;
   }
 });
+
+function syncLandingHeroEditorReady(): void {
+  const channelNumber = landingHeroOpenEditorChannel.value;
+
+  if (channelNumber === undefined) {
+    landingHeroEditorReady.value = false;
+    return;
+  }
+
+  landingHeroEditorReady.value =
+    editorOpen.value && editingChannelNumber.value === channelNumber;
+}
+
+watch(
+  [landingHeroOpenEditorChannel, program, () => route.query.fixture, () => route.query.hero],
+  async () => {
+    if (!import.meta.dev || route.query.fixture !== 'landing' || route.query.hero !== 'memory') {
+      syncLandingHeroEditorReady();
+      return;
+    }
+
+    const channelNumber = landingHeroOpenEditorChannel.value;
+
+    if (channelNumber === undefined || !program.value) {
+      syncLandingHeroEditorReady();
+      return;
+    }
+
+    await nextTick();
+
+    if (!editorOpen.value || editingChannelNumber.value !== channelNumber) {
+      openChannelEditor(channelNumber);
+    }
+
+    syncLandingHeroEditorReady();
+  },
+  { immediate: true },
+);
+
+watch([editorOpen, editingChannelNumber], syncLandingHeroEditorReady);
 const removeOpen = ref(false);
 const pendingRemoveNumbers = ref<number[]>([]);
 const isReorderingChannels = ref(false);

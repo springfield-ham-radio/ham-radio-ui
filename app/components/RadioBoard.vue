@@ -4,9 +4,22 @@ import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { useImportExportRunner } from '~/importExport/runner';
 import type { RadioBoardLayout } from '~/utils/radio-board';
 import { savedRadioModelLabel, type SavedRadio } from '~/utils/saved-radios';
+import { DEV_FIXTURE_SERIAL_PORT } from '~/utils/add-to-radio-dev-fixture';
+import { LANDING_TM_D710_FIXTURE_MODEL } from '~/utils/landing-tm-d710-dev-fixture';
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
+import { useLandingReady } from '~/composables/useLandingReady';
 
 const { radios } = useSavedRadios();
-const { configurations, clearCardSession, modulesInstallOpen } = useRadio();
+const {
+  configurations,
+  clearCardSession,
+  modulesInstallOpen,
+  seedLandingDevFixture,
+  landingFixtureProgrammed,
+  landingFixtureChannelCount,
+  landingFixtureHeroReady,
+} = useRadio();
+const landingHeroEditorReady = useState('landing-hero-editor-ready', () => false);
 const { entry, run } = useImportExportRunner();
 const readFromRadio = entry(IMPORT_EXPORT_IDS.readFromRadio);
 const {
@@ -25,6 +38,51 @@ const { disconnect } = useCat();
 const route = useRoute();
 const { close: closeOnboarding, settled: onboardingSettled } = useOnboarding();
 const packetFixtureOpened = ref(false);
+const landingFixtureOpened = ref(false);
+const landingFixtureActive = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
+
+const landingRadioReady = computed(() => {
+  if (route.query.hero === 'memory') {
+    return false;
+  }
+
+  if (
+    !landingFixtureActive.value ||
+    !landingFixtureOpened.value ||
+    !landingFixtureProgrammed.value ||
+    !onboardingSettled.value ||
+    modulesInstallOpen.value ||
+    route.query.tab === 'aprs'
+  ) {
+    return false;
+  }
+
+  return landingFixtureChannelCount.value >= 15;
+});
+
+const landingHeroRadioReady = computed(() => {
+  if (route.query.hero !== 'memory') {
+    return false;
+  }
+
+  if (
+    !landingFixtureActive.value ||
+    !landingFixtureOpened.value ||
+    !landingFixtureProgrammed.value ||
+    !landingFixtureHeroReady.value ||
+    !landingHeroEditorReady.value ||
+    !onboardingSettled.value ||
+    modulesInstallOpen.value ||
+    route.query.tab === 'aprs'
+  ) {
+    return false;
+  }
+
+  return landingFixtureChannelCount.value >= 15;
+});
+
+useLandingReady(() => 'radio', () => landingRadioReady.value);
+useLandingReady(() => 'radio-hero', () => landingHeroRadioReady.value);
 const {
   seedWriteReviewDevFixture,
   seedUndoMemoryDevFixture,
@@ -42,6 +100,8 @@ function maybeOpenWriteReviewFixture(): void {
 
 function maybeOpenUndoMemoryFixture(): void {
   if (import.meta.dev && route.query.fixture === 'undo-memory') {
+    modulesInstallOpen.value = false;
+    closeOnboarding();
     void seedUndoMemoryDevFixture();
   }
 }
@@ -72,6 +132,40 @@ function maybeOpenChannelPrintFixture(): void {
   }
 }
 
+function hideLandingGuides(): void {
+  modulesInstallOpen.value = false;
+  closeOnboarding();
+}
+
+function maybeOpenLandingFixture(): void {
+  if (!landingFixtureEnabled(import.meta.dev, route.query.fixture) || landingFixtureOpened.value) {
+    return;
+  }
+
+  landingFixtureOpened.value = true;
+  const id = openGuestCard({
+    name: 'TM-D710A',
+    manufacturer: 'Kenwood',
+    model: LANDING_TM_D710_FIXTURE_MODEL,
+    serialPort: DEV_FIXTURE_SERIAL_PORT,
+  });
+  void seedLandingDevFixture(id, { heroMemoryEdit: route.query.hero === 'memory' });
+
+  if (onboardingSettled.value) {
+    hideLandingGuides();
+    return;
+  }
+
+  const stop = watch(onboardingSettled, (ready) => {
+    if (!ready) {
+      return;
+    }
+
+    hideLandingGuides();
+    stop();
+  });
+}
+
 function maybeOpenPacketFixture(): void {
   if (!import.meta.dev || (route.query.fixture !== 'packet' && route.query.fixture !== 'aprs-tnc-badge') || packetFixtureOpened.value) {
     return;
@@ -81,8 +175,8 @@ function maybeOpenPacketFixture(): void {
   const id = openGuestCard({
     name: 'TM-D710A',
     manufacturer: 'Kenwood',
-    model: 'TM-D710A',
-    serialPort: 'fixture',
+    model: LANDING_TM_D710_FIXTURE_MODEL,
+    serialPort: DEV_FIXTURE_SERIAL_PORT,
   });
   focusCard(id);
 
@@ -114,6 +208,7 @@ onMounted(() => {
   maybeOpenWriteFailedFixture();
   maybeOpenChannelPrintFixture();
   maybeOpenPacketFixture();
+  maybeOpenLandingFixture();
 });
 
 watch(() => route.query.fixture, () => {
@@ -124,6 +219,7 @@ watch(() => route.query.fixture, () => {
   maybeOpenWriteFailedFixture();
   maybeOpenChannelPrintFixture();
   maybeOpenPacketFixture();
+  maybeOpenLandingFixture();
 });
 
 watch(

@@ -534,21 +534,14 @@ import {
 import { APP_NAME } from '~/utils/app-name';
 import { onboardingHomeIsDone, showOnboardingPreferencesEntry } from '~/utils/onboarding';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
-
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 const { customMapStyleUrl, setCustomMapStyleUrl, showMenuNumbers, setShowMenuNumbers } = useAppearanceSettings();
 const { panels: developerPanels, setPanel: setDeveloperPanel } = useDeveloperPanels();
 const { persisted, reopen: reopenOnboarding } = useOnboarding();
 const { directory } = useOperatorLicense();
 const { stations } = useStationAntennas();
 const { radios } = useSavedRadios();
-const showSetupGuide = computed(() =>
-  showOnboardingPreferencesEntry({
-    status: persisted.value?.status,
-    hasOperator: directory.value.people.length > 0 || directory.value.licenses.length > 0,
-    hasHome: onboardingHomeIsDone(stations.value),
-    hasSavedRadio: radios.value.length > 0,
-  }),
-);
+
 const customMapStyleUrlInput = ref(customMapStyleUrl.value ?? '');
 
 watch(customMapStyleUrl, (url) => {
@@ -648,6 +641,20 @@ const sections = [
 
 const route = useRoute();
 const router = useRouter();
+const landingFixtureActive = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
+
+const showSetupGuide = computed(() => {
+  if (landingFixtureActive.value) {
+    return false;
+  }
+
+  return showOnboardingPreferencesEntry({
+    status: persisted.value?.status,
+    hasOperator: directory.value.people.length > 0 || directory.value.licenses.length > 0,
+    hasHome: onboardingHomeIsDone(stations.value),
+    hasSavedRadio: radios.value.length > 0,
+  });
+});
 const {
   status,
   autoUpdateEnabled,

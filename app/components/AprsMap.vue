@@ -20,6 +20,7 @@ import {
   type AprsMapOwnBeaconPosition,
 } from '~/utils/aprs-map';
 import type { AprsStation } from '~/utils/aprs-stations';
+import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 
 const SOURCE_ID = 'aprs-stations';
 const CIRCLE_ID = 'aprs-stations-circle';
@@ -76,6 +77,28 @@ let suppressPopupCloseEmit = false;
 let userMoved = false;
 let didInitialFit = false;
 let listenersBound = false;
+const landingAprsMapIdle = useState('landing-aprs-map-idle', () => false);
+
+function signalLandingScreenshotReady(instance: MapLibreMap): void {
+  if (!landingFixtureActiveOnClient()) {
+    return;
+  }
+
+  const mark = (): void => {
+    if (mappableCount.value >= 4 && instance.areTilesLoaded()) {
+      landingAprsMapIdle.value = true;
+    }
+  };
+
+  if (instance.isStyleLoaded()) {
+    instance.once('idle', mark);
+    return;
+  }
+
+  instance.once('load', () => {
+    instance.once('idle', mark);
+  });
+}
 
 function mapInstance(): MapLibreMap | undefined {
   return mapCanvas.value?.map;
@@ -363,12 +386,14 @@ function onReady(instance: MapLibreMap): void {
     fitStations(instance);
   }
 
+  signalLandingScreenshotReady(instance);
   syncPopup(instance);
 }
 
 function onStyleLoad(instance: MapLibreMap): void {
   setData(instance);
   bindPointer(instance);
+  signalLandingScreenshotReady(instance);
   syncPopup(instance);
 }
 
@@ -407,6 +432,8 @@ watch([collection, ownCollection], () => {
   if (!userMoved && !didInitialFit && mappableCount.value > 0) {
     fitStations(instance);
   }
+
+  signalLandingScreenshotReady(instance);
 });
 
 watch(popupKey, () => {
