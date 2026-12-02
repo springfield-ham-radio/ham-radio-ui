@@ -2,6 +2,7 @@ mod channel_pack_fetch;
 mod menu_capture;
 mod radio_image_backup;
 mod radio_modules;
+mod sniffer_local;
 mod sniffer_ssh;
 mod sqlite_transaction;
 mod zoom;
@@ -11,6 +12,7 @@ use tauri::menu::{AboutMetadata, WINDOW_SUBMENU_ID};
 use tauri::menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
 use tauri::Emitter;
 use tauri::Manager;
+use tauri::RunEvent;
 use tauri_plugin_sql::{Migration, MigrationKind};
 use tauri_plugin_window_state::StateFlags;
 
@@ -638,6 +640,7 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
                 .build(),
         )
         .manage(zoom::ZoomState::default())
+        .manage(sniffer_local::SnifferLocalState::default())
         .invoke_handler(tauri::generate_handler![
             set_radio_memory_menu_state,
             zoom::zoom_in_command,
@@ -678,6 +681,13 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
             sniffer_ssh::start_remote_sniffer,
             sniffer_ssh::stop_remote_sniffer,
             sniffer_ssh::remote_sniffer_status,
+            sniffer_local::classify_serial_path_command,
+            sniffer_local::create_local_sniffer_pair,
+            sniffer_local::destroy_local_sniffer_pair,
+            sniffer_local::local_sniffer_pair_status,
+            sniffer_local::expand_user_path,
+            sniffer_local::ensure_sniffer_capture_dir,
+            sniffer_local::mark_sniffer_process_external,
         ])
         .menu(build_menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -739,8 +749,13 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app_handle, event| {
+            if matches!(event, RunEvent::Exit) {
+                sniffer_local::cleanup_on_exit(app_handle);
+            }
+        });
 }
 
 #[cfg(test)]

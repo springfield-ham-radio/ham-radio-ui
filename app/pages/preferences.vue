@@ -717,7 +717,7 @@ const snifferProcessHint = computed(() => {
     return 'Install copies the sniffer binary, then start and stop run over SSH on Host.';
   }
 
-  return 'Install copies the sniffer binary, then start and stop run on this computer.';
+  return 'Install copies the sniffer binary, then start and stop run on this computer. Local capture on Radio → Sniffer always uses this machine.';
 });
 
 const remoteHostLabel = computed(() => {

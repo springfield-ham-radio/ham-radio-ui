@@ -1,0 +1,701 @@
+//! Local ham-radio-sniffer process supervision and Unix virtual serial pairs.
+
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager};
+
+pub struct SnifferLocalState {
+    inner: Mutex<Inner>,
+}
+
+struct Inner {
+    child: Option<Child>,
+    /// Kill the HTTP sniffer process on app exit when HamBench spawned it.
+    child_spawned_by_hambench: bool,
+    listen_port: u16,
+    pair: Option<VirtualPair>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClassifySerialPathResult {
+    pub virtual_path: bool,
+    pub canonical: String,
+    pub exists: bool,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalSnifferPairStatus {
+    pub active: bool,
+    pub vendor_path: Option<String>,
+    pub sniffer_path: Option<String>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalSnifferPairPaths {
+    pub vendor_path: String,
+    pub sniffer_path: String,
+}
+
+#[cfg(unix)]
+struct VirtualPair {
+    vendor_path: String,
+    sniffer_path: String,
+    stop: Arc<AtomicBool>,
+    threads: Vec<JoinHandle<()>>,
+    _master_a: OwnedFd,
+    _master_b: OwnedFd,
+}
+
+#[cfg(unix)]
+struct OwnedFd {
+    fd: std::os::unix::io::RawFd,
+}
+
+#[cfg(unix)]
+impl OwnedFd {
+    fn new(fd: std::os::unix::io::RawFd) -> Self {
+        Self { fd }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for OwnedFd {
+    fn drop(&mut self) {
+        unsafe {
+            libc::close(self.fd);
+        }
+    }
+}
+
+impl Default for SnifferLocalState {
+    fn default() -> Self {
+        Self {
+            inner: Mutex::new(Inner {
+                child: None,
+                child_spawned_by_hambench: false,
+                listen_port: 3010,
+                pair: None,
+            }),
+        }
+    }
+}
+
+pub fn is_posix_virtual_serial_path(canonical: &str) -> bool {
+    canonical.starts_with("/dev/pts/") || canonical.starts_with("/dev/ttys")
+}
+
+pub fn classify_serial_path(path: &str) -> ClassifySerialPathResult {
+    let trimmed = path.trim();
+    let exists = Path::new(trimmed).exists();
+
+    #[cfg(unix)]
+    {
+        let canonical = std::fs::canonicalize(trimmed)
+            .unwrap_or_else(|_| PathBuf::from(trimmed))
+            .to_string_lossy()
+            .into_owned();
+
+        let virtual_path = exists && is_posix_virtual_serial_path(&canonical);
+
+        ClassifySerialPathResult {
+            virtual_path,
+            canonical,
+            exists,
+        }
+    }
+
+    #[cfg(not(unix))]
+    {
+        ClassifySerialPathResult {
+            virtual_path: false,
+            canonical: trimmed.to_string(),
+            exists,
+        }
+    }
+}
+
+#[tauri::command]
+pub fn classify_serial_path_command(path: String) -> ClassifySerialPathResult {
+    classify_serial_path(&path)
+}
+
+#[tauri::command]
+pub fn expand_user_path(path: String) -> String {
+    expand_install_path(&path).to_string_lossy().into_owned()
+}
+
+#[tauri::command]
+pub fn ensure_sniffer_capture_dir(install_directory: String) -> Result<(), String> {
+    let dir = expand_install_path(&install_directory).join("captures");
+    std::fs::create_dir_all(&dir)
+        .map_err(|error| format!("Unable to create {}: {error}", dir.display()))
+}
+
+#[tauri::command]
+pub async fn create_local_sniffer_pair(
+    state: tauri::State<'_, SnifferLocalState>,
+    install_directory: String,
+) -> Result<LocalSnifferPairPaths, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        create_local_sniffer_pair_inner(&state, install_directory)
+    })
+    .await
+    .map_err(|error| format!("Pair task failed: {error}"))?
+}
+
+#[tauri::command]
+pub async fn destroy_local_sniffer_pair(
+    state: tauri::State<'_, SnifferLocalState>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || destroy_local_sniffer_pair_inner(&state))
+        .await
+        .map_err(|error| format!("Destroy pair task failed: {error}"))?
+}
+
+#[tauri::command]
+pub fn local_sniffer_pair_status(
+    state: tauri::State<'_, SnifferLocalState>,
+) -> LocalSnifferPairStatus {
+    let inner = state.inner.lock().expect("sniffer local state poisoned");
+
+    match &inner.pair {
+        Some(pair) => LocalSnifferPairStatus {
+            active: true,
+            vendor_path: Some(pair.vendor_path.clone()),
+            sniffer_path: Some(pair.sniffer_path.clone()),
+        },
+        None => LocalSnifferPairStatus {
+            active: false,
+            vendor_path: None,
+            sniffer_path: None,
+        },
+    }
+}
+
+fn create_local_sniffer_pair_inner(
+    state: &SnifferLocalState,
+    install_directory: String,
+) -> Result<LocalSnifferPairPaths, String> {
+    #[cfg(not(unix))]
+    {
+        let _ = (state, install_directory);
+        return Err("Virtual serial pairs are only supported on macOS and Linux.".into());
+    }
+
+    #[cfg(unix)]
+    {
+        let mut inner = state
+            .inner
+            .lock()
+            .map_err(|_| "Sniffer state lock failed".to_string())?;
+
+        if inner.pair.is_some() {
+            return Err("A local sniffer port pair is already active.".into());
+        }
+
+        let install_dir = expand_install_path(&install_directory);
+        std::fs::create_dir_all(install_dir.join("ports"))
+            .map_err(|error| format!("Unable to create ports directory: {error}"))?;
+
+        let (master_a, slave_a, master_b, slave_b) = open_pty_pair()?;
+        let slave_a_path = pts_name(slave_a)?;
+        let slave_b_path = pts_name(slave_b)?;
+
+        let vendor_symlink = install_dir.join("ports/vendor");
+        let sniffer_symlink = install_dir.join("ports/sniffer");
+
+        replace_symlink(&vendor_symlink, &slave_a_path)?;
+        replace_symlink(&sniffer_symlink, &slave_b_path)?;
+
+        let vendor_path = vendor_symlink.to_string_lossy().into_owned();
+        let sniffer_path = sniffer_symlink.to_string_lossy().into_owned();
+
+        let stop = Arc::new(AtomicBool::new(false));
+        let threads = spawn_pty_bridge(master_a, master_b, Arc::clone(&stop));
+
+        unsafe {
+            libc::close(slave_a);
+            libc::close(slave_b);
+        }
+
+        inner.pair = Some(VirtualPair {
+            vendor_path: vendor_path.clone(),
+            sniffer_path: sniffer_path.clone(),
+            stop,
+            threads,
+            _master_a: OwnedFd::new(master_a),
+            _master_b: OwnedFd::new(master_b),
+        });
+
+        Ok(LocalSnifferPairPaths {
+            vendor_path,
+            sniffer_path,
+        })
+    }
+}
+
+fn destroy_local_sniffer_pair_inner(state: &SnifferLocalState) -> Result<(), String> {
+    let mut inner = state
+        .inner
+        .lock()
+        .map_err(|_| "Sniffer state lock failed".to_string())?;
+
+    if let Some(pair) = inner.pair.take() {
+        pair.stop.store(true, Ordering::SeqCst);
+        for thread in pair.threads {
+            let _ = thread.join();
+        }
+
+        let vendor = PathBuf::from(&pair.vendor_path);
+        let sniffer = PathBuf::from(&pair.sniffer_path);
+        let _ = std::fs::remove_file(vendor);
+        let _ = std::fs::remove_file(sniffer);
+    }
+
+    Ok(())
+}
+
+pub fn cleanup_on_exit(app: &AppHandle) {
+    if let Some(state) = app.try_state::<SnifferLocalState>() {
+        let _ = destroy_local_sniffer_pair_inner(&state);
+
+        let (should_stop, port) = {
+            let inner = match state.inner.lock() {
+                Ok(inner) => inner,
+                Err(_) => return,
+            };
+
+            if !inner.child_spawned_by_hambench {
+                return;
+            }
+
+            (inner.child.is_some(), inner.listen_port)
+        };
+
+        if should_stop {
+            let _ = sniffer_http_stop(port);
+            let _ = stop_native_child(&state);
+        }
+    }
+}
+
+pub struct NativeStartOptions {
+    pub install_directory: String,
+    pub port: u16,
+    pub bind_host: String,
+}
+
+pub fn start_native_sniffer(
+    app: &AppHandle,
+    state: &SnifferLocalState,
+    options: &NativeStartOptions,
+) -> Result<String, String> {
+    if is_native_sniffer_running(state, &options.install_directory)? {
+        return Ok("Sniffer is already running.".into());
+    }
+
+    let app_handle = app.clone();
+    let install_dir = sniffer_install_dir(&options.install_directory)?;
+    let binary_name = installed_binary_name();
+    let binary_path = install_dir.join(binary_name);
+
+    if !binary_path.is_file() {
+        return Err(format!(
+            "Sniffer is not installed in {}. Run Install first.",
+            options.install_directory.trim()
+        ));
+    }
+
+    stop_stale_pidfile(&options.install_directory, options.port)?;
+
+    let log_path = install_dir.join("sniffer.log");
+    let log_file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .open(&log_path)
+        .map_err(|error| format!("Unable to open {}: {error}", log_path.display()))?;
+
+    let mut command = Command::new(&binary_path);
+    command
+        .current_dir(&install_dir)
+        .env("HOST", &options.bind_host)
+        .env("PORT", options.port.to_string())
+        .stdout(Stdio::from(
+            log_file.try_clone().map_err(|e| e.to_string())?,
+        ))
+        .stderr(Stdio::from(log_file));
+
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("Failed to start sniffer: {error}"))?;
+
+    let pid = child.id();
+    write_sniffer_pid(&install_dir, pid)?;
+
+    let health_url = format!("http://127.0.0.1:{}/api/health", options.port);
+
+    if !wait_for_health(&health_url, &mut child, options.port)? {
+        let _ = child.kill();
+        remove_sniffer_pid(&install_dir);
+        return Err(with_sniffer_process_log(
+            &install_dir,
+            "Start sniffer failed: process exited before health responded".into(),
+        ));
+    }
+
+    let mut inner = state
+        .inner
+        .lock()
+        .map_err(|_| "Sniffer state lock failed".to_string())?;
+    inner.child = Some(child);
+    inner.child_spawned_by_hambench = true;
+    inner.listen_port = options.port;
+    let _ = app_handle;
+
+    Ok(format!(
+        "Started sniffer on {}:{}.",
+        options.bind_host, options.port
+    ))
+}
+
+pub fn stop_native_sniffer(
+    state: &SnifferLocalState,
+    install_directory: &str,
+    port: u16,
+) -> Result<String, String> {
+    let was_running = is_native_sniffer_running(state, install_directory).unwrap_or(false);
+
+    let _ = sniffer_http_stop(port);
+    let _ = stop_native_child(state);
+
+    if let Ok(install_dir) = sniffer_install_dir(install_directory) {
+        remove_sniffer_pid(&install_dir);
+    }
+
+    stop_stale_pidfile(install_directory, port)?;
+
+    Ok(if was_running {
+        "Stopped sniffer.".into()
+    } else {
+        "Sniffer is not running.".into()
+    })
+}
+
+pub fn is_native_sniffer_running(
+    state: &SnifferLocalState,
+    install_directory: &str,
+) -> Result<bool, String> {
+    let mut inner = state
+        .inner
+        .lock()
+        .map_err(|_| "Sniffer state lock failed".to_string())?;
+
+    if let Some(child) = inner.child.as_mut() {
+        return match child.try_wait() {
+            Ok(None) => Ok(true),
+            Ok(Some(_)) => {
+                inner.child = None;
+                Ok(false)
+            }
+            Err(_) => Ok(false),
+        };
+    }
+
+    let install_dir = sniffer_install_dir(install_directory)?;
+    Ok(read_sniffer_pid(&install_dir).is_some_and(process_alive))
+}
+
+pub fn adopt_external_sniffer(state: &SnifferLocalState) {
+    let mut inner = state.inner.lock().expect("sniffer local state poisoned");
+    inner.child = None;
+    inner.child_spawned_by_hambench = false;
+}
+
+#[tauri::command]
+pub fn mark_sniffer_process_external(state: tauri::State<'_, SnifferLocalState>) {
+    mark_child_not_managed_on_exit(&state);
+}
+
+pub fn mark_child_not_managed_on_exit(state: &SnifferLocalState) {
+    let mut inner = state.inner.lock().expect("sniffer local state poisoned");
+    inner.child_spawned_by_hambench = false;
+    inner.child = None;
+}
+
+fn stop_native_child(state: &SnifferLocalState) -> Result<(), String> {
+    let mut inner = state
+        .inner
+        .lock()
+        .map_err(|_| "Sniffer state lock failed".to_string())?;
+
+    if let Some(mut child) = inner.child.take() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+
+    inner.child_spawned_by_hambench = false;
+    Ok(())
+}
+
+fn process_alive(pid: u32) -> bool {
+    #[cfg(unix)]
+    {
+        Command::new("kill")
+            .args(["-0", pid.to_string()])
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        false
+    }
+}
+
+fn stop_stale_pidfile(install_directory: &str, port: u16) -> Result<(), String> {
+    let install_dir = sniffer_install_dir(install_directory)?;
+    if let Some(pid) = read_sniffer_pid(&install_dir) {
+        let _ = Command::new("kill").arg(pid.to_string()).status();
+        remove_sniffer_pid(&install_dir);
+    }
+
+    #[cfg(unix)]
+    {
+        let _ = Command::new("fuser")
+            .args(["-k", &format!("{port}/tcp")])
+            .status();
+    }
+
+    Ok(())
+}
+
+fn wait_for_health(health_url: &str, child: &mut Child, _port: u16) -> Result<bool, String> {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_millis(900))
+        .build()
+        .map_err(|error| error.to_string())?;
+
+    while Instant::now() < deadline {
+        if let Ok(response) = client.get(health_url).send() {
+            if response.status().is_success() {
+                return Ok(true);
+            }
+        }
+
+        if let Ok(Some(status)) = child.try_wait() {
+            return Err(format!("Sniffer exited with status {status}"));
+        }
+
+        std::thread::sleep(Duration::from_millis(500));
+    }
+
+    Ok(false)
+}
+
+fn with_sniffer_process_log(install_dir: &Path, message: String) -> String {
+    let log_path = install_dir.join("sniffer.log");
+    match std::fs::read_to_string(&log_path) {
+        Ok(text) if !text.is_empty() => format!(
+            "{message}\nLast lines of sniffer.log:\n{}",
+            tail_lines(&text, 40)
+        ),
+        _ => message,
+    }
+}
+
+fn tail_lines(text: &str, max_lines: usize) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    if lines.len() <= max_lines {
+        return text.trim().to_string();
+    }
+    lines[lines.len() - max_lines..].join("\n")
+}
+
+#[cfg(unix)]
+fn open_pty_pair() -> Result<(i32, i32, i32, i32), String> {
+    let mut master_a: i32 = 0;
+    let mut slave_a: i32 = 0;
+    let mut master_b: i32 = 0;
+    let mut slave_b: i32 = 0;
+
+    unsafe {
+        if libc::openpty(
+            &mut master_a,
+            &mut slave_a,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        ) != 0
+        {
+            return Err(format!(
+                "openpty failed: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        if libc::openpty(
+            &mut master_b,
+            &mut slave_b,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        ) != 0
+        {
+            libc::close(master_a);
+            libc::close(slave_a);
+            return Err(format!(
+                "openpty failed: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+    }
+
+    Ok((master_a, slave_a, master_b, slave_b))
+}
+
+#[cfg(unix)]
+fn pts_name(fd: i32) -> Result<String, String> {
+    let mut buffer = vec![0_i8; 64];
+    let result = unsafe { libc::ptsname_r(fd, buffer.as_mut_ptr(), buffer.len()) };
+    if result != 0 {
+        return Err(format!(
+            "ptsname_r failed: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+
+    let name = unsafe { std::ffi::CStr::from_ptr(buffer.as_ptr()) };
+    Ok(name.to_string_lossy().into_owned())
+}
+
+#[cfg(unix)]
+fn replace_symlink(link: &Path, target: &str) -> Result<(), String> {
+    let _ = std::fs::remove_file(link);
+    std::os::unix::fs::symlink(target, link)
+        .map_err(|error| format!("Unable to link {} to {target}: {error}", link.display()))
+}
+
+#[cfg(unix)]
+fn spawn_pty_bridge(master_a: i32, master_b: i32, stop: Arc<AtomicBool>) -> Vec<JoinHandle<()>> {
+    vec![
+        spawn_copy_thread(master_a, master_b, Arc::clone(&stop)),
+        spawn_copy_thread(master_b, master_a, stop),
+    ]
+}
+
+#[cfg(unix)]
+fn spawn_copy_thread(from: i32, to: i32, stop: Arc<AtomicBool>) -> JoinHandle<()> {
+    std::thread::spawn(move || {
+        let mut buffer = [0_u8; 4096];
+        while !stop.load(Ordering::Relaxed) {
+            let read_count =
+                unsafe { libc::read(from, buffer.as_mut_ptr() as *mut libc::c_void, buffer.len()) };
+            if read_count <= 0 {
+                break;
+            }
+            let mut offset = 0_usize;
+            while offset < read_count as usize {
+                let written = unsafe {
+                    libc::write(
+                        to,
+                        buffer.as_ptr().add(offset) as *const libc::c_void,
+                        (read_count as usize) - offset,
+                    )
+                };
+                if written <= 0 {
+                    return;
+                }
+                offset += written as usize;
+            }
+        }
+    })
+}
+
+pub fn expand_install_path(directory: &str) -> PathBuf {
+    let trimmed = directory.trim();
+    let home = std::env::var("HOME").unwrap_or_default();
+
+    if trimmed == "~" {
+        return PathBuf::from(home);
+    }
+
+    if let Some(rest) = trimmed.strip_prefix("~/") {
+        return PathBuf::from(home).join(rest);
+    }
+
+    PathBuf::from(trimmed)
+}
+
+fn sniffer_install_dir(directory: &str) -> Result<PathBuf, String> {
+    let path = expand_install_path(directory.trim());
+    if path.as_os_str().is_empty() {
+        return Err("Install directory is required".into());
+    }
+    Ok(path)
+}
+
+fn installed_binary_name() -> &'static str {
+    if cfg!(windows) {
+        "ham-radio-sniffer.exe"
+    } else {
+        "ham-radio-sniffer"
+    }
+}
+
+fn read_sniffer_pid(install_dir: &Path) -> Option<u32> {
+    let text = std::fs::read_to_string(install_dir.join("sniffer.pid")).ok()?;
+    text.trim().parse().ok()
+}
+
+fn write_sniffer_pid(install_dir: &Path, pid: u32) -> Result<(), String> {
+    std::fs::write(install_dir.join("sniffer.pid"), pid.to_string())
+        .map_err(|error| format!("Unable to write sniffer.pid: {error}"))
+}
+
+fn remove_sniffer_pid(install_dir: &Path) {
+    let _ = std::fs::remove_file(install_dir.join("sniffer.pid"));
+}
+
+pub fn sniffer_http_stop(port: u16) -> Result<(), String> {
+    let url = format!("http://127.0.0.1:{port}/api/sniffer/stop");
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .map_err(|error| error.to_string())?;
+
+    client
+        .post(url)
+        .send()
+        .map_err(|error| format!("Sniffer stop request failed: {error}"))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_posix_pty_paths_as_virtual() {
+        assert!(is_posix_virtual_serial_path("/dev/pts/3"));
+        assert!(is_posix_virtual_serial_path("/dev/ttys012"));
+        assert!(!is_posix_virtual_serial_path("/dev/cu.usbserial-ABC"));
+        assert!(!is_posix_virtual_serial_path("/dev/ttyUSB0"));
+    }
+
+    #[test]
+    fn classify_reports_nonexistent_paths() {
+        let result = classify_serial_path("/dev/pts/does-not-exist");
+        assert!(!result.exists);
+        assert!(!result.virtual_path);
+    }
+}

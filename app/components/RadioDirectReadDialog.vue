@@ -11,6 +11,7 @@ import {
 } from '~/utils/radio-baud-rate';
 import { holdSerialPortInactive, releaseSerialPortHold } from '~/utils/serial-idle-hold';
 import { serialPortMatchKey, serialPortSelectItems } from '~/utils/serial-port-list';
+import { withSnifferVirtualPort } from '~/utils/sniffer-local-capture';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import { radioDialogMessage } from '~/utils/radio-dialog-message';
 
@@ -139,7 +140,7 @@ async function loadPorts(): Promise<void> {
 
   try {
     const available = await SerialPort.available_ports();
-    ports.value = serialPortSelectItems(Object.keys(available), readSerialPortSettings());
+    ports.value = withSnifferVirtualPort(serialPortSelectItems(Object.keys(available), readSerialPortSettings()));
   } catch (cause) {
     console.error('Failed to list serial ports', cause);
     ports.value = [];

@@ -1,5 +1,6 @@
 import { SerialPort } from 'tauri-plugin-serialplugin-api';
 import { serialPortMatchKey } from '~/utils/serial-port-list';
+import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 
 /** Poll interval while waiting for a USB CDC device to enumerate again. */
 export const SERIAL_PORT_RECONNECT_POLL_MS = 250;
@@ -70,6 +71,19 @@ async function listAvailablePortPaths(): Promise<string[]> {
 }
 
 export async function isSerialPortPathAvailable(path: string): Promise<boolean> {
+  if (isTauriRuntime()) {
+    try {
+      const { classifySerialPath } = await import('~/utils/sniffer-local');
+      const classified = await classifySerialPath(path);
+
+      if (classified.virtualPath && classified.exists) {
+        return true;
+      }
+    } catch {
+      // Fall back to enumeration when classification is unavailable.
+    }
+  }
+
   const key = serialPortMatchKey(path);
   const listed = await listAvailablePortPaths();
   return listed.some((candidate) => serialPortMatchKey(candidate) === key);

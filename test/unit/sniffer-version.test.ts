@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest';
+import { compareSnifferVersions, snifferMeetsMinimumVersion, SNIFFER_MIN_CAPTURE_VERSION } from '../../app/utils/sniffer-version.ts';
+
+describe('sniffer version gate', () => {
+  it('should compare dotted versions', () => {
+    expect(compareSnifferVersions('0.1.1', '0.1.0')).toBeGreaterThan(0);
+    expect(compareSnifferVersions('0.1.0', '0.1.1')).toBeLessThan(0);
+    expect(compareSnifferVersions('0.2.0', '0.1.9')).toBeGreaterThan(0);
+  });
+
+  it('should gate local capture on the minimum version', () => {
+    expect(snifferMeetsMinimumVersion('0.1.0', SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
+    expect(snifferMeetsMinimumVersion('0.1.1', SNIFFER_MIN_CAPTURE_VERSION)).toBe(true);
+    expect(snifferMeetsMinimumVersion(undefined, SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
+  });
+});

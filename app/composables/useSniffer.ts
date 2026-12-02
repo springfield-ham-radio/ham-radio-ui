@@ -9,7 +9,8 @@ import { memoryFileDisplayName } from '~/utils/radio-memory-file';
 import { saveJsonFileWithPicker } from '~/utils/radio-memory-file-io';
 import { serialPortSelectItems, type SerialPortOption } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
-import { readSnifferSettings, snifferApiUrl, snifferHttpUrl } from '~/utils/sniffer-settings';
+import { readSnifferSettings, snifferApiUrl, snifferHttpUrl, type SnifferCaptureMode } from '~/utils/sniffer-settings';
+import type { SnifferBridgeStartBody } from '~/utils/sniffer-local';
 
 const MAX_LIVE_PACKETS = 2000;
 const HEALTH_POLL_MS = 3000;
@@ -20,9 +21,27 @@ const HEALTH_POLL_MS = 3000;
  * Reachability is polled so the page can recover when the sidecar starts after
  * the UI. Live frames arrive over SSE; control uses ordinary JSON fetches.
  */
-export function useSniffer() {
+export interface UseSnifferOptions {
+  captureMode?: () => SnifferCaptureMode;
+  localPort?: () => number;
+}
+
+export function useSniffer(options: UseSnifferOptions = {}) {
   const toast = useToast();
-  const baseUrl = useState('sniffer-base-url', () => snifferHttpUrl(readSnifferSettings()));
+
+  function resolveBaseUrl(): string {
+    const settings = readSnifferSettings();
+    const mode = options.captureMode?.() ?? settings.captureMode;
+
+    if (mode === 'local') {
+      const port = options.localPort?.() ?? settings.port;
+      return `http://127.0.0.1:${port}`;
+    }
+
+    return snifferHttpUrl(settings);
+  }
+
+  const baseUrl = useState('sniffer-base-url', () => resolveBaseUrl());
   const reachable = useState('sniffer-reachable', () => false);
   const snifferVersion = useState<string | undefined>('sniffer-version', () => undefined);
   const status = useState<SnifferStatus>('sniffer-status', () => ({ running: false, packetCount: 0 }));
@@ -181,18 +200,26 @@ export function useSniffer() {
     };
   }
 
-  async function start(computerPort: string | undefined, radioPort: string | undefined, baudRate: number): Promise<void> {
+  async function start(
+    computerPort: string | undefined,
+    radioPort: string | undefined,
+    baudRate: number,
+    bridgeOptions?: Partial<Pick<SnifferBridgeStartBody, 'logFile' | 'rts' | 'dtr'>>,
+  ): Promise<void> {
     errorMessage.value = '';
     starting.value = true;
 
     try {
+      const body: SnifferBridgeStartBody = {
+        computerPort: computerPort ?? '',
+        radioPort: radioPort ?? '',
+        baudRate,
+        ...bridgeOptions,
+      };
+
       const nextStatus = await request<SnifferStatus>('/api/sniffer/start', {
         method: 'POST',
-        body: {
-          computerPort,
-          radioPort,
-          baudRate,
-        },
+        body,
       });
 
       packets.value = [];
@@ -297,7 +324,7 @@ export function useSniffer() {
   }
 
   async function connect(): Promise<void> {
-    baseUrl.value = snifferHttpUrl(readSnifferSettings());
+    baseUrl.value = resolveBaseUrl();
     const isReachable = await checkHealth();
 
     if (!isReachable) {
@@ -323,7 +350,7 @@ export function useSniffer() {
 
     void connect();
     healthTimer = setInterval(() => {
-      const storedUrl = snifferHttpUrl(readSnifferSettings());
+      const storedUrl = resolveBaseUrl();
       const needsEvents = !eventSource;
 
       if (storedUrl !== baseUrl.value || !reachable.value || needsEvents) {

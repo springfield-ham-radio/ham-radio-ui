@@ -38,6 +38,19 @@ SSH uses key or agent authentication only (`BatchMode=yes`). Password prompts ar
 
 The **Bridge ports** toggle on **Radio → Sniffer** opens the serial ports once the API is reachable.
 
+When **Control over SSH** is off, **Running** uses a native child process that HamBench stops on quit (after `POST /api/sniffer/stop`). Sniffers you started yourself in a terminal are not killed unless HamBench spawned them from **Running** or local capture.
+
+## Local capture (same computer)
+
+On **Radio → Sniffer**, choose **Local capture** in the **Mode** selector (desktop app only; requires sniffer **0.1.1** or newer from **Install**).
+
+1. Pick the real **Radio port** (USB programming cable). HamBench lists IOKit/USB devices; it does not use the sniffer’s port list for that side.
+2. **macOS / Linux:** HamBench creates a PTY pair under `<install>/ports/vendor` (Read/Write / vendor app) and `ports/sniffer` (sniffer computer port) when you start capture.
+3. **Windows:** Install a [com0com](https://sourceforge.net/projects/com0com/) pair and enter **App port** and **Sniffer port** on the capture card.
+4. Turn on **Capture**. HamBench starts the local sniffer when needed, opens the bridge with your module’s baud/RTS/DTR, and shows **Capturing** only when both serial sides report open.
+5. Use **Sniffer virtual port** in **Read from Radio** / **Write to Radio** while capture runs. Do not open the programming cable in HamBench during capture.
+6. **Save capture** exports live traffic; **Open capture file** opens the JSON log written when the bridge stops. **Open process log** opens `sniffer.log` in the install directory.
+
 ## Capture files
 
 Saved captures use kind `springfield-ham-radio-sniffer-capture` and include:

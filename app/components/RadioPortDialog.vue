@@ -5,6 +5,7 @@ import { holdSerialPortInactive, releaseSerialPortHold } from '~/utils/serial-id
 import { resolveRadioPortChoices, type RadioPortChoice } from '~/utils/radio-port-selection';
 import { serialPortOption, serialPortSelectItems } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
+import { withSnifferVirtualPort } from '~/utils/sniffer-local-capture';
 import type { RadioDialogMessageAlert } from '~/utils/radio-dialog-message';
 
 const props = defineProps<{
@@ -98,7 +99,7 @@ async function loadPorts(): Promise<void> {
     await releaseSerialPortHold();
     const available = await SerialPort.available_ports();
     const settings = readSerialPortSettings();
-    const listed = serialPortSelectItems(Object.keys(available), settings);
+    const listed = withSnifferVirtualPort(serialPortSelectItems(Object.keys(available), settings));
     const resolved = resolveRadioPortChoices({
       livePorts: listed,
       savedPort: props.embedded ? undefined : props.defaultPort,

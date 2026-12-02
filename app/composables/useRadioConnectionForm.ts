@@ -18,6 +18,7 @@ import { holdSerialPortInactive, releaseSerialPortHold } from '~/utils/serial-id
 import { serialPortSelectItems } from '~/utils/serial-port-list';
 import { markCatBusySerialPorts } from '~/utils/cat-memory-transfer';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
+import { withSnifferVirtualPort } from '~/utils/sniffer-local-capture';
 
 export type RadioConnectionFilter = (config: LoadedRadioConfig) => boolean;
 
@@ -168,7 +169,7 @@ export function useRadioConnectionForm(options: {
     try {
       await releaseSerialPortHold();
       const availablePorts = await SerialPort.available_ports();
-      ports.value = serialPortSelectItems(Object.keys(availablePorts), readSerialPortSettings());
+      ports.value = withSnifferVirtualPort(serialPortSelectItems(Object.keys(availablePorts), readSerialPortSettings()));
       selectedPort.value = resolveRememberedSerialPort(
         readRememberedSerialPort(),
         ports.value.map((port) => port.value),

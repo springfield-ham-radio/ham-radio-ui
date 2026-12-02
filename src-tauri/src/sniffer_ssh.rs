@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use tauri::{AppHandle, Manager};
 
+use crate::sniffer_local::{NativeStartOptions, SnifferLocalState};
+
 const SNIFFER_RESOURCE_RELATIVE: &str = "resources/ham-radio-sniffer";
 const BUNDLED_VERSION_FILE: &str = "version";
 
@@ -221,7 +223,10 @@ fn remote_launch_command(start_command: &str, binary_name: &str) -> String {
     // Saved preferences may still say `yarn start` from the Node sniffer.
     // HOST and PORT are exported by the start script, and the binary reads them.
     match start_command {
-        "yarn start" | "./ham-radio-sniffer" | "ham-radio-sniffer" | "./ham-radio-sniffer.exe"
+        "yarn start"
+        | "./ham-radio-sniffer"
+        | "ham-radio-sniffer"
+        | "./ham-radio-sniffer.exe"
         | "ham-radio-sniffer.exe" => format!("\"$DIR/{binary_name}\""),
         other => other.to_string(),
     }
@@ -364,7 +369,19 @@ fn with_sniffer_log(config: &RemoteSnifferConfig, message: String) -> String {
     }
 }
 
-fn is_remote_sniffer_running(config: &RemoteSnifferConfig) -> Result<bool, String> {
+fn is_remote_sniffer_running(
+    config: &RemoteSnifferConfig,
+    state: Option<&SnifferLocalState>,
+) -> Result<bool, String> {
+    if !config.ssh_enabled {
+        if let Some(state) = state {
+            return crate::sniffer_local::is_native_sniffer_running(
+                state,
+                config.remote_directory.trim(),
+            );
+        }
+    }
+
     let output = run_host_command(config, &remote_status_script(config))?;
     if !output.status.success() {
         return Err(format!(
@@ -530,7 +547,10 @@ printf 'VERSION=%s\n' "$VERSION"
         }
     }
 
-    if messages.iter().any(|message| message.contains("Host check failed")) {
+    if messages
+        .iter()
+        .any(|message| message.contains("Host check failed"))
+    {
         return RemoteSnifferCheckResult {
             ok: false,
             node_version,
@@ -588,13 +608,18 @@ printf 'VERSION=%s\n' "$VERSION"
             }
         }
     } else if sources_present {
-        messages.push("Sniffer binary is present but could not be run. Run Install to replace it.".into());
+        messages.push(
+            "Sniffer binary is present but could not be run. Run Install to replace it.".into(),
+        );
     } else {
         messages.push("Sniffer is not installed in that directory yet.".into());
     }
 
     RemoteSnifferCheckResult {
-        ok: directory_writable && messages.iter().all(|message| !message.contains("Host check failed")),
+        ok: directory_writable
+            && messages
+                .iter()
+                .all(|message| !message.contains("Host check failed")),
         node_version,
         yarn_available,
         directory_writable,
@@ -607,7 +632,7 @@ printf 'VERSION=%s\n' "$VERSION"
     }
 }
 
-fn expand_install_path(directory: &str) -> PathBuf {
+pub(crate) fn expand_install_path(directory: &str) -> PathBuf {
     let trimmed = directory.trim();
     let home = std::env::var("HOME").unwrap_or_default();
 
@@ -728,7 +753,10 @@ fn install_sniffer_binary(app: &AppHandle, config: &RemoteSnifferConfig) -> Resu
     ];
     let scp_output = run_command("scp", &scp_args)?;
     if !scp_output.status.success() {
-        return Err(format!("Upload failed: {}", output_stderr_or_stdout(&scp_output)));
+        return Err(format!(
+            "Upload failed: {}",
+            output_stderr_or_stdout(&scp_output)
+        ));
     }
 
     let chmod = format!(
@@ -786,10 +814,22 @@ fn started_sniffer_message(config: &RemoteSnifferConfig) -> String {
     )
 }
 
-fn start_remote_sniffer_inner(config: RemoteSnifferConfig) -> Result<RemoteSnifferCommandResult, String> {
+fn native_start_options(config: &RemoteSnifferConfig) -> NativeStartOptions {
+    NativeStartOptions {
+        install_directory: config.remote_directory.clone(),
+        port: config.port,
+        bind_host: bind_host(config).to_string(),
+    }
+}
+
+fn start_remote_sniffer_inner(
+    app: &AppHandle,
+    state: &SnifferLocalState,
+    config: RemoteSnifferConfig,
+) -> Result<RemoteSnifferCommandResult, String> {
     validate_config(&config)?;
 
-    if is_remote_sniffer_running(&config)? {
+    if is_remote_sniffer_running(&config, Some(state))? {
         return Ok(RemoteSnifferCommandResult {
             ok: true,
             message: "Sniffer is already running.".into(),
@@ -804,33 +844,58 @@ fn start_remote_sniffer_inner(config: RemoteSnifferConfig) -> Result<RemoteSniff
         });
     }
 
-    let output = run_host_command(&config, &remote_start_script(&config))?;
-    let running = is_remote_sniffer_running(&config).unwrap_or(false);
-
-    if output.status.success() || start_script_reported_ready(&output) || running {
-        return Ok(RemoteSnifferCommandResult {
-            ok: true,
-            message: started_sniffer_message(&config),
-        });
-    }
-
-    let detail = output_stderr_or_stdout(&output);
-    let message = if detail.is_empty() {
-        "Start sniffer failed".to_string()
+    if !config.ssh_enabled {
+        match crate::sniffer_local::start_native_sniffer(app, state, &native_start_options(&config))
+        {
+            Ok(message) => Ok(RemoteSnifferCommandResult {
+                ok: true,
+                message: format!(
+                    "{} Radio → Sniffer uses {}.",
+                    message,
+                    suggested_sniffer_url(&config)
+                ),
+            }),
+            Err(message) => Ok(RemoteSnifferCommandResult { ok: false, message }),
+        }
     } else {
-        format!("Start sniffer failed: {detail}")
-    };
-    let message = with_sniffer_log(&config, message);
-    let _ = run_host_command(&config, &remote_stop_script(&config));
-    Ok(RemoteSnifferCommandResult {
-        ok: false,
-        message,
-    })
+        let output = run_host_command(&config, &remote_start_script(&config))?;
+        let running = is_remote_sniffer_running(&config, Some(state)).unwrap_or(false);
+
+        if output.status.success() || start_script_reported_ready(&output) || running {
+            return Ok(RemoteSnifferCommandResult {
+                ok: true,
+                message: started_sniffer_message(&config),
+            });
+        }
+
+        let detail = output_stderr_or_stdout(&output);
+        let message = if detail.is_empty() {
+            "Start sniffer failed".to_string()
+        } else {
+            format!("Start sniffer failed: {detail}")
+        };
+        let message = with_sniffer_log(&config, message);
+        let _ = run_host_command(&config, &remote_stop_script(&config));
+        Ok(RemoteSnifferCommandResult { ok: false, message })
+    }
 }
 
-fn stop_remote_sniffer_inner(config: RemoteSnifferConfig) -> Result<RemoteSnifferCommandResult, String> {
+fn stop_remote_sniffer_inner(
+    state: &SnifferLocalState,
+    config: RemoteSnifferConfig,
+) -> Result<RemoteSnifferCommandResult, String> {
     validate_config(&config)?;
-    let was_running = is_remote_sniffer_running(&config).unwrap_or(false);
+    let was_running = is_remote_sniffer_running(&config, Some(state)).unwrap_or(false);
+
+    if !config.ssh_enabled {
+        let message = crate::sniffer_local::stop_native_sniffer(
+            state,
+            &config.remote_directory,
+            config.port,
+        )?;
+        return Ok(RemoteSnifferCommandResult { ok: true, message });
+    }
+
     let _ = run_host_command(&config, &remote_stop_script(&config));
 
     Ok(RemoteSnifferCommandResult {
@@ -852,8 +917,8 @@ pub async fn check_remote_sniffer_host(
         let expected = bundled_sniffer_version(&app);
         build_check_result(&config, expected)
     })
-        .await
-        .map_err(|error| format!("Host check task failed: {error}"))
+    .await
+    .map_err(|error| format!("Host check task failed: {error}"))
 }
 
 #[tauri::command]
@@ -868,29 +933,33 @@ pub async fn install_remote_sniffer(
 
 #[tauri::command]
 pub async fn start_remote_sniffer(
+    app: AppHandle,
+    state: tauri::State<'_, SnifferLocalState>,
     config: RemoteSnifferConfig,
 ) -> Result<RemoteSnifferCommandResult, String> {
-    tauri::async_runtime::spawn_blocking(move || start_remote_sniffer_inner(config))
+    tauri::async_runtime::spawn_blocking(move || start_remote_sniffer_inner(&app, &state, config))
         .await
         .map_err(|error| format!("Start task failed: {error}"))?
 }
 
 #[tauri::command]
 pub async fn stop_remote_sniffer(
+    state: tauri::State<'_, SnifferLocalState>,
     config: RemoteSnifferConfig,
 ) -> Result<RemoteSnifferCommandResult, String> {
-    tauri::async_runtime::spawn_blocking(move || stop_remote_sniffer_inner(config))
+    tauri::async_runtime::spawn_blocking(move || stop_remote_sniffer_inner(&state, config))
         .await
         .map_err(|error| format!("Stop task failed: {error}"))?
 }
 
 #[tauri::command]
 pub async fn remote_sniffer_status(
+    state: tauri::State<'_, SnifferLocalState>,
     config: RemoteSnifferConfig,
 ) -> Result<RemoteSnifferStatus, String> {
     tauri::async_runtime::spawn_blocking(move || {
         Ok(RemoteSnifferStatus {
-            running: is_remote_sniffer_running(&config)?,
+            running: is_remote_sniffer_running(&config, Some(&state))?,
         })
     })
     .await
@@ -900,9 +969,9 @@ pub async fn remote_sniffer_status(
 #[cfg(test)]
 mod tests {
     use super::{
-        quote_remote_shell_arg, read_version_file, remote_directory_assignment_rhs, remote_launch_command,
-        remote_start_script, remote_status_script, remote_stop_script, sniffer_version_matches, suggested_sniffer_url,
-        RemoteSnifferConfig,
+        quote_remote_shell_arg, read_version_file, remote_directory_assignment_rhs,
+        remote_launch_command, remote_start_script, remote_status_script, remote_stop_script,
+        sniffer_version_matches, suggested_sniffer_url, RemoteSnifferConfig,
     };
     use std::path::PathBuf;
 
@@ -959,7 +1028,10 @@ mod tests {
             "\"$DIR/ham-radio-sniffer\""
         );
         assert_eq!(
-            remote_launch_command("SNIFFER_LOG_LEVEL=debug ./custom-sniffer", "ham-radio-sniffer"),
+            remote_launch_command(
+                "SNIFFER_LOG_LEVEL=debug ./custom-sniffer",
+                "ham-radio-sniffer"
+            ),
             "SNIFFER_LOG_LEVEL=debug ./custom-sniffer"
         );
     }
@@ -1014,15 +1086,31 @@ mod tests {
     #[test]
     fn version_match_is_skipped_until_the_sniffer_is_installed() {
         assert!(sniffer_version_matches(None, Some("0.2.0"), false, false));
-        assert!(sniffer_version_matches(Some("0.1.0"), Some("0.2.0"), true, false));
-        assert!(!sniffer_version_matches(Some("0.1.0"), Some("0.2.0"), true, true));
-        assert!(sniffer_version_matches(Some("0.2.0"), Some("0.2.0"), true, true));
+        assert!(sniffer_version_matches(
+            Some("0.1.0"),
+            Some("0.2.0"),
+            true,
+            false
+        ));
+        assert!(!sniffer_version_matches(
+            Some("0.1.0"),
+            Some("0.2.0"),
+            true,
+            true
+        ));
+        assert!(sniffer_version_matches(
+            Some("0.2.0"),
+            Some("0.2.0"),
+            true,
+            true
+        ));
         assert!(!sniffer_version_matches(None, Some("0.2.0"), true, true));
     }
 
     #[test]
     fn reads_version_from_the_bundled_version_file() {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/ham-radio-sniffer/version");
+        let path =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/ham-radio-sniffer/version");
         let version = read_version_file(&path).expect("bundled sniffer version");
         assert!(version.split('.').count() >= 3, "{version}");
     }

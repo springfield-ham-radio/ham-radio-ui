@@ -26,6 +26,9 @@ describe('sniffer settings', () => {
       installDirectory: DEFAULT_SNIFFER_INSTALL_DIRECTORY,
       startCommand: DEFAULT_SNIFFER_START_COMMAND,
       sshEnabled: false,
+      captureMode: 'remote',
+      comAppPort: '',
+      comSnifferPort: '',
     });
     expect(isSnifferSshConfigured(parseSnifferSettings(null))).toBe(false);
     expect(snifferHttpUrl(parseSnifferSettings(null))).toBe(DEFAULT_SNIFFER_BASE_URL);
@@ -54,6 +57,9 @@ describe('sniffer settings', () => {
       installDirectory: '/opt/sniffer',
       startCommand: 'SNIFFER_LOG_LEVEL=debug ./ham-radio-sniffer',
       sshEnabled: true,
+      captureMode: 'remote',
+      comAppPort: '',
+      comSnifferPort: '',
     });
   });
 
@@ -71,6 +77,9 @@ describe('sniffer settings', () => {
       installDirectory: DEFAULT_SNIFFER_INSTALL_DIRECTORY,
       startCommand: DEFAULT_SNIFFER_START_COMMAND,
       sshEnabled: true,
+      captureMode: 'remote',
+      comAppPort: '',
+      comSnifferPort: '',
     });
   });
 
@@ -101,6 +110,9 @@ describe('sniffer settings', () => {
       installDirectory: '~/ham-radio-sniffer',
       startCommand: DEFAULT_SNIFFER_START_COMMAND,
       sshEnabled: true,
+      captureMode: 'remote',
+      comAppPort: '',
+      comSnifferPort: '',
     });
   });
 
@@ -118,6 +130,30 @@ describe('sniffer settings', () => {
       installDirectory: DEFAULT_SNIFFER_INSTALL_DIRECTORY,
       startCommand: DEFAULT_SNIFFER_START_COMMAND,
       sshEnabled: true,
+      captureMode: 'remote',
+      comAppPort: '',
+      comSnifferPort: '',
+    });
+  });
+
+  it('should round-trip local capture mode and Windows COM pair fields', () => {
+    const parsed = parseSnifferSettings(
+      JSON.stringify({
+        host: '127.0.0.1',
+        port: 3010,
+        captureMode: 'local',
+        comAppPort: 'COM20',
+        comSnifferPort: 'COM21',
+      }),
+    );
+
+    expect(parsed.captureMode).toBe('local');
+    expect(parsed.comAppPort).toBe('COM20');
+    expect(parsed.comSnifferPort).toBe('COM21');
+    expect(JSON.parse(serializeSnifferSettings(parsed))).toMatchObject({
+      captureMode: 'local',
+      comAppPort: 'COM20',
+      comSnifferPort: 'COM21',
     });
   });
 
@@ -191,6 +227,9 @@ describe('sniffer settings', () => {
 
   it('should round-trip settings through serialize and parse', () => {
     const settings = {
+      captureMode: 'remote' as const,
+      comAppPort: '',
+      comSnifferPort: '',
       host: 'pi@192.168.1.10',
       port: 3010,
       installDirectory: '~/ham-radio-sniffer',
