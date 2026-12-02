@@ -3603,7 +3603,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-api@npm:18.6.0":
+"@springfield/ham-radio-api@npm:18.7.0":
   version: 18.7.0
   resolution: "@springfield/ham-radio-api@npm:18.7.0"
   dependencies:
