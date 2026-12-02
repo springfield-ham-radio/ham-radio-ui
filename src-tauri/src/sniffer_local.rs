@@ -18,6 +18,7 @@ struct Inner {
     /// Kill the HTTP sniffer process on app exit when HamBench spawned it.
     child_spawned_by_hambench: bool,
     listen_port: u16,
+    #[cfg(unix)]
     pair: Option<VirtualPair>,
 }
 
@@ -82,6 +83,7 @@ impl Default for SnifferLocalState {
                 child: None,
                 child_spawned_by_hambench: false,
                 listen_port: 3010,
+                #[cfg(unix)]
                 pair: None,
             }),
         }
@@ -141,10 +143,11 @@ pub fn ensure_sniffer_capture_dir(install_directory: String) -> Result<(), Strin
 
 #[tauri::command]
 pub async fn create_local_sniffer_pair(
-    state: tauri::State<'_, SnifferLocalState>,
+    app: AppHandle,
     install_directory: String,
 ) -> Result<LocalSnifferPairPaths, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<SnifferLocalState>();
         create_local_sniffer_pair_inner(&state, install_directory)
     })
     .await
@@ -152,31 +155,43 @@ pub async fn create_local_sniffer_pair(
 }
 
 #[tauri::command]
-pub async fn destroy_local_sniffer_pair(
-    state: tauri::State<'_, SnifferLocalState>,
-) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || destroy_local_sniffer_pair_inner(&state))
-        .await
-        .map_err(|error| format!("Destroy pair task failed: {error}"))?
+pub async fn destroy_local_sniffer_pair(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<SnifferLocalState>();
+        destroy_local_sniffer_pair_inner(&state)
+    })
+    .await
+    .map_err(|error| format!("Destroy pair task failed: {error}"))?
 }
 
 #[tauri::command]
-pub fn local_sniffer_pair_status(
-    state: tauri::State<'_, SnifferLocalState>,
-) -> LocalSnifferPairStatus {
+pub fn local_sniffer_pair_status(state: tauri::State<'_, SnifferLocalState>) -> LocalSnifferPairStatus {
     let inner = state.inner.lock().expect("sniffer local state poisoned");
 
-    match &inner.pair {
-        Some(pair) => LocalSnifferPairStatus {
-            active: true,
-            vendor_path: Some(pair.vendor_path.clone()),
-            sniffer_path: Some(pair.sniffer_path.clone()),
-        },
-        None => LocalSnifferPairStatus {
+    #[cfg(unix)]
+    {
+        return match &inner.pair {
+            Some(pair) => LocalSnifferPairStatus {
+                active: true,
+                vendor_path: Some(pair.vendor_path.clone()),
+                sniffer_path: Some(pair.sniffer_path.clone()),
+            },
+            None => LocalSnifferPairStatus {
+                active: false,
+                vendor_path: None,
+                sniffer_path: None,
+            },
+        };
+    }
+
+    #[cfg(not(unix))]
+    {
+        let _ = inner;
+        LocalSnifferPairStatus {
             active: false,
             vendor_path: None,
             sniffer_path: None,
-        },
+        }
     }
 }
 
@@ -243,11 +258,19 @@ fn create_local_sniffer_pair_inner(
 }
 
 fn destroy_local_sniffer_pair_inner(state: &SnifferLocalState) -> Result<(), String> {
+    #[cfg(not(unix))]
+    {
+        let _ = state;
+        return Ok(());
+    }
+
+    #[cfg(unix)]
     let mut inner = state
         .inner
         .lock()
         .map_err(|_| "Sniffer state lock failed".to_string())?;
 
+    #[cfg(unix)]
     if let Some(pair) = inner.pair.take() {
         pair.stop.store(true, Ordering::SeqCst);
         for thread in pair.threads {
@@ -449,8 +472,9 @@ fn stop_native_child(state: &SnifferLocalState) -> Result<(), String> {
 fn process_alive(pid: u32) -> bool {
     #[cfg(unix)]
     {
+        let pid_str = pid.to_string();
         Command::new("kill")
-            .args(["-0", pid.to_string()])
+            .args(["-0", &pid_str])
             .status()
             .map(|status| status.success())
             .unwrap_or(false)
@@ -563,7 +587,7 @@ fn open_pty_pair() -> Result<(i32, i32, i32, i32), String> {
     Ok((master_a, slave_a, master_b, slave_b))
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn pts_name(fd: i32) -> Result<String, String> {
     let mut buffer = vec![0_i8; 64];
     let result = unsafe { libc::ptsname_r(fd, buffer.as_mut_ptr(), buffer.len()) };
@@ -576,6 +600,21 @@ fn pts_name(fd: i32) -> Result<String, String> {
 
     let name = unsafe { std::ffi::CStr::from_ptr(buffer.as_ptr()) };
     Ok(name.to_string_lossy().into_owned())
+}
+
+#[cfg(target_os = "macos")]
+fn pts_name(fd: i32) -> Result<String, String> {
+    let ptr = unsafe { libc::ptsname(fd) };
+    if ptr.is_null() {
+        return Err(format!(
+            "ptsname failed: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+
+    Ok(unsafe { std::ffi::CStr::from_ptr(ptr) }
+        .to_string_lossy()
+        .into_owned())
 }
 
 #[cfg(unix)]

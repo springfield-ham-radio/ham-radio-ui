@@ -934,30 +934,36 @@ pub async fn install_remote_sniffer(
 #[tauri::command]
 pub async fn start_remote_sniffer(
     app: AppHandle,
-    state: tauri::State<'_, SnifferLocalState>,
     config: RemoteSnifferConfig,
 ) -> Result<RemoteSnifferCommandResult, String> {
-    tauri::async_runtime::spawn_blocking(move || start_remote_sniffer_inner(&app, &state, config))
-        .await
-        .map_err(|error| format!("Start task failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<SnifferLocalState>();
+        start_remote_sniffer_inner(&app, &state, config)
+    })
+    .await
+    .map_err(|error| format!("Start task failed: {error}"))?
 }
 
 #[tauri::command]
 pub async fn stop_remote_sniffer(
-    state: tauri::State<'_, SnifferLocalState>,
+    app: AppHandle,
     config: RemoteSnifferConfig,
 ) -> Result<RemoteSnifferCommandResult, String> {
-    tauri::async_runtime::spawn_blocking(move || stop_remote_sniffer_inner(&state, config))
-        .await
-        .map_err(|error| format!("Stop task failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<SnifferLocalState>();
+        stop_remote_sniffer_inner(&state, config)
+    })
+    .await
+    .map_err(|error| format!("Stop task failed: {error}"))?
 }
 
 #[tauri::command]
 pub async fn remote_sniffer_status(
-    state: tauri::State<'_, SnifferLocalState>,
+    app: AppHandle,
     config: RemoteSnifferConfig,
 ) -> Result<RemoteSnifferStatus, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<SnifferLocalState>();
         Ok(RemoteSnifferStatus {
             running: is_remote_sniffer_running(&config, Some(&state))?,
         })
