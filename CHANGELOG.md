@@ -1,3 +1,15 @@
+## [3.27.1](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.27.0...v3.27.1) (2026-12-02)
+
+### Bug Fixes
+
+* **deps:** bump cookie from 0.18.2 to 0.18.3 in /src-tauri ([#266](https://github.com/springfield-ham-radio/ham-radio-ui/issues/266)) ([cbd4839](https://github.com/springfield-ham-radio/ham-radio-ui/commit/cbd48397acf2b4b8112d31ce41bea0514a0d659f))
+* **deps:** bump cross-spawn from 7.0.6 to 7.1.2 ([#267](https://github.com/springfield-ham-radio/ham-radio-ui/issues/267)) ([3000075](https://github.com/springfield-ham-radio/ham-radio-ui/commit/30000753501d42d485c21c690c84bc11cb57618e))
+* **deps:** bump node-forge from 1.4.3 to 1.4.4 ([#269](https://github.com/springfield-ham-radio/ham-radio-ui/issues/269)) ([ec97eaf](https://github.com/springfield-ham-radio/ham-radio-ui/commit/ec97eaf29e09fe1b2ae1031e96f0e0d40908b0d9))
+* **deps:** bump terser from 5.51.2 to 5.51.4 ([#268](https://github.com/springfield-ham-radio/ham-radio-ui/issues/268)) ([b51d993](https://github.com/springfield-ham-radio/ham-radio-ui/commit/b51d993bc9da6285fc28281c5498c7bbde074814))
+* **deps:** bump the production-npm group with 7 updates ([#264](https://github.com/springfield-ham-radio/ham-radio-ui/issues/264)) ([e109ddb](https://github.com/springfield-ham-radio/ham-radio-ui/commit/e109ddb867f46dd2f3c59f51690f253a02e798cc))
+* **deps:** bump the rust-crates group in /src-tauri with 4 updates ([#263](https://github.com/springfield-ham-radio/ham-radio-ui/issues/263)) ([a08e1a2](https://github.com/springfield-ham-radio/ham-radio-ui/commit/a08e1a2ddd6f0473006a8e7e2f02fd9118ac454f))
+* **settings:** materialize null slots in setSettingAtPath ([#270](https://github.com/springfield-ham-radio/ham-radio-ui/issues/270)) ([c5bc147](https://github.com/springfield-ham-radio/ham-radio-ui/commit/c5bc14758bf8e788c8a3d32719a8d4ad070ecc2a))
+
 ## [3.27.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.26.1...v3.27.0) (2026-11-28)
 
 ### Features
