@@ -6,7 +6,10 @@ import {
   localCaptureStatusLine,
   localSnifferConnectionBadge,
   pickDefaultSnifferRadioPort,
+  readSnifferCaptureSerialPrefs,
   shouldShowLocalUnreachableBanner,
+  writeSnifferCaptureSerialPrefs,
+  DEFAULT_SNIFFER_CAPTURE_SERIAL,
 } from '../../app/utils/sniffer-local-capture.ts';
 import { isUnixVirtualSerialCanonical } from '../../app/utils/serial-path-classify.ts';
 
@@ -160,6 +163,20 @@ describe('sniffer local capture', () => {
         localCaptureAttempted: false,
       }),
     ).toContain('Select a radio port');
+  });
+
+  it('should round-trip capture serial prefs', () => {
+    if (typeof localStorage === 'undefined') {
+      expect(readSnifferCaptureSerialPrefs()).toEqual(DEFAULT_SNIFFER_CAPTURE_SERIAL);
+      return;
+    }
+
+    try {
+      writeSnifferCaptureSerialPrefs({ baudRate: 19200, rts: false, dtr: true });
+      expect(readSnifferCaptureSerialPrefs()).toEqual({ baudRate: 19200, rts: false, dtr: true });
+    } finally {
+      localStorage.removeItem('sniffer-capture-serial');
+    }
   });
 
   it('should pick default radio ports from card and usb heuristics', () => {

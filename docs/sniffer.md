@@ -1,18 +1,18 @@
 # Sniffer
 
-HamBench talks to a headless sniffer process over HTTP. **Preferences → Sniffer** chooses **where the sniffer program runs** (this computer or another host over SSH). **Radio → Sniffer** controls **capture only** (serial bridge). Enable **Radio Sniffer tab** in Preferences → Developer to open **Radio → Sniffer** on each card.
+HamBench talks to a headless sniffer process over HTTP. **Preferences → Sniffer** chooses **where the sniffer program runs** (this computer or another host over SSH). The top-level **Sniffer** tab (app header) controls **capture only** (serial bridge). Enable **Sniffer tab** in Preferences → Developer; no open radio card is required.
 
 ## Preferences → Sniffer (program)
 
 1. **Sniffer runs on**
-   - **This computer:** install directory, HTTP port, **Install**, status (installed version, running/not running), and **Open process log**. HamBench does **not** expose a Running switch here; Radio → Sniffer starts and stops the local sniffer with capture. Quitting the app stops a sniffer HamBench spawned for capture (`POST /api/sniffer/stop`, then graceful termination).
+   - **This computer:** install directory, HTTP port, **Install**, status (installed version, running/not running), and **Open process log**. HamBench does **not** expose a Running switch here; the **Sniffer** tab starts and stops the local sniffer with capture. Quitting the app stops a sniffer HamBench spawned for capture (`POST /api/sniffer/stop`, then graceful termination).
    - **Another computer over SSH:** host, port, install directory, start command, **Install**, and **Start on remote host** (start/stop over SSH). Status and version checks use the remote host. Switching back to **This computer** keeps the remote host/port/command in storage.
 2. Local capture needs sniffer **0.1.1** or newer. Preferences warns when the installed copy is below that or older than the binary bundled in HamBench.
 3. SSH uses key or agent authentication only (`BatchMode=yes`).
 
-## Radio → Sniffer (capture)
+## Sniffer tab (capture)
 
-A read-only line shows the current choice, for example `Sniffer: this computer · v0.1.1 · Change in Preferences`.
+Open **Sniffer** in the app header. A read-only line shows the current choice, for example `Sniffer: this computer · v0.1.1 · Change in Preferences`. The tab keeps its own radio port, baud, RTS, and DTR (defaults 9600 with RTS/DTR asserted) and remembers the last values. An open radio card may prefill those fields as a convenience only.
 
 ### This computer (local capture)
 

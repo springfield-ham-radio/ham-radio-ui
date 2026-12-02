@@ -14,7 +14,7 @@ In-process embedding of the sniffer `Session` inside Tauri remains attractive la
 
 ## Decision
 
-1. **Settings split.** Preferences → Sniffer owns the **sniffer program** (where it runs, install, version, HTTP port or SSH host). Radio → Sniffer owns **capture only** (ports, bridge, start/stop). There is no duplicate start/stop for the local sniffer in Preferences.
+1. **Settings split.** Preferences → Sniffer owns the **sniffer program** (where it runs, install, version, HTTP port or SSH host). The top-level **Sniffer** tab (gated by Preferences → Developer → **Sniffer tab**) owns **capture only** (ports, bridge, start/stop) and works with **no radio card open**. There is no duplicate start/stop for the local sniffer in Preferences.
 2. **Sidecar mode.** When **Sniffer runs on: This computer**, HamBench installs and supervises the bundled `ham-radio-sniffer` binary locally. The capture tab starts/stops that process with **Start capture** / **Stop capture**. HTTP for local capture uses loopback only.
 3. **Virtual pair.** On macOS and Linux, HamBench creates a bidirectional PTY pair with stable symlinks under `<install>/ports/vendor` (HamBench Read/Write) and `ports/sniffer` (sniffer `computerPort`). Slave device paths come from `ptsname` on the **master** fd (macOS and Linux). On Windows, the operator configures a com0com pair in capture settings.
 4. **Tolerant open** for HamBench Read/Write applies only to canonical `/dev/pts/*` and `/dev/ttys*` paths: baud 0 on open, ignore DTR/RTS ioctl failures. USB/COM paths are unchanged.

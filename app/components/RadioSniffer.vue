@@ -27,9 +27,12 @@ import {
   localSnifferConnectionBadge,
   pickDefaultSnifferRadioPort,
   readRememberedSnifferRadioPort,
+  readSnifferCaptureSerialPrefs,
+  SNIFFER_CAPTURE_SERIAL_KEY,
   shouldShowLocalUnreachableBanner,
   useSnifferLocalCaptureState,
   writeRememberedSnifferRadioPort,
+  writeSnifferCaptureSerialPrefs,
 } from '~/utils/sniffer-local-capture';
 import {
   SNIFFER_MIN_CAPTURE_VERSION,
@@ -52,9 +55,10 @@ const { vendorPort, capturing: localCapturing } = useSnifferLocalCaptureState();
 const computerPort = ref<string>();
 const radioPort = ref<string>();
 const manualComputerPort = ref('');
-const baudRate = ref(9600);
-const rts = ref(true);
-const dtr = ref(true);
+const initialSerialPrefs = readSnifferCaptureSerialPrefs();
+const baudRate = ref(initialSerialPrefs.baudRate);
+const rts = ref(initialSerialPrefs.rts);
+const dtr = ref(initialSerialPrefs.dtr);
 const comAppPort = ref(snifferSettings.value.comAppPort ?? '');
 const comSnifferPort = ref(snifferSettings.value.comSnifferPort ?? '');
 const appPortPath = ref('');
@@ -65,11 +69,29 @@ const lastSnifferProcessLog = ref<string | undefined>();
 const { activeRadioId, getConfiguration } = useRadio();
 const radioConfig = computed(() => (activeRadioId.value ? getConfiguration(activeRadioId.value) : undefined));
 
-const defaultModem = computed(() => ({
-  rts: radioConfig.value?.serialConfig.rts ?? true,
-  dtr: radioConfig.value?.serialConfig.dtr ?? true,
-  baudRate: radioConfig.value?.serialConfig.baudRate ?? 9600,
-}));
+function persistCaptureSerialPrefs(): void {
+  writeSnifferCaptureSerialPrefs({
+    baudRate: baudRate.value,
+    rts: rts.value,
+    dtr: dtr.value,
+  });
+}
+
+function applyOptionalCardSerialHint(): void {
+  const cfg = radioConfig.value?.serialConfig;
+  if (!cfg || status.value.running) {
+    return;
+  }
+
+  if (!import.meta.client || localStorage.getItem(SNIFFER_CAPTURE_SERIAL_KEY)) {
+    return;
+  }
+
+  baudRate.value = cfg.baudRate;
+  rts.value = cfg.rts;
+  dtr.value = cfg.dtr;
+  persistCaptureSerialPrefs();
+}
 
 const {
   reachable,
@@ -318,17 +340,13 @@ watch(capturing, (active) => {
   localCapturing.value = active;
 });
 
-watch(
-  defaultModem,
-  (modem) => {
-    if (!status.value.running) {
-      baudRate.value = modem.baudRate;
-      rts.value = modem.rts;
-      dtr.value = modem.dtr;
-    }
-  },
-  { immediate: true },
-);
+watch([baudRate, rts, dtr], persistCaptureSerialPrefs);
+
+watch(activeRadioId, () => {
+  if (!radioPort.value?.trim()) {
+    applyDefaultLocalRadioPort();
+  }
+});
 
 watch(radioPort, (path) => {
   if (path?.trim()) {
@@ -581,6 +599,7 @@ onMounted(async () => {
   snifferSettings.value = readSnifferSettings();
   comAppPort.value = snifferSettings.value.comAppPort ?? '';
   comSnifferPort.value = snifferSettings.value.comSnifferPort ?? '';
+  applyOptionalCardSerialHint();
   startWatching();
   await refreshPortLists();
 

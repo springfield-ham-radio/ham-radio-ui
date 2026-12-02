@@ -15,7 +15,8 @@ export interface DeveloperPanels {
   radioDriver: boolean;
   radioHex: boolean;
   radioDebug: boolean;
-  radioSniffer: boolean;
+  /** Top-level Sniffer tab in the app header (capture / bridge). */
+  snifferTab: boolean;
   /** APRS sub-tab: serial reply, counters, and decoded lines. */
   aprsRawLog: boolean;
 }
@@ -29,7 +30,7 @@ export function defaultDeveloperPanels(): DeveloperPanels {
     radioDriver: false,
     radioHex: false,
     radioDebug: false,
-    radioSniffer: false,
+    snifferTab: false,
     aprsRawLog: false,
   };
 }
@@ -60,7 +61,8 @@ export function parseDeveloperPanels(raw: string | null): DeveloperPanels {
       radioDriver: parseDeveloperPanelFlag(record.radioDriver),
       radioHex: parseDeveloperPanelFlag(record.radioHex),
       radioDebug: parseDeveloperPanelFlag(record.radioDebug),
-      radioSniffer: parseDeveloperPanelFlag(record.radioSniffer),
+      snifferTab:
+        parseDeveloperPanelFlag(record.snifferTab) || parseDeveloperPanelFlag(record.radioSniffer),
       aprsRawLog: parseDeveloperPanelFlag(record.aprsRawLog),
     };
   } catch {
@@ -74,7 +76,9 @@ export function serializeDeveloperPanels(panels: DeveloperPanels): string {
     radioDriver: panels.radioDriver === true,
     radioHex: panels.radioHex === true,
     radioDebug: panels.radioDebug === true,
-    radioSniffer: panels.radioSniffer === true,
+    snifferTab: panels.snifferTab === true,
+    /** @deprecated Kept in storage so older builds still see the flag. */
+    radioSniffer: panels.snifferTab === true,
     aprsRawLog: panels.aprsRawLog === true,
   });
 }
@@ -93,7 +97,7 @@ function migrateDeveloperPanelsFromLegacy(): DeveloperPanels {
     radioDriver: legacyDeveloperFlagOn(localStorage.getItem(LEGACY_DEVELOPER_TOOLS_STORAGE_KEY)),
     radioHex: false,
     radioDebug: false,
-    radioSniffer: false,
+    snifferTab: false,
     aprsRawLog: false,
   };
 }

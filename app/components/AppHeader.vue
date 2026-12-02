@@ -37,6 +37,10 @@ const sectionItems = computed<TabsItem[]>(() => {
     items.push({ label: 'Driver', icon: 'i-lucide-cpu', value: 'driver' });
   }
 
+  if (developerPanels.value.snifferTab) {
+    items.push({ label: 'Sniffer', icon: 'i-lucide-audio-lines', value: 'sniffer' });
+  }
+
   return items;
 });
 
@@ -68,6 +72,10 @@ const activeSection = computed({
 
     if (route.path.startsWith('/driver')) {
       return 'driver';
+    }
+
+    if (route.path.startsWith('/sniffer')) {
+      return 'sniffer';
     }
 
     return 'radio';
@@ -105,6 +113,11 @@ const activeSection = computed({
 
     if (value === 'driver') {
       void router.push('/driver');
+      return;
+    }
+
+    if (value === 'sniffer') {
+      void router.push('/sniffer');
       return;
     }
 

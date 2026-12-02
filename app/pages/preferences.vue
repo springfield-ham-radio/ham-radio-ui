@@ -334,14 +334,14 @@
           <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
             <div class="flex items-center justify-between gap-4 px-4 py-3">
               <div class="min-w-0">
-                <p class="text-sm font-medium text-highlighted">Radio Sniffer tab</p>
-                <p class="text-xs text-muted">Show the sniffer bridge on each radio card. Host settings stay under Sniffer.</p>
+                <p class="text-sm font-medium text-highlighted">Sniffer tab</p>
+                <p class="text-xs text-muted">Show the top-level Sniffer tab for capture. Program settings stay under Preferences → Sniffer.</p>
               </div>
               <ClientOnly>
                 <USwitch
-                  :model-value="developerPanels.radioSniffer"
-                  aria-label="Radio Sniffer tab"
-                  @update:model-value="(on) => setDeveloperPanel('radioSniffer', on)"
+                  :model-value="developerPanels.snifferTab"
+                  aria-label="Sniffer tab"
+                  @update:model-value="(on) => setDeveloperPanel('snifferTab', on)"
                 />
                 <template #fallback>
                   <div class="h-5 w-9 rounded-full bg-elevated" />
@@ -378,7 +378,7 @@
               <div class="min-w-0">
                 <p class="text-sm font-medium text-highlighted">Sniffer program</p>
                 <p class="text-xs text-muted">
-                  Choose where the sniffer runs. Use Radio → Sniffer only for capture (start/stop the bridge).
+                  Choose where the sniffer runs. Use the top-level Sniffer tab only for capture (start/stop the bridge).
                 </p>
               </div>
 
@@ -417,7 +417,7 @@
 
               <template v-else>
                 <p class="text-xs text-muted">
-                  Include a username when SSH needs one, for example pi@192.168.1.10. Radio → Sniffer uses this host over HTTP.
+                  Include a username when SSH needs one, for example pi@192.168.1.10. The Sniffer tab uses this host over HTTP.
                 </p>
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
                   <UFormField label="Host" class="w-full">
@@ -830,22 +830,22 @@ const remoteStatusSummary = computed(() => {
 
   if (snifferRunsOnInput.value === 'this-computer') {
     if (remoteSnifferRunning.value) {
-      return `Sniffer is running on this computer (port ${snifferPortInput.value}). Radio → Sniffer will reuse it or restart it when you start capture.`;
+      return `Sniffer is running on this computer (port ${snifferPortInput.value}). The Sniffer tab will reuse it or restart it when you start capture.`;
     }
 
     if (remoteHostCheck.value.sourcesPresent && remoteHostCheck.value.buildPresent) {
-      return 'Sniffer is installed. Radio → Sniffer starts it automatically when you start capture.';
+      return 'Sniffer is installed. The Sniffer tab starts it automatically when you start capture.';
     }
 
     if (remoteHostCheck.value.ok) {
-      return 'Install directory is ready. Run Install, then start capture on Radio → Sniffer.';
+      return 'Install directory is ready. Run Install, then start capture on the Sniffer tab.';
     }
 
     return 'Fix the issues listed below, then run Install before capture.';
   }
 
   if (remoteSnifferRunning.value) {
-    return 'Sniffer is running on the remote host. Radio → Sniffer bridges through the HTTP API.';
+    return 'Sniffer is running on the remote host. The Sniffer tab bridges through the HTTP API.';
   }
 
   if (remoteHostCheck.value.sourcesPresent && remoteHostCheck.value.buildPresent && remoteHostCheck.value.versionMatch === false) {

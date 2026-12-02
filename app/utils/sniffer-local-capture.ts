@@ -4,6 +4,59 @@
 
 export const SNIFFER_LOCAL_VENDOR_PORT_KEY = 'sniffer-local-vendor-port';
 export const SNIFFER_LAST_RADIO_PORT_KEY = 'sniffer-last-radio-port';
+export const SNIFFER_CAPTURE_SERIAL_KEY = 'sniffer-capture-serial';
+
+export interface SnifferCaptureSerialPrefs {
+  baudRate: number;
+  rts: boolean;
+  dtr: boolean;
+}
+
+export const DEFAULT_SNIFFER_CAPTURE_SERIAL: SnifferCaptureSerialPrefs = {
+  baudRate: 9600,
+  rts: true,
+  dtr: true,
+};
+
+export function readSnifferCaptureSerialPrefs(): SnifferCaptureSerialPrefs {
+  if (!import.meta.client) {
+    return { ...DEFAULT_SNIFFER_CAPTURE_SERIAL };
+  }
+
+  try {
+    const raw = localStorage.getItem(SNIFFER_CAPTURE_SERIAL_KEY);
+    if (!raw) {
+      return { ...DEFAULT_SNIFFER_CAPTURE_SERIAL };
+    }
+
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...DEFAULT_SNIFFER_CAPTURE_SERIAL };
+    }
+
+    const record = parsed as Record<string, unknown>;
+    const baudRate =
+      typeof record.baudRate === 'number' && Number.isFinite(record.baudRate) && record.baudRate > 0
+        ? record.baudRate
+        : DEFAULT_SNIFFER_CAPTURE_SERIAL.baudRate;
+
+    return {
+      baudRate,
+      rts: typeof record.rts === 'boolean' ? record.rts : DEFAULT_SNIFFER_CAPTURE_SERIAL.rts,
+      dtr: typeof record.dtr === 'boolean' ? record.dtr : DEFAULT_SNIFFER_CAPTURE_SERIAL.dtr,
+    };
+  } catch {
+    return { ...DEFAULT_SNIFFER_CAPTURE_SERIAL };
+  }
+}
+
+export function writeSnifferCaptureSerialPrefs(prefs: SnifferCaptureSerialPrefs): void {
+  if (!import.meta.client) {
+    return;
+  }
+
+  localStorage.setItem(SNIFFER_CAPTURE_SERIAL_KEY, JSON.stringify(prefs));
+}
 
 export function useSnifferLocalCaptureState() {
   const vendorPort = useState<string | undefined>(SNIFFER_LOCAL_VENDOR_PORT_KEY, () => undefined);
