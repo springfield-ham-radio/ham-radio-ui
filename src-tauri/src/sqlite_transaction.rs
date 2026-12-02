@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 use sqlx::sqlite::{SqliteArguments, SqliteConnectOptions};
-use sqlx::{AssertSqlSafe, Arguments, Connection, SqliteConnection};
+use sqlx::{Arguments, AssertSqlSafe, Connection, SqliteConnection};
 use std::str::FromStr;
 use tauri::Manager;
 
@@ -21,7 +21,10 @@ pub async fn execute_sqlite_transaction(
         return Ok(());
     }
 
-    let directory = app.path().app_data_dir().map_err(|error| error.to_string())?;
+    let directory = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| error.to_string())?;
     let path = directory.join("ham-radio.db");
     let url = format!("sqlite://{}", path.display().to_string().replace('\\', "/"));
     let options = SqliteConnectOptions::from_str(&url)
@@ -51,7 +54,10 @@ pub async fn execute_sqlite_transaction(
     Ok(())
 }
 
-async fn execute_statement(connection: &mut SqliteConnection, statement: &SqlStatement) -> Result<(), String> {
+async fn execute_statement(
+    connection: &mut SqliteConnection,
+    statement: &SqlStatement,
+) -> Result<(), String> {
     let mut arguments = SqliteArguments::default();
 
     for value in &statement.values {
@@ -71,7 +77,9 @@ async fn execute_statement(connection: &mut SqliteConnection, statement: &SqlSta
 
 fn bind_value(arguments: &mut SqliteArguments, value: &Value) -> Result<(), String> {
     match value {
-        Value::Null => arguments.add(Option::<String>::None).map_err(|error| error.to_string()),
+        Value::Null => arguments
+            .add(Option::<String>::None)
+            .map_err(|error| error.to_string()),
         Value::Bool(flag) => arguments.add(flag).map_err(|error| error.to_string()),
         Value::Number(number) => {
             if let Some(integer) = number.as_i64() {

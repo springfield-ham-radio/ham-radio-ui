@@ -18,7 +18,7 @@ In-process embedding of the sniffer `Session` inside Tauri remains attractive la
 2. **Virtual pair.** On macOS and Linux, HamBench creates a bidirectional PTY pair with stable symlinks under `<install>/ports/vendor` and `ports/sniffer`. On Windows, the operator configures a com0com pair in settings.
 3. **Tolerant open** for HamBench Read/Write applies only to canonical `/dev/pts/*` and `/dev/ttys*` paths: baud 0 on open, ignore DTR/RTS ioctl failures. USB/COM paths are unchanged.
 4. **Bridge start** sends `logFile`, `rts`, and `dtr` from the radio module. Do **not** send `bestEffortModem` for a real radio port.
-5. **Quit behavior.** When HamBench spawned the local sniffer, app exit calls `POST /api/sniffer/stop`, then terminates the child. A sniffer that was already running before capture started is left running. Previously, a local sniffer started from Preferences could outlive the app (`nohup`/`disown`); that no longer applies to HamBench-managed local children.
+5. **Quit behavior.** When HamBench spawned the local sniffer, app exit calls `POST /api/sniffer/stop`, waits briefly, sends `SIGTERM` (or Windows `taskkill`), then force-kills only if the process is still alive. A sniffer that was already running before capture started is left running. Previously, a local sniffer started from Preferences could outlive the app (`nohup`/`disown`); that no longer applies to HamBench-managed local children.
 6. **Deferred:** in-process sniffer embedding (option B).
 
 ## Consequences

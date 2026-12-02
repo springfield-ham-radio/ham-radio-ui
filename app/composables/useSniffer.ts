@@ -231,6 +231,7 @@ export function useSniffer(options: UseSnifferOptions = {}) {
       }
     } catch (error) {
       errorMessage.value = snifferFetchErrorMessage(error);
+      throw error;
     } finally {
       starting.value = false;
     }

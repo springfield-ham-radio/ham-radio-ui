@@ -93,7 +93,12 @@ export async function ensureLocalSnifferProcess(settings: SnifferSettings): Prom
 
   const started = !result.message.toLowerCase().includes('already running');
   if (!started) {
-    await invoke('mark_sniffer_process_external');
+    const ownsChild = await invoke<boolean>('hambench_owns_sniffer_child_command');
+    if (!ownsChild) {
+      await invoke('mark_sniffer_process_external', {
+        installDirectory: settings.installDirectory,
+      });
+    }
   }
 
   return { started };

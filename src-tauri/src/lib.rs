@@ -91,13 +91,8 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
         Some("CmdOrCtrl+Shift+U"),
     )?;
     let show_backups = MenuItem::with_id(app, "show-backups", "Show Backups", true, None::<&str>)?;
-    let print_channels = MenuItem::with_id(
-        app,
-        "print-channels",
-        "Print...",
-        true,
-        Some("CmdOrCtrl+P"),
-    )?;
+    let print_channels =
+        MenuItem::with_id(app, "print-channels", "Print...", true, Some("CmdOrCtrl+P"))?;
     // Alt chords keep Edit → Undo/Redo on CmdOrCtrl+Z for text fields. The webview
     // handles plain CmdOrCtrl+Z outside fields; these accelerators mirror memory undo.
     let undo_memory = MenuItem::with_id(
@@ -159,12 +154,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
     let zoom_out = MenuItem::with_id(app, "zoom-out", "Zoom Out", true, Some("CmdOrCtrl+-"))?;
     let zoom_reset =
         MenuItem::with_id(app, "zoom-reset", "Zoom to 100%", true, Some("CmdOrCtrl+0"))?;
-    let view_menu = Submenu::with_items(
-        app,
-        "View",
-        true,
-        &[&zoom_in, &zoom_out, &zoom_reset],
-    )?;
+    let view_menu = Submenu::with_items(app, "View", true, &[&zoom_in, &zoom_out, &zoom_reset])?;
 
     #[cfg(target_os = "macos")]
     {
@@ -284,10 +274,14 @@ fn set_radio_memory_menu_state(
     let redo = find_menu_item(&menu, "redo-memory")
         .ok_or_else(|| "Redo Memory menu item is missing".to_string())?;
 
-    undo.set_text(undo_title).map_err(|error| error.to_string())?;
-    undo.set_enabled(undo_enabled).map_err(|error| error.to_string())?;
-    redo.set_text(redo_title).map_err(|error| error.to_string())?;
-    redo.set_enabled(redo_enabled).map_err(|error| error.to_string())?;
+    undo.set_text(undo_title)
+        .map_err(|error| error.to_string())?;
+    undo.set_enabled(undo_enabled)
+        .map_err(|error| error.to_string())?;
+    redo.set_text(redo_title)
+        .map_err(|error| error.to_string())?;
+    redo.set_enabled(redo_enabled)
+        .map_err(|error| error.to_string())?;
 
     Ok(())
 }
@@ -688,6 +682,7 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
             sniffer_local::expand_user_path,
             sniffer_local::ensure_sniffer_capture_dir,
             sniffer_local::mark_sniffer_process_external,
+            sniffer_local::hambench_owns_sniffer_child_command,
         ])
         .menu(build_menu)
         .on_menu_event(|app, event| match event.id().as_ref() {

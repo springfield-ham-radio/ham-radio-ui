@@ -51,5 +51,21 @@ export function snifferMeetsMinimumVersion(version: string | undefined, minimum 
     return false;
   }
 
+  if (!parseSemver(version)) {
+    return false;
+  }
+
   return compareSnifferVersions(version, minimum) >= 0;
+}
+
+/** True when health returned a version string that fails the local-capture minimum. */
+export function snifferVersionTooOldForLocalCapture(
+  version: string | undefined,
+  minimum = SNIFFER_MIN_CAPTURE_VERSION,
+): boolean {
+  if (!version || version.trim().length === 0) {
+    return false;
+  }
+
+  return !snifferMeetsMinimumVersion(version, minimum);
 }

@@ -38,7 +38,7 @@ SSH uses key or agent authentication only (`BatchMode=yes`). Password prompts ar
 
 The **Bridge ports** toggle on **Radio → Sniffer** opens the serial ports once the API is reachable.
 
-When **Control over SSH** is off, **Running** uses a native child process that HamBench stops on quit (after `POST /api/sniffer/stop`). Sniffers you started yourself in a terminal are not killed unless HamBench spawned them from **Running** or local capture.
+When **Control over SSH** is off, **Running** uses a native child process that HamBench stops on quit (`POST /api/sniffer/stop`, brief wait, then `SIGTERM` / `taskkill`, and `SIGKILL` only if needed). Sniffers you started yourself in a terminal are not killed unless HamBench spawned them from **Running** or local capture.
 
 ## Local capture (same computer)
 

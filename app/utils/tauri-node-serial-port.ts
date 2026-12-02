@@ -347,9 +347,9 @@ export class TauriNodeSerialPort extends EventEmitter {
       throw new Error('baudRate is required');
     }
 
-  if (this.virtualOpen) {
-    return;
-  }
+    if (this.virtualOpen) {
+      return;
+    }
 
     const baudRate = options.baudRate;
     await this.tauriPort.setBaudRate(baudRate);

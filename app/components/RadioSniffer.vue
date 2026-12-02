@@ -19,8 +19,12 @@ import {
   localSnifferPairStatus,
   resolveLocalCaptureLogFile,
 } from '~/utils/sniffer-local';
-import { useSnifferLocalCaptureState } from '~/utils/sniffer-local-capture';
-import { snifferMeetsMinimumVersion, SNIFFER_MIN_CAPTURE_VERSION } from '~/utils/sniffer-version';
+import { canStartLocalCapture, useSnifferLocalCaptureState } from '~/utils/sniffer-local-capture';
+import {
+  SNIFFER_MIN_CAPTURE_VERSION,
+  snifferMeetsMinimumVersion,
+  snifferVersionTooOldForLocalCapture,
+} from '~/utils/sniffer-version';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 
 const baudRateItems = [
@@ -73,6 +77,7 @@ const {
   saveCapture,
   startWatching,
   stopWatching,
+  connect,
 } = useSniffer({
   captureMode: () => captureMode.value,
   localPort: () => snifferSettings.value.port,
@@ -148,16 +153,22 @@ const effectiveComputerPort = computed(() => {
 });
 
 const canToggleBridge = computed(() => {
-  if (!reachable.value || starting.value || stopping.value || localCaptureBusy.value) {
+  if (starting.value || stopping.value || localCaptureBusy.value) {
     return false;
   }
 
   if (isLocalCapture.value) {
-    if (status.value.running) {
-      return true;
-    }
+    return canStartLocalCapture({
+      bridgeRunning: status.value.running,
+      radioPort: radioPort.value,
+      comAppPort: comAppPort.value,
+      comSnifferPort: comSnifferPort.value,
+      isWindows: isWindows.value,
+    });
+  }
 
-    return Boolean(effectiveComputerPort.value && radioPort.value);
+  if (!reachable.value) {
+    return false;
   }
 
   if (status.value.running) {
@@ -169,12 +180,12 @@ const canToggleBridge = computed(() => {
 
 const localCaptureBusy = ref(false);
 
-const versionOkForLocal = computed(() => {
+const versionTooOldForLocal = computed(() => {
   if (!isLocalCapture.value) {
-    return true;
+    return false;
   }
 
-  return snifferMeetsMinimumVersion(snifferVersion.value, SNIFFER_MIN_CAPTURE_VERSION);
+  return snifferVersionTooOldForLocalCapture(snifferVersion.value, SNIFFER_MIN_CAPTURE_VERSION);
 });
 
 const emptyTrafficHint = computed(() => {
@@ -221,9 +232,6 @@ watch(
 
 watch(capturing, (active) => {
   localCapturing.value = active;
-  if (!active) {
-    vendorPort.value = undefined;
-  }
 });
 
 watch(
@@ -314,13 +322,15 @@ async function onStartCapture(): Promise<void> {
     errorMessage.value = '';
 
     try {
-      if (!versionOkForLocal.value) {
+      await ensureLocalSnifferProcess({ ...snifferSettings.value, host: '127.0.0.1', sshEnabled: false });
+      await connect();
+
+      if (!snifferMeetsMinimumVersion(snifferVersion.value, SNIFFER_MIN_CAPTURE_VERSION)) {
         throw new Error(
           `Sniffer ${snifferVersion.value ?? 'unknown'} is older than ${SNIFFER_MIN_CAPTURE_VERSION}. Run Install under Preferences → Sniffer.`,
         );
       }
 
-      await ensureLocalSnifferProcess({ ...snifferSettings.value, host: '127.0.0.1', sshEnabled: false });
       await prepareLocalPaths();
       const logFile = await resolveLocalCaptureLogFile(snifferSettings.value.installDirectory);
 
@@ -333,11 +343,16 @@ async function onStartCapture(): Promise<void> {
         dtr: defaultModem.value.dtr,
       });
 
-      await start(body.computerPort, body.radioPort, body.baudRate, {
-        logFile: body.logFile,
-        rts: body.rts,
-        dtr: body.dtr,
-      });
+      try {
+        await start(body.computerPort, body.radioPort, body.baudRate, {
+          logFile: body.logFile,
+          rts: body.rts,
+          dtr: body.dtr,
+        });
+      } catch (startError) {
+        await destroyLocalSnifferPair().catch(() => undefined);
+        throw startError;
+      }
 
       lastCaptureLogFile.value = logFile;
       const { invoke } = await import('@tauri-apps/api/core');
@@ -476,7 +491,7 @@ onBeforeUnmount(() => {
     />
 
     <UAlert
-      v-if="isLocalCapture && reachable && !versionOkForLocal"
+      v-if="isLocalCapture && reachable && versionTooOldForLocal"
       color="warning"
       variant="subtle"
       icon="i-lucide-triangle-alert"

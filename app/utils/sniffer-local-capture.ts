@@ -18,6 +18,28 @@ export function snifferVirtualPortMenuItem(path: string) {
   };
 }
 
+export function canStartLocalCapture(input: {
+  bridgeRunning: boolean;
+  radioPort?: string;
+  comAppPort?: string;
+  comSnifferPort?: string;
+  isWindows: boolean;
+}): boolean {
+  if (input.bridgeRunning) {
+    return true;
+  }
+
+  if (!input.radioPort?.trim()) {
+    return false;
+  }
+
+  if (input.isWindows) {
+    return Boolean(input.comAppPort?.trim() && input.comSnifferPort?.trim());
+  }
+
+  return true;
+}
+
 export function withSnifferVirtualPort<T extends { value: string }>(items: T[]): T[] {
   const { vendorPort } = useSnifferLocalCaptureState();
   const path = vendorPort.value?.trim();

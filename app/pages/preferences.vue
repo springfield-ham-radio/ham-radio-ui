@@ -717,7 +717,7 @@ const snifferProcessHint = computed(() => {
     return 'Install copies the sniffer binary, then start and stop run over SSH on Host.';
   }
 
-  return 'Install copies the sniffer binary, then start and stop run on this computer. Local capture on Radio → Sniffer always uses this machine.';
+  return 'Install copies the sniffer binary, then start and stop run on this computer. Local capture on Radio → Sniffer always uses this machine. A sniffer HamBench started from Running or local capture is stopped when you quit the app (after POST /api/sniffer/stop); external sniffers are left running.';
 });
 
 const remoteHostLabel = computed(() => {

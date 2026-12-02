@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { compareSnifferVersions, snifferMeetsMinimumVersion, SNIFFER_MIN_CAPTURE_VERSION } from '../../app/utils/sniffer-version.ts';
+import {
+  compareSnifferVersions,
+  snifferMeetsMinimumVersion,
+  snifferVersionTooOldForLocalCapture,
+  SNIFFER_MIN_CAPTURE_VERSION,
+} from '../../app/utils/sniffer-version.ts';
 
 describe('sniffer version gate', () => {
   it('should compare dotted versions', () => {
@@ -12,5 +17,13 @@ describe('sniffer version gate', () => {
     expect(snifferMeetsMinimumVersion('0.1.0', SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
     expect(snifferMeetsMinimumVersion('0.1.1', SNIFFER_MIN_CAPTURE_VERSION)).toBe(true);
     expect(snifferMeetsMinimumVersion(undefined, SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
+    expect(snifferMeetsMinimumVersion('dev', SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
+    expect(snifferMeetsMinimumVersion('0.1', SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
+  });
+
+  it('should treat missing version as not-too-old for alerts only after health', () => {
+    expect(snifferVersionTooOldForLocalCapture(undefined, SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
+    expect(snifferVersionTooOldForLocalCapture('0.1.0', SNIFFER_MIN_CAPTURE_VERSION)).toBe(true);
+    expect(snifferVersionTooOldForLocalCapture('dev', SNIFFER_MIN_CAPTURE_VERSION)).toBe(true);
   });
 });
