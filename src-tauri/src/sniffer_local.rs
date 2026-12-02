@@ -1088,6 +1088,12 @@ mod tests {
     }
 
     #[test]
+    fn terminate_skips_unmanaged_sniffer() {
+        let state = SnifferLocalState::default();
+        assert!(!terminate_managed_sniffer_child(&state, "~/unused").unwrap());
+    }
+
+    #[test]
     fn native_stop_message_external_left_running() {
         assert_eq!(
             native_stop_message(true, false),
