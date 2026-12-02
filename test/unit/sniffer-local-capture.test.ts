@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildSnifferBridgeStartBody, isCapturingBridge } from '../../app/utils/sniffer-local.ts';
-import { canStartLocalCapture } from '../../app/utils/sniffer-local-capture.ts';
+import {
+  canStartLocalCapture,
+  localCaptureStartDisabledReason,
+  localCaptureStatusLine,
+  localSnifferConnectionBadge,
+  pickDefaultSnifferRadioPort,
+  shouldShowLocalUnreachableBanner,
+} from '../../app/utils/sniffer-local-capture.ts';
 import { isUnixVirtualSerialCanonical } from '../../app/utils/serial-path-classify.ts';
 
 describe('sniffer local capture', () => {
@@ -86,5 +93,88 @@ describe('sniffer local capture', () => {
         isWindows: true,
       }),
     ).toBe(true);
+  });
+
+  it('should explain why local start is disabled', () => {
+    expect(
+      localCaptureStartDisabledReason({
+        bridgeRunning: false,
+        busy: false,
+        radioPort: undefined,
+        isWindows: false,
+      }),
+    ).toBe('Select a radio port first.');
+
+    expect(
+      localCaptureStartDisabledReason({
+        bridgeRunning: false,
+        busy: true,
+        radioPort: '/dev/cu.usb',
+        isWindows: false,
+      }),
+    ).toBe('Wait for the current action to finish.');
+  });
+
+  it('should show idle and ready local status badges', () => {
+    expect(
+      localSnifferConnectionBadge({
+        bridgeRunning: false,
+        reachable: false,
+        radioPortSelected: false,
+      }),
+    ).toEqual({ label: 'Idle', color: 'neutral' });
+
+    expect(
+      localSnifferConnectionBadge({
+        bridgeRunning: false,
+        reachable: false,
+        radioPortSelected: true,
+      }),
+    ).toEqual({ label: 'Ready', color: 'neutral' });
+  });
+
+  it('should not show unreachable banner before capture is attempted', () => {
+    expect(
+      shouldShowLocalUnreachableBanner({
+        bridgeRunning: false,
+        reachable: false,
+        localCaptureAttempted: false,
+      }),
+    ).toBe(false);
+
+    expect(
+      shouldShowLocalUnreachableBanner({
+        bridgeRunning: true,
+        reachable: false,
+        localCaptureAttempted: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('should render neutral idle status copy', () => {
+    expect(
+      localCaptureStatusLine({
+        bridgeRunning: false,
+        reachable: false,
+        radioPortSelected: false,
+        localCaptureAttempted: false,
+      }),
+    ).toContain('Select a radio port');
+  });
+
+  it('should pick default radio ports from card and usb heuristics', () => {
+    expect(
+      pickDefaultSnifferRadioPort({
+        portPaths: ['/dev/cu.Bluetooth', '/dev/cu.usbmodem1101'],
+        cardPort: '/dev/cu.usbmodem1101',
+      }),
+    ).toBe('/dev/cu.usbmodem1101');
+
+    expect(
+      pickDefaultSnifferRadioPort({
+        portPaths: ['/dev/cu.Bluetooth', '/dev/cu.usbmodem1101'],
+        cardPort: '/dev/cu.usbmodem9999',
+      }),
+    ).toBe('/dev/cu.usbmodem1101');
   });
 });
