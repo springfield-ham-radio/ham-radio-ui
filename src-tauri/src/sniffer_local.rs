@@ -166,11 +166,20 @@ pub async fn destroy_local_sniffer_pair(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub fn local_sniffer_pair_status(state: tauri::State<'_, SnifferLocalState>) -> LocalSnifferPairStatus {
-    let inner = state.inner.lock().expect("sniffer local state poisoned");
+    #[cfg(not(unix))]
+    {
+        let _ = state;
+        return LocalSnifferPairStatus {
+            active: false,
+            vendor_path: None,
+            sniffer_path: None,
+        };
+    }
 
     #[cfg(unix)]
     {
-        return match &inner.pair {
+        let inner = state.inner.lock().expect("sniffer local state poisoned");
+        match &inner.pair {
             Some(pair) => LocalSnifferPairStatus {
                 active: true,
                 vendor_path: Some(pair.vendor_path.clone()),
@@ -181,16 +190,6 @@ pub fn local_sniffer_pair_status(state: tauri::State<'_, SnifferLocalState>) -> 
                 vendor_path: None,
                 sniffer_path: None,
             },
-        };
-    }
-
-    #[cfg(not(unix))]
-    {
-        let _ = inner;
-        LocalSnifferPairStatus {
-            active: false,
-            vendor_path: None,
-            sniffer_path: None,
         }
     }
 }
