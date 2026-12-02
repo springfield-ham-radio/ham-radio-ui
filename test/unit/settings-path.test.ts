@@ -46,4 +46,70 @@ describe('settings-path', () => {
     expect(next.powerOn).toEqual([{ pwron: 'HAMBENCH' }, { pwron: 'PM ONE' }]);
     expect(settings.powerOn[0]).toEqual({ pwron: 'HELLO !!' });
   });
+
+  describe('null slot materialization', () => {
+    it('materializes fmRadioList.0.freq when slot is null', () => {
+      const settings = { fmRadioList: [null, null] };
+
+      const next = setSettingAtPath(settings, 'fmRadioList.0.freq', 88_100_000);
+
+      expect(next.fmRadioList).toEqual([{ freq: 88_100_000 }, null]);
+      expect(settings.fmRadioList).toEqual([null, null]);
+    });
+
+    it('materializes fmRadioList.0.name when slot is null', () => {
+      const settings = { fmRadioList: [null, null] };
+
+      const next = setSettingAtPath(settings, 'fmRadioList.0.name', 'WXIA-FM');
+
+      expect(next.fmRadioList).toEqual([{ name: 'WXIA-FM' }, null]);
+      expect(settings.fmRadioList).toEqual([null, null]);
+    });
+
+    it('materializes nested null under an object key', () => {
+      const settings = { block: null as unknown as Record<string, unknown> };
+
+      const next = setSettingAtPath(settings, 'block.nested.value', 'x');
+
+      expect(next.block).toEqual({ nested: { value: 'x' } });
+      expect(settings.block).toBeNull();
+    });
+
+    it('materializes a field on a null slot inside a nested array', () => {
+      const settings = { outer: [{ inner: null }] };
+
+      const next = setSettingAtPath(settings, 'outer.0.inner.field', 1);
+
+      expect(next.outer).toEqual([{ inner: { field: 1 } }]);
+      expect(settings.outer).toEqual([{ inner: null }]);
+    });
+
+    it('materializes null slots on Vue reactive arrays', () => {
+      const settings = reactive({ fmRadioList: [null, null] });
+
+      const next = setSettingAtPath(settings, 'fmRadioList.0.freq', 88_100_000);
+
+      expect(getSettingAtPath(next, 'fmRadioList.0.freq')).toBe(88_100_000);
+      expect(settings.fmRadioList[0]).toBeNull();
+    });
+
+    it('still creates missing intermediate containers', () => {
+      const settings = {};
+
+      const next = setSettingAtPath(settings, 'a.b.c', 'deep');
+
+      expect(next).toEqual({ a: { b: { c: 'deep' } } });
+    });
+
+    it('does not replace real objects at intermediates', () => {
+      const settings = {
+        block: { keep: true, nested: { x: 1 } },
+      };
+
+      const next = setSettingAtPath(settings, 'block.nested.y', 2);
+
+      expect(next.block).toEqual({ keep: true, nested: { x: 1, y: 2 } });
+      expect(settings.block.nested).toEqual({ x: 1 });
+    });
+  });
 });

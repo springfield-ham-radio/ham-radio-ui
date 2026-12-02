@@ -19,6 +19,11 @@ function cloneSettingValue(value: RadioSettingValue): RadioSettingValue {
   return value;
 }
 
+/** True when path traversal must create/replace an intermediate container (null slots, primitives). */
+function isMissingContainer(value: RadioSettingValue): boolean {
+  return value == null || typeof value !== 'object';
+}
+
 /**
  * Read a nested setting by dot path (e.g. settings.squelch or pttid.0.code).
  */
@@ -62,7 +67,7 @@ export function setSettingAtPath(
     if (Array.isArray(current)) {
       const arrayIndex = Number.parseInt(part, 10);
 
-      if (current[arrayIndex] === undefined || typeof current[arrayIndex] !== 'object') {
+      if (isMissingContainer(current[arrayIndex])) {
         current[arrayIndex] = nextIsIndex ? [] : {};
       }
 
@@ -70,7 +75,7 @@ export function setSettingAtPath(
     } else {
       const record = current as Record<string, RadioSettingValue>;
 
-      if (record[part] === undefined || typeof record[part] !== 'object') {
+      if (isMissingContainer(record[part])) {
         record[part] = nextIsIndex ? [] : {};
       }
 
