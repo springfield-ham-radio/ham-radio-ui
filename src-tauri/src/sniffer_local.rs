@@ -1,6 +1,6 @@
 //! Local ham-radio-sniffer process supervision and Unix virtual serial pairs.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -231,7 +231,7 @@ fn create_local_sniffer_pair_inner(
             Err(error) => return Err(error),
         };
 
-        let slave_a_path = match pts_name(slave_a) {
+        let slave_a_path = match pty_slave_device_path(master_a, slave_a) {
             Ok(path) => path,
             Err(error) => {
                 abort_pty_setup(master_a, slave_a, master_b, slave_b, None, None);
@@ -239,7 +239,7 @@ fn create_local_sniffer_pair_inner(
             }
         };
 
-        let slave_b_path = match pts_name(slave_b) {
+        let slave_b_path = match pty_slave_device_path(master_b, slave_b) {
             Ok(path) => path,
             Err(error) => {
                 abort_pty_setup(
@@ -516,6 +516,7 @@ pub fn is_native_sniffer_running(
     Ok(read_sniffer_pid(&install_dir).is_some_and(process_alive))
 }
 
+#[allow(dead_code)]
 pub fn adopt_external_sniffer(state: &SnifferLocalState) {
     let mut inner = state.inner.lock().expect("sniffer local state poisoned");
     inner.child = None;
@@ -854,9 +855,41 @@ fn open_pty_pair() -> Result<(i32, i32, i32, i32), String> {
                 std::io::Error::last_os_error()
             ));
         }
+
+        for (master, slave) in [(master_a, slave_a), (master_b, slave_b)] {
+            if libc::grantpt(master) != 0 || libc::unlockpt(slave) != 0 {
+                libc::close(master_a);
+                libc::close(slave_a);
+                libc::close(master_b);
+                libc::close(slave_b);
+                return Err(format!(
+                    "grantpt/unlockpt failed: {}",
+                    std::io::Error::last_os_error()
+                ));
+            }
+        }
     }
 
     Ok((master_a, slave_a, master_b, slave_b))
+}
+
+#[cfg(unix)]
+fn pty_slave_device_path(master: i32, slave: i32) -> Result<String, String> {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = slave;
+        return pts_name(master);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = master;
+        return pts_name(slave);
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        let _ = (master, slave);
+        Err("PTY paths are only supported on Linux and macOS.".into())
+    }
 }
 
 #[cfg(target_os = "linux")]
