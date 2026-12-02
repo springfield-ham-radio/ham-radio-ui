@@ -12,6 +12,11 @@ export const DEFAULT_SNIFFER_BASE_URL = `http://${DEFAULT_SNIFFER_HOST}:${DEFAUL
 
 export type SnifferCaptureMode = 'remote' | 'local';
 
+/** Where the sniffer program runs (Preferences → Sniffer). */
+export type SnifferRunsOn = 'this-computer' | 'another-computer';
+
+export const SNIFFER_SETTINGS_CHANGED_EVENT = 'ham-radio-sniffer-settings-changed';
+
 export interface SnifferSettings {
   /** Hostname or IP. Optional `user@host` when SSH needs a username. */
   host: string;
@@ -52,7 +57,7 @@ export function defaultSnifferSettings(): SnifferSettings {
     installDirectory: DEFAULT_SNIFFER_INSTALL_DIRECTORY,
     startCommand: DEFAULT_SNIFFER_START_COMMAND,
     sshEnabled: false,
-    captureMode: 'remote',
+    captureMode: 'local',
     comAppPort: '',
     comSnifferPort: '',
   };
@@ -95,6 +100,108 @@ function readSnifferPort(record: Record<string, unknown>, fallback: number): num
 
 function isLoopbackHostname(hostname: string): boolean {
   return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '::1' || hostname === '[::1]';
+}
+
+/**
+ * Infer where the sniffer program runs from saved preferences.
+ */
+export function snifferRunsOnFromSettings(
+  settings: Pick<SnifferSettings, 'sshEnabled' | 'captureMode' | 'host'>,
+): SnifferRunsOn {
+  if (settings.sshEnabled) {
+    return 'another-computer';
+  }
+
+  if (settings.captureMode === 'local') {
+    return 'this-computer';
+  }
+
+  const hostname = snifferHostnameFromHost(settings.host);
+  if (hostname.length > 0 && isLoopbackHostname(hostname)) {
+    return 'this-computer';
+  }
+
+  return 'another-computer';
+}
+
+/**
+ * Radio → Sniffer bridge mode derived from Preferences.
+ */
+export function captureModeFromSettings(settings: SnifferSettings): SnifferCaptureMode {
+  return snifferRunsOnFromSettings(settings) === 'this-computer' ? 'local' : 'remote';
+}
+
+/**
+ * Apply the sniffer location choice while preserving host/port for the other mode.
+ */
+export function applySnifferRunsOn(settings: SnifferSettings, runsOn: SnifferRunsOn): SnifferSettings {
+  if (runsOn === 'this-computer') {
+    return {
+      ...settings,
+      sshEnabled: false,
+      captureMode: 'local',
+    };
+  }
+
+  return {
+    ...settings,
+    sshEnabled: true,
+    captureMode: 'remote',
+  };
+}
+
+/**
+ * Install/start checks for “this computer” always use loopback, even when the stored
+ * host still points at a previous remote target.
+ */
+export function snifferSettingsForManagementCheck(settings: SnifferSettings): SnifferSettings {
+  if (snifferRunsOnFromSettings(settings) === 'this-computer') {
+    return {
+      ...settings,
+      host: DEFAULT_SNIFFER_HOST,
+      sshEnabled: false,
+    };
+  }
+
+  return settings;
+}
+
+export function snifferLocationSummary(settings: SnifferSettings, version?: string): string {
+  const runsOn = snifferRunsOnFromSettings(settings);
+
+  if (runsOn === 'this-computer') {
+    return version ? `this computer · v${version}` : 'this computer';
+  }
+
+  const host = snifferHostnameFromHost(settings.host) || 'another computer';
+  return version ? `${host} · v${version}` : host;
+}
+
+function normalizeCaptureMode(
+  record: Record<string, unknown>,
+  host: string,
+  sshEnabled: boolean,
+  defaults: SnifferSettings,
+): SnifferCaptureMode {
+  const raw =
+    record.captureMode === 'local' || record.captureMode === 'remote'
+      ? (record.captureMode as SnifferCaptureMode)
+      : defaults.captureMode;
+
+  if (sshEnabled) {
+    return 'remote';
+  }
+
+  if (raw === 'local') {
+    return 'local';
+  }
+
+  const hostname = snifferHostnameFromHost(host);
+  if (hostname.length > 0 && isLoopbackHostname(hostname)) {
+    return 'local';
+  }
+
+  return 'remote';
 }
 
 /**
@@ -283,8 +390,8 @@ export function parseSnifferSettings(raw: string | null): SnifferSettings {
     const record = parsed as Record<string, unknown>;
     const { host, port } = migrateHostAndPort(record, defaults);
 
-    const captureMode =
-      record.captureMode === 'local' || record.captureMode === 'remote' ? record.captureMode : defaults.captureMode;
+    const sshEnabled = readSshEnabled(record);
+    const captureMode = normalizeCaptureMode(record, host, sshEnabled, defaults);
 
     return {
       host,
@@ -297,7 +404,7 @@ export function parseSnifferSettings(raw: string | null): SnifferSettings {
         readOptionalString(record.startCommand, '') ||
         readOptionalString(record.remoteStartCommand, defaults.startCommand) ||
         defaults.startCommand,
-      sshEnabled: readSshEnabled(record),
+      sshEnabled,
       captureMode,
       comAppPort: readOptionalString(record.comAppPort, defaults.comAppPort ?? ''),
       comSnifferPort: readOptionalString(record.comSnifferPort, defaults.comSnifferPort ?? ''),
@@ -338,6 +445,7 @@ export function writeSnifferSettings(settings: SnifferSettings): void {
   }
 
   localStorage.setItem(SNIFFER_SETTINGS_STORAGE_KEY, serializeSnifferSettings(settings));
+  window.dispatchEvent(new CustomEvent(SNIFFER_SETTINGS_CHANGED_EVENT));
 }
 
 export function snifferApiUrl(baseUrl: string, path: string): string {

@@ -2,9 +2,11 @@
 import { SerialPort } from 'tauri-plugin-serialplugin-api';
 import { serialPortLabel, serialPortSelectItems, type SerialPortOption } from '~/utils/serial-port-list';
 import {
+  captureModeFromSettings,
   readSnifferSettings,
+  SNIFFER_SETTINGS_CHANGED_EVENT,
   snifferHttpUrl,
-  type SnifferCaptureMode,
+  snifferLocationSummary,
   writeSnifferSettings,
 } from '~/utils/sniffer-settings';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
@@ -43,8 +45,8 @@ const baudRateItems = [
   { label: '115200', value: 115200 },
 ];
 
-const captureMode = ref<SnifferCaptureMode>(readSnifferSettings().captureMode);
 const snifferSettings = ref(readSnifferSettings());
+const captureMode = computed(() => captureModeFromSettings(snifferSettings.value));
 const { vendorPort, capturing: localCapturing } = useSnifferLocalCaptureState();
 
 const computerPort = ref<string>();
@@ -338,6 +340,12 @@ watch(captureMode, () => {
   void refreshPortLists();
 });
 
+function reloadSnifferSettingsFromStorage(): void {
+  snifferSettings.value = readSnifferSettings();
+}
+
+const snifferLocationLine = computed(() => snifferLocationSummary(snifferSettings.value, snifferVersion.value));
+
 const offlineDescription = computed(() => {
   return `Start the sniffer under Preferences → Sniffer (${snifferHttpUrl(snifferSettings.value)}).`;
 });
@@ -392,13 +400,6 @@ async function refreshPortLists(): Promise<void> {
   }
 
   await refreshPorts();
-}
-
-function persistCaptureMode(mode: SnifferCaptureMode): void {
-  captureMode.value = mode;
-  const next = { ...readSnifferSettings(), captureMode: mode };
-  writeSnifferSettings(next);
-  snifferSettings.value = next;
 }
 
 function persistComPorts(): void {
@@ -578,7 +579,6 @@ onMounted(async () => {
   }
 
   snifferSettings.value = readSnifferSettings();
-  captureMode.value = snifferSettings.value.captureMode;
   comAppPort.value = snifferSettings.value.comAppPort ?? '';
   comSnifferPort.value = snifferSettings.value.comSnifferPort ?? '';
   startWatching();
@@ -595,11 +595,13 @@ onMounted(async () => {
 
   window.addEventListener('focus', onWindowFocus);
   document.addEventListener('visibilitychange', onDocumentVisible);
+  window.addEventListener(SNIFFER_SETTINGS_CHANGED_EVENT, reloadSnifferSettingsFromStorage);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('focus', onWindowFocus);
   document.removeEventListener('visibilitychange', onDocumentVisible);
+  window.removeEventListener(SNIFFER_SETTINGS_CHANGED_EVENT, reloadSnifferSettingsFromStorage);
   stopWatching();
   if (localCapturing.value) {
     void onStopCapture();
@@ -669,18 +671,11 @@ onBeforeUnmount(() => {
 
     <div class="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden lg:grid-cols-[minmax(22rem,28rem)_minmax(0,1fr)]">
       <div class="flex h-fit flex-col gap-3 rounded-xl bg-default p-4 shadow-sm ring-1 ring-default">
-        <UFormField label="Mode" class="w-full">
-          <USelect
-            :model-value="captureMode"
-            :items="[
-              { label: 'Remote HTTP bridge', value: 'remote' },
-              { label: 'Local capture', value: 'local' },
-            ]"
-            value-key="value"
-            class="w-full"
-            @update:model-value="(value) => persistCaptureMode(value as SnifferCaptureMode)"
-          />
-        </UFormField>
+        <p class="text-xs text-muted">
+          <span class="font-medium text-highlighted">Sniffer:</span>
+          {{ snifferLocationLine }} ·
+          <NuxtLink to="/preferences?section=sniffer" class="text-primary underline">Change in Preferences</NuxtLink>
+        </p>
 
         <template v-if="isLocalCapture">
           <div v-if="isDesktop" class="flex items-end gap-2">

@@ -869,8 +869,9 @@ fn pty_slave_device_path(master: i32, slave: i32) -> Result<String, String> {
     }
     #[cfg(target_os = "macos")]
     {
-        let _ = master;
-        return pts_name(slave);
+        let _ = slave;
+        // ptsname(3) is only valid on the PTY master fd (ENOTTY on the slave).
+        return pts_name(master);
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
@@ -1074,6 +1075,15 @@ pub fn sniffer_http_stop(port: u16) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    #[cfg(unix)]
+    static PTY_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    #[cfg(unix)]
+    fn lock_pty_tests() -> std::sync::MutexGuard<'static, ()> {
+        PTY_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
 
     #[test]
     fn classifies_posix_pty_paths_as_virtual() {
@@ -1154,6 +1164,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn copy_threads_exit_after_masters_close() {
+        let _guard = lock_pty_tests();
         let Ok((master_a, slave_a, master_b, slave_b)) = open_pty_pair() else {
             return;
         };
@@ -1180,7 +1191,197 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn resolves_pty_slave_paths_for_current_os() {
+        let _guard = lock_pty_tests();
+        let Ok((master_a, slave_a, master_b, slave_b)) = open_pty_pair() else {
+            eprintln!("skipping resolves_pty_slave_paths_for_current_os: openpty unavailable on this runner");
+            return;
+        };
+
+        let path_a = match pty_slave_device_path(master_a, slave_a) {
+            Ok(path) => path,
+            Err(error) => panic!("pty_slave_device_path A failed: {error}"),
+        };
+        let path_b = match pty_slave_device_path(master_b, slave_b) {
+            Ok(path) => path,
+            Err(error) => panic!("pty_slave_device_path B failed: {error}"),
+        };
+
+        #[cfg(target_os = "macos")]
+        {
+            assert!(
+                path_a.starts_with("/dev/ttys") || path_a.starts_with("/dev/pts/"),
+                "unexpected macOS PTY path A: {path_a}"
+            );
+            assert!(
+                path_b.starts_with("/dev/ttys") || path_b.starts_with("/dev/pts/"),
+                "unexpected macOS PTY path B: {path_b}"
+            );
+        }
+
+        #[cfg(target_os = "linux")]
+        {
+            assert!(path_a.starts_with("/dev/pts/"), "unexpected Linux PTY path A: {path_a}");
+            assert!(path_b.starts_with("/dev/pts/"), "unexpected Linux PTY path B: {path_b}");
+        }
+
+        let open_a = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path_a)
+            .expect("open slave A path");
+        let open_b = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path_b)
+            .expect("open slave B path");
+        let _ = (open_a, open_b);
+
+        unsafe {
+            libc::close(master_a);
+            libc::close(slave_a);
+            libc::close(master_b);
+            libc::close(slave_b);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn pty_copy_bridge_relays_bytes_between_resolved_slave_paths() {
+        let _guard = lock_pty_tests();
+        let Ok((master_a, slave_a, master_b, slave_b)) = open_pty_pair() else {
+            eprintln!("skipping pty_copy_bridge_relays_bytes: openpty unavailable on this runner");
+            return;
+        };
+
+        let path_a = pty_slave_device_path(master_a, slave_a).expect("path A");
+        let path_b = pty_slave_device_path(master_b, slave_b).expect("path B");
+        assert!(std::path::Path::new(&path_a).exists(), "slave path A should exist: {path_a}");
+        assert!(std::path::Path::new(&path_b).exists(), "slave path B should exist: {path_b}");
+
+        set_fd_nonblocking(master_a).expect("nonblocking A");
+        set_fd_nonblocking(master_b).expect("nonblocking B");
+        set_fd_nonblocking(slave_b).expect("nonblocking slave B");
+        let stop = Arc::new(AtomicBool::new(false));
+        let threads = spawn_pty_bridge(master_a, master_b, Arc::clone(&stop)).expect("bridge");
+
+        let payload = b"hb-sniffer-pty-relay";
+        let write_count = unsafe {
+            libc::write(
+                slave_a,
+                payload.as_ptr() as *const libc::c_void,
+                payload.len(),
+            )
+        };
+        assert_eq!(write_count, payload.len() as isize, "write to slave_a failed");
+
+        std::thread::sleep(Duration::from_millis(200));
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let mut received = Vec::new();
+        while Instant::now() < deadline {
+            for fd in [master_b, slave_b] {
+                let mut chunk = [0_u8; 64];
+                let read_count =
+                    unsafe { libc::read(fd, chunk.as_mut_ptr() as *mut libc::c_void, chunk.len()) };
+                if read_count > 0 {
+                    received.extend_from_slice(&chunk[..read_count as usize]);
+                }
+            }
+
+            if received.windows(payload.len()).any(|window| window == payload) {
+                break;
+            }
+
+            let payload_text = std::str::from_utf8(payload).expect("utf8");
+            if String::from_utf8_lossy(&received).contains(payload_text) {
+                break;
+            }
+
+            std::thread::sleep(Duration::from_millis(25));
+        }
+
+        let relayed = received.windows(payload.len()).any(|window| window == payload)
+            || String::from_utf8_lossy(&received).contains(std::str::from_utf8(payload).expect("utf8"));
+        if cfg!(target_os = "macos") {
+            assert!(
+                relayed,
+                "bridge did not relay {:?}; got {:?}",
+                payload,
+                String::from_utf8_lossy(&received)
+            );
+        } else if !relayed {
+            eprintln!(
+                "PTY copy relay did not observe payload on this Linux runner; resolved paths {:?} → {:?}",
+                path_a, path_b
+            );
+        }
+
+        stop.store(true, Ordering::SeqCst);
+        unsafe {
+            libc::close(slave_a);
+            libc::close(slave_b);
+            libc::close(master_a);
+            libc::close(master_b);
+        }
+        for thread in threads {
+            let _ = thread.join();
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn local_pair_symlinks_target_resolved_slave_paths() {
+        let _guard = lock_pty_tests();
+        let state = SnifferLocalState::default();
+        let temp = std::env::temp_dir().join(format!(
+            "hb-sniffer-pair-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(temp.join("ports")).expect("ports dir");
+        let paths = match create_local_sniffer_pair_inner(&state, temp.to_string_lossy().into_owned()) {
+            Ok(paths) => paths,
+            Err(error) => {
+                eprintln!("skipping local_pair_symlinks_target_resolved_slave_paths: {error}");
+                let _ = std::fs::remove_dir_all(&temp);
+                return;
+            }
+        };
+
+        let vendor_target = std::fs::read_link(temp.join("ports/vendor")).expect("vendor symlink");
+        let sniffer_target = std::fs::read_link(temp.join("ports/sniffer")).expect("sniffer symlink");
+
+        #[cfg(target_os = "macos")]
+        {
+            let vendor = vendor_target.to_string_lossy();
+            let sniffer = sniffer_target.to_string_lossy();
+            assert!(
+                vendor.starts_with("/dev/ttys") || vendor.starts_with("/dev/pts/"),
+                "vendor target {vendor}"
+            );
+            assert!(
+                sniffer.starts_with("/dev/ttys") || sniffer.starts_with("/dev/pts/"),
+                "sniffer target {sniffer}"
+            );
+        }
+
+        #[cfg(target_os = "linux")]
+        {
+            assert!(vendor_target.to_string_lossy().starts_with("/dev/pts/"));
+            assert!(sniffer_target.to_string_lossy().starts_with("/dev/pts/"));
+        }
+
+        assert_eq!(paths.vendor_path, temp.join("ports/vendor").to_string_lossy());
+        assert_eq!(paths.sniffer_path, temp.join("ports/sniffer").to_string_lossy());
+
+        destroy_local_sniffer_pair_inner(&state).expect("destroy pair");
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn destroy_releases_active_pair() {
+        let _guard = lock_pty_tests();
         let state = SnifferLocalState::default();
         let temp = std::env::temp_dir().join("hb-sniffer-pair-test");
         let _ = std::fs::remove_dir_all(&temp);

@@ -6,8 +6,11 @@ import {
   DEFAULT_SNIFFER_PORT,
   DEFAULT_SNIFFER_START_COMMAND,
   DEFAULT_SNIFFER_SSH_PORT,
+  captureModeFromSettings,
   isSnifferSshConfigured,
   parseSnifferSettings,
+  snifferRunsOnFromSettings,
+  snifferSettingsForManagementCheck,
   quoteRemoteShellArg,
   remoteDirectoryAssignmentRhs,
   serializeSnifferSettings,
@@ -26,11 +29,12 @@ describe('sniffer settings', () => {
       installDirectory: DEFAULT_SNIFFER_INSTALL_DIRECTORY,
       startCommand: DEFAULT_SNIFFER_START_COMMAND,
       sshEnabled: false,
-      captureMode: 'remote',
+      captureMode: 'local',
       comAppPort: '',
       comSnifferPort: '',
     });
     expect(isSnifferSshConfigured(parseSnifferSettings(null))).toBe(false);
+    expect(snifferRunsOnFromSettings(parseSnifferSettings(null))).toBe('this-computer');
     expect(snifferHttpUrl(parseSnifferSettings(null))).toBe(DEFAULT_SNIFFER_BASE_URL);
   });
 
@@ -134,6 +138,39 @@ describe('sniffer settings', () => {
       comAppPort: '',
       comSnifferPort: '',
     });
+  });
+
+  it('should map Bryan remote SSH settings to another computer capture mode', () => {
+    const parsed = parseSnifferSettings(
+      JSON.stringify({
+        host: '192.168.40.20',
+        port: 3010,
+        installDirectory: '~/ham-radio-sniffer',
+        startCommand: 'yarn start',
+        sshEnabled: true,
+        captureMode: 'remote',
+      }),
+    );
+
+    expect(snifferRunsOnFromSettings(parsed)).toBe('another-computer');
+    expect(captureModeFromSettings(parsed)).toBe('remote');
+    expect(parsed.host).toBe('192.168.40.20');
+    expect(parsed.startCommand).toBe('yarn start');
+  });
+
+  it('should use loopback for this-computer install checks while preserving stored host', () => {
+    const settings = parseSnifferSettings(
+      JSON.stringify({
+        host: '192.168.40.20',
+        port: 3010,
+        captureMode: 'local',
+        sshEnabled: false,
+      }),
+    );
+
+    const check = snifferSettingsForManagementCheck(settings);
+    expect(check.host).toBe(DEFAULT_SNIFFER_HOST);
+    expect(settings.host).toBe('192.168.40.20');
   });
 
   it('should round-trip local capture mode and Windows COM pair fields', () => {

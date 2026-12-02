@@ -14,16 +14,18 @@ In-process embedding of the sniffer `Session` inside Tauri remains attractive la
 
 ## Decision
 
-1. **Sidecar mode.** HamBench installs and supervises the bundled `ham-radio-sniffer` binary locally (no SSH bash scripts when Control over SSH is off). The UI speaks HTTP on loopback only for **Local capture**.
-2. **Virtual pair.** On macOS and Linux, HamBench creates a bidirectional PTY pair with stable symlinks under `<install>/ports/vendor` and `ports/sniffer`. On Windows, the operator configures a com0com pair in settings.
-3. **Tolerant open** for HamBench Read/Write applies only to canonical `/dev/pts/*` and `/dev/ttys*` paths: baud 0 on open, ignore DTR/RTS ioctl failures. USB/COM paths are unchanged.
-4. **Bridge start** sends `logFile`, `rts`, and `dtr` from the radio module. Do **not** send `bestEffortModem` for a real radio port.
-5. **Quit behavior.** When HamBench spawned the local sniffer, app exit calls `POST /api/sniffer/stop`, waits briefly, sends `SIGTERM` (or Windows `taskkill`), then force-kills only if the process is still alive. A sniffer that was already running before capture started is left running. Previously, a local sniffer started from Preferences could outlive the app (`nohup`/`disown`); that no longer applies to HamBench-managed local children.
-6. **Deferred:** in-process sniffer embedding (option B).
+1. **Settings split.** Preferences → Sniffer owns the **sniffer program** (where it runs, install, version, HTTP port or SSH host). Radio → Sniffer owns **capture only** (ports, bridge, start/stop). There is no duplicate start/stop for the local sniffer in Preferences.
+2. **Sidecar mode.** When **Sniffer runs on: This computer**, HamBench installs and supervises the bundled `ham-radio-sniffer` binary locally. The capture tab starts/stops that process with **Start capture** / **Stop capture**. HTTP for local capture uses loopback only.
+3. **Virtual pair.** On macOS and Linux, HamBench creates a bidirectional PTY pair with stable symlinks under `<install>/ports/vendor` (HamBench Read/Write) and `ports/sniffer` (sniffer `computerPort`). Slave device paths come from `ptsname` on the **master** fd (macOS and Linux). On Windows, the operator configures a com0com pair in capture settings.
+4. **Tolerant open** for HamBench Read/Write applies only to canonical `/dev/pts/*` and `/dev/ttys*` paths: baud 0 on open, ignore DTR/RTS ioctl failures. USB/COM paths are unchanged.
+5. **Bridge start** sends `logFile`, `rts`, and `dtr` from the radio module. Do **not** send `bestEffortModem` for a real radio port.
+6. **Quit behavior.** When HamBench spawned the local sniffer for capture, app exit calls `POST /api/sniffer/stop`, waits briefly, sends `SIGTERM` (or Windows `taskkill`), then force-kills only if needed. A sniffer already running before capture (or started externally) is left running unless HamBench spawned it for capture.
+7. **Migration.** `sshEnabled: true` maps to **Another computer** (remote capture). `captureMode: local` or loopback host with SSH off maps to **This computer**. Remote host/port/command values are preserved when switching location.
+8. **Deferred:** in-process sniffer embedding (option B).
 
 ## Consequences
 
 - Bundled sniffer must be **≥ 0.1.1** for local capture (gate in the UI via `/api/health` `version`).
 - Operators use **Sniffer virtual port** in Read/Write while capture runs.
 - Vendor apps on macOS that only list `/dev/cu.*` may still be unable to see the virtual port; HamBench Read/Write is the supported path.
-- CI and docs cover native supervision, pair lifecycle, and version gating.
+- CI and docs cover native supervision, pair lifecycle, PTY path resolution on macOS/Linux, and version gating.
