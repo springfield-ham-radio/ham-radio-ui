@@ -319,25 +319,29 @@ fn destroy_local_sniffer_pair_inner(state: &SnifferLocalState) -> Result<(), Str
     }
 
     #[cfg(unix)]
-    let mut inner = state
-        .inner
-        .lock()
-        .map_err(|_| "Sniffer state lock failed".to_string())?;
+    {
+        let pair = {
+            let mut inner = state
+                .inner
+                .lock()
+                .map_err(|_| "Sniffer state lock failed".to_string())?;
+            inner.pair.take()
+        };
 
-    #[cfg(unix)]
-    if let Some(pair) = inner.pair.take() {
-        pair.stop.store(true, Ordering::SeqCst);
-        // Close masters before join so copy threads wake from poll/read.
-        drop(pair._master_a);
-        drop(pair._master_b);
-        for thread in pair.threads {
-            let _ = thread.join();
+        if let Some(pair) = pair {
+            pair.stop.store(true, Ordering::SeqCst);
+            // Close masters before join so copy threads wake from poll/read.
+            drop(pair._master_a);
+            drop(pair._master_b);
+            for thread in pair.threads {
+                let _ = thread.join();
+            }
+
+            let vendor = PathBuf::from(&pair.vendor_path);
+            let sniffer = PathBuf::from(&pair.sniffer_path);
+            let _ = std::fs::remove_file(vendor);
+            let _ = std::fs::remove_file(sniffer);
         }
-
-        let vendor = PathBuf::from(&pair.vendor_path);
-        let sniffer = PathBuf::from(&pair.sniffer_path);
-        let _ = std::fs::remove_file(vendor);
-        let _ = std::fs::remove_file(sniffer);
     }
 
     Ok(())
@@ -358,7 +362,7 @@ pub fn cleanup_on_exit(app: &AppHandle) {
             }
 
             (
-                inner.child.is_some(),
+                inner.child.is_some() || inner.child_spawned_by_hambench,
                 inner.listen_port,
                 inner.install_directory.clone().unwrap_or_default(),
             )
@@ -367,9 +371,10 @@ pub fn cleanup_on_exit(app: &AppHandle) {
         if should_stop {
             let _ = sniffer_http_stop(port);
             std::thread::sleep(Duration::from_millis(750));
-            let _ = terminate_managed_sniffer_child(&state, &install_directory);
-            if let Ok(install_dir) = sniffer_install_dir(&install_directory) {
-                remove_sniffer_pid(&install_dir);
+            if terminate_managed_sniffer_child(&state, &install_directory).unwrap_or(false) {
+                if let Ok(install_dir) = sniffer_install_dir(&install_directory) {
+                    remove_sniffer_pid(&install_dir);
+                }
             }
         }
     }
@@ -465,17 +470,25 @@ pub fn stop_native_sniffer(
 
     let _ = sniffer_http_stop(port);
     std::thread::sleep(Duration::from_millis(750));
-    let _ = terminate_managed_sniffer_child(state, install_directory);
+    let stopped = terminate_managed_sniffer_child(state, install_directory)?;
 
-    if let Ok(install_dir) = sniffer_install_dir(install_directory) {
-        remove_sniffer_pid(&install_dir);
+    if stopped {
+        if let Ok(install_dir) = sniffer_install_dir(install_directory) {
+            remove_sniffer_pid(&install_dir);
+        }
     }
 
-    Ok(if was_running {
+    Ok(native_stop_message(was_running, stopped))
+}
+
+pub fn native_stop_message(was_running: bool, stopped_managed: bool) -> String {
+    if stopped_managed {
         "Stopped sniffer.".into()
+    } else if was_running {
+        "Stop requested; sniffer is still running (not started by HamBench).".into()
     } else {
         "Sniffer is not running.".into()
-    })
+    }
 }
 
 pub fn is_native_sniffer_running(
@@ -492,6 +505,7 @@ pub fn is_native_sniffer_running(
             Ok(None) => Ok(true),
             Ok(Some(_)) => {
                 inner.child = None;
+                inner.child_spawned_by_hambench = false;
                 Ok(false)
             }
             Err(_) => Ok(false),
@@ -548,10 +562,11 @@ pub fn hambench_owns_sniffer_child(state: &SnifferLocalState) -> bool {
     inner.child.is_some() && inner.child_spawned_by_hambench
 }
 
+/// Returns true when HamBench terminated a process it owned.
 fn terminate_managed_sniffer_child(
     state: &SnifferLocalState,
     install_directory: &str,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let child = {
         let mut inner = state
             .inner
@@ -559,7 +574,7 @@ fn terminate_managed_sniffer_child(
             .map_err(|_| "Sniffer state lock failed".to_string())?;
 
         if !inner.child_spawned_by_hambench {
-            return Ok(());
+            return Ok(false);
         }
 
         inner.child.take()
@@ -573,17 +588,63 @@ fn terminate_managed_sniffer_child(
             .lock()
             .map_err(|_| "Sniffer state lock failed".to_string())?;
         inner.child_spawned_by_hambench = false;
-        return Ok(());
+        return Ok(true);
     }
 
     let install_dir = sniffer_install_dir(install_directory)?;
     if let Some(pid) = read_sniffer_pid(&install_dir) {
-        if process_alive(pid) {
+        if process_alive(pid) && pid_matches_sniffer_binary(&install_dir, pid) {
             signal_pid_gracefully_then_kill(pid)?;
+            let mut inner = state
+                .inner
+                .lock()
+                .map_err(|_| "Sniffer state lock failed".to_string())?;
+            inner.child_spawned_by_hambench = false;
+            return Ok(true);
         }
     }
 
-    Ok(())
+    Ok(false)
+}
+
+fn pid_matches_sniffer_binary(_install_dir: &Path, pid: u32) -> bool {
+    let expected_name = installed_binary_name();
+
+    #[cfg(target_os = "linux")]
+    {
+        let exe = format!("/proc/{pid}/exe");
+        if let Ok(target) = std::fs::read_link(&exe) {
+            return target
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name == expected_name);
+        }
+        return false;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let output = Command::new("ps")
+            .args(["-p", &pid.to_string(), "-o", "comm="])
+            .output();
+        if let Ok(result) = output {
+            let comm = String::from_utf8_lossy(&result.stdout);
+            return comm.trim() == expected_name;
+        }
+        return false;
+    }
+
+    #[cfg(windows)]
+    {
+        let output = Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+            .output();
+        if let Ok(result) = output {
+            let text = String::from_utf8_lossy(&result.stdout).to_lowercase();
+            return text.contains("ham-radio-sniffer");
+        }
+        false
+    }
 }
 
 fn terminate_process_gracefully(mut child: Child, pid: u32) -> Result<(), String> {
@@ -867,23 +928,40 @@ fn spawn_copy_thread(from: i32, to: i32, stop: Arc<AtomicBool>) -> JoinHandle<()
                 continue;
             }
 
+            if poll_fd.revents & (libc::POLLERR | libc::POLLHUP) != 0 {
+                std::thread::sleep(Duration::from_millis(50));
+                continue;
+            }
+
+            if poll_fd.revents & libc::POLLIN == 0 {
+                continue;
+            }
+
             let read_count =
                 unsafe { libc::read(from, buffer.as_mut_ptr() as *mut libc::c_void, buffer.len()) };
             if read_count < 0 {
                 let errno = std::io::Error::last_os_error();
                 let raw = errno.raw_os_error().unwrap_or(0);
-                if raw == libc::EAGAIN || raw == libc::EWOULDBLOCK || raw == libc::EIO {
+                if raw == libc::EAGAIN || raw == libc::EWOULDBLOCK {
+                    continue;
+                }
+                if raw == libc::EIO {
+                    std::thread::sleep(Duration::from_millis(50));
                     continue;
                 }
                 break;
             }
 
             if read_count == 0 {
+                std::thread::sleep(Duration::from_millis(50));
                 continue;
             }
 
             let mut offset = 0_usize;
             while offset < read_count as usize {
+                if stop.load(Ordering::Relaxed) {
+                    return;
+                }
                 let written = unsafe {
                     libc::write(
                         to,
@@ -895,6 +973,15 @@ fn spawn_copy_thread(from: i32, to: i32, stop: Arc<AtomicBool>) -> JoinHandle<()
                     let errno = std::io::Error::last_os_error();
                     let raw = errno.raw_os_error().unwrap_or(0);
                     if raw == libc::EAGAIN || raw == libc::EWOULDBLOCK {
+                        let mut poll_write = libc::pollfd {
+                            fd: to,
+                            events: libc::POLLOUT,
+                            revents: 0,
+                        };
+                        let _ = unsafe { libc::poll(&mut poll_write, 1, 100) };
+                        if stop.load(Ordering::Relaxed) {
+                            return;
+                        }
                         continue;
                     }
                     return;
@@ -998,5 +1085,81 @@ mod tests {
         }
         mark_child_not_managed_on_exit_if_external(&state, "~/nope");
         assert!(state.inner.lock().expect("lock").child_spawned_by_hambench);
+    }
+
+    #[test]
+    fn native_stop_message_external_left_running() {
+        assert_eq!(
+            native_stop_message(true, false),
+            "Stop requested; sniffer is still running (not started by HamBench)."
+        );
+        assert_eq!(native_stop_message(false, false), "Sniffer is not running.");
+        assert_eq!(native_stop_message(true, true), "Stopped sniffer.");
+    }
+
+    #[test]
+    fn reaped_child_clears_spawned_flag() {
+        let state = SnifferLocalState::default();
+        let mut child = spawn_quick_exit_child();
+        let _ = child.wait();
+        {
+            let mut inner = state.inner.lock().expect("lock");
+            inner.child = Some(child);
+            inner.child_spawned_by_hambench = true;
+        }
+        assert!(!is_native_sniffer_running(&state, "~/unused").unwrap());
+        assert!(!state.inner.lock().expect("lock").child_spawned_by_hambench);
+    }
+
+    fn spawn_quick_exit_child() -> Child {
+        #[cfg(unix)]
+        {
+            return Command::new("true").spawn().expect("spawn true");
+        }
+        #[cfg(windows)]
+        {
+            return Command::new("cmd")
+                .args(["/C", "exit", "0"])
+                .spawn()
+                .expect("spawn cmd");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn copy_threads_exit_after_masters_close() {
+        let (master_a, slave_a, master_b, slave_b) = open_pty_pair().expect("openpty pair");
+        let stop = Arc::new(AtomicBool::new(false));
+        set_fd_nonblocking(master_a).expect("nonblocking");
+        set_fd_nonblocking(master_b).expect("nonblocking");
+        let threads = spawn_pty_bridge(master_a, master_b, Arc::clone(&stop)).expect("bridge");
+
+        unsafe {
+            libc::close(slave_a);
+            libc::close(slave_b);
+        }
+
+        stop.store(true, Ordering::SeqCst);
+        unsafe {
+            libc::close(master_a);
+            libc::close(master_b);
+        }
+
+        for thread in threads {
+            thread.join().expect("join copy thread");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn destroy_releases_active_pair() {
+        let state = SnifferLocalState::default();
+        let temp = std::env::temp_dir().join("hb-sniffer-pair-test");
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(temp.join("ports")).expect("ports dir");
+        create_local_sniffer_pair_inner(&state, temp.to_string_lossy().into_owned())
+            .expect("create pair");
+        destroy_local_sniffer_pair_inner(&state).expect("destroy pair");
+        assert!(state.inner.lock().expect("lock").pair.is_none());
     }
 }

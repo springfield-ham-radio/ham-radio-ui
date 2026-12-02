@@ -22,7 +22,6 @@ import {
 import { canStartLocalCapture, useSnifferLocalCaptureState } from '~/utils/sniffer-local-capture';
 import {
   SNIFFER_MIN_CAPTURE_VERSION,
-  snifferMeetsMinimumVersion,
   snifferVersionTooOldForLocalCapture,
 } from '~/utils/sniffer-version';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
@@ -325,7 +324,7 @@ async function onStartCapture(): Promise<void> {
       await ensureLocalSnifferProcess({ ...snifferSettings.value, host: '127.0.0.1', sshEnabled: false });
       await connect();
 
-      if (!snifferMeetsMinimumVersion(snifferVersion.value, SNIFFER_MIN_CAPTURE_VERSION)) {
+      if (snifferVersionTooOldForLocalCapture(snifferVersion.value, SNIFFER_MIN_CAPTURE_VERSION)) {
         throw new Error(
           `Sniffer ${snifferVersion.value ?? 'unknown'} is older than ${SNIFFER_MIN_CAPTURE_VERSION}. Run Install under Preferences → Sniffer.`,
         );
@@ -370,7 +369,11 @@ async function onStartCapture(): Promise<void> {
   }
 
   const computer = (computerPort.value ?? manualComputerPort.value.trim()) || undefined;
-  await start(computer, radioPort.value, baudRate.value);
+  try {
+    await start(computer, radioPort.value, baudRate.value);
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : String(error);
+  }
 }
 
 async function onStopCapture(): Promise<void> {

@@ -23,6 +23,7 @@ describe('sniffer version gate', () => {
 
   it('should treat missing version as not-too-old for alerts only after health', () => {
     expect(snifferVersionTooOldForLocalCapture(undefined, SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
+    expect(snifferVersionTooOldForLocalCapture('', SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
     expect(snifferVersionTooOldForLocalCapture('0.1.0', SNIFFER_MIN_CAPTURE_VERSION)).toBe(true);
     expect(snifferVersionTooOldForLocalCapture('dev', SNIFFER_MIN_CAPTURE_VERSION)).toBe(true);
   });
