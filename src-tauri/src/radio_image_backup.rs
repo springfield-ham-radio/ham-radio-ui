@@ -13,10 +13,7 @@ pub struct RadioImageBackupEntry {
 }
 
 fn backups_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let root = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| error.to_string())?;
+    let root = app.path().app_data_dir().map_err(|error| error.to_string())?;
     let dir = root.join("backups");
     fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
     Ok(dir)
@@ -42,9 +39,7 @@ fn backup_file_path(app: &AppHandle, file_name: &str) -> Result<PathBuf, String>
     validate_backup_file_name(file_name)?;
     let dir = backups_dir(app)?;
     let path = dir.join(file_name);
-    let parent = path
-        .parent()
-        .ok_or_else(|| "Invalid backup path".to_string())?;
+    let parent = path.parent().ok_or_else(|| "Invalid backup path".to_string())?;
     let canonical_dir = dir.canonicalize().map_err(|error| error.to_string())?;
     let canonical_parent = parent.canonicalize().map_err(|error| error.to_string())?;
 
@@ -142,11 +137,7 @@ pub fn list_radio_image_backups(app: AppHandle) -> Result<Vec<RadioImageBackupEn
 }
 
 #[tauri::command]
-pub fn save_radio_image_backup(
-    app: AppHandle,
-    file_name: String,
-    contents: Vec<u8>,
-) -> Result<(), String> {
+pub fn save_radio_image_backup(app: AppHandle, file_name: String, contents: Vec<u8>) -> Result<(), String> {
     if contents.is_empty() {
         return Err("The radio image is empty".into());
     }

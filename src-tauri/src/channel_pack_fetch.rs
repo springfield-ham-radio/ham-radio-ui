@@ -31,9 +31,9 @@ impl reqwest::dns::Resolve for PublicDns {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
         let host = name.as_str().to_string();
         Box::pin(async move {
-            let resolved = (host.as_str(), 0u16)
-                .to_socket_addrs()
-                .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)?;
+            let resolved = (host.as_str(), 0u16).to_socket_addrs().map_err(|error| {
+                Box::new(error) as Box<dyn std::error::Error + Send + Sync>
+            })?;
             let public = public_socket_addrs(resolved).map_err(|message| {
                 Box::new(std::io::Error::new(std::io::ErrorKind::Other, message))
                     as Box<dyn std::error::Error + Send + Sync>
@@ -119,9 +119,7 @@ fn is_forbidden_ipv4(ip: Ipv4Addr) -> bool {
 }
 
 /// Keep public answers. An empty result means every address was private or loopback.
-pub fn public_socket_addrs(
-    addrs: impl IntoIterator<Item = SocketAddr>,
-) -> Result<Vec<SocketAddr>, String> {
+pub fn public_socket_addrs(addrs: impl IntoIterator<Item = SocketAddr>) -> Result<Vec<SocketAddr>, String> {
     let public: Vec<SocketAddr> = addrs
         .into_iter()
         .filter(|addr| !is_forbidden_ip(addr.ip()))
@@ -139,21 +137,16 @@ pub fn validate_redirect_location(location: &str, previous: &Url) -> Result<Url,
     let next = if location.starts_with("http://") || location.starts_with("https://") {
         Url::parse(location).map_err(|error| error.to_string())?
     } else {
-        previous.join(location).map_err(|error| error.to_string())?
+        previous
+            .join(location)
+            .map_err(|error| error.to_string())?
     };
 
     validate_channel_pack_fetch_url(next.as_str())
 }
 
 fn content_type_allowed(content_type: Option<&str>) -> Result<(), String> {
-    let raw = content_type.map(|value| {
-        value
-            .split(';')
-            .next()
-            .unwrap_or(value)
-            .trim()
-            .to_ascii_lowercase()
-    });
+    let raw = content_type.map(|value| value.split(';').next().unwrap_or(value).trim().to_ascii_lowercase());
 
     if raw.as_deref().is_none_or(|value| value.is_empty()) {
         return Ok(());
@@ -212,13 +205,17 @@ pub async fn fetch_channel_pack(url: String) -> Result<ChannelPackFetchResult, S
     let mut redirects = 0usize;
 
     loop {
-        let response = http.get(current.clone()).send().await.map_err(|error| {
-            if error.is_timeout() {
-                "Channel pack download timed out".to_string()
-            } else {
-                error.to_string()
-            }
-        })?;
+        let response = http
+            .get(current.clone())
+            .send()
+            .await
+            .map_err(|error| {
+                if error.is_timeout() {
+                    "Channel pack download timed out".to_string()
+                } else {
+                    error.to_string()
+                }
+            })?;
 
         if response.status().is_redirection() {
             if redirects >= MAX_REDIRECTS {
@@ -252,8 +249,7 @@ pub async fn fetch_channel_pack(url: String) -> Result<ChannelPackFetchResult, S
         content_type_allowed(content_type.as_deref())?;
 
         let bytes = read_limited_body(response).await?;
-        let text = String::from_utf8(bytes)
-            .map_err(|_| "Channel pack body is not valid UTF-8".to_string())?;
+        let text = String::from_utf8(bytes).map_err(|_| "Channel pack body is not valid UTF-8".to_string())?;
 
         return Ok(ChannelPackFetchResult {
             text,

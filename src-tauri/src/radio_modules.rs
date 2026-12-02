@@ -30,9 +30,7 @@ fn is_allowed_download_url(url: &str) -> Result<(), String> {
         return Err("Download URL must use https".into());
     }
 
-    let host = parsed
-        .host_str()
-        .ok_or_else(|| "Download URL is missing a host".to_string())?;
+    let host = parsed.host_str().ok_or_else(|| "Download URL is missing a host".to_string())?;
 
     if ALLOWED_DOWNLOAD_HOSTS.contains(&host) {
         Ok(())
@@ -358,7 +356,9 @@ fn config_json_count_in_zip(zip_bytes: &[u8]) -> Result<usize, String> {
 
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|error| error.to_string())?;
-        let name = entry.name().map_err(|error| error.to_string())?;
+        let name = entry
+            .name()
+            .map_err(|error| error.to_string())?;
 
         if name.ends_with('/') {
             continue;
@@ -511,7 +511,13 @@ pub fn install_radio_module_from_zip(
     integrity: Option<String>,
 ) -> Result<InstalledRadioModule, String> {
     let bytes = fs::read(&zip_path).map_err(|error| error.to_string())?;
-    finalize_install(&app, &module_id, &version, &bytes, integrity.as_deref())
+    finalize_install(
+        &app,
+        &module_id,
+        &version,
+        &bytes,
+        integrity.as_deref(),
+    )
 }
 
 fn installed_version_directory_names(module_dir: &Path) -> Result<Vec<String>, String> {
@@ -596,9 +602,9 @@ pub fn uninstall_radio_module(
 #[cfg(test)]
 mod tests {
     use super::{
-        commit_replaced_install, config_json_count_in_zip, install_verified_tree,
-        installed_version_directory_names, is_direct_configs_json, previous_install_backup,
-        rollback_replaced_install, safe_install_segment, sha256_regular_file,
+        commit_replaced_install, config_json_count_in_zip, install_verified_tree, installed_version_directory_names,
+        is_direct_configs_json, previous_install_backup, rollback_replaced_install, safe_install_segment,
+        sha256_regular_file,
     };
     use std::fs;
     use std::io::{Cursor, Write};
@@ -624,8 +630,10 @@ mod tests {
 
     #[test]
     fn lists_only_version_directories_under_a_module() {
-        let root =
-            std::env::temp_dir().join(format!("ham-radio-module-versions-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!(
+            "ham-radio-module-versions-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&root);
         let module_dir = root.join("kenwood-th-f6");
         fs::create_dir_all(module_dir.join("1.12.0")).expect("version dir");
@@ -655,9 +663,7 @@ mod tests {
     fn counts_only_a_direct_configs_json() {
         assert!(is_direct_configs_json("configs/kenwood-th-f6.json"));
         assert!(!is_direct_configs_json("configs/nested/kenwood-th-f6.json"));
-        assert!(!is_direct_configs_json(
-            "src/shared/schemas/channel-schema.json"
-        ));
+        assert!(!is_direct_configs_json("src/shared/schemas/channel-schema.json"));
 
         let one = zip_with(&[
             ("configs/kenwood-th-f6.json", "{}"),
@@ -690,8 +696,7 @@ mod tests {
         fs::write(destination.join("configs/old.json"), b"{\"old\":true}").expect("old config");
 
         let rejected = zip_with(&[("configs/../secrets.json", "{}")]);
-        let rejected_error =
-            install_verified_tree(&destination, &rejected).expect_err("unsafe zip");
+        let rejected_error = install_verified_tree(&destination, &rejected).expect_err("unsafe zip");
         assert!(rejected_error.contains("unsafe"));
         assert_eq!(
             fs::read_to_string(destination.join("configs/old.json")).expect("old still present"),
@@ -721,9 +726,7 @@ mod tests {
         fs::write(destination.join("configs/old.json"), b"{\"old\":true}").expect("old again");
         assert!(install_verified_tree(&destination, &verified).expect("second install"));
         commit_replaced_install(&destination).expect("commit");
-        assert!(!previous_install_backup(&destination)
-            .expect("backup")
-            .exists());
+        assert!(!previous_install_backup(&destination).expect("backup").exists());
         assert!(destination.join("configs/baofeng-uv5r.json").exists());
 
         let _ = fs::remove_dir_all(&root);
@@ -751,14 +754,8 @@ mod tests {
             digest,
             "5ec27f5dd058b5ef63b4dce18753c4d50b45b431144f7051e77562f816db7afa"
         );
-        let via_parent = root
-            .join("nested")
-            .join("..")
-            .join(chosen.file_name().expect("name"));
-        assert_eq!(
-            sha256_regular_file(&via_parent).expect("resolved file"),
-            digest
-        );
+        let via_parent = root.join("nested").join("..").join(chosen.file_name().expect("name"));
+        assert_eq!(sha256_regular_file(&via_parent).expect("resolved file"), digest);
         assert!(sha256_regular_file(&root).is_err());
         let _ = fs::remove_dir_all(&root);
     }
