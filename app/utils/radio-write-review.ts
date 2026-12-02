@@ -24,6 +24,7 @@ import { formatCoordinate, fieldComposite, type SettingsCoordinateComposite } fr
 import { collectMemoryMapUiGroups, fieldSubgroup, type SettingsUiGroup } from '~/utils/settings-groups';
 import { memoryTableReviewLabel } from '~/utils/settings-memory-table';
 import { fieldRecord, recordFieldLabel } from '~/utils/settings-record';
+import { formatSettingsReviewFieldValue } from '~/utils/settings-integer-display';
 import { getSettingAtPath } from '~/utils/settings-path';
 
 /** Shown through the frequency, offset, and tone rows, or filled in by the codec. */
@@ -451,8 +452,8 @@ function diffSettings(
         continue;
       }
 
-      const beforeValue = formatMemoryMapFieldValue(left, field);
-      const afterValue = formatMemoryMapFieldValue(right, field);
+      const beforeValue = formatSettingsReviewFieldValue(left, field);
+      const afterValue = formatSettingsReviewFieldValue(right, field);
       fields.push({
         id: field.path,
         label: reviewSettingLabel(group, field),

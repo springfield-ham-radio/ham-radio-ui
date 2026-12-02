@@ -1,5 +1,6 @@
-import type { RadioMemoryMapFieldUi, RadioMemoryMapValueKind } from '@springfield/ham-radio-api';
+import type { RadioMemoryMapFieldUi } from '@springfield/ham-radio-api';
 import type { RadioMemoryMapUiField } from '@springfield/ham-radio-utils';
+import { settingsIntegerConstraintText } from '~/utils/settings-integer-display';
 
 /** Front-panel menu item. Mirrors the memory-map `ui.menu` object. */
 export interface SettingsFieldMenu {
@@ -29,18 +30,17 @@ function fieldMenu(ui: RadioMemoryMapFieldUi): SettingsFieldMenu | undefined {
   return code ? { number: menu.number, code } : { number: menu.number };
 }
 
-function fieldConstraint(value: RadioMemoryMapValueKind | undefined, fieldWidget: string | undefined): string | undefined {
+function fieldConstraint(field: Pick<RadioMemoryMapUiField, 'value' | 'ui'>): string | undefined {
+  const value = field.value;
+
   if (!value) {
     return undefined;
   }
 
-  if (
-    value.kind === 'integer' &&
-    fieldWidget !== 'select' &&
-    typeof value.min === 'number' &&
-    typeof value.max === 'number'
-  ) {
-    return `Range ${value.min}–${value.max}`;
+  const integerRange = settingsIntegerConstraintText(field);
+
+  if (integerRange) {
+    return integerRange;
   }
 
   if (value.kind === 'enum' && value.values.length > 0 && value.values.length <= CHOICE_LIMIT) {
@@ -97,7 +97,7 @@ export function settingsFieldHelp(field: RadioMemoryMapUiField): SettingsFieldHe
     return undefined;
   }
 
-  const constraint = fieldConstraint(field.value, field.ui.widget);
+  const constraint = fieldConstraint(field);
   const ariaLabel = [menuLabel, description, constraint]
     .filter((part): part is string => Boolean(part && part.length > 0))
     .map((part) => part.replace(/\.+$/, ''))

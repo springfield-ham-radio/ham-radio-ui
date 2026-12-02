@@ -65,6 +65,27 @@ describe('settingsFieldHelp', () => {
     expect(timeout?.constraint).toBeUndefined();
   });
 
+  it('should describe integer range in display units when ui.scale is set', () => {
+    const help = settingsFieldHelp(
+      field({
+        ui: {
+          group: 'fm-broadcasting',
+          label: 'Frequency',
+          widget: 'integer',
+          description: 'FM broadcast station.',
+          menu: { number: 710, code: 'FM Radio List' },
+          scale: 1_000_000,
+          unit: 'MHz',
+          step: 0.1,
+        } as RadioMemoryMapUiField['ui'],
+        value: { kind: 'integer', min: 76_000_000, max: 108_000_000 },
+      }),
+    );
+
+    expect(help?.constraint).toBe('Range 76–108 MHz');
+    expect(help?.ariaLabel).toContain('Range 76–108 MHz');
+  });
+
   it('should stay hidden when a field has no description and no menu', () => {
     const help = settingsFieldHelp(
       field({

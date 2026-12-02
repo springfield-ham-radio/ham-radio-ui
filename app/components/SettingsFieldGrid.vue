@@ -17,6 +17,16 @@ import {
 } from '~/utils/settings-layout';
 import { recordFieldLabel } from '~/utils/settings-record';
 import { getSettingAtPath, setSettingAtPath } from '~/utils/settings-path';
+import {
+  settingsIntegerDisplayScale,
+  settingsIntegerDisplayStep,
+  settingsIntegerDisplayUnit,
+  settingsIntegerDisplayMax,
+  settingsIntegerDisplayMin,
+  settingsIntegerFormatOptions,
+  settingsIntegerModelUpdate,
+  settingsIntegerModelValue,
+} from '~/utils/settings-integer-display';
 import { memoryTableFieldAt, type SettingsMemoryTableCell } from '~/utils/settings-memory-table';
 import { settingsSwitchCheckboxHelp, type SettingsSwitchGroup } from '~/utils/settings-switch-groups';
 
@@ -134,8 +144,36 @@ function numberValue(field: RadioMemoryMapUiField): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
+function integerModelValue(field: RadioMemoryMapUiField): number | null {
+  return settingsIntegerModelValue(field, fieldValue(field));
+}
+
+function integerInputMin(field: RadioMemoryMapUiField): number | undefined {
+  if (settingsIntegerDisplayScale(field)) {
+    return settingsIntegerDisplayMin(field);
+  }
+
+  return field.value?.kind === 'integer' ? field.value.min : undefined;
+}
+
+function integerInputMax(field: RadioMemoryMapUiField): number | undefined {
+  if (settingsIntegerDisplayScale(field)) {
+    return settingsIntegerDisplayMax(field);
+  }
+
+  return field.value?.kind === 'integer' ? field.value.max : undefined;
+}
+
+function integerInputStep(field: RadioMemoryMapUiField): number | undefined {
+  return settingsIntegerDisplayStep(field);
+}
+
+function integerUsesDisplayScale(field: RadioMemoryMapUiField): boolean {
+  return settingsIntegerDisplayScale(field) !== undefined;
+}
+
 function updateNumber(field: RadioMemoryMapUiField, value: number | null | undefined): void {
-  const next = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  const next = settingsIntegerModelUpdate(field, value);
   updateField(field, next);
 }
 
@@ -352,16 +390,27 @@ function coordinateHelp(cell: SettingsCoordinateCell): SettingsFieldHelp | undef
           />
         </template>
 
-        <UInputNumber
+        <span
           v-if="cell.field.ui.widget === 'integer' || cell.field.ui.widget === 'number'"
-          v-bind="changedControlBindings(cell.field.path)"
-          :model-value="numberValue(cell.field)"
-          :min="cell.field.value?.kind === 'integer' ? cell.field.value.min : undefined"
-          :max="cell.field.value?.kind === 'integer' ? cell.field.value.max : undefined"
-          :disabled="!isWritable(cell.field)"
-          class="w-full"
-          @update:model-value="updateNumber(cell.field, $event)"
-        />
+          :class="settingsIntegerDisplayUnit(cell.field) ? 'flex w-full items-center gap-2' : 'contents'"
+        >
+          <UInputNumber
+            v-bind="changedControlBindings(cell.field.path)"
+            :model-value="integerUsesDisplayScale(cell.field) ? integerModelValue(cell.field) : numberValue(cell.field)"
+            :min="integerInputMin(cell.field)"
+            :max="integerInputMax(cell.field)"
+            :step="integerInputStep(cell.field)"
+            :step-snapping="integerUsesDisplayScale(cell.field) ? false : undefined"
+            :format-options="settingsIntegerFormatOptions(cell.field)"
+            :disabled="!isWritable(cell.field)"
+            :class="settingsIntegerDisplayUnit(cell.field) ? 'min-w-0 flex-1' : 'w-full'"
+            @update:model-value="updateNumber(cell.field, $event)"
+          />
+          <span
+            v-if="settingsIntegerDisplayUnit(cell.field)"
+            class="shrink-0 text-sm text-muted"
+          >{{ settingsIntegerDisplayUnit(cell.field) }}</span>
+        </span>
 
         <USelect
           v-else-if="showsSelect(cell.field)"
