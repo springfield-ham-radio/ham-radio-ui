@@ -40,6 +40,10 @@ import {
   snifferVersionTooOldForLocalCapture,
 } from '~/utils/sniffer-version';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
+import {
+  applyOptionalCardSerialPrefill,
+  resolveActiveRadioConfiguration,
+} from '~/utils/sniffer-card-serial-prefill';
 
 const baudRateItems = [
   { label: '9600', value: 9600 },
@@ -70,8 +74,8 @@ const dtr = ref(initialSerialPrefs.dtr);
 const comAppPort = ref(snifferSettings.value.comAppPort ?? '');
 const comSnifferPort = ref(snifferSettings.value.comSnifferPort ?? '');
 
-const { activeRadioId, getConfiguration } = useRadio();
-const radioConfig = computed(() => (activeRadioId.value ? getConfiguration(activeRadioId.value) : undefined));
+const { activeRadioId, getRadioConfiguration } = useRadio();
+const radioConfig = computed(() => resolveActiveRadioConfiguration(activeRadioId.value, getRadioConfiguration));
 
 function persistCaptureSerialPrefs(): void {
   writeSnifferCaptureSerialPrefs({
@@ -82,19 +86,20 @@ function persistCaptureSerialPrefs(): void {
 }
 
 function applyOptionalCardSerialHint(): void {
-  const cfg = radioConfig.value?.serialConfig;
-  if (!cfg || status.value.running) {
-    return;
-  }
+  const hasPersistedPrefs =
+    import.meta.client && Boolean(localStorage.getItem(SNIFFER_CAPTURE_SERIAL_KEY));
 
-  if (!import.meta.client || localStorage.getItem(SNIFFER_CAPTURE_SERIAL_KEY)) {
-    return;
-  }
-
-  baudRate.value = cfg.baudRate;
-  rts.value = cfg.rts;
-  dtr.value = cfg.dtr;
-  persistCaptureSerialPrefs();
+  applyOptionalCardSerialPrefill({
+    config: radioConfig.value,
+    captureRunning: status.value.running,
+    hasPersistedCaptureSerialPrefs: hasPersistedPrefs,
+    apply: (hint) => {
+      baudRate.value = hint.baudRate;
+      rts.value = hint.rts;
+      dtr.value = hint.dtr;
+      persistCaptureSerialPrefs();
+    },
+  });
 }
 
 const {
@@ -620,7 +625,12 @@ onMounted(async () => {
   snifferSettings.value = readSnifferSettings();
   comAppPort.value = snifferSettings.value.comAppPort ?? '';
   comSnifferPort.value = snifferSettings.value.comSnifferPort ?? '';
-  applyOptionalCardSerialHint();
+  try {
+    applyOptionalCardSerialHint();
+  } catch {
+    // Optional card prefill must not block capture re-attach or listeners.
+  }
+
   startWatching();
   await refreshPortLists();
 
