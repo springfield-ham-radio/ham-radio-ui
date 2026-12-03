@@ -104,7 +104,7 @@ pub fn tiocexcl(fd: RawFd) -> Result<()> {
     #[cfg(target_os = "macos")]
     {
         match unsafe { raw::tiocexcl(fd) } {
-            Ok(()) => Ok(()),
+            Ok(_) => Ok(()),
             Err(errno) if macos_pty_ioctl_errno_ignorable(errno) => Ok(()),
             Err(error) => Err(error.into()),
         }
@@ -218,7 +218,7 @@ pub fn tcsets2(fd: RawFd, options: &libc::termios2) -> Result<()> {
 
 #[cfg(any(target_os = "ios", target_os = "macos"))]
 pub fn iossiospeed_raw(fd: RawFd, baud_rate: &libc::speed_t) -> nix::Result<()> {
-    unsafe { raw::iossiospeed(fd, baud_rate) }
+    unsafe { raw::iossiospeed(fd, baud_rate) }.map(|_| ())
 }
 
 #[cfg(target_os = "macos")]
