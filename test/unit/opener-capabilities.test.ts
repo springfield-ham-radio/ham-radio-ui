@@ -1,10 +1,12 @@
-import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 type OpenerCommand = 'openPath' | 'openUrl' | 'revealItemInDir';
+
+const OPENER_MODULE = '@tauri-apps/plugin-opener';
+const SOURCE_EXTENSIONS = new Set(['.ts', '.vue']);
 
 const COMMAND_PERMISSION: Record<OpenerCommand, { required: string[]; satisfiedByDefault: boolean }> = {
   openUrl: { required: ['opener:allow-open-url', 'opener:default'], satisfiedByDefault: true },
@@ -12,23 +14,48 @@ const COMMAND_PERMISSION: Record<OpenerCommand, { required: string[]; satisfiedB
   openPath: { required: ['opener:allow-open-path'], satisfiedByDefault: false },
 };
 
+const repoRoot = resolve(import.meta.dirname, '../..');
+
+function listAppSourceFiles(directory: string): string[] {
+  const files: string[] = [];
+
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const fullPath = join(directory, entry.name);
+
+    if (entry.isDirectory()) {
+      files.push(...listAppSourceFiles(fullPath));
+      continue;
+    }
+
+    if (!entry.isFile()) {
+      continue;
+    }
+
+    const dot = entry.name.lastIndexOf('.');
+    const extension = dot >= 0 ? entry.name.slice(dot) : '';
+
+    if (SOURCE_EXTENSIONS.has(extension)) {
+      files.push(fullPath);
+    }
+  }
+
+  return files;
+}
+
 function appFilesUsingOpener(): string[] {
-  return execSync('rg -l "@tauri-apps/plugin-opener" app --glob "*.{ts,vue}"', {
-    cwd: resolve(import.meta.dirname, '../..'),
-    encoding: 'utf8',
-  })
-    .trim()
-    .split('\n')
-    .filter(Boolean);
+  const appRoot = join(repoRoot, 'app');
+
+  return listAppSourceFiles(appRoot).filter((filePath) =>
+    readFileSync(filePath, 'utf8').includes(OPENER_MODULE),
+  );
 }
 
 function countCommandUsage(command: OpenerCommand): number {
   let count = 0;
+  const pattern = new RegExp(`\\b${command}\\b`);
 
-  for (const relativePath of appFilesUsingOpener()) {
-    const text = readFileSync(resolve(import.meta.dirname, '../..', relativePath), 'utf8');
-    const pattern = new RegExp(`\\b${command}\\b`);
-    if (pattern.test(text)) {
+  for (const filePath of appFilesUsingOpener()) {
+    if (pattern.test(readFileSync(filePath, 'utf8'))) {
       count += 1;
     }
   }
@@ -39,7 +66,7 @@ function countCommandUsage(command: OpenerCommand): number {
 describe('opener plugin capabilities', () => {
   it('grants opener:default for URL and reveal commands', () => {
     const capabilities = JSON.parse(
-      readFileSync(resolve(import.meta.dirname, '../../src-tauri/capabilities/default.json'), 'utf8'),
+      readFileSync(join(repoRoot, 'src-tauri/capabilities/default.json'), 'utf8'),
     ) as { permissions: string[] };
 
     expect(capabilities.permissions).toContain('opener:default');
@@ -47,7 +74,7 @@ describe('opener plugin capabilities', () => {
 
   it('does not call openPath without an explicit allow-open-path grant', () => {
     const capabilities = JSON.parse(
-      readFileSync(resolve(import.meta.dirname, '../../src-tauri/capabilities/default.json'), 'utf8'),
+      readFileSync(join(repoRoot, 'src-tauri/capabilities/default.json'), 'utf8'),
     ) as { permissions: string[] };
 
     const openPathFiles = countCommandUsage('openPath');
@@ -64,7 +91,7 @@ describe('opener plugin capabilities', () => {
 
   it('every opener command used in app/ is allowed by default.json', () => {
     const capabilities = JSON.parse(
-      readFileSync(resolve(import.meta.dirname, '../../src-tauri/capabilities/default.json'), 'utf8'),
+      readFileSync(join(repoRoot, 'src-tauri/capabilities/default.json'), 'utf8'),
     ) as { permissions: string[] };
     const permissionSet = new Set(capabilities.permissions);
 
