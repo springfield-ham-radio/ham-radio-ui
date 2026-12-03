@@ -4,7 +4,7 @@ import type { DeveloperPanels } from '~/utils/developer-panels';
 export interface RadioWorkspaceTabInput {
   supportsCat: boolean;
   supportsAprs: boolean;
-  panels: Pick<DeveloperPanels, 'radioDriver' | 'radioHex' | 'radioDebug' | 'radioSniffer'>;
+  panels: Pick<DeveloperPanels, 'radioDriver' | 'radioHex' | 'radioDebug'>;
 }
 
 export function radioWorkspaceTabs(input: RadioWorkspaceTabInput): TabsItem[] {
@@ -32,10 +32,6 @@ export function radioWorkspaceTabs(input: RadioWorkspaceTabInput): TabsItem[] {
 
   if (input.panels.radioDebug) {
     tabs.push({ label: 'Debug', icon: 'i-lucide-bug', slot: 'debug', value: 'debug' });
-  }
-
-  if (input.panels.radioSniffer) {
-    tabs.push({ label: 'Sniffer', icon: 'i-lucide-audio-lines', slot: 'sniffer', value: 'sniffer' });
   }
 
   return tabs;

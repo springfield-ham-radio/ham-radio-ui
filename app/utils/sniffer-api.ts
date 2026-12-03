@@ -32,6 +32,8 @@ export interface SnifferStatus {
   writeErrors?: number;
   computerPortOpen?: boolean;
   radioPortOpen?: boolean;
+  warnings?: string[];
+  bestEffortModem?: boolean;
 }
 
 export type SnifferEvent =

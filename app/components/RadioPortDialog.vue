@@ -5,6 +5,7 @@ import { holdSerialPortInactive, releaseSerialPortHold } from '~/utils/serial-id
 import { resolveRadioPortChoices, type RadioPortChoice } from '~/utils/radio-port-selection';
 import { serialPortOption, serialPortSelectItems } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
+import { mergeSnifferVirtualPortItems, useSnifferLocalCaptureState } from '~/utils/sniffer-local-capture';
 import type { RadioDialogMessageAlert } from '~/utils/radio-dialog-message';
 
 const props = defineProps<{
@@ -46,8 +47,10 @@ const isOpen = computed({
 });
 
 const selectedPort = shallowRef<string | undefined>();
+const listedHardwarePorts = ref<RadioPortChoice[]>([]);
 const ports = ref<RadioPortChoice[]>([]);
 const loadingPorts = shallowRef(false);
+const { vendorPort: snifferVendorPort } = useSnifferLocalCaptureState();
 const { holdersByPath } = useCatPortLock();
 const unavailable = computed(() => props.unavailablePorts ?? []);
 const portItems = computed(() =>
@@ -90,6 +93,29 @@ watch(selectedPort, (path) => {
   });
 });
 
+function applyListedPorts(previous: string | undefined): void {
+  const settings = readSerialPortSettings();
+  const listed = mergeSnifferVirtualPortItems(listedHardwarePorts.value, snifferVendorPort.value);
+  const resolved = resolveRadioPortChoices({
+    livePorts: listed,
+    savedPort: props.embedded ? undefined : props.defaultPort,
+    currentPort: previous,
+    unavailablePorts: unavailable.value,
+    aliases: settings.portAliases,
+  });
+
+  ports.value = resolved.ports;
+  selectedPort.value = resolved.selectedPort;
+}
+
+watch(snifferVendorPort, () => {
+  if (listedHardwarePorts.value.length === 0) {
+    return;
+  }
+
+  applyListedPorts(selectedPort.value);
+});
+
 async function loadPorts(): Promise<void> {
   loadingPorts.value = true;
   const previous = selectedPort.value;
@@ -98,17 +124,8 @@ async function loadPorts(): Promise<void> {
     await releaseSerialPortHold();
     const available = await SerialPort.available_ports();
     const settings = readSerialPortSettings();
-    const listed = serialPortSelectItems(Object.keys(available), settings);
-    const resolved = resolveRadioPortChoices({
-      livePorts: listed,
-      savedPort: props.embedded ? undefined : props.defaultPort,
-      currentPort: previous,
-      unavailablePorts: unavailable.value,
-      aliases: settings.portAliases,
-    });
-
-    ports.value = resolved.ports;
-    selectedPort.value = resolved.selectedPort;
+    listedHardwarePorts.value = serialPortSelectItems(Object.keys(available), settings);
+    applyListedPorts(previous);
   } catch (cause) {
     console.error('Failed to list serial ports', cause);
     const fallback = props.embedded ? undefined : props.defaultPort?.trim();

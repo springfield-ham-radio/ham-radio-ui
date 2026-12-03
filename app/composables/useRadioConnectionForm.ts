@@ -18,6 +18,7 @@ import { holdSerialPortInactive, releaseSerialPortHold } from '~/utils/serial-id
 import { serialPortSelectItems } from '~/utils/serial-port-list';
 import { markCatBusySerialPorts } from '~/utils/cat-memory-transfer';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
+import { mergeSnifferVirtualPortItems, useSnifferLocalCaptureState } from '~/utils/sniffer-local-capture';
 
 export type RadioConnectionFilter = (config: LoadedRadioConfig) => boolean;
 
@@ -50,7 +51,9 @@ export function useRadioConnectionForm(options: {
   const selectedRadio = ref<RadioId | undefined>();
   const selectedPort = ref<string | undefined>();
   const selectedBaudRate = ref<number | undefined>();
-  const ports = ref<Array<{ label: string; value: string }>>([]);
+  const hardwarePorts = ref<Array<{ label: string; value: string }>>([]);
+  const { vendorPort: snifferVendorPort } = useSnifferLocalCaptureState();
+  const ports = computed(() => mergeSnifferVirtualPortItems(hardwarePorts.value, snifferVendorPort.value));
   const loadingPorts = ref(false);
   const { holdersByPath } = useCatPortLock();
   const unavailablePorts = computed(() => options.unavailablePorts?.() ?? []);
@@ -168,7 +171,7 @@ export function useRadioConnectionForm(options: {
     try {
       await releaseSerialPortHold();
       const availablePorts = await SerialPort.available_ports();
-      ports.value = serialPortSelectItems(Object.keys(availablePorts), readSerialPortSettings());
+      hardwarePorts.value = serialPortSelectItems(Object.keys(availablePorts), readSerialPortSettings());
       selectedPort.value = resolveRememberedSerialPort(
         readRememberedSerialPort(),
         ports.value.map((port) => port.value),
@@ -180,7 +183,7 @@ export function useRadioConnectionForm(options: {
       }
     } catch (cause) {
       console.error('Failed to list serial ports', cause);
-      ports.value = [];
+      hardwarePorts.value = [];
       selectedPort.value = undefined;
     } finally {
       loadingPorts.value = false;

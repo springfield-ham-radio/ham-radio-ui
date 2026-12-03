@@ -1,6 +1,26 @@
 import { DataBits, FlowControl, Parity, SerialPort, StopBits } from 'tauri-plugin-serialplugin-api';
+import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+import { isUnixVirtualSerialCanonical } from '~/utils/serial-path-classify';
 
 let heldPort: SerialPort | undefined;
+
+async function isSnifferVirtualPort(path: string): Promise<boolean> {
+  if (isUnixVirtualSerialCanonical(path.trim())) {
+    return true;
+  }
+
+  if (!isTauriRuntime()) {
+    return false;
+  }
+
+  try {
+    const { classifySerialPath } = await import('~/utils/sniffer-local');
+    const classified = await classifySerialPath(path);
+    return classified.virtualPath;
+  } catch {
+    return false;
+  }
+}
 
 async function deassertControlLines(port: SerialPort): Promise<void> {
   await port.writeDataTerminalReady(false);
@@ -11,6 +31,10 @@ export async function holdSerialPortInactive(path: string | undefined): Promise<
   await releaseSerialPortHold();
 
   if (!path) {
+    return;
+  }
+
+  if (await isSnifferVirtualPort(path)) {
     return;
   }
 

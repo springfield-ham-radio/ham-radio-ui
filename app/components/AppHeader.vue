@@ -14,6 +14,7 @@ const openMemoryShortcut = importExportShortcut(IMPORT_EXPORT_IDS.openMemory);
 const saveMemoryShortcut = importExportShortcut(IMPORT_EXPORT_IDS.saveMemory);
 const saveMemoryAsShortcut = importExportShortcut(IMPORT_EXPORT_IDS.saveMemoryAs);
 const { panels: developerPanels } = useDeveloperPanels();
+const { capturing: snifferCapturing } = useSnifferLocalCaptureState();
 
 const isPreferences = computed(() => route.path.startsWith('/preferences'));
 const isRadioPage = computed(() => route.path === '/');
@@ -35,6 +36,15 @@ const sectionItems = computed<TabsItem[]>(() => {
 
   if (developerPanels.value.driverDevelopment) {
     items.push({ label: 'Driver', icon: 'i-lucide-cpu', value: 'driver' });
+  }
+
+  if (developerPanels.value.snifferTab) {
+    items.push({
+      label: 'Sniffer',
+      icon: 'i-lucide-audio-lines',
+      value: 'sniffer',
+      ...(snifferCapturing.value ? { badge: '●' } : {}),
+    });
   }
 
   return items;
@@ -68,6 +78,10 @@ const activeSection = computed({
 
     if (route.path.startsWith('/driver')) {
       return 'driver';
+    }
+
+    if (route.path.startsWith('/sniffer')) {
+      return 'sniffer';
     }
 
     return 'radio';
@@ -105,6 +119,11 @@ const activeSection = computed({
 
     if (value === 'driver') {
       void router.push('/driver');
+      return;
+    }
+
+    if (value === 'sniffer') {
+      void router.push('/sniffer');
       return;
     }
 

@@ -1687,9 +1687,6 @@ async function onSaveSerialLog(): Promise<void> {
           </div>
         </div>
       </template>
-      <template #sniffer>
-        <RadioSniffer v-if="activeTab === 'sniffer'" />
-      </template>
     </UTabs>
     <ChannelLibraryPicker
       v-model:open="libraryAddOpen"

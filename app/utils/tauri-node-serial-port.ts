@@ -16,6 +16,7 @@ import {
   isSerialPortPathAvailable,
   waitForSerialPortPathAvailable,
 } from '~/utils/serial-port-reconnect';
+import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 
 type WriteCallback = (error?: Error | null) => void;
 type PipedDestination = { write: (chunk: Buffer) => unknown };
@@ -181,6 +182,8 @@ export class TauriNodeSerialPort extends EventEmitter {
   private pipedHandler: ((chunk: Buffer) => void) | undefined;
   private discardRx = false;
   private readonly retainIncoming: boolean;
+  private readonly requestedBaudRate: number;
+  private virtualOpen = false;
   private openGeneration = 0;
   private closingPromise: Promise<void> | undefined;
 
@@ -212,6 +215,7 @@ export class TauriNodeSerialPort extends EventEmitter {
     super();
 
     this.path = options.path;
+    this.requestedBaudRate = options.baudRate;
     this.rts = options.rts ?? true;
     this.dtr = options.dtr ?? true;
     this.rtsManagedByDriver = options.rtsManagedByDriver === true;
@@ -343,26 +347,58 @@ export class TauriNodeSerialPort extends EventEmitter {
       throw new Error('baudRate is required');
     }
 
+    if (this.virtualOpen) {
+      return;
+    }
+
     const baudRate = options.baudRate;
     await this.tauriPort.setBaudRate(baudRate);
     this.tauriPort.options.baudRate = baudRate;
     await this.applyControlLines();
   }
 
+  private async resolveVirtualOpen(): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      return false;
+    }
+
+    try {
+      const { classifySerialPath } = await import('~/utils/sniffer-local');
+      const classified = await classifySerialPath(this.path);
+      return classified.virtualPath;
+    } catch {
+      return false;
+    }
+  }
+
   private async applyControlLines(): Promise<void> {
-    await this.tauriPort.writeDataTerminalReady(this.dtr);
+    try {
+      await this.tauriPort.writeDataTerminalReady(this.dtr);
+    } catch (error) {
+      if (!this.virtualOpen) {
+        throw error;
+      }
+    }
 
     if (this.rtsManagedByDriver) {
       return;
     }
 
-    await this.tauriPort.writeRequestToSend(this.rts);
+    try {
+      await this.tauriPort.writeRequestToSend(this.rts);
+    } catch (error) {
+      if (!this.virtualOpen) {
+        throw error;
+      }
+    }
   }
 
   private async openPort(): Promise<void> {
     const generation = ++this.openGeneration;
 
     try {
+      this.virtualOpen = await this.resolveVirtualOpen();
+
       await waitForSerialPathClose(this.path);
       await this.waitForPathThenOpen(generation);
       await this.applyControlLines();

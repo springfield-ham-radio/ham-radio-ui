@@ -30,7 +30,14 @@ describe('developer panels preference', () => {
   it('treats a stored object without aprsRawLog as off', () => {
     expect(parseDeveloperPanels(JSON.stringify({ radioSniffer: true }))).toEqual({
       ...defaultDeveloperPanels(),
-      radioSniffer: true,
+      snifferTab: true,
+    });
+  });
+
+  it('migrates legacy radioSniffer storage to snifferTab', () => {
+    expect(parseDeveloperPanels(JSON.stringify({ snifferTab: true, radioSniffer: false }))).toEqual({
+      ...defaultDeveloperPanels(),
+      snifferTab: true,
     });
   });
 
@@ -52,12 +59,12 @@ describe('developer panels preference', () => {
       const panels = {
         ...defaultDeveloperPanels(),
         driverDevelopment: true,
-        radioSniffer: true,
+        snifferTab: true,
       };
       writeDeveloperPanels(panels);
-      expect(JSON.parse(localStorage.getItem(DEVELOPER_PANELS_STORAGE_KEY)!)).toEqual(
-        JSON.parse(serializeDeveloperPanels(panels)),
-      );
+      const stored = JSON.parse(localStorage.getItem(DEVELOPER_PANELS_STORAGE_KEY)!);
+      expect(stored.snifferTab).toBe(true);
+      expect(stored.radioSniffer).toBe(true);
       expect(readDeveloperPanels()).toEqual(panels);
     } finally {
       if (previousPanels === null) {
@@ -119,7 +126,7 @@ describe('developer panels preference', () => {
         radioDriver: true,
         radioHex: false,
         radioDebug: false,
-        radioSniffer: false,
+        snifferTab: false,
         aprsRawLog: false,
       });
       expect(localStorage.getItem(DEVELOPER_PANELS_STORAGE_KEY)).not.toBeNull();
@@ -139,7 +146,7 @@ describe('developer panels preference', () => {
         radioDriver: false,
         radioHex: false,
         radioDebug: false,
-        radioSniffer: false,
+        snifferTab: false,
         aprsRawLog: false,
       });
     });
@@ -155,7 +162,7 @@ describe('developer panels preference', () => {
         radioDriver: true,
         radioHex: false,
         radioDebug: false,
-        radioSniffer: false,
+        snifferTab: false,
         aprsRawLog: false,
       });
     });
@@ -184,7 +191,7 @@ describe('developer panels preference', () => {
     expect(preferences).toContain('aria-label="Radio Driver tab"');
     expect(preferences).toContain('aria-label="Radio Hex Dump tab"');
     expect(preferences).toContain('aria-label="Radio Debug tab"');
-    expect(preferences).toContain('aria-label="Radio Sniffer tab"');
+    expect(preferences).toContain('aria-label="Sniffer tab"');
     expect(preferences).toContain('aria-label="Raw log"');
     expect(preferences).toContain("setDeveloperPanel('aprsRawLog'");
     expect(preferences).toContain('setDeveloperPanel');

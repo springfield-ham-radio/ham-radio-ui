@@ -12,7 +12,17 @@ describe('developer panels wiring', () => {
     expect(workspaceTabs).toContain('input.panels.radioDriver');
     expect(workspaceTabs).toContain('input.panels.radioHex');
     expect(workspaceTabs).toContain('input.panels.radioDebug');
-    expect(workspaceTabs).toContain('input.panels.radioSniffer');
+    expect(workspaceTabs).not.toContain('radioSniffer');
+  });
+
+  it('gates the top-level Sniffer page from Developer panels', () => {
+    const header = readFileSync('app/components/AppHeader.vue', 'utf8');
+    const snifferPage = readFileSync('app/pages/sniffer.vue', 'utf8');
+
+    expect(header).toContain('developerPanels.value.snifferTab');
+    expect(header).toContain("value: 'sniffer'");
+    expect(snifferPage).toContain('panels.value.snifferTab');
+    expect(snifferPage).toContain('RadioSniffer');
   });
 
   it('always exposes menu capture on the radio Driver tab', () => {

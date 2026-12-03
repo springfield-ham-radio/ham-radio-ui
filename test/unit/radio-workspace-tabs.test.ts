@@ -57,21 +57,10 @@ describe('radio workspace tabs', () => {
         radioDriver: true,
         radioHex: true,
         radioDebug: true,
-        radioSniffer: true,
       },
     });
 
-    expect(tabValues(tabs)).toEqual([
-      'channels',
-      'settings',
-      'cat',
-      'aprs',
-      'packet',
-      'driver',
-      'hex',
-      'debug',
-      'sniffer',
-    ]);
+    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet', 'driver', 'hex', 'debug']);
   });
 
   it('appends developer tabs after Settings when CAT and APRS are absent', () => {
@@ -83,11 +72,10 @@ describe('radio workspace tabs', () => {
         radioDriver: true,
         radioHex: true,
         radioDebug: true,
-        radioSniffer: true,
       },
     });
 
-    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'driver', 'hex', 'debug', 'sniffer']);
+    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'driver', 'hex', 'debug']);
   });
 
   it('skips disabled developer tabs without changing the remaining sequence', () => {
@@ -97,10 +85,9 @@ describe('radio workspace tabs', () => {
       panels: {
         ...defaultDeveloperPanels(),
         radioHex: true,
-        radioSniffer: true,
       },
     });
 
-    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet', 'hex', 'sniffer']);
+    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet', 'hex']);
   });
 });

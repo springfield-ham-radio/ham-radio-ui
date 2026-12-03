@@ -726,6 +726,14 @@ export function useRadio() {
     return configurations.value.find((config) => config.id.model === radioId.model);
   }
 
+  /**
+   * Read-only lookup of a loaded catalog config for a radio model.
+   * Returns undefined when the model is not installed or the catalog is still loading.
+   */
+  function getRadioConfiguration(radioId: RadioId): LoadedRadioConfig | undefined {
+    return getConfiguration(radioId);
+  }
+
   async function assignWriteProgressError(
     radioId: RadioId,
     sessionId: string,
@@ -3265,6 +3273,7 @@ export function useRadio() {
     comparisonSource,
     settingsMemoryMap,
     activeRadioId,
+    getRadioConfiguration,
     addTargets,
     seedAddToRadioDevFixture,
     seedLandingDevFixture,

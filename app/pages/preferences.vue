@@ -334,14 +334,14 @@
           <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
             <div class="flex items-center justify-between gap-4 px-4 py-3">
               <div class="min-w-0">
-                <p class="text-sm font-medium text-highlighted">Radio Sniffer tab</p>
-                <p class="text-xs text-muted">Show the sniffer bridge on each radio card. Host settings stay under Sniffer.</p>
+                <p class="text-sm font-medium text-highlighted">Sniffer tab</p>
+                <p class="text-xs text-muted">Show the top-level Sniffer tab for capture. Program settings stay under Preferences → Sniffer.</p>
               </div>
               <ClientOnly>
                 <USwitch
-                  :model-value="developerPanels.radioSniffer"
-                  aria-label="Radio Sniffer tab"
-                  @update:model-value="(on) => setDeveloperPanel('radioSniffer', on)"
+                  :model-value="developerPanels.snifferTab"
+                  aria-label="Sniffer tab"
+                  @update:model-value="(on) => setDeveloperPanel('snifferTab', on)"
                 />
                 <template #fallback>
                   <div class="h-5 w-9 rounded-full bg-elevated" />
@@ -376,43 +376,21 @@
           <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
             <div class="flex flex-col gap-4 px-4 py-4">
               <div class="min-w-0">
-                <p class="text-sm font-medium text-highlighted">Connection</p>
+                <p class="text-sm font-medium text-highlighted">Sniffer program</p>
                 <p class="text-xs text-muted">
-                  Radio → Sniffer talks to this host over HTTP. Include a username if SSH needs one, for example pi@192.168.1.10.
+                  Choose where the sniffer runs. Use the top-level Sniffer tab only for capture (start/stop the bridge).
                 </p>
               </div>
 
-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
-                <UFormField label="Host" class="w-full">
-                  <UInput
-                    v-model="snifferHostInput"
-                    placeholder="127.0.0.1"
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField label="Port" class="w-full">
-                  <UInput
-                    v-model.number="snifferPortInput"
-                    type="number"
-                    min="1"
-                    class="w-full"
-                  />
-                </UFormField>
-              </div>
-
-              <p v-if="snifferSettingsError" class="text-xs text-error">{{ snifferSettingsError }}</p>
-            </div>
-          </div>
-
-          <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
-            <div class="flex flex-col gap-4 px-4 py-4">
-              <div class="min-w-0">
-                <p class="text-sm font-medium text-highlighted">Sniffer process</p>
-                <p class="text-xs text-muted">
-                  {{ snifferProcessHint }}
-                </p>
-              </div>
+              <UFormField label="Sniffer runs on" class="w-full">
+                <USelect
+                  :model-value="snifferRunsOnInput"
+                  :items="snifferRunsOnItems"
+                  value-key="value"
+                  class="w-full"
+                  @update:model-value="onSnifferRunsOnChange"
+                />
+              </UFormField>
 
               <UAlert
                 v-if="!isDesktopSnifferSsh"
@@ -420,55 +398,79 @@
                 variant="subtle"
                 icon="i-lucide-monitor"
                 title="Desktop app required"
-                description="Install, start, and stop run only in the packaged Tauri app, where the bundled sniffer binary is available."
+                description="Install and version checks run only in the packaged Tauri app, where the bundled sniffer binary is available."
               />
 
-              <UFormField label="Install directory" class="w-full">
-                <UInput
-                  v-model="snifferInstallDirectoryInput"
-                  placeholder="~/ham-radio-sniffer"
-                  class="w-full"
-                />
-              </UFormField>
+              <template v-if="snifferRunsOnInput === 'this-computer'">
+                <UFormField label="Install directory" class="w-full">
+                  <UInput
+                    v-model="snifferInstallDirectoryInput"
+                    placeholder="~/ham-radio-sniffer"
+                    class="w-full"
+                  />
+                </UFormField>
 
-              <UFormField label="Run command" class="w-full">
-                <UInput
-                  v-model="snifferStartCommandInput"
-                  placeholder="./ham-radio-sniffer"
-                  class="w-full"
-                />
-              </UFormField>
+                <UFormField label="HTTP port" description="Loopback port for the local sniffer API." class="w-full sm:max-w-[8rem]">
+                  <UInput v-model.number="snifferPortInput" type="number" min="1" class="w-full" />
+                </UFormField>
+              </template>
 
-              <UCheckbox
-                v-model="snifferSshEnabledInput"
-                label="Control over SSH"
-                description="Run install, start, and stop on Host over SSH. Uses SSH keys or your agent only (no passwords)."
+              <template v-else>
+                <p class="text-xs text-muted">
+                  Include a username when SSH needs one, for example pi@192.168.1.10. The Sniffer tab uses this host over HTTP.
+                </p>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+                  <UFormField label="Host" class="w-full">
+                    <UInput v-model="snifferHostInput" placeholder="192.168.1.10" class="w-full" />
+                  </UFormField>
+                  <UFormField label="Port" class="w-full">
+                    <UInput v-model.number="snifferPortInput" type="number" min="1" class="w-full" />
+                  </UFormField>
+                </div>
+                <UFormField label="Install directory" class="w-full">
+                  <UInput v-model="snifferInstallDirectoryInput" placeholder="~/ham-radio-sniffer" class="w-full" />
+                </UFormField>
+                <UFormField label="Start command" class="w-full">
+                  <UInput v-model="snifferStartCommandInput" placeholder="./ham-radio-sniffer" class="w-full" />
+                </UFormField>
+              </template>
+
+              <p v-if="snifferSettingsError" class="text-xs text-error">{{ snifferSettingsError }}</p>
+
+              <UAlert
+                v-if="snifferInstalledBelowCaptureMinimum"
+                color="warning"
+                variant="subtle"
+                icon="i-lucide-triangle-alert"
+                title="Sniffer update required for local capture"
+                :description="`Installed sniffer ${remoteHostCheck?.installedVersion ?? 'unknown'} is older than ${SNIFFER_MIN_CAPTURE_VERSION}. Run Install to copy ${remoteHostCheck?.expectedVersion ?? 'the bundled binary'}.`"
+              />
+
+              <UAlert
+                v-else-if="snifferBundledNewerThanInstall"
+                color="warning"
+                variant="subtle"
+                icon="i-lucide-upload"
+                title="Update available"
+                :description="`Installed ${remoteHostCheck?.installedVersion ?? 'sniffer'}; this app ships ${remoteHostCheck?.expectedVersion ?? 'a newer binary'}. Run Install to update.`"
               />
 
               <div class="rounded-lg bg-muted px-3 py-3">
                 <div class="flex flex-wrap items-center gap-2">
                   <p class="text-xs font-medium text-highlighted">Status</p>
-                  <UBadge
-                    :color="remoteHostBadgeColor"
-                    variant="subtle"
-                    size="sm"
-                  >
+                  <UBadge :color="remoteHostBadgeColor" variant="subtle" size="sm">
                     {{ remoteHostLabel }}
                   </UBadge>
-                  <UBadge
-                    :color="remoteInstallBadgeColor"
-                    variant="subtle"
-                    size="sm"
-                  >
+                  <UBadge :color="remoteInstallBadgeColor" variant="subtle" size="sm">
                     {{ remoteInstallLabel }}
                   </UBadge>
+                  <UBadge v-if="remoteSnifferRunning" color="success" variant="subtle" size="sm">Running</UBadge>
+                  <UBadge v-else color="neutral" variant="subtle" size="sm">Not running</UBadge>
                 </div>
-                <p class="mt-2 text-xs text-muted">
-                  {{ remoteStatusSummary }}
-                </p>
+                <p class="mt-2 text-xs text-muted">{{ remoteStatusSummary }}</p>
               </div>
 
-              <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
                 <UButton
                   label="Install"
                   color="neutral"
@@ -479,17 +481,27 @@
                   :disabled="!canRunSnifferActions || snifferSshBusy !== undefined"
                   @click="onInstallRemoteSniffer"
                 />
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-medium text-highlighted">Running</span>
+                <UButton
+                  v-if="snifferRunsOnInput === 'this-computer'"
+                  label="Open process log"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  icon="i-lucide-scroll-text"
+                  :disabled="!canRunSnifferActions"
+                  @click="openSnifferProcessLog"
+                />
+                <template v-else>
+                  <span class="text-sm font-medium text-highlighted">Start on remote host</span>
                   <USwitch
                     size="sm"
-                    aria-label="Sniffer process"
+                    aria-label="Start sniffer on remote host"
                     :model-value="remoteSnifferRunning"
                     :disabled="remoteSnifferToggleDisabled"
                     :loading="snifferSshBusy === 'start' || snifferSshBusy === 'stop'"
                     @update:model-value="onToggleRemoteSniffer"
                   />
-                </div>
+                </template>
               </div>
 
               <UAlert
@@ -518,7 +530,18 @@
 
 <script setup lang="ts">
 import { readSerialPortSettings, writeSerialPortSettings } from '~/utils/serial-port-settings';
-import { parseSnifferSettings, readSnifferSettings, snifferSshTarget, writeSnifferSettings } from '~/utils/sniffer-settings';
+import { openExternalPath } from '~/utils/open-local-path';
+import {
+  applySnifferRunsOn,
+  parseSnifferSettings,
+  readSnifferSettings,
+  snifferRunsOnFromSettings,
+  snifferSettingsForManagementCheck,
+  type SnifferRunsOn,
+  snifferSshTarget,
+  writeSnifferSettings,
+} from '~/utils/sniffer-settings';
+import { SNIFFER_MIN_CAPTURE_VERSION, snifferMeetsMinimumVersion } from '~/utils/sniffer-version';
 import {
   checkRemoteSnifferHost,
   installRemoteSniffer,
@@ -673,6 +696,11 @@ const filterCommonPorts = ref(initialSerialPortSettings.filterCommonPorts);
 const excludedPortNames = ref([...initialSerialPortSettings.excludedPortNames]);
 const portAliases = ref(initialSerialPortSettings.portAliases.map((alias) => ({ ...alias })));
 const initialSnifferSettings = readSnifferSettings();
+const snifferRunsOnInput = ref<SnifferRunsOn>(snifferRunsOnFromSettings(initialSnifferSettings));
+const snifferRunsOnItems = [
+  { label: 'This computer', value: 'this-computer' as const },
+  { label: 'Another computer over SSH', value: 'another-computer' as const },
+];
 const snifferHostInput = ref(initialSnifferSettings.host);
 const snifferPortInput = ref(initialSnifferSettings.port);
 const snifferInstallDirectoryInput = ref(initialSnifferSettings.installDirectory);
@@ -703,21 +731,28 @@ const canRunSnifferActions = computed(() => {
     return false;
   }
 
-  const target = snifferSshTarget(draftSnifferSettings());
+  if (snifferRunsOnInput.value === 'this-computer') {
+    return true;
+  }
 
-  if (!target) {
+  const target = snifferSshTarget(draftSnifferSettings());
+  return Boolean(target && target.sshHost.length > 0);
+});
+
+const snifferInstalledBelowCaptureMinimum = computed(() => {
+  if (snifferRunsOnInput.value !== 'this-computer' || !remoteHostCheck.value?.installedVersion) {
     return false;
   }
 
-  return !snifferSshEnabledInput.value || target.sshHost.length > 0;
+  return !snifferMeetsMinimumVersion(remoteHostCheck.value.installedVersion, SNIFFER_MIN_CAPTURE_VERSION);
 });
 
-const snifferProcessHint = computed(() => {
-  if (snifferSshEnabledInput.value) {
-    return 'Install copies the sniffer binary, then start and stop run over SSH on Host.';
+const snifferBundledNewerThanInstall = computed(() => {
+  if (!remoteHostCheck.value?.buildPresent || remoteHostCheck.value.versionMatch !== false) {
+    return false;
   }
 
-  return 'Install copies the sniffer binary, then start and stop run on this computer.';
+  return !snifferInstalledBelowCaptureMinimum.value;
 });
 
 const remoteHostLabel = computed(() => {
@@ -770,7 +805,9 @@ const remoteSnifferToggleDisabled = computed(() => {
 
 const remoteStatusSummary = computed(() => {
   if (!canRunSnifferActions.value) {
-    return 'Set a host, port, and install directory to check status.';
+    return snifferRunsOnInput.value === 'this-computer'
+      ? 'Set an install directory to check status.'
+      : 'Set a host, port, and install directory to check status.';
   }
 
   if (snifferSshBusy.value === 'install') {
@@ -791,8 +828,24 @@ const remoteStatusSummary = computed(() => {
       : 'Waiting to check whether the sniffer is installed and running.';
   }
 
+  if (snifferRunsOnInput.value === 'this-computer') {
+    if (remoteSnifferRunning.value) {
+      return `Sniffer is running on this computer (port ${snifferPortInput.value}). The Sniffer tab will reuse it or restart it when you start capture.`;
+    }
+
+    if (remoteHostCheck.value.sourcesPresent && remoteHostCheck.value.buildPresent) {
+      return 'Sniffer is installed. The Sniffer tab starts it automatically when you start capture.';
+    }
+
+    if (remoteHostCheck.value.ok) {
+      return 'Install directory is ready. Run Install, then start capture on the Sniffer tab.';
+    }
+
+    return 'Fix the issues listed below, then run Install before capture.';
+  }
+
   if (remoteSnifferRunning.value) {
-    return 'Sniffer is running. Radio → Sniffer uses Host and Port above.';
+    return 'Sniffer is running on the remote host. The Sniffer tab bridges through the HTTP API.';
   }
 
   if (remoteHostCheck.value.sourcesPresent && remoteHostCheck.value.buildPresent && remoteHostCheck.value.versionMatch === false) {
@@ -803,8 +856,8 @@ const remoteStatusSummary = computed(() => {
 
   if (remoteHostCheck.value.sourcesPresent && remoteHostCheck.value.buildPresent) {
     return remoteHostCheck.value.installedVersion
-      ? `Sniffer ${remoteHostCheck.value.installedVersion} is installed. Turn on Running when you are ready.`
-      : 'Sniffer is installed. Turn on Running when you are ready.';
+      ? `Sniffer ${remoteHostCheck.value.installedVersion} is installed. Turn on Start on remote host when you are ready.`
+      : 'Sniffer is installed. Turn on Start on remote host when you are ready.';
   }
 
   if (remoteHostCheck.value.sourcesPresent) {
@@ -819,15 +872,42 @@ const remoteStatusSummary = computed(() => {
 });
 
 function draftSnifferSettings() {
-  return parseSnifferSettings(
+  const partial = parseSnifferSettings(
     JSON.stringify({
       host: snifferHostInput.value,
       port: snifferPortInput.value,
       installDirectory: snifferInstallDirectoryInput.value,
       startCommand: snifferStartCommandInput.value,
       sshEnabled: snifferSshEnabledInput.value,
+      captureMode: snifferRunsOnInput.value === 'this-computer' ? 'local' : 'remote',
     }),
   );
+
+  return applySnifferRunsOn(partial, snifferRunsOnInput.value);
+}
+
+function onSnifferRunsOnChange(value: SnifferRunsOn): void {
+  snifferRunsOnInput.value = value;
+  snifferSshEnabledInput.value = value === 'another-computer';
+  scheduleSnifferAutosave();
+  scheduleSnifferProbe(0);
+}
+
+async function openSnifferProcessLog(): Promise<void> {
+  if (!isDesktopSnifferSsh.value) {
+    return;
+  }
+
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const installDir = await invoke<string>('expand_user_path', {
+      path: snifferInstallDirectoryInput.value.trim() || '~/ham-radio-sniffer',
+    });
+    await openExternalPath(`${installDir}/sniffer.log`);
+  } catch (error) {
+    snifferSshError.value = true;
+    snifferSshStatusLabel.value = error instanceof Error ? error.message : String(error);
+  }
 }
 
 /**
@@ -838,12 +918,19 @@ function draftSnifferSettings() {
  */
 function saveSnifferSettings(): boolean {
   const parsed = draftSnifferSettings();
-  const enteredHost = snifferHostInput.value.trim();
   const enteredPort = snifferPortInput.value;
 
-  if (!enteredHost || parsed.host !== enteredHost || !Number.isInteger(enteredPort) || enteredPort <= 0) {
-    snifferSettingsError.value = 'Enter a host and port, for example 127.0.0.1 and 3010';
+  if (!Number.isInteger(enteredPort) || enteredPort <= 0) {
+    snifferSettingsError.value = 'Enter a valid port (for example 3010).';
     return false;
+  }
+
+  if (snifferRunsOnInput.value === 'another-computer') {
+    const enteredHost = snifferHostInput.value.trim();
+    if (!enteredHost || parsed.host !== enteredHost) {
+      snifferSettingsError.value = 'Enter a host and port, for example 192.168.1.10 and 3010';
+      return false;
+    }
   }
 
   applyingSnifferSettings = true;
@@ -855,6 +942,7 @@ function saveSnifferSettings(): boolean {
     snifferInstallDirectoryInput.value = parsed.installDirectory;
     snifferStartCommandInput.value = parsed.startCommand;
     snifferSshEnabledInput.value = parsed.sshEnabled;
+    snifferRunsOnInput.value = snifferRunsOnFromSettings(parsed);
     snifferSettingsError.value = '';
   } finally {
     applyingSnifferSettings = false;
@@ -960,7 +1048,7 @@ async function refreshRemoteSnifferStatus(): Promise<void> {
   }
 
   try {
-    const status = await remoteSnifferStatus(draftSnifferSettings());
+    const status = await remoteSnifferStatus(snifferSettingsForManagementCheck(draftSnifferSettings()));
     remoteSnifferRunning.value = status.running;
   } catch {
     remoteSnifferRunning.value = false;
@@ -985,7 +1073,7 @@ async function probeSnifferHost(): Promise<void> {
   snifferProbeBusy.value = true;
 
   try {
-    const settings = draftSnifferSettings();
+    const settings = snifferSettingsForManagementCheck(draftSnifferSettings());
     const [check, status] = await Promise.all([
       checkRemoteSnifferHost(settings),
       remoteSnifferStatus(settings).catch(() => ({ running: false })),
@@ -1032,11 +1120,11 @@ async function onInstallRemoteSniffer(): Promise<void> {
   snifferSshStatusLabel.value = 'Uploading and building on the remote host…';
 
   try {
-    const result = await installRemoteSniffer(draftSnifferSettings());
+    const result = await installRemoteSniffer(snifferSettingsForManagementCheck(draftSnifferSettings()));
     snifferSshError.value = !result.ok;
     snifferSshStatusLabel.value = result.message;
 
-    const check = await checkRemoteSnifferHost(draftSnifferSettings());
+    const check = await checkRemoteSnifferHost(snifferSettingsForManagementCheck(draftSnifferSettings()));
     applyHostCheck(check);
     await refreshRemoteSnifferStatus();
   } catch (error) {
@@ -1055,7 +1143,7 @@ async function onStartRemoteSniffer(): Promise<void> {
   snifferSshStatusLabel.value = '';
 
   try {
-    const result = await startRemoteSniffer(draftSnifferSettings());
+    const result = await startRemoteSniffer(snifferSettingsForManagementCheck(draftSnifferSettings()));
     snifferSshError.value = !result.ok;
     snifferSshStatusLabel.value = result.message;
     await refreshRemoteSnifferStatus();
@@ -1075,7 +1163,7 @@ async function onStopRemoteSniffer(): Promise<void> {
   snifferSshStatusLabel.value = '';
 
   try {
-    const result = await stopRemoteSniffer(draftSnifferSettings());
+    const result = await stopRemoteSniffer(snifferSettingsForManagementCheck(draftSnifferSettings()));
     snifferSshError.value = !result.ok;
     snifferSshStatusLabel.value = result.message;
     await refreshRemoteSnifferStatus();

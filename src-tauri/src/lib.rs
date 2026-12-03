@@ -2,6 +2,7 @@ mod channel_pack_fetch;
 mod menu_capture;
 mod radio_image_backup;
 mod radio_modules;
+mod sniffer_local;
 mod sniffer_ssh;
 mod sqlite_transaction;
 mod zoom;
@@ -11,6 +12,7 @@ use tauri::menu::{AboutMetadata, WINDOW_SUBMENU_ID};
 use tauri::menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
 use tauri::Emitter;
 use tauri::Manager;
+use tauri::RunEvent;
 use tauri_plugin_sql::{Migration, MigrationKind};
 use tauri_plugin_window_state::StateFlags;
 
@@ -89,13 +91,8 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
         Some("CmdOrCtrl+Shift+U"),
     )?;
     let show_backups = MenuItem::with_id(app, "show-backups", "Show Backups", true, None::<&str>)?;
-    let print_channels = MenuItem::with_id(
-        app,
-        "print-channels",
-        "Print...",
-        true,
-        Some("CmdOrCtrl+P"),
-    )?;
+    let print_channels =
+        MenuItem::with_id(app, "print-channels", "Print...", true, Some("CmdOrCtrl+P"))?;
     // Alt chords keep Edit → Undo/Redo on CmdOrCtrl+Z for text fields. The webview
     // handles plain CmdOrCtrl+Z outside fields; these accelerators mirror memory undo.
     let undo_memory = MenuItem::with_id(
@@ -157,12 +154,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
     let zoom_out = MenuItem::with_id(app, "zoom-out", "Zoom Out", true, Some("CmdOrCtrl+-"))?;
     let zoom_reset =
         MenuItem::with_id(app, "zoom-reset", "Zoom to 100%", true, Some("CmdOrCtrl+0"))?;
-    let view_menu = Submenu::with_items(
-        app,
-        "View",
-        true,
-        &[&zoom_in, &zoom_out, &zoom_reset],
-    )?;
+    let view_menu = Submenu::with_items(app, "View", true, &[&zoom_in, &zoom_out, &zoom_reset])?;
 
     #[cfg(target_os = "macos")]
     {
@@ -282,10 +274,14 @@ fn set_radio_memory_menu_state(
     let redo = find_menu_item(&menu, "redo-memory")
         .ok_or_else(|| "Redo Memory menu item is missing".to_string())?;
 
-    undo.set_text(undo_title).map_err(|error| error.to_string())?;
-    undo.set_enabled(undo_enabled).map_err(|error| error.to_string())?;
-    redo.set_text(redo_title).map_err(|error| error.to_string())?;
-    redo.set_enabled(redo_enabled).map_err(|error| error.to_string())?;
+    undo.set_text(undo_title)
+        .map_err(|error| error.to_string())?;
+    undo.set_enabled(undo_enabled)
+        .map_err(|error| error.to_string())?;
+    redo.set_text(redo_title)
+        .map_err(|error| error.to_string())?;
+    redo.set_enabled(redo_enabled)
+        .map_err(|error| error.to_string())?;
 
     Ok(())
 }
@@ -638,6 +634,7 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
                 .build(),
         )
         .manage(zoom::ZoomState::default())
+        .manage(sniffer_local::SnifferLocalState::default())
         .invoke_handler(tauri::generate_handler![
             set_radio_memory_menu_state,
             zoom::zoom_in_command,
@@ -678,6 +675,14 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
             sniffer_ssh::start_remote_sniffer,
             sniffer_ssh::stop_remote_sniffer,
             sniffer_ssh::remote_sniffer_status,
+            sniffer_local::classify_serial_path_command,
+            sniffer_local::create_local_sniffer_pair,
+            sniffer_local::destroy_local_sniffer_pair,
+            sniffer_local::local_sniffer_pair_status,
+            sniffer_local::expand_user_path,
+            sniffer_local::ensure_sniffer_capture_dir,
+            sniffer_local::mark_sniffer_process_external,
+            sniffer_local::hambench_owns_sniffer_child_command,
         ])
         .menu(build_menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -739,8 +744,13 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app_handle, event| {
+            if matches!(event, RunEvent::Exit) {
+                sniffer_local::cleanup_on_exit(app_handle);
+            }
+        });
 }
 
 #[cfg(test)]

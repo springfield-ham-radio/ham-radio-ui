@@ -9,10 +9,16 @@ import { memoryFileDisplayName } from '~/utils/radio-memory-file';
 import { saveJsonFileWithPicker } from '~/utils/radio-memory-file-io';
 import { serialPortSelectItems, type SerialPortOption } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
-import { readSnifferSettings, snifferApiUrl, snifferHttpUrl } from '~/utils/sniffer-settings';
+import { readSnifferSettings, snifferApiUrl, snifferHttpUrl, type SnifferCaptureMode } from '~/utils/sniffer-settings';
+import type { SnifferBridgeStartBody } from '~/utils/sniffer-local';
+import { shouldKeepSnifferTransportAlive } from '~/utils/sniffer-local-capture';
 
 const MAX_LIVE_PACKETS = 2000;
 const HEALTH_POLL_MS = 3000;
+
+let sharedEventSource: EventSource | undefined;
+let sharedHealthTimer: ReturnType<typeof setInterval> | undefined;
+let sharedPacketSync: Promise<void> | undefined;
 
 /**
  * Talks to the headless ham-radio-sniffer HTTP API.
@@ -20,9 +26,27 @@ const HEALTH_POLL_MS = 3000;
  * Reachability is polled so the page can recover when the sidecar starts after
  * the UI. Live frames arrive over SSE; control uses ordinary JSON fetches.
  */
-export function useSniffer() {
+export interface UseSnifferOptions {
+  captureMode?: () => SnifferCaptureMode;
+  localPort?: () => number;
+}
+
+export function useSniffer(options: UseSnifferOptions = {}) {
   const toast = useToast();
-  const baseUrl = useState('sniffer-base-url', () => snifferHttpUrl(readSnifferSettings()));
+
+  function resolveBaseUrl(): string {
+    const settings = readSnifferSettings();
+    const mode = options.captureMode?.() ?? settings.captureMode;
+
+    if (mode === 'local') {
+      const port = options.localPort?.() ?? settings.port;
+      return `http://127.0.0.1:${port}`;
+    }
+
+    return snifferHttpUrl(settings);
+  }
+
+  const baseUrl = useState('sniffer-base-url', () => resolveBaseUrl());
   const reachable = useState('sniffer-reachable', () => false);
   const snifferVersion = useState<string | undefined>('sniffer-version', () => undefined);
   const status = useState<SnifferStatus>('sniffer-status', () => ({ running: false, packetCount: 0 }));
@@ -34,10 +58,8 @@ export function useSniffer() {
   const starting = useState('sniffer-starting', () => false);
   const stopping = useState('sniffer-stopping', () => false);
   const saving = useState('sniffer-saving', () => false);
-
-  let eventSource: EventSource | undefined;
-  let healthTimer: ReturnType<typeof setInterval> | undefined;
-  let packetSync: Promise<void> | undefined;
+  const snifferWatchRefs = useState('sniffer-watch-refs', () => 0);
+  const capturePinned = useState('sniffer-capture-pinned', () => false);
 
   async function request<T>(path: string, options: Parameters<typeof $fetch<T>>[1] = {}): Promise<T> {
     return await $fetch<T>(snifferApiUrl(baseUrl.value, path), options);
@@ -65,26 +87,26 @@ export function useSniffer() {
   }
 
   function syncPacketsFromServer(): Promise<void> {
-    if (packetSync) {
-      return packetSync;
+    if (sharedPacketSync) {
+      return sharedPacketSync;
     }
 
-    packetSync = request<SnifferLogResponse>('/api/sniffer/log')
+    sharedPacketSync = request<SnifferLogResponse>('/api/sniffer/log')
       .then((response) => {
         applyStatus(response.status);
         replacePackets(response.packets);
       })
       .catch(() => undefined)
       .finally(() => {
-        packetSync = undefined;
+        sharedPacketSync = undefined;
       });
 
-    return packetSync;
+    return sharedPacketSync;
   }
 
   function disconnectEvents(): void {
-    const source = eventSource;
-    eventSource = undefined;
+    const source = sharedEventSource;
+    sharedEventSource = undefined;
 
     if (!source) {
       return;
@@ -164,46 +186,55 @@ export function useSniffer() {
 
     disconnectEvents();
     const source = new EventSource(snifferApiUrl(baseUrl.value, '/api/sniffer/events'));
-    eventSource = source;
+    sharedEventSource = source;
 
     source.onmessage = (message) => {
       handleEvent(JSON.parse(message.data) as SnifferEvent);
     };
 
     source.onerror = () => {
-      if (snifferEventSourceErrorAction({ current: eventSource, source, readyState: source.readyState }) === 'ignore') {
+      if (snifferEventSourceErrorAction({ current: sharedEventSource, source, readyState: source.readyState }) === 'ignore') {
         return;
       }
 
-      if (eventSource === source) {
-        eventSource = undefined;
+      if (sharedEventSource === source) {
+        sharedEventSource = undefined;
       }
     };
   }
 
-  async function start(computerPort: string | undefined, radioPort: string | undefined, baudRate: number): Promise<void> {
+  async function start(
+    computerPort: string | undefined,
+    radioPort: string | undefined,
+    baudRate: number,
+    bridgeOptions?: Partial<Pick<SnifferBridgeStartBody, 'logFile' | 'rts' | 'dtr'>>,
+  ): Promise<void> {
     errorMessage.value = '';
     starting.value = true;
 
     try {
+      const body: SnifferBridgeStartBody = {
+        computerPort: computerPort ?? '',
+        radioPort: radioPort ?? '',
+        baudRate,
+        ...bridgeOptions,
+      };
+
       const nextStatus = await request<SnifferStatus>('/api/sniffer/start', {
         method: 'POST',
-        body: {
-          computerPort,
-          radioPort,
-          baudRate,
-        },
+        body,
       });
 
       packets.value = [];
       clearedThroughPacketId.value = 0;
       noteStatus(nextStatus);
 
-      if (!eventSource) {
+      if (!sharedEventSource) {
         connectEvents();
       }
     } catch (error) {
       errorMessage.value = snifferFetchErrorMessage(error);
+      throw error;
     } finally {
       starting.value = false;
     }
@@ -297,7 +328,7 @@ export function useSniffer() {
   }
 
   async function connect(): Promise<void> {
-    baseUrl.value = snifferHttpUrl(readSnifferSettings());
+    baseUrl.value = resolveBaseUrl();
     const isReachable = await checkHealth();
 
     if (!isReachable) {
@@ -316,15 +347,14 @@ export function useSniffer() {
     connectEvents();
   }
 
-  function startWatching(): void {
-    if (!import.meta.client || healthTimer) {
+  function ensureHealthTimer(): void {
+    if (sharedHealthTimer) {
       return;
     }
 
-    void connect();
-    healthTimer = setInterval(() => {
-      const storedUrl = snifferHttpUrl(readSnifferSettings());
-      const needsEvents = !eventSource;
+    sharedHealthTimer = setInterval(() => {
+      const storedUrl = resolveBaseUrl();
+      const needsEvents = !sharedEventSource;
 
       if (storedUrl !== baseUrl.value || !reachable.value || needsEvents) {
         void connect();
@@ -342,13 +372,41 @@ export function useSniffer() {
     }, HEALTH_POLL_MS);
   }
 
-  function stopWatching(): void {
-    if (healthTimer) {
-      clearInterval(healthTimer);
-      healthTimer = undefined;
+  function startWatching(): void {
+    snifferWatchRefs.value++;
+    if (!import.meta.client) {
+      return;
+    }
+
+    void connect();
+    ensureHealthTimer();
+  }
+
+  function releasePageWatch(): void {
+    snifferWatchRefs.value = Math.max(0, snifferWatchRefs.value - 1);
+    maybeStopTransport();
+  }
+
+  function maybeStopTransport(): void {
+    if (shouldKeepSnifferTransportAlive(capturePinned.value, snifferWatchRefs.value)) {
+      return;
+    }
+
+    stopTransport();
+  }
+
+  function stopTransport(): void {
+    if (sharedHealthTimer) {
+      clearInterval(sharedHealthTimer);
+      sharedHealthTimer = undefined;
     }
 
     disconnectEvents();
+  }
+
+  function stopWatching(): void {
+    snifferWatchRefs.value = 0;
+    stopTransport();
   }
 
   return {
@@ -370,6 +428,7 @@ export function useSniffer() {
     saveCapture,
     startWatching,
     stopWatching,
+    releasePageWatch,
     connect,
   };
 }
