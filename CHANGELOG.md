@@ -1,3 +1,9 @@
+## [3.29.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.28.1...v3.29.0) (2026-12-03)
+
+### Features
+
+* **settings:** show memory-map integer fields in display units ([#271](https://github.com/springfield-ham-radio/ham-radio-ui/issues/271)) ([794fcc3](https://github.com/springfield-ham-radio/ham-radio-ui/commit/794fcc3579a8d778ca13c6425a5e043ab19d55f3))
+
 ## [3.28.1](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.28.0...v3.28.1) (2026-12-03)
 
 ### Bug Fixes
