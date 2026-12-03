@@ -1,3 +1,9 @@
+## [3.28.1](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.28.0...v3.28.1) (2026-12-03)
+
+### Bug Fixes
+
+* use libc::c_char for PTY name buffers on Linux aarch64 ([#273](https://github.com/springfield-ham-radio/ham-radio-ui/issues/273)) ([6556b71](https://github.com/springfield-ham-radio/ham-radio-ui/commit/6556b719ea40ede454bfb1ed059aaa8d3f5edb4a))
+
 ## [3.28.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.27.1...v3.28.0) (2026-12-03)
 
 ### Features
