@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RadioMemoryMapUiField } from '@springfield/ham-radio-utils';
+import { MEMORY_MAP_EMPTY_U32 } from '../../app/utils/settings-empty-slot.ts';
 import {
   displayIntegerToStored,
   formatSettingsReviewFieldValue,
@@ -81,10 +82,28 @@ describe('settings-integer-display', () => {
     expect(settingsIntegerModelUpdate(field, null)).toBe(0);
   });
 
-  it('should store zero when a scaled input is cleared', () => {
+  it('should show null for the empty-slot frequency sentinel', () => {
     const field = scaledHzField();
-    expect(settingsIntegerModelUpdate(field, null)).toBe(0);
-    expect(settingsIntegerModelUpdate(field, undefined)).toBe(0);
+    expect(settingsIntegerModelValue(field, MEMORY_MAP_EMPTY_U32)).toBeNull();
+    expect(formatSettingsReviewFieldValue(MEMORY_MAP_EMPTY_U32, field)).toBe('');
+  });
+
+  it('should not default scaled blanks to stored zero', () => {
+    const field = scaledHzField();
+    expect(settingsIntegerModelUpdate(field, null)).toBeUndefined();
+    expect(settingsIntegerModelUpdate(field, undefined)).toBeUndefined();
+  });
+
+  it('should ignore scaled blanks when zero is below the minimum', () => {
+    const field = scaledHzField({
+      path: 'fmAutoMuteReturnTime.seconds',
+      structId: 'fmAutoMuteReturnTime',
+      fieldId: 'seconds',
+      ui: { group: 'fm', label: 'Time', widget: 'integer', scale: 1, step: 1 },
+      value: { kind: 'integer', min: 1, max: 10 },
+    });
+
+    expect(settingsIntegerModelUpdate(field, null)).toBeUndefined();
   });
 
   it('should format help range and review text in display units', () => {
@@ -93,6 +112,14 @@ describe('settings-integer-display', () => {
     expect(settingsIntegerConstraintText(field)).toBe('Range 76–108 MHz');
     expect(formatSettingsReviewFieldValue(88_100_000, field)).toBe('88.1 MHz');
     expect(formatSettingsReviewFieldValue(0, field)).toBe('0 MHz');
+  });
+
+  it('should not apply storageOffset to the empty-slot sentinel', () => {
+    const field = offsetHzField();
+
+    expect(settingsIntegerModelValue(field, MEMORY_MAP_EMPTY_U32)).toBeNull();
+    expect(formatSettingsReviewFieldValue(MEMORY_MAP_EMPTY_U32, field)).toBe('');
+    expect(settingsIntegerModelUpdate(field, null)).toBeUndefined();
   });
 
   it('should apply storageOffset with scale for display, edit, bounds, and review', () => {

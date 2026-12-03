@@ -232,6 +232,60 @@ describe('diffRadioPrograms', () => {
     expect(fields.some((field) => field.id === 'channel.duplex')).toBe(false);
   });
 
+  it('should show empty FM frequency in write review when a slot is cleared', () => {
+    const scaledMap: RadioMemoryMap = {
+      version: '1.0.0',
+      groups: [{ id: 'fm', label: 'FM' }],
+      structs: [
+        {
+          id: 'fmRadioList',
+          seek: 0,
+          count: 2,
+          stride: 24,
+          fields: [
+            {
+              id: 'freq',
+              type: 'u32',
+              value: { kind: 'integer', min: 76_000_000, max: 108_000_000 },
+              ui: {
+                group: 'fm',
+                label: 'Frequency',
+                widget: 'integer',
+                scale: 1_000_000,
+                unit: 'MHz',
+                step: 0.1,
+              },
+            },
+            {
+              id: 'name',
+              type: 'u8',
+              value: { kind: 'ascii', length: 16, pad: 0 },
+              ui: { group: 'fm', label: 'Name', widget: 'text' },
+            },
+          ],
+        },
+      ],
+    };
+
+    const before = program([], {
+      fmRadioList: [{ freq: 88_100_000, name: 'TEST0' }, null],
+    });
+    const after = program([], {
+      fmRadioList: [{ freq: 0xffff_ffff, used: 0xff, name: '' }, null],
+    });
+
+    const diff = diffRadioPrograms(before, after, scaledMap);
+    const freq = diff.settingsGroups
+      .flatMap((group) => group.fields)
+      .find((field) => field.id === 'fmRadioList.0.freq');
+    const name = diff.settingsGroups
+      .flatMap((group) => group.fields)
+      .find((field) => field.id === 'fmRadioList.0.name');
+
+    expect(freq).toMatchObject({ before: '88.1 MHz', after: '—' });
+    expect(name).toMatchObject({ before: 'TEST0', after: '—' });
+  });
+
   it('should show scaled integer settings in display units', () => {
     const scaledMap: RadioMemoryMap = {
       version: '1.0.0',

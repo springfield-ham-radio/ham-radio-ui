@@ -2,7 +2,9 @@
 import { computed, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RadioMemoryMap } from '@springfield/ham-radio-api';
 import type { RadioMemoryMapUiField } from '@springfield/ham-radio-utils';
+import { MEMORY_MAP_EMPTY_U32 } from '../../app/utils/settings-empty-slot.ts';
 import SettingsFieldGrid from '../../app/components/SettingsFieldGrid.vue';
 import { layoutPlainSettingsFields } from '../../app/utils/settings-switch-groups.ts';
 
@@ -20,6 +22,27 @@ const freqField: RadioMemoryMapUiField = {
     step: 0.1,
   },
   value: { kind: 'integer', min: 76_000_000, max: 108_000_000 },
+};
+
+const fmMemoryMap: RadioMemoryMap = {
+  version: '1.0.0',
+  structs: [
+    {
+      id: 'fmRadioList',
+      seek: 0,
+      count: 10,
+      stride: 24,
+      emptyWhen: { equals: 255 },
+      fields: [
+        { id: 'freq', type: 'u32', value: freqField.value },
+        { id: 'used', type: 'u8', value: { kind: 'integer', min: 0, max: 255 } },
+        { id: 'name', type: 'u8', value: { kind: 'ascii', length: 16, pad: 0 } },
+        { id: '_pad0', type: 'u8', reserved: true },
+        { id: '_pad1', type: 'u8', reserved: true },
+        { id: '_pad2', type: 'u8', reserved: true },
+      ],
+    },
+  ],
 };
 
 describe('SettingsFieldGrid integer display scale', () => {
@@ -44,6 +67,7 @@ describe('SettingsFieldGrid integer display scale', () => {
       props: {
         cells,
         settings,
+        memoryMap: fmMemoryMap,
         changedPaths: [],
         helpByPath: new Map(),
         'onUpdate:settings': (next: typeof settings) => {
@@ -73,5 +97,48 @@ describe('SettingsFieldGrid integer display scale', () => {
     expect(wrapper.text()).toContain('MHz');
     await wrapper.find('.u-input-number').trigger('click');
     expect(settings).toEqual({ fmRadioList: [{ freq: 88_100_000 }] });
+  });
+
+  it('should clear a used FM slot when the MHz input is emptied', async () => {
+    const cells = layoutPlainSettingsFields([freqField]);
+    let settings = {
+      fmRadioList: [{ freq: 88_100_000, used: 0, name: 'TEST0' }],
+    } as Record<string, unknown>;
+
+    const wrapper = mount(SettingsFieldGrid, {
+      props: {
+        cells,
+        settings,
+        memoryMap: fmMemoryMap,
+        changedPaths: [],
+        helpByPath: new Map(),
+        'onUpdate:settings': (next: typeof settings) => {
+          settings = next;
+        },
+      },
+      global: {
+        stubs: {
+          UFormField: {
+            template: '<div><slot name="label" /><slot name="hint" /><slot /></div>',
+          },
+          UInputNumber: {
+            props: ['modelValue'],
+            template:
+              '<button type="button" class="u-input-number clear" :data-value="modelValue" @click="$emit(\'update:modelValue\', null)" />',
+          },
+          USelect: true,
+          USwitch: true,
+          UInput: true,
+          UBadge: true,
+          UTooltip: true,
+          HelpTooltip: true,
+        },
+      },
+    });
+
+    await wrapper.find('.u-input-number.clear').trigger('click');
+    expect(settings).toEqual({
+      fmRadioList: [{ freq: MEMORY_MAP_EMPTY_U32, used: 255, name: '' }],
+    });
   });
 });

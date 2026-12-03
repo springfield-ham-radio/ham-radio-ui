@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RadioSettings, RadioSettingValue } from '@springfield/ham-radio-api';
+import type { RadioMemoryMap, RadioSettings, RadioSettingValue } from '@springfield/ham-radio-api';
 import type { RadioMemoryMapUiField } from '@springfield/ham-radio-utils';
 import { fieldHasStringChoices, settingsStringChoices, stringChoiceSelectItems } from '~/utils/settings-field-choices';
 import { settingsFieldMenuNumber, type SettingsFieldHelp } from '~/utils/settings-field-help';
@@ -16,6 +16,12 @@ import {
   type SettingsRecordTab,
 } from '~/utils/settings-layout';
 import { recordFieldLabel } from '~/utils/settings-record';
+import {
+  buildEmptyWhenStructRecord,
+  fieldClearsEmptyWhenSlot,
+  memoryMapStruct,
+  setSettingArraySlot,
+} from '~/utils/settings-empty-slot';
 import { getSettingAtPath, setSettingAtPath } from '~/utils/settings-path';
 import {
   settingsIntegerDisplayStep,
@@ -33,6 +39,7 @@ import { settingsSwitchCheckboxHelp, type SettingsSwitchGroup } from '~/utils/se
 const props = defineProps<{
   cells: SettingsLayoutCell[];
   settings: RadioSettings;
+  memoryMap?: RadioMemoryMap;
   changedPaths: readonly string[];
   helpByPath: ReadonlyMap<string, SettingsFieldHelp>;
 }>();
@@ -172,9 +179,59 @@ function integerUsesDisplayScale(field: RadioMemoryMapUiField): boolean {
   return settingsIntegerUsesDisplayUnits(field);
 }
 
+function slotObject(structId: string, index: number): Record<string, RadioSettingValue> | undefined {
+  const slot = getSettingAtPath(props.settings, `${structId}.${index}`);
+
+  if (slot && typeof slot === 'object' && !Array.isArray(slot)) {
+    return slot as Record<string, RadioSettingValue>;
+  }
+
+  return undefined;
+}
+
+function normalizeUsedOnFrequencyWrite(settings: RadioSettings, field: RadioMemoryMapUiField): RadioSettings {
+  const index = field.arrayIndex;
+
+  if (index === undefined) {
+    return settings;
+  }
+
+  const slot = slotObject(field.structId, index);
+
+  if (!slot || slot.used !== 0xff) {
+    return settings;
+  }
+
+  return setSettingAtPath(settings, `${field.structId}.${index}.used`, 0) as RadioSettings;
+}
+
 function updateNumber(field: RadioMemoryMapUiField, value: number | null | undefined): void {
+  const clearsSlot = props.memoryMap ? fieldClearsEmptyWhenSlot(props.memoryMap, field) : false;
+
+  if (clearsSlot && (value === null || value === undefined)) {
+    const struct = memoryMapStruct(props.memoryMap!, field.structId);
+
+    if (!struct || field.arrayIndex === undefined) {
+      return;
+    }
+
+    updateSettings(setSettingArraySlot(props.settings, field.structId, field.arrayIndex, buildEmptyWhenStructRecord(struct)));
+    return;
+  }
+
   const next = settingsIntegerModelUpdate(field, value);
-  updateField(field, next);
+
+  if (next === undefined) {
+    return;
+  }
+
+  let settings = setSettingAtPath(props.settings, field.path, next) as RadioSettings;
+
+  if (clearsSlot) {
+    settings = normalizeUsedOnFrequencyWrite(settings, field);
+  }
+
+  updateSettings(settings);
 }
 
 function textValue(field: RadioMemoryMapUiField): string {
@@ -631,6 +688,7 @@ function coordinateHelp(cell: SettingsCoordinateCell): SettingsFieldHelp | undef
           :style="{ ...settingsFieldsGridStyle, '--settings-columns': '1' }"
           :cells="[cell.latitude, cell.longitude]"
           :settings="settings"
+          :memory-map="memoryMap"
           :changed-paths="changedPaths"
           :help-by-path="helpByPath"
           @update:settings="updateSettings"
@@ -663,6 +721,7 @@ function coordinateHelp(cell: SettingsCoordinateCell): SettingsFieldHelp | undef
           v-if="activeRecordTab(cell)"
           :cells="activeRecordTab(cell)?.cells ?? []"
           :settings="settings"
+          :memory-map="memoryMap"
           :changed-paths="changedPaths"
           :help-by-path="helpByPath"
           @update:settings="updateSettings"
