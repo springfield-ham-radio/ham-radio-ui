@@ -1,13 +1,46 @@
-import type { Ref } from 'vue';
+import { computed, type MaybeRefOrGetter, type Ref, toValue } from 'vue';
 
 import type { RadioTransferKind } from '~/utils/radio-transfer-progress';
 
-export function useMenuCaptureStopSessionState() {
-  const dialogOpen = useState('menu-capture-stop-dialog-open', () => false);
-  const stopAfterTransfer = useState('menu-capture-stop-after-transfer', () => false);
-  const openDialogWhenIdle = useState('menu-capture-stop-when-idle', () => false);
+export function createKeyedBooleanRef(
+  map: Ref<Record<string, boolean>>,
+  key: MaybeRefOrGetter<string | undefined>,
+): Ref<boolean> {
+  return computed({
+    get() {
+      const id = toValue(key);
+      return id ? Boolean(map.value[id]) : false;
+    },
+    set(value: boolean) {
+      const id = toValue(key);
 
-  return { dialogOpen, stopAfterTransfer, openDialogWhenIdle };
+      if (!id) {
+        return;
+      }
+
+      const next = { ...map.value };
+
+      if (value) {
+        next[id] = true;
+      } else {
+        delete next[id];
+      }
+
+      map.value = next;
+    },
+  });
+}
+
+export function useMenuCaptureStopSessionState(savedRadioId: MaybeRefOrGetter<string | undefined>) {
+  const dialogOpenMap = useState<Record<string, boolean>>('menu-capture-stop-dialog-open', () => ({}));
+  const stopAfterTransferMap = useState<Record<string, boolean>>('menu-capture-stop-after-transfer', () => ({}));
+  const openDialogWhenIdleMap = useState<Record<string, boolean>>('menu-capture-stop-when-idle', () => ({}));
+
+  return {
+    dialogOpen: createKeyedBooleanRef(dialogOpenMap, savedRadioId),
+    stopAfterTransfer: createKeyedBooleanRef(stopAfterTransferMap, savedRadioId),
+    openDialogWhenIdle: createKeyedBooleanRef(openDialogWhenIdleMap, savedRadioId),
+  };
 }
 
 /** When a menu-capture transfer is running, cancel or defer opening the stop dialog until it is safe. */

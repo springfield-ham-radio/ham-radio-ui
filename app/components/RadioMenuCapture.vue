@@ -24,7 +24,6 @@ const emit = defineEmits<{
 
 const toast = useToast();
 const { cancelTransfer, progressOpen, progressKind } = useRadio();
-const { dialogOpen: stopDialogOpen, stopAfterTransfer, openDialogWhenIdle } = useMenuCaptureStopSessionState();
 
 const {
   session,
@@ -57,6 +56,10 @@ const {
   memoryConfig,
   ignoreEntries,
 } = useMenuCapture();
+
+const menuCaptureSavedRadioId = computed(() => savedRadio.value?.id);
+const { dialogOpen: stopDialogOpen, stopAfterTransfer, openDialogWhenIdle } =
+  useMenuCaptureStopSessionState(menuCaptureSavedRadioId);
 
 const phase = ref<WizardPhase>('intro');
 const menuNumber = ref<number | undefined>();
@@ -207,6 +210,10 @@ watch(captureBusy, (busy, wasBusy) => {
     openDialogWhenIdle,
     dialogOpen: stopDialogOpen,
   });
+});
+
+watch(stopDialogOpen, () => {
+  stopDialogRestoreConfirmed.value = false;
 });
 
 onMounted(() => {

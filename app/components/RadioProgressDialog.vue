@@ -23,7 +23,9 @@ const {
   onProgressDialogClosed,
 } = useRadio();
 
-const { dialogOpen: stopDialogOpen, stopAfterTransfer, openDialogWhenIdle } = useMenuCaptureStopSessionState();
+const { dialogOpen: stopDialogOpen, stopAfterTransfer, openDialogWhenIdle } = useMenuCaptureStopSessionState(
+  () => progressCardId.value,
+);
 
 const menuCaptureOnThisCard = computed(() => menuCaptureActive(progressCardId.value));
 

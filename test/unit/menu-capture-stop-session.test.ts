@@ -6,6 +6,7 @@ import type { MenuCaptureSessionState } from '../../app/utils/menu-capture';
 import { menuCaptureStopExportAllowed } from '../../app/utils/menu-capture-restore';
 import { menuCaptureExportFileName } from '../../app/utils/menu-capture-export';
 import {
+  createKeyedBooleanRef,
   openMenuCaptureStopDialogAfterWrite,
   openMenuCaptureStopDialogIfRequested,
   requestMenuCaptureStopSession,
@@ -14,6 +15,11 @@ import {
 const wizard = readFileSync(new URL('../../app/components/RadioMenuCapture.vue', import.meta.url), 'utf8');
 const progressDialog = readFileSync(new URL('../../app/components/RadioProgressDialog.vue', import.meta.url), 'utf8');
 const useMenuCapture = readFileSync(new URL('../../app/composables/useMenuCapture.ts', import.meta.url), 'utf8');
+
+function extractAsyncFunction(source: string, name: string): string {
+  const match = source.match(new RegExp(`async function ${name}\\([\\s\\S]*?^}`, 'm'));
+  return match?.[0] ?? '';
+}
 
 function minimalSession(overrides: Partial<MenuCaptureSessionState> = {}): MenuCaptureSessionState {
   return {
@@ -28,6 +34,58 @@ function minimalSession(overrides: Partial<MenuCaptureSessionState> = {}): MenuC
     ...overrides,
   };
 }
+
+describe('createKeyedBooleanRef', () => {
+  it('isolates stop session flags per saved radio id', () => {
+    const dialogMap = ref<Record<string, boolean>>({});
+    const stopAfterMap = ref<Record<string, boolean>>({});
+    const idleMap = ref<Record<string, boolean>>({});
+    const idA = ref('radio-a');
+    const idB = ref('radio-b');
+    const dialogA = createKeyedBooleanRef(dialogMap, idA);
+    const dialogB = createKeyedBooleanRef(dialogMap, idB);
+    const stopAfterA = createKeyedBooleanRef(stopAfterMap, idA);
+    const stopAfterB = createKeyedBooleanRef(stopAfterMap, idB);
+    const idleA = createKeyedBooleanRef(idleMap, idA);
+    const idleB = createKeyedBooleanRef(idleMap, idB);
+
+    requestMenuCaptureStopSession({
+      captureBusy: false,
+      progressOpen: false,
+      progressKind: undefined,
+      cancelTransfer: () => {
+        throw new Error('cancelTransfer must not run');
+      },
+      dialogOpen: dialogA,
+      stopAfterTransfer: stopAfterA,
+      openDialogWhenIdle: idleA,
+    });
+
+    expect(dialogA.value).toBe(true);
+    expect(dialogB.value).toBe(false);
+    expect(stopAfterA.value).toBe(false);
+    expect(stopAfterB.value).toBe(false);
+    expect(idleB.value).toBe(false);
+
+    requestMenuCaptureStopSession({
+      captureBusy: true,
+      progressOpen: true,
+      progressKind: 'write',
+      cancelTransfer: () => {
+        throw new Error('cancelTransfer must not run');
+      },
+      dialogOpen: dialogB,
+      stopAfterTransfer: stopAfterB,
+      openDialogWhenIdle: idleB,
+    });
+
+    expect(dialogA.value).toBe(true);
+    expect(dialogB.value).toBe(false);
+    expect(stopAfterA.value).toBe(false);
+    expect(stopAfterB.value).toBe(true);
+    expect(idleA.value).toBe(false);
+  });
+});
 
 describe('menuCaptureStopExportAllowed', () => {
   it('requires a baseline before stop export', () => {
@@ -120,14 +178,34 @@ describe('menu capture stop session UI', () => {
     expect(headerStop).not.toMatch(/:disabled/);
   });
 
-  it('stop dialog does not discard via write helpers', () => {
-    expect(wizard).toContain('label="Discard everything"');
-    expect(wizard).toContain('label="Save to Downloads and stop"');
-    expect(wizard).toContain('onStopDialogRestore');
-    expect(wizard).not.toMatch(/onStopDiscardEverything[\s\S]*writeRadioImageForMenuCapture/);
-    expect(wizard).not.toMatch(/onStopSaveToDownloads[\s\S]*writeRadioImageForMenuCapture/);
-    expect(useMenuCapture).toContain('exportCaptureToDownloads');
-    expect(useMenuCapture).toContain('saveMenuCaptureToDownloads');
+  it('keys stop session state per saved radio', () => {
+    expect(wizard).toContain('useMenuCaptureStopSessionState(menuCaptureSavedRadioId)');
+    expect(wizard).toContain('computed(() => savedRadio.value?.id)');
+    expect(progressDialog).toMatch(/useMenuCaptureStopSessionState\(\s*\(\) => progressCardId\.value/);
+  });
+
+  it('resets restore confirmation whenever the stop dialog opens or closes', () => {
+    expect(wizard).toMatch(/watch\(stopDialogOpen[\s\S]*stopDialogRestoreConfirmed\.value = false/);
+  });
+
+  it('stop discard and save handlers do not restore the baseline', () => {
+    const discard = extractAsyncFunction(wizard, 'onStopDiscardEverything');
+    const save = extractAsyncFunction(wizard, 'onStopSaveToDownloads');
+
+    expect(discard.length).toBeGreaterThan(0);
+    expect(save.length).toBeGreaterThan(0);
+    expect(discard).not.toContain('restoreBaseline');
+    expect(discard).not.toContain('onStopDialogRestore');
+    expect(save).not.toContain('restoreBaseline');
+    expect(save).not.toContain('onStopDialogRestore');
+  });
+
+  it('exportCaptureToDownloads discards only after a successful Downloads save', () => {
+    const fn = extractAsyncFunction(useMenuCapture, 'exportCaptureToDownloads');
+    expect(fn).toContain('saveMenuCaptureToDownloads');
+    expect(fn).toMatch(/await saveMenuCaptureToDownloads[\s\S]*await discardSession/);
+    const catchBlock = fn.match(/catch \(cause\) \{[\s\S]*?\}/)?.[0] ?? '';
+    expect(catchBlock).not.toContain('discardSession');
   });
 
   it('progress overlay offers Stop session during menu capture transfers', () => {
