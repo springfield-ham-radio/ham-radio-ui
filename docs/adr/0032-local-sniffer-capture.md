@@ -29,3 +29,4 @@ In-process embedding of the sniffer `Session` inside Tauri remains attractive la
 - Operators use **Sniffer virtual port** in Read/Write while capture runs.
 - Vendor apps on macOS that only list `/dev/cu.*` may still be unable to see the virtual port; HamBench Read/Write is the supported path.
 - CI and docs cover native supervision, pair lifecycle, PTY path resolution on macOS/Linux, and version gating.
+- **Open capture file** uses the Tauri opener plugin’s `revealItemInDir` (included in `opener:default`), not `openPath`, so we avoid a broad `opener:allow-open-path` grant; failed reveals fall back to highlighting the captures directory.
