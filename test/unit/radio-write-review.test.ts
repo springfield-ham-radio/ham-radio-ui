@@ -232,6 +232,56 @@ describe('diffRadioPrograms', () => {
     expect(fields.some((field) => field.id === 'channel.duplex')).toBe(false);
   });
 
+  it('should show scaled integer settings in display units', () => {
+    const scaledMap: RadioMemoryMap = {
+      version: '1.0.0',
+      groups: [{ id: 'fm', label: 'FM' }],
+      structs: [
+        {
+          id: 'fmRadioList',
+          seek: 0,
+          count: 2,
+          stride: 24,
+          fields: [
+            {
+              id: 'freq',
+              type: 'u32',
+              value: { kind: 'integer', min: 76_000_000, max: 108_000_000 },
+              ui: {
+                group: 'fm',
+                label: 'Frequency',
+                widget: 'integer',
+                scale: 1_000_000,
+                unit: 'MHz',
+                step: 0.1,
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    const before = program([], { fmRadioList: [{ freq: 88_100_000 }, { freq: 88_100_000 }] });
+    const after = program([], { fmRadioList: [{ freq: 88_100_000 }, { freq: 101_100_000 }] });
+
+    const diff = diffRadioPrograms(before, after, scaledMap);
+
+    expect(diff.settingsGroups).toEqual([
+      {
+        id: 'fm',
+        label: 'FM',
+        fields: [
+          {
+            id: 'fmRadioList.1.freq',
+            label: 'Frequency 2',
+            before: '88.1 MHz',
+            after: '101.1 MHz',
+          },
+        ],
+      },
+    ]);
+  });
+
   it('should group changed settings and skip groups that match', () => {
     const before = program([], { settings: { squelch: 3, beep: false, vox: 1 } });
     const after = program([], { settings: { squelch: 5, beep: true, vox: 1 } });

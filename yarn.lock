@@ -3603,13 +3603,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-api@npm:18.6.0":
-  version: 18.6.0
-  resolution: "@springfield/ham-radio-api@npm:18.6.0"
+"@springfield/ham-radio-api@npm:18.7.0":
+  version: 18.7.0
+  resolution: "@springfield/ham-radio-api@npm:18.7.0"
   dependencies:
     loglayer: "npm:^9.4.0"
     ts-brand: "npm:^0.2.0"
-  checksum: 10c0/c383db8dd0457f83d41980026af82a523a6e176c49893e35bb609b9655fc63f0d65469ff3b9395927eeaa36da61597592d93976a2a0205b16fdc7ecd3b714361
+  checksum: 10c0/f1b0fc7bf474e68e03c7be6f494b05dce4e29bab691ed681155794a3b56eb3ec0e6c69b6e202befb7dd6d38b315245d4e2baa389eb15f722c2c6a1df1817f02e
   languageName: node
   linkType: hard
 
@@ -3647,10 +3647,10 @@ __metadata:
     "@semantic-release/git": "npm:11.0.1"
     "@semantic-release/github": "npm:12.0.11"
     "@semantic-release/npm": "npm:13.2.0"
-    "@springfield/ham-radio-api": "npm:18.6.0"
+    "@springfield/ham-radio-api": "npm:18.7.0"
     "@springfield/ham-radio-driver": "npm:^3.8.2"
     "@springfield/ham-radio-registry": "npm:2.2.0"
-    "@springfield/ham-radio-utils": "npm:^4.20.0"
+    "@springfield/ham-radio-utils": "npm:^4.21.0"
     "@springfield/radio-module-baofeng": "npm:^3.1.0"
     "@tanstack/vue-virtual": "npm:^3.13.54"
     "@tauri-apps/api": "npm:^2.12.5"
@@ -3703,9 +3703,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-utils@npm:^4.20.0":
-  version: 4.20.0
-  resolution: "@springfield/ham-radio-utils@npm:4.20.0"
+"@springfield/ham-radio-utils@npm:^4.21.0":
+  version: 4.21.0
+  resolution: "@springfield/ham-radio-utils@npm:4.21.0"
   dependencies:
     "@springfield/ham-radio-api": "npm:^18.6.0"
     ajv: "npm:^8.20.0"
@@ -3715,7 +3715,7 @@ __metadata:
     sprintf-js: "npm:^1.1.3"
   bin:
     ham-radio-pack-beta: dist/pack/pack-beta-cli.js
-  checksum: 10c0/330f82268703fbf9823f8c60db4493335fcaeb7522cd34420625ac8a1d8ac735a8c3c80c2095ea8dbe9cf9eca7ff939f24f6dd7fb54bd49345fa920f784396d9
+  checksum: 10c0/714a76c74a749cca4ac10da1f6a5e76cb0797576c2a26c18341438b3336085981b53c9dc83438cec0d88dde4a0fcd0fda2a43349fe02d521d7715efdea62084e
   languageName: node
   linkType: hard
 
