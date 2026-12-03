@@ -62,7 +62,7 @@ jobs:
       - name: Test Rust (macOS PTY / ENOTTY)
         if: matrix.os == 'macos-latest'
         working-directory: src-tauri
-        run: cargo test --locked macos_pty serialport_opens_pty iossiospeed_raw -- --nocapture
+        run: cargo test --locked pty -- --nocapture
 
   # Release Tauri does not run on pull requests. This job runs the same
   # Windows Corepack install as publish-tauri so the hosted image's Yarn
