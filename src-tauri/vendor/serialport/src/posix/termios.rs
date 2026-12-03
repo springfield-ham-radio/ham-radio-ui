@@ -115,8 +115,8 @@ pub(crate) fn iossiospeed_ignored_enotty(error: &crate::Error) -> bool {
     use crate::ErrorKind;
 
     error.kind() == ErrorKind::Unknown
-        && (error.description().contains("ENOTTY")
-            || error.description().contains("Inappropriate ioctl for device"))
+        && (error.description.contains("ENOTTY")
+            || error.description.contains("Inappropriate ioctl for device"))
 }
 
 #[cfg(any(
