@@ -3,6 +3,8 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -132,13 +134,13 @@ pub fn classify_serial_path_command(path: String) -> ClassifySerialPathResult {
 }
 
 #[tauri::command]
-pub fn expand_user_path(path: String) -> String {
-    expand_install_path(&path).to_string_lossy().into_owned()
+pub fn expand_user_path(path: String) -> Result<String, String> {
+    expand_install_path(&path).map(|p| p.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
 pub fn ensure_sniffer_capture_dir(install_directory: String) -> Result<(), String> {
-    let dir = expand_install_path(&install_directory).join("captures");
+    let dir = expand_install_path(&install_directory)?.join("captures");
     std::fs::create_dir_all(&dir)
         .map_err(|error| format!("Unable to create {}: {error}", dir.display()))
 }
@@ -219,7 +221,7 @@ fn create_local_sniffer_pair_inner(
             return Err("A local sniffer port pair is already active.".into());
         }
 
-        let install_dir = expand_install_path(&install_directory);
+        let install_dir = expand_install_path(&install_directory)?;
         std::fs::create_dir_all(install_dir.join("ports"))
             .map_err(|error| format!("Unable to create ports directory: {error}"))?;
 
@@ -419,6 +421,7 @@ pub fn start_native_sniffer(
 
     let mut command = Command::new(&binary_path);
     command
+        .stdin(Stdio::null())
         .current_dir(&install_dir)
         .env("HOST", &options.bind_host)
         .env("PORT", options.port.to_string())
@@ -426,6 +429,8 @@ pub fn start_native_sniffer(
             log_file.try_clone().map_err(|e| e.to_string())?,
         ))
         .stderr(Stdio::from(log_file));
+    #[cfg(windows)]
+    command.creation_flags(sniffer_spawn_creation_flags());
 
     let mut child = command
         .spawn()
@@ -1048,27 +1053,90 @@ fn spawn_copy_thread(from: i32, to: i32, stop: Arc<AtomicBool>) -> JoinHandle<()
     })
 }
 
-pub fn expand_install_path(directory: &str) -> PathBuf {
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Creation flags for spawning the sniffer child on Windows (hide console).
+pub fn sniffer_spawn_creation_flags() -> u32 {
+    #[cfg(windows)]
+    {
+        CREATE_NO_WINDOW
+    }
+    #[cfg(not(windows))]
+    {
+        0
+    }
+}
+
+/// Resolve the user's profile directory from explicit inputs (for unit tests).
+pub fn resolve_home(
+    windows: bool,
+    userprofile: Option<&str>,
+    homedrive: Option<&str>,
+    homepath: Option<&str>,
+    home: Option<&str>,
+) -> Option<String> {
+    if windows {
+        if let Some(profile) = userprofile {
+            let trimmed = profile.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+
+        let drive = homedrive.unwrap_or("").trim();
+        let path = homepath.unwrap_or("").trim();
+        if !drive.is_empty() && !path.is_empty() {
+            return Some(format!("{drive}{path}"));
+        }
+
+        return None;
+    }
+
+    home.map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| value.to_string())
+}
+
+pub fn resolve_home_from_env() -> Option<String> {
+    resolve_home(
+        cfg!(windows),
+        std::env::var("USERPROFILE").ok().as_deref(),
+        std::env::var("HOMEDRIVE").ok().as_deref(),
+        std::env::var("HOMEPATH").ok().as_deref(),
+        std::env::var("HOME").ok().as_deref(),
+    )
+}
+
+pub fn expand_tilde(directory: &str, home: Option<&str>) -> Result<PathBuf, String> {
     let trimmed = directory.trim();
-    let home = std::env::var("HOME").unwrap_or_default();
+    if trimmed.is_empty() {
+        return Err("Install directory is required".into());
+    }
 
     if trimmed == "~" {
-        return PathBuf::from(home);
+        let home = home.ok_or_else(|| {
+            "Install directory uses ~ but the home directory could not be resolved".to_string()
+        })?;
+        return Ok(PathBuf::from(home));
     }
 
     if let Some(rest) = trimmed.strip_prefix("~/") {
-        return PathBuf::from(home).join(rest);
+        let home = home.ok_or_else(|| {
+            "Install directory uses ~/ but the home directory could not be resolved".to_string()
+        })?;
+        return Ok(PathBuf::from(home).join(rest));
     }
 
-    PathBuf::from(trimmed)
+    Ok(PathBuf::from(trimmed))
+}
+
+pub fn expand_install_path(directory: &str) -> Result<PathBuf, String> {
+    expand_tilde(directory, resolve_home_from_env().as_deref())
 }
 
 fn sniffer_install_dir(directory: &str) -> Result<PathBuf, String> {
-    let path = expand_install_path(directory.trim());
-    if path.as_os_str().is_empty() {
-        return Err("Install directory is required".into());
-    }
-    Ok(path)
+    expand_install_path(directory.trim())
 }
 
 fn installed_binary_name() -> &'static str {
@@ -1118,6 +1186,73 @@ mod tests {
     #[cfg(unix)]
     fn lock_pty_tests() -> std::sync::MutexGuard<'static, ()> {
         PTY_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    #[test]
+    fn resolve_home_windows_prefers_userprofile() {
+        assert_eq!(
+            resolve_home(
+                true,
+                Some(r"C:\Users\bhunt"),
+                Some("C:"),
+                Some(r"\Users\bhunt"),
+                Some("/home/bhunt"),
+            ),
+            Some(r"C:\Users\bhunt".into())
+        );
+    }
+
+    #[test]
+    fn resolve_home_windows_uses_homedrive_and_homepath() {
+        assert_eq!(
+            resolve_home(true, None, Some("C:"), Some(r"\Users\bhunt"), None),
+            Some(r"C:\Users\bhunt".into())
+        );
+    }
+
+    #[test]
+    fn resolve_home_windows_ignores_unix_home() {
+        assert_eq!(
+            resolve_home(true, None, None, None, Some("/home/bhunt")),
+            None
+        );
+    }
+
+    #[test]
+    fn resolve_home_unix_uses_home() {
+        assert_eq!(
+            resolve_home(false, None, None, None, Some("/home/ham")),
+            Some("/home/ham".into())
+        );
+    }
+
+    #[test]
+    fn expand_tilde_resolves_under_home() {
+        let home = std::env::temp_dir().join("hambench-home-expand-test");
+        let expanded =
+            expand_tilde("~/ham-radio-sniffer", Some(&home.to_string_lossy())).expect("expand");
+        assert_eq!(expanded, home.join("ham-radio-sniffer"));
+    }
+
+    #[test]
+    fn expand_tilde_requires_home_for_tilde_paths() {
+        assert!(expand_tilde("~/ham-radio-sniffer", None).is_err());
+    }
+
+    #[test]
+    fn expand_tilde_leaves_absolute_paths() {
+        assert_eq!(
+            expand_tilde("/opt/sniffer", None).expect("expand"),
+            PathBuf::from("/opt/sniffer")
+        );
+    }
+
+    #[test]
+    fn sniffer_spawn_creation_flags_nonzero_only_on_windows() {
+        #[cfg(windows)]
+        assert_eq!(sniffer_spawn_creation_flags(), 0x0800_0000);
+        #[cfg(not(windows))]
+        assert_eq!(sniffer_spawn_creation_flags(), 0);
     }
 
     #[test]

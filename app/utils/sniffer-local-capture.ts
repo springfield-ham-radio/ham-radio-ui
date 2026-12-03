@@ -148,7 +148,7 @@ export function localCaptureStartDisabledReason(input: {
   }
 
   if (input.isWindows && (!input.comAppPort?.trim() || !input.comSnifferPort?.trim())) {
-    return 'Enter both COM ports for the com0com pair.';
+    return 'Enter both COM ports for the virtual pair (com0com or Eltima VSPD).';
   }
 
   return undefined;

@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use tauri::{AppHandle, Manager};
 
 use crate::sniffer_local::{NativeStartOptions, SnifferLocalState};
@@ -177,8 +177,12 @@ fn run_host_command(config: &RemoteSnifferConfig, command: &str) -> Result<Outpu
     if config.ssh_enabled {
         run_ssh(config, command)
     } else {
-        run_command("bash", &["-c".into(), command.to_string()])
+        Err("Shell host commands are not used for local sniffer management".into())
     }
+}
+
+pub(crate) fn local_host_uses_shell() -> bool {
+    false
 }
 
 fn require_success(label: &str, output: Output) -> Result<String, String> {
@@ -474,6 +478,224 @@ fn bundled_sniffer_version(app: &AppHandle) -> Option<String> {
     read_version_file(&root.join(BUNDLED_VERSION_FILE))
 }
 
+fn parse_semver_triple(version: &str) -> Option<(u32, u32, u32)> {
+    let trimmed = version.trim();
+    let mut parts = trimmed.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch = parts.next()?.parse().ok()?;
+    Some((major, minor, patch))
+}
+
+fn version_is_older_than(installed: &str, expected: &str) -> bool {
+    match (
+        parse_semver_triple(installed),
+        parse_semver_triple(expected),
+    ) {
+        (Some(installed), Some(expected)) => installed < expected,
+        _ => false,
+    }
+}
+
+pub(crate) fn should_replace_local_sniffer(
+    installed_version: Option<&str>,
+    bundled_version: Option<&str>,
+    build_present: bool,
+) -> bool {
+    if !build_present {
+        return bundled_version.is_some();
+    }
+
+    match (installed_version, bundled_version) {
+        (None, Some(_)) => true,
+        (Some(installed), Some(bundled)) => version_is_older_than(installed, bundled),
+        _ => false,
+    }
+}
+
+fn directory_writable_probe(dir: &Path) -> bool {
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+
+    let probe = dir.join(".hambench-write-probe");
+    match std::fs::write(&probe, b"x") {
+        Ok(()) => {
+            let _ = std::fs::remove_file(probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+#[cfg(unix)]
+fn binary_is_runnable(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    if !path.is_file() {
+        return false;
+    }
+
+    std::fs::metadata(path)
+        .ok()
+        .map(|metadata| metadata.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
+}
+
+#[cfg(not(unix))]
+fn binary_is_runnable(path: &Path) -> bool {
+    path.is_file()
+}
+
+fn read_installed_sniffer_version(binary: &Path) -> Option<String> {
+    let output = Command::new(binary)
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+
+    if !output.status.success() {
+        return None;
+    }
+
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if text.is_empty() {
+        None
+    } else {
+        Some(text)
+    }
+}
+
+fn complete_sniffer_check_result(
+    _remote_directory: &str,
+    directory_writable: bool,
+    sources_present: bool,
+    build_present: bool,
+    installed_version: Option<String>,
+    expected_version: Option<String>,
+    messages: Vec<String>,
+) -> RemoteSnifferCheckResult {
+    let node_version = None;
+    let yarn_available = false;
+
+    let version_match = sniffer_version_matches(
+        installed_version.as_deref(),
+        expected_version.as_deref(),
+        sources_present,
+        build_present,
+    );
+
+    RemoteSnifferCheckResult {
+        ok: directory_writable
+            && messages
+                .iter()
+                .all(|message| !message.contains("Host check failed")),
+        node_version,
+        yarn_available,
+        directory_writable,
+        sources_present,
+        build_present,
+        installed_version,
+        expected_version,
+        version_match,
+        messages,
+    }
+}
+
+fn append_install_status_messages(
+    remote_directory: &str,
+    directory_writable: bool,
+    sources_present: bool,
+    build_present: bool,
+    installed_version: &Option<String>,
+    expected_version: &Option<String>,
+    messages: &mut Vec<String>,
+) {
+    if directory_writable {
+        messages.push(format!("Install directory {remote_directory} is writable."));
+    } else {
+        messages.push(format!(
+            "Cannot create or write to install directory {remote_directory}."
+        ));
+    }
+
+    if sources_present && build_present {
+        match (installed_version, expected_version) {
+            (Some(installed), Some(expected)) if installed == expected => {
+                messages.push(format!("Sniffer {installed} is installed."));
+            }
+            (Some(installed), Some(expected)) => {
+                messages.push(format!(
+                    "Sniffer {installed} is installed; this app ships {expected}. Run Install to update."
+                ));
+            }
+            (None, Some(expected)) => {
+                messages.push(format!(
+                    "Sniffer is installed but its version could not be read. This app ships {expected}. Run Install to update."
+                ));
+            }
+            (Some(installed), None) => {
+                messages.push(format!("Sniffer {installed} is installed."));
+            }
+            _ => {
+                messages.push("Sniffer is installed.".into());
+            }
+        }
+    } else if sources_present {
+        messages.push(
+            "Sniffer binary is present but could not be run. Run Install to replace it.".into(),
+        );
+    } else {
+        messages.push("Sniffer is not installed in that directory yet.".into());
+    }
+}
+
+fn build_local_check_result(
+    config: &RemoteSnifferConfig,
+    expected_version: Option<String>,
+) -> RemoteSnifferCheckResult {
+    let remote_directory = config.remote_directory.trim();
+    let binary_name = installed_binary_name(false);
+
+    let install_dir = match crate::sniffer_local::expand_install_path(remote_directory) {
+        Ok(path) => path,
+        Err(error) => return empty_check_result(vec![error]),
+    };
+
+    let binary_path = install_dir.join(binary_name);
+    let directory_writable = directory_writable_probe(&install_dir);
+    let sources_present = binary_path.is_file();
+    let build_present = binary_is_runnable(&binary_path);
+    let installed_version = if build_present {
+        read_installed_sniffer_version(&binary_path)
+    } else {
+        None
+    };
+
+    let mut messages = Vec::new();
+    append_install_status_messages(
+        remote_directory,
+        directory_writable,
+        sources_present,
+        build_present,
+        &installed_version,
+        &expected_version,
+        &mut messages,
+    );
+
+    complete_sniffer_check_result(
+        remote_directory,
+        directory_writable,
+        sources_present,
+        build_present,
+        installed_version,
+        expected_version,
+        messages,
+    )
+}
+
 fn build_check_result(
     config: &RemoteSnifferConfig,
     expected_version: Option<String>,
@@ -488,6 +710,10 @@ fn build_check_result(
 
     if let Err(error) = validate_config(config) {
         return empty_check_result(vec![error]);
+    }
+
+    if !config.ssh_enabled {
+        return build_local_check_result(config, expected_version);
     }
 
     let remote_directory = config.remote_directory.trim();
@@ -570,81 +796,25 @@ printf 'VERSION=%s\n' "$VERSION"
         };
     }
 
-    if directory_writable {
-        messages.push(format!("Install directory {remote_directory} is writable."));
-    } else {
-        messages.push(format!(
-            "Cannot create or write to install directory {remote_directory}."
-        ));
-    }
-
-    let version_match = sniffer_version_matches(
-        installed_version.as_deref(),
-        expected_version.as_deref(),
+    append_install_status_messages(
+        remote_directory,
+        directory_writable,
         sources_present,
         build_present,
+        &installed_version,
+        &expected_version,
+        &mut messages,
     );
 
-    if sources_present && build_present {
-        match (&installed_version, &expected_version) {
-            (Some(installed), Some(expected)) if installed == expected => {
-                messages.push(format!("Sniffer {installed} is installed."));
-            }
-            (Some(installed), Some(expected)) => {
-                messages.push(format!(
-                    "Sniffer {installed} is installed; this app ships {expected}. Run Install to update."
-                ));
-            }
-            (None, Some(expected)) => {
-                messages.push(format!(
-                    "Sniffer is installed but its version could not be read. This app ships {expected}. Run Install to update."
-                ));
-            }
-            (Some(installed), None) => {
-                messages.push(format!("Sniffer {installed} is installed."));
-            }
-            _ => {
-                messages.push("Sniffer is installed.".into());
-            }
-        }
-    } else if sources_present {
-        messages.push(
-            "Sniffer binary is present but could not be run. Run Install to replace it.".into(),
-        );
-    } else {
-        messages.push("Sniffer is not installed in that directory yet.".into());
-    }
-
-    RemoteSnifferCheckResult {
-        ok: directory_writable
-            && messages
-                .iter()
-                .all(|message| !message.contains("Host check failed")),
-        node_version,
-        yarn_available,
+    complete_sniffer_check_result(
+        remote_directory,
         directory_writable,
         sources_present,
         build_present,
         installed_version,
         expected_version,
-        version_match,
         messages,
-    }
-}
-
-pub(crate) fn expand_install_path(directory: &str) -> PathBuf {
-    let trimmed = directory.trim();
-    let home = std::env::var("HOME").unwrap_or_default();
-
-    if trimmed == "~" {
-        return PathBuf::from(home);
-    }
-
-    if let Some(rest) = trimmed.strip_prefix("~/") {
-        return PathBuf::from(home).join(rest);
-    }
-
-    PathBuf::from(trimmed)
+    )
 }
 
 fn linux_binary_name(machine: &str) -> Result<&'static str, String> {
@@ -705,22 +875,10 @@ fn install_sniffer_binary(app: &AppHandle, config: &RemoteSnifferConfig) -> Resu
     let root = bundled_sniffer_path(app)?;
     let source = bundled_binary_for(&root, config)?;
     let install_directory = config.remote_directory.trim();
-    let directory_rhs = remote_directory_assignment_rhs(install_directory);
     let binary_name = installed_binary_name(config.ssh_enabled);
 
-    require_success(
-        "Create install directory",
-        run_host_command(
-            config,
-            &format!(
-                "bash -lc {}",
-                quote_remote_shell_arg(&format!("DIR={directory_rhs}; mkdir -p \"$DIR\""))
-            ),
-        )?,
-    )?;
-
     if !config.ssh_enabled {
-        let destination_dir = expand_install_path(install_directory);
+        let destination_dir = crate::sniffer_local::expand_install_path(install_directory)?;
         std::fs::create_dir_all(&destination_dir)
             .map_err(|error| format!("Unable to create {}: {error}", destination_dir.display()))?;
         let destination = destination_dir.join(binary_name);
@@ -734,6 +892,18 @@ fn install_sniffer_binary(app: &AppHandle, config: &RemoteSnifferConfig) -> Resu
         mark_executable(&destination)?;
         return Ok(());
     }
+
+    let directory_rhs = remote_directory_assignment_rhs(install_directory);
+    require_success(
+        "Create install directory",
+        run_host_command(
+            config,
+            &format!(
+                "bash -lc {}",
+                quote_remote_shell_arg(&format!("DIR={directory_rhs}; mkdir -p \"$DIR\""))
+            ),
+        )?,
+    )?;
 
     let remote_target = format!(
         "{}:{}/{}",
@@ -836,7 +1006,8 @@ fn start_remote_sniffer_inner(
         });
     }
 
-    let check = build_check_result(&config, None);
+    let bundled_version = bundled_sniffer_version(app);
+    let check = build_check_result(&config, bundled_version.clone());
     if !check.ok {
         return Ok(RemoteSnifferCommandResult {
             ok: false,
@@ -845,6 +1016,14 @@ fn start_remote_sniffer_inner(
     }
 
     if !config.ssh_enabled {
+        if should_replace_local_sniffer(
+            check.installed_version.as_deref(),
+            bundled_version.as_deref(),
+            check.build_present,
+        ) {
+            install_sniffer_binary(app, &config)?;
+        }
+
         match crate::sniffer_local::start_native_sniffer(app, state, &native_start_options(&config))
         {
             Ok(message) => Ok(RemoteSnifferCommandResult {
@@ -975,8 +1154,9 @@ pub async fn remote_sniffer_status(
 #[cfg(test)]
 mod tests {
     use super::{
-        quote_remote_shell_arg, read_version_file, remote_directory_assignment_rhs,
-        remote_launch_command, remote_start_script, remote_status_script, remote_stop_script,
+        build_local_check_result, local_host_uses_shell, quote_remote_shell_arg, read_version_file,
+        remote_directory_assignment_rhs, remote_launch_command, remote_start_script,
+        remote_status_script, remote_stop_script, run_host_command, should_replace_local_sniffer,
         sniffer_version_matches, suggested_sniffer_url, RemoteSnifferConfig,
     };
     use std::path::PathBuf;
@@ -1119,5 +1299,48 @@ mod tests {
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/ham-radio-sniffer/version");
         let version = read_version_file(&path).expect("bundled sniffer version");
         assert!(version.split('.').count() >= 3, "{version}");
+    }
+
+    #[test]
+    fn local_host_management_never_uses_shell() {
+        assert!(!local_host_uses_shell());
+        let mut config = sample_config();
+        config.ssh_enabled = false;
+        assert!(run_host_command(&config, "echo test").is_err());
+    }
+
+    #[test]
+    fn should_replace_when_binary_missing_or_older() {
+        assert!(should_replace_local_sniffer(None, Some("0.1.1"), false));
+        assert!(should_replace_local_sniffer(Some("0.1.0"), Some("0.1.1"), true));
+        assert!(!should_replace_local_sniffer(Some("0.1.1"), Some("0.1.1"), true));
+        assert!(!should_replace_local_sniffer(Some("0.2.0"), Some("0.1.1"), true));
+    }
+
+    #[test]
+    fn native_local_check_uses_filesystem_not_shell() {
+        let temp = std::env::temp_dir().join(format!(
+            "hambench-sniffer-check-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).expect("temp dir");
+
+        let config = RemoteSnifferConfig {
+            ssh_enabled: false,
+            ssh_host: String::new(),
+            ssh_port: 22,
+            remote_directory: temp.to_string_lossy().into_owned(),
+            remote_start_command: "./ham-radio-sniffer".into(),
+            port: 3010,
+            bind_host: "127.0.0.1".into(),
+        };
+
+        let check = build_local_check_result(&config, Some("0.1.1".into()));
+        assert!(check.ok);
+        assert!(check.directory_writable);
+        assert!(!check.build_present);
+
+        let _ = std::fs::remove_dir_all(&temp);
     }
 }

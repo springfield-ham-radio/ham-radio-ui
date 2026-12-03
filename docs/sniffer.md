@@ -5,7 +5,7 @@ HamBench talks to a headless sniffer process over HTTP. **Preferences → Sniffe
 ## Preferences → Sniffer (program)
 
 1. **Sniffer runs on**
-   - **This computer:** install directory, HTTP port, **Install**, status (installed version, running/not running), and **Open process log**. HamBench does **not** expose a Running switch here; the **Sniffer** tab starts and stops the local sniffer with capture. Quitting the app stops a sniffer HamBench spawned for capture (`POST /api/sniffer/stop`, then graceful termination).
+   - **This computer:** install directory, HTTP port, **Install**, status (installed version, running/not running), and **Open process log**. Install and status use native Rust checks (not a login shell). **Start capture** on the Sniffer tab copies the bundled binary into the install directory when it is missing or older than the copy shipped with HamBench, so you do not need a separate Install step before capture on a new machine. HamBench does **not** expose a Running switch here; the **Sniffer** tab starts and stops the local sniffer with capture. Quitting the app stops a sniffer HamBench spawned for capture (`POST /api/sniffer/stop`, then graceful termination).
    - **Another computer over SSH:** host, port, install directory, start command, **Install**, and **Start on remote host** (start/stop over SSH). Status and version checks use the remote host. Switching back to **This computer** keeps the remote host/port/command in storage.
 2. Local capture needs sniffer **0.1.1** or newer. Preferences warns when the installed copy is below that or older than the binary bundled in HamBench.
 3. SSH uses key or agent authentication only (`BatchMode=yes`).
@@ -20,7 +20,7 @@ Open **Sniffer** in the app header. A read-only line shows the current choice, f
 2. Set **Baud / RTS / DTR** (defaults from the radio module).
 3. **Start capture** starts the local sniffer if needed, creates the virtual port pair, and opens the bridge. Capture keeps running while you use other tabs or open Read/Write dialogs (the header **Sniffer** tab shows a **●** badge while capture is active). Use **Sniffer virtual port** in Read/Write while capture runs; HamBench opens that PTY with the same programming baud you choose in the dialog (not baud `0`).
 3. **macOS / Linux:** PTY pair under `<install>/ports/vendor` (app / Read/Write) and `ports/sniffer` (sniffer computer port).
-4. **Windows:** com0com pair (App port / Sniffer port in capture settings).
+4. **Windows:** virtual COM pair — com0com or Eltima VSPD (App port / Sniffer port in capture settings).
 5. **Stop capture** tears down the bridge and saves the capture log. **Open capture file** reveals the JSON in Finder or Explorer (or opens its folder). Leaving the Sniffer tab does not stop capture.
 
 ### Another computer (remote bridge)

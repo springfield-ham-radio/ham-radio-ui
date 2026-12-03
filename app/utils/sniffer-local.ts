@@ -52,11 +52,21 @@ export async function localSnifferPairStatus(): Promise<LocalSnifferPairStatus> 
   return invoke<LocalSnifferPairStatus>('local_sniffer_pair_status');
 }
 
+/**
+ * Join paths under the expanded sniffer install directory using the platform separator.
+ */
+export function joinSnifferInstallPath(expandedInstallDir: string, ...parts: string[]): string {
+  const base = expandedInstallDir.trim().replace(/[\\/]+$/, '');
+  const separator = base.includes('\\') ? '\\' : '/';
+  const joined = parts.map((part) => part.replace(/^[/\\]+/, '').replace(/[/\\]+$/, ''));
+  return [base, ...joined].join(separator);
+}
+
 export async function resolveLocalCaptureLogFile(installDirectory: string, timestamp = new Date()): Promise<string> {
   await invoke('ensure_sniffer_capture_dir', { installDirectory });
   const stamp = timestamp.toISOString().replace(/[:.]/g, '-');
-  const base = (await invoke<string>('expand_user_path', { path: installDirectory })).replace(/\/+$/, '');
-  return `${base}/captures/sniffer-${stamp}.json`;
+  const base = await invoke<string>('expand_user_path', { path: installDirectory });
+  return joinSnifferInstallPath(base, 'captures', `sniffer-${stamp}.json`);
 }
 
 export function buildSnifferBridgeStartBody(input: {

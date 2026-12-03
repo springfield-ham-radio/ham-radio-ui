@@ -531,6 +531,7 @@
 <script setup lang="ts">
 import { readSerialPortSettings, writeSerialPortSettings } from '~/utils/serial-port-settings';
 import { openExternalPath } from '~/utils/open-local-path';
+import { joinSnifferInstallPath } from '~/utils/sniffer-local';
 import {
   applySnifferRunsOn,
   parseSnifferSettings,
@@ -903,7 +904,7 @@ async function openSnifferProcessLog(): Promise<void> {
     const installDir = await invoke<string>('expand_user_path', {
       path: snifferInstallDirectoryInput.value.trim() || '~/ham-radio-sniffer',
     });
-    await openExternalPath(`${installDir}/sniffer.log`);
+    await openExternalPath(joinSnifferInstallPath(installDir, 'sniffer.log'));
   } catch (error) {
     snifferSshError.value = true;
     snifferSshStatusLabel.value = error instanceof Error ? error.message : String(error);
