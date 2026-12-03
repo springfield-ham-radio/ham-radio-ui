@@ -1,3 +1,9 @@
+## [3.28.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.27.1...v3.28.0) (2026-12-03)
+
+### Features
+
+* local sniffer capture sidecar (Option A) ([#272](https://github.com/springfield-ham-radio/ham-radio-ui/issues/272)) ([bbce05b](https://github.com/springfield-ham-radio/ham-radio-ui/commit/bbce05ba9983a81229bab682f4b04264553bdd90))
+
 ## [3.27.1](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.27.0...v3.27.1) (2026-12-02)
 
 ### Bug Fixes
