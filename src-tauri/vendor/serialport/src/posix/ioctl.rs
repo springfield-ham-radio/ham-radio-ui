@@ -101,9 +101,20 @@ bitflags! {
 }
 
 pub fn tiocexcl(fd: RawFd) -> Result<()> {
-    unsafe { raw::tiocexcl(fd) }
-        .map(|_| ())
-        .map_err(|e| e.into())
+    #[cfg(target_os = "macos")]
+    {
+        match unsafe { raw::tiocexcl(fd) } {
+            Ok(()) => Ok(()),
+            Err(errno) if macos_pty_ioctl_errno_ignorable(errno) => Ok(()),
+            Err(error) => Err(error.into()),
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        unsafe { raw::tiocexcl(fd) }
+            .map(|_| ())
+            .map_err(|e| e.into())
+    }
 }
 
 pub fn tiocnxcl(fd: RawFd) -> Result<()> {
@@ -206,8 +217,29 @@ pub fn tcsets2(fd: RawFd, options: &libc::termios2) -> Result<()> {
 }
 
 #[cfg(any(target_os = "ios", target_os = "macos"))]
-pub fn iossiospeed(fd: RawFd, baud_rate: &libc::speed_t) -> Result<()> {
+pub fn iossiospeed_raw(fd: RawFd, baud_rate: &libc::speed_t) -> nix::Result<()> {
     unsafe { raw::iossiospeed(fd, baud_rate) }
-        .map(|_| ())
-        .map_err(|e| e.into())
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn macos_pty_ioctl_errno_ignorable(errno: nix::errno::Errno) -> bool {
+    errno == nix::errno::Errno::ENOTTY
+}
+
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+pub fn iossiospeed(fd: RawFd, baud_rate: &libc::speed_t) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        match iossiospeed_raw(fd, baud_rate) {
+            Ok(()) => Ok(()),
+            Err(errno) if macos_pty_ioctl_errno_ignorable(errno) => Ok(()),
+            Err(error) => Err(error.into()),
+        }
+    }
+    #[cfg(target_os = "ios")]
+    {
+        iossiospeed_raw(fd, baud_rate)
+            .map(|_| ())
+            .map_err(|e| e.into())
+    }
 }

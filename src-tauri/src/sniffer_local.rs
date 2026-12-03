@@ -1451,6 +1451,18 @@ mod tests {
             .to_string_lossy()
             .into_owned();
 
+        #[cfg(target_os = "macos")]
+        {
+            const IOSSIOSPEED: libc::c_ulong = 0x8004_5402;
+            let speed = 9_600 as libc::speed_t;
+            let ioctl_rc =
+                unsafe { libc::ioctl(slave, IOSSIOSPEED, &speed as *const libc::speed_t) };
+            eprintln!(
+                "macOS IOSSIOSPEED probe on PTY slave {path}: ioctl={ioctl_rc} errno={}",
+                Error::last_os_error()
+            );
+        }
+
         let mut port = serialport::new(&path, 9_600)
             .open()
             .unwrap_or_else(|error| panic!("open PTY {path} at 9600: {error}"));

@@ -93,30 +93,10 @@ pub(crate) fn set_termios(fd: RawFd, termios: &libc::termios, baud_rate: u32) ->
     // Note: attempting to set the baud rate on a pseudo terminal via this ioctl call will fail
     // with the `ENOTTY` error.
     if baud_rate > 0 {
-        #[cfg(target_os = "macos")]
-        {
-            match crate::posix::ioctl::iossiospeed(fd, &(baud_rate as libc::speed_t)) {
-                Ok(()) => {}
-                Err(error) if crate::posix::termios::iossiospeed_ignored_enotty(&error) => {}
-                Err(error) => return Err(error),
-            }
-        }
-        #[cfg(target_os = "ios")]
-        {
-            crate::posix::ioctl::iossiospeed(fd, &(baud_rate as libc::speed_t))?;
-        }
+        crate::posix::ioctl::iossiospeed(fd, &(baud_rate as libc::speed_t))?;
     }
 
     Ok(())
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) fn iossiospeed_ignored_enotty(error: &crate::Error) -> bool {
-    use crate::ErrorKind;
-
-    error.kind() == ErrorKind::Unknown
-        && (error.description.contains("ENOTTY")
-            || error.description.contains("Inappropriate ioctl for device"))
 }
 
 #[cfg(any(

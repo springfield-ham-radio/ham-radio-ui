@@ -170,7 +170,20 @@ impl TTYPort {
 
         #[cfg(any(target_os = "ios", target_os = "macos"))]
         if builder.baud_rate > 0 {
-            Errno::result(unsafe { libc::tcflush(fd.0, libc::TCIOFLUSH) })?;
+            #[cfg(target_os = "macos")]
+            {
+                let flush = unsafe { libc::tcflush(fd.0, libc::TCIOFLUSH) };
+                if flush != 0 {
+                    let errno = Errno::last();
+                    if !ioctl::macos_pty_ioctl_errno_ignorable(errno) {
+                        Errno::result(flush)?;
+                    }
+                }
+            }
+            #[cfg(target_os = "ios")]
+            {
+                Errno::result(unsafe { libc::tcflush(fd.0, libc::TCIOFLUSH) })?;
+            }
         }
 
         // clear O_NONBLOCK flag
@@ -756,18 +769,7 @@ impl SerialPort for TTYPort {
     // Mac OS needs special logic for setting arbitrary baud rates.
     #[cfg(any(target_os = "ios", target_os = "macos"))]
     fn set_baud_rate(&mut self, baud_rate: u32) -> Result<()> {
-        #[cfg(target_os = "macos")]
-        {
-            match ioctl::iossiospeed(self.fd, &(baud_rate as libc::speed_t)) {
-                Ok(()) => {}
-                Err(error) if termios::iossiospeed_ignored_enotty(&error) => {}
-                Err(error) => return Err(error),
-            }
-        }
-        #[cfg(target_os = "ios")]
-        {
-            ioctl::iossiospeed(self.fd, &(baud_rate as libc::speed_t))?;
-        }
+        ioctl::iossiospeed(self.fd, &(baud_rate as libc::speed_t))?;
         self.baud_rate = baud_rate;
         Ok(())
     }

@@ -8,7 +8,7 @@
 
 Remote sniffer install/start over SSH and the Radio → Sniffer HTTP bridge already existed. Operators wanted the same capture workflow on the same computer as HamBench, with a virtual port for Read/Write while the sniffer owns the programming cable.
 
-macOS lists only IOKit devices in HamBench port pickers; stock `serialport` 4.10.1 treats `IOSSIOSPEED` `ENOTTY` on PTY slaves as a hard open failure when the requested baud is non-zero. HamBench vendors a minimal macOS-only patch that ignores that `ENOTTY`; the JS layer keeps the radio’s programming baud (the plugin rejects baud `0`). Sniffer 0.1.1+ treats computer-side modem failures as warnings. DTR/RTS ioctls on PTYs remain best-effort and are ignored when the path is classified as virtual.
+macOS lists only IOKit devices in HamBench port pickers; stock `serialport` 4.10.1 treats `IOSSIOSPEED` `ENOTTY` on PTY slaves as a hard open failure when the requested baud is non-zero. HamBench vendors a minimal macOS-only patch that ignores `nix::errno::Errno::ENOTTY` on `IOSSIOSPEED` (and related PTY ioctls such as `TIOCEXCL`/`tcflush`); the JS layer keeps the radio’s programming baud (the plugin rejects baud `0`). Sniffer 0.1.1+ treats computer-side modem failures as warnings. DTR/RTS ioctls on PTYs remain best-effort and are ignored when the path is classified as virtual.
 
 In-process embedding of the sniffer `Session` inside Tauri remains attractive later but needs a cargo feature split and a master-fd `PortOpener` across two repositories (~1000+ lines).
 
