@@ -30,6 +30,7 @@ import {
   readSnifferCaptureSerialPrefs,
   SNIFFER_CAPTURE_SERIAL_KEY,
   shouldShowLocalUnreachableBanner,
+  useSnifferCaptureSession,
   useSnifferLocalCaptureState,
   writeRememberedSnifferRadioPort,
   writeSnifferCaptureSerialPrefs,
@@ -51,6 +52,13 @@ const baudRateItems = [
 const snifferSettings = ref(readSnifferSettings());
 const captureMode = computed(() => captureModeFromSettings(snifferSettings.value));
 const { vendorPort, capturing: localCapturing } = useSnifferLocalCaptureState();
+const { markCaptureActive, syncCapturingFromBridgeStatus, clearCaptureSession } = useSnifferCapture();
+const {
+  appPortPath,
+  snifferComputerPath,
+  lastCaptureLogFile,
+  lastSnifferProcessLog,
+} = useSnifferCaptureSession();
 
 const computerPort = ref<string>();
 const radioPort = ref<string>();
@@ -61,10 +69,6 @@ const rts = ref(initialSerialPrefs.rts);
 const dtr = ref(initialSerialPrefs.dtr);
 const comAppPort = ref(snifferSettings.value.comAppPort ?? '');
 const comSnifferPort = ref(snifferSettings.value.comSnifferPort ?? '');
-const appPortPath = ref('');
-const snifferComputerPath = ref('');
-const lastCaptureLogFile = ref<string | undefined>();
-const lastSnifferProcessLog = ref<string | undefined>();
 
 const { activeRadioId, getConfiguration } = useRadio();
 const radioConfig = computed(() => (activeRadioId.value ? getConfiguration(activeRadioId.value) : undefined));
@@ -110,7 +114,7 @@ const {
   clearPackets,
   saveCapture,
   startWatching,
-  stopWatching,
+  releasePageWatch,
   connect,
 } = useSniffer({
   captureMode: () => captureMode.value,
@@ -337,8 +341,19 @@ watch(
 );
 
 watch(capturing, (active) => {
-  localCapturing.value = active;
+  if (active) {
+    localCapturing.value = true;
+    markCaptureActive(true);
+  }
 });
+
+watch(
+  () => status.value,
+  (next) => {
+    syncCapturingFromBridgeStatus(next);
+  },
+  { deep: true },
+);
 
 watch([baudRate, rts, dtr], persistCaptureSerialPrefs);
 
@@ -495,12 +510,14 @@ async function onStartCapture(): Promise<void> {
       }
 
       lastCaptureLogFile.value = logFile;
+      markCaptureActive(true);
+      localCapturing.value = true;
       const { invoke } = await import('@tauri-apps/api/core');
       const installDir = await invoke<string>('expand_user_path', { path: snifferSettings.value.installDirectory });
       lastSnifferProcessLog.value = `${installDir}/sniffer.log`;
     } catch (error) {
       errorMessage.value = error instanceof Error ? error.message : String(error);
-      vendorPort.value = undefined;
+      clearCaptureSession();
       await destroyLocalSnifferPair().catch(() => undefined);
     } finally {
       localCaptureBusy.value = false;
@@ -512,8 +529,11 @@ async function onStartCapture(): Promise<void> {
   const computer = (computerPort.value ?? manualComputerPort.value.trim()) || undefined;
   try {
     await start(computer, radioPort.value, baudRate.value);
+    markCaptureActive(true);
+    localCapturing.value = true;
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : String(error);
+    clearCaptureSession();
   }
 }
 
@@ -525,9 +545,10 @@ async function onStopCapture(): Promise<void> {
   await stop();
 
   if (isLocalCapture.value) {
-    vendorPort.value = undefined;
     await destroyLocalSnifferPair().catch(() => undefined);
   }
+
+  clearCaptureSession();
 }
 
 async function onToggleBridge(next: boolean): Promise<void> {
@@ -609,8 +630,12 @@ onMounted(async () => {
       vendorPort.value = pairStatus.vendorPath;
       appPortPath.value = pairStatus.vendorPath;
       snifferComputerPath.value = pairStatus.snifferPath ?? '';
+      markCaptureActive(true);
+      localCapturing.value = true;
     }
   }
+
+  syncCapturingFromBridgeStatus(status.value);
 
   window.addEventListener('focus', onWindowFocus);
   document.addEventListener('visibilitychange', onDocumentVisible);
@@ -621,10 +646,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', onWindowFocus);
   document.removeEventListener('visibilitychange', onDocumentVisible);
   window.removeEventListener(SNIFFER_SETTINGS_CHANGED_EVENT, reloadSnifferSettingsFromStorage);
-  stopWatching();
-  if (localCapturing.value) {
-    void onStopCapture();
-  }
+  releasePageWatch();
 });
 </script>
 

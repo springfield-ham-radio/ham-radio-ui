@@ -14,6 +14,7 @@ const openMemoryShortcut = importExportShortcut(IMPORT_EXPORT_IDS.openMemory);
 const saveMemoryShortcut = importExportShortcut(IMPORT_EXPORT_IDS.saveMemory);
 const saveMemoryAsShortcut = importExportShortcut(IMPORT_EXPORT_IDS.saveMemoryAs);
 const { panels: developerPanels } = useDeveloperPanels();
+const { capturing: snifferCapturing } = useSnifferLocalCaptureState();
 
 const isPreferences = computed(() => route.path.startsWith('/preferences'));
 const isRadioPage = computed(() => route.path === '/');
@@ -38,7 +39,12 @@ const sectionItems = computed<TabsItem[]>(() => {
   }
 
   if (developerPanels.value.snifferTab) {
-    items.push({ label: 'Sniffer', icon: 'i-lucide-audio-lines', value: 'sniffer' });
+    items.push({
+      label: 'Sniffer',
+      icon: 'i-lucide-audio-lines',
+      value: 'sniffer',
+      ...(snifferCapturing.value ? { badge: '●' } : {}),
+    });
   }
 
   return items;

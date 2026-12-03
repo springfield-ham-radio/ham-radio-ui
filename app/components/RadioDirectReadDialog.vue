@@ -11,7 +11,7 @@ import {
 } from '~/utils/radio-baud-rate';
 import { holdSerialPortInactive, releaseSerialPortHold } from '~/utils/serial-idle-hold';
 import { serialPortMatchKey, serialPortSelectItems } from '~/utils/serial-port-list';
-import { withSnifferVirtualPort } from '~/utils/sniffer-local-capture';
+import { mergeSnifferVirtualPortItems, useSnifferLocalCaptureState } from '~/utils/sniffer-local-capture';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import { radioDialogMessage } from '~/utils/radio-dialog-message';
 
@@ -30,7 +30,9 @@ const manufacturer = shallowRef<string | undefined>();
 const model = shallowRef<string | undefined>();
 const baudRate = shallowRef<number | undefined>();
 const serialPort = shallowRef<string | undefined>();
-const ports = ref<Array<{ label: string; value: string }>>([]);
+const hardwarePorts = ref<Array<{ label: string; value: string }>>([]);
+const { vendorPort: snifferVendorPort } = useSnifferLocalCaptureState();
+const ports = computed(() => mergeSnifferVirtualPortItems(hardwarePorts.value, snifferVendorPort.value));
 const loadingPorts = shallowRef(false);
 const manufacturerError = shallowRef<string | undefined>();
 const modelError = shallowRef<string | undefined>();
@@ -140,10 +142,10 @@ async function loadPorts(): Promise<void> {
 
   try {
     const available = await SerialPort.available_ports();
-    ports.value = withSnifferVirtualPort(serialPortSelectItems(Object.keys(available), readSerialPortSettings()));
+    hardwarePorts.value = serialPortSelectItems(Object.keys(available), readSerialPortSettings());
   } catch (cause) {
     console.error('Failed to list serial ports', cause);
-    ports.value = [];
+    hardwarePorts.value = [];
   } finally {
     loadingPorts.value = false;
   }

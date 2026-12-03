@@ -1,5 +1,5 @@
 /**
- * Shared state while Radio → Sniffer runs local capture (virtual vendor port for Read/Write).
+ * Shared state while the Sniffer tab runs local capture (virtual vendor port for Read/Write).
  */
 
 export const SNIFFER_LOCAL_VENDOR_PORT_KEY = 'sniffer-local-vendor-port';
@@ -62,6 +62,39 @@ export function useSnifferLocalCaptureState() {
   const vendorPort = useState<string | undefined>(SNIFFER_LOCAL_VENDOR_PORT_KEY, () => undefined);
   const capturing = useState('sniffer-local-capturing', () => false);
   return { vendorPort, capturing };
+}
+
+const SNIFFER_CAPTURE_PINNED_KEY = 'sniffer-capture-pinned';
+
+export function isSnifferCapturePinned(): boolean {
+  const pinned = useState(SNIFFER_CAPTURE_PINNED_KEY, () => false);
+  return pinned.value;
+}
+
+export function setSnifferCapturePinned(pinned: boolean): void {
+  const state = useState(SNIFFER_CAPTURE_PINNED_KEY, () => false);
+  state.value = pinned;
+}
+
+/**
+ * Keep the HTTP/SSE transport alive when the Sniffer page unmounts but capture is running.
+ */
+export function shouldKeepSnifferTransportAlive(pinned: boolean, watchRefCount: number): boolean {
+  return pinned || watchRefCount > 0;
+}
+
+export function useSnifferCaptureSession() {
+  const appPortPath = useState('sniffer-capture-app-port', () => '');
+  const snifferComputerPath = useState('sniffer-capture-sniffer-port', () => '');
+  const lastCaptureLogFile = useState<string | undefined>('sniffer-capture-last-log', () => undefined);
+  const lastSnifferProcessLog = useState<string | undefined>('sniffer-capture-process-log', () => undefined);
+
+  return {
+    appPortPath,
+    snifferComputerPath,
+    lastCaptureLogFile,
+    lastSnifferProcessLog,
+  };
 }
 
 export function snifferVirtualPortMenuItem(path: string) {
@@ -235,13 +268,25 @@ export function writeRememberedSnifferRadioPort(path: string): void {
   localStorage.setItem(SNIFFER_LAST_RADIO_PORT_KEY, trimmed);
 }
 
-export function withSnifferVirtualPort<T extends { value: string }>(items: T[]): T[] {
-  const { vendorPort } = useSnifferLocalCaptureState();
-  const path = vendorPort.value?.trim();
+export function mergeSnifferVirtualPortItems<T extends { value: string }>(
+  items: T[],
+  vendorPath: string | undefined,
+): T[] {
+  const path = vendorPath?.trim();
 
-  if (!path || items.some((item) => item.value === path)) {
-    return items;
+  const withoutVirtual = items.filter((item) => item.label !== 'Sniffer virtual port');
+
+  if (!path) {
+    return withoutVirtual;
+  }
+  if (withoutVirtual.some((item) => item.value === path)) {
+    return withoutVirtual;
   }
 
-  return [...items, snifferVirtualPortMenuItem(path) as T];
+  return [...withoutVirtual, snifferVirtualPortMenuItem(path) as T];
+}
+
+export function withSnifferVirtualPort<T extends { value: string }>(items: T[]): T[] {
+  const { vendorPort } = useSnifferLocalCaptureState();
+  return mergeSnifferVirtualPortItems(items, vendorPort.value);
 }

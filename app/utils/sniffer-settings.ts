@@ -125,7 +125,7 @@ export function snifferRunsOnFromSettings(
 }
 
 /**
- * Radio → Sniffer bridge mode derived from Preferences.
+ * Local vs remote capture mode derived from Preferences → Sniffer location.
  */
 export function captureModeFromSettings(settings: SnifferSettings): SnifferCaptureMode {
   return snifferRunsOnFromSettings(settings) === 'this-computer' ? 'local' : 'remote';
@@ -244,7 +244,7 @@ function formatHostnameForUrl(hostname: string): string {
 }
 
 /**
- * HTTP origin Radio → Sniffer uses. SSH userinfo is not included.
+ * Loopback HTTP origin for the local sniffer sidecar (Preferences / management checks).
  */
 export function snifferLocalHttpUrl(port: number): string {
   return `http://127.0.0.1:${port}`;

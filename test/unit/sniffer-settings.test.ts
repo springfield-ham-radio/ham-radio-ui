@@ -6,6 +6,7 @@ import {
   DEFAULT_SNIFFER_PORT,
   DEFAULT_SNIFFER_START_COMMAND,
   DEFAULT_SNIFFER_SSH_PORT,
+  applySnifferRunsOn,
   captureModeFromSettings,
   isSnifferSshConfigured,
   parseSnifferSettings,
@@ -159,18 +160,27 @@ describe('sniffer settings', () => {
   });
 
   it('should use loopback for this-computer install checks while preserving stored host', () => {
-    const settings = parseSnifferSettings(
+    const remote = parseSnifferSettings(
       JSON.stringify({
         host: '192.168.40.20',
         port: 3010,
-        captureMode: 'local',
-        sshEnabled: false,
+        captureMode: 'remote',
+        sshEnabled: true,
+        startCommand: 'yarn start',
       }),
     );
 
-    const check = snifferSettingsForManagementCheck(settings);
+    const local = applySnifferRunsOn(remote, 'this-computer');
+    const serialized = serializeSnifferSettings(local);
+    const roundTrip = parseSnifferSettings(serialized);
+
+    expect(roundTrip.captureMode).toBe('local');
+    expect(roundTrip.sshEnabled).toBe(false);
+    expect(roundTrip.host).toBe('192.168.40.20');
+    expect(roundTrip.startCommand).toBe('yarn start');
+
+    const check = snifferSettingsForManagementCheck(roundTrip);
     expect(check.host).toBe(DEFAULT_SNIFFER_HOST);
-    expect(settings.host).toBe('192.168.40.20');
   });
 
   it('should round-trip local capture mode and Windows COM pair fields', () => {

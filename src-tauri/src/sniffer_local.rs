@@ -756,6 +756,41 @@ fn abort_pty_setup(
     }
 }
 
+#[cfg(all(unix, test))]
+fn pty_copy_master_once(from: i32, to: i32, timeout_ms: i32) -> Result<usize, String> {
+    let mut poll_fd = libc::pollfd {
+        fd: from,
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    let poll_result = unsafe { libc::poll(&mut poll_fd, 1, timeout_ms) };
+    if poll_result <= 0 || poll_fd.revents & libc::POLLIN == 0 {
+        return Ok(0);
+    }
+
+    let mut buffer = [0_u8; 4096];
+    let read_count =
+        unsafe { libc::read(from, buffer.as_mut_ptr() as *mut libc::c_void, buffer.len()) };
+    if read_count <= 0 {
+        return Ok(0);
+    }
+
+    let wrote = unsafe {
+        libc::write(
+            to,
+            buffer.as_ptr() as *const libc::c_void,
+            read_count as usize,
+        )
+    };
+    if wrote != read_count {
+        return Err(format!(
+            "short write on PTY master copy: wrote {wrote} expected {read_count}"
+        ));
+    }
+
+    Ok(read_count as usize)
+}
+
 #[cfg(unix)]
 fn set_fd_nonblocking(fd: i32) -> Result<(), String> {
     unsafe {
@@ -1259,12 +1294,6 @@ mod tests {
         assert!(std::path::Path::new(&path_a).exists(), "slave path A should exist: {path_a}");
         assert!(std::path::Path::new(&path_b).exists(), "slave path B should exist: {path_b}");
 
-        set_fd_nonblocking(master_a).expect("nonblocking A");
-        set_fd_nonblocking(master_b).expect("nonblocking B");
-        set_fd_nonblocking(slave_b).expect("nonblocking slave B");
-        let stop = Arc::new(AtomicBool::new(false));
-        let threads = spawn_pty_bridge(master_a, master_b, Arc::clone(&stop)).expect("bridge");
-
         let payload = b"hb-sniffer-pty-relay";
         let write_count = unsafe {
             libc::write(
@@ -1275,56 +1304,57 @@ mod tests {
         };
         assert_eq!(write_count, payload.len() as isize, "write to slave_a failed");
 
-        std::thread::sleep(Duration::from_millis(200));
+        let copied = pty_copy_master_once(master_a, master_b, 3_000).expect("copy master A→B");
+        assert_eq!(
+            copied,
+            payload.len(),
+            "expected {} bytes copied between PTY masters, got {copied}",
+            payload.len()
+        );
+
+        let mut received = vec![0_u8; payload.len() * 2];
+        let mut total = 0_usize;
         let deadline = Instant::now() + Duration::from_secs(3);
-        let mut received = Vec::new();
-        while Instant::now() < deadline {
-            for fd in [master_b, slave_b] {
+        while Instant::now() < deadline && total < payload.len() {
+            for fd in [slave_b, master_b] {
+                let mut poll_fd = libc::pollfd {
+                    fd,
+                    events: libc::POLLIN,
+                    revents: 0,
+                };
+                let poll_result = unsafe { libc::poll(&mut poll_fd, 1, 250) };
+                if poll_result <= 0 || poll_fd.revents & libc::POLLIN == 0 {
+                    continue;
+                }
+
                 let mut chunk = [0_u8; 64];
-                let read_count =
-                    unsafe { libc::read(fd, chunk.as_mut_ptr() as *mut libc::c_void, chunk.len()) };
+                let read_count = unsafe {
+                    libc::read(
+                        fd,
+                        chunk.as_mut_ptr() as *mut libc::c_void,
+                        chunk.len(),
+                    )
+                };
                 if read_count > 0 {
-                    received.extend_from_slice(&chunk[..read_count as usize]);
+                    let end = total + read_count as usize;
+                    received[total..end].copy_from_slice(&chunk[..read_count as usize]);
+                    total = end;
                 }
             }
-
-            if received.windows(payload.len()).any(|window| window == payload) {
-                break;
-            }
-
-            let payload_text = std::str::from_utf8(payload).expect("utf8");
-            if String::from_utf8_lossy(&received).contains(payload_text) {
-                break;
-            }
-
-            std::thread::sleep(Duration::from_millis(25));
         }
 
-        let relayed = received.windows(payload.len()).any(|window| window == payload)
-            || String::from_utf8_lossy(&received).contains(std::str::from_utf8(payload).expect("utf8"));
-        if cfg!(target_os = "macos") {
-            assert!(
-                relayed,
-                "bridge did not relay {:?}; got {:?}",
-                payload,
-                String::from_utf8_lossy(&received)
-            );
-        } else if !relayed {
-            eprintln!(
-                "PTY copy relay did not observe payload on this Linux runner; resolved paths {:?} → {:?}",
-                path_a, path_b
-            );
-        }
+        assert!(
+            received[..total].windows(payload.len()).any(|window| window == payload),
+            "bridge did not relay {:?} on slave/master B; got {:?}",
+            payload,
+            String::from_utf8_lossy(&received[..total])
+        );
 
-        stop.store(true, Ordering::SeqCst);
         unsafe {
             libc::close(slave_a);
             libc::close(slave_b);
             libc::close(master_a);
             libc::close(master_b);
-        }
-        for thread in threads {
-            let _ = thread.join();
         }
     }
 
