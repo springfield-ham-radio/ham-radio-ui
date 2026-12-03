@@ -179,8 +179,12 @@ function integerUsesDisplayScale(field: RadioMemoryMapUiField): boolean {
   return settingsIntegerUsesDisplayUnits(field);
 }
 
-function slotObject(structId: string, index: number): Record<string, RadioSettingValue> | undefined {
-  const slot = getSettingAtPath(props.settings, `${structId}.${index}`);
+function slotObject(
+  settings: RadioSettings,
+  structId: string,
+  index: number,
+): Record<string, RadioSettingValue> | undefined {
+  const slot = getSettingAtPath(settings as Record<string, RadioSettingValue>, `${structId}.${index}`);
 
   if (slot && typeof slot === 'object' && !Array.isArray(slot)) {
     return slot as Record<string, RadioSettingValue>;
@@ -189,20 +193,24 @@ function slotObject(structId: string, index: number): Record<string, RadioSettin
   return undefined;
 }
 
-function normalizeUsedOnFrequencyWrite(settings: RadioSettings, field: RadioMemoryMapUiField): RadioSettings {
+function normalizeUsedOnFrequencyWrite(
+  prior: RadioSettings,
+  updated: RadioSettings,
+  field: RadioMemoryMapUiField,
+): RadioSettings {
   const index = field.arrayIndex;
 
   if (index === undefined) {
-    return settings;
+    return updated;
   }
 
-  const slot = slotObject(field.structId, index);
+  const slot = slotObject(prior, field.structId, index);
 
   if (!slot || slot.used !== 0xff) {
-    return settings;
+    return updated;
   }
 
-  return setSettingAtPath(settings, `${field.structId}.${index}.used`, 0) as RadioSettings;
+  return setSettingAtPath(updated as Record<string, RadioSettingValue>, `${field.structId}.${index}.used`, 0) as RadioSettings;
 }
 
 function updateNumber(field: RadioMemoryMapUiField, value: number | null | undefined): void {
@@ -228,7 +236,7 @@ function updateNumber(field: RadioMemoryMapUiField, value: number | null | undef
   let settings = setSettingAtPath(props.settings, field.path, next) as RadioSettings;
 
   if (clearsSlot) {
-    settings = normalizeUsedOnFrequencyWrite(settings, field);
+    settings = normalizeUsedOnFrequencyWrite(props.settings, settings, field);
   }
 
   updateSettings(settings);
