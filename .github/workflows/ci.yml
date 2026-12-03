@@ -59,6 +59,23 @@ jobs:
         working-directory: src-tauri
         run: cargo check --locked
 
+  # Native aarch64 Linux compile (c_char is u8 there). Catches PTY helpers that assume i8.
+  rust-linux-aarch64:
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux dependencies for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libudev-dev pkg-config build-essential libssl-dev
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - name: Check Rust
+        working-directory: src-tauri
+        run: cargo check --locked
+
       - name: Test Rust (macOS PTY / ENOTTY)
         if: matrix.os == 'macos-latest'
         working-directory: src-tauri
@@ -118,7 +135,7 @@ jobs:
           yarn install --immutable
 
   release:
-    needs: [build, rust-host]
+    needs: [build, rust-host, rust-linux-aarch64]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta')
     # Same group as tauri, per ref, and never cancelled. The next release on
     # this ref waits until the previous installer build finishes, including

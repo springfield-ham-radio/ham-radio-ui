@@ -917,7 +917,7 @@ fn pty_slave_device_path(master: i32, slave: i32) -> Result<String, String> {
 
 #[cfg(target_os = "linux")]
 fn pts_name(fd: i32) -> Result<String, String> {
-    let mut buffer = vec![0_i8; 64];
+    let mut buffer = vec![0 as libc::c_char; 64];
     let result = unsafe { libc::ptsname_r(fd, buffer.as_mut_ptr(), buffer.len()) };
     if result != 0 {
         return Err(format!(
@@ -1444,7 +1444,7 @@ mod tests {
         };
         assert_eq!(rc, 0, "openpty failed: {}", Error::last_os_error());
 
-        let mut buf = [0_i8; 64];
+        let mut buf = [0 as libc::c_char; 64];
         let name_rc = unsafe { libc::ttyname_r(slave, buf.as_mut_ptr(), buf.len()) };
         assert_eq!(name_rc, 0, "ttyname_r failed: {}", Error::last_os_error());
         let path = unsafe { CStr::from_ptr(buf.as_ptr()) }
