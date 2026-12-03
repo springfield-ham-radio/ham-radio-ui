@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use tauri::{AppHandle, Manager};
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 
 use crate::sniffer_local::{NativeStartOptions, SnifferLocalState};
 
@@ -508,7 +510,13 @@ pub(crate) fn should_replace_local_sniffer(
 
     match (installed_version, bundled_version) {
         (None, Some(_)) => true,
-        (Some(installed), Some(bundled)) => version_is_older_than(installed, bundled),
+        (Some(installed), Some(bundled)) => {
+            if parse_semver_triple(installed).is_none() {
+                true
+            } else {
+                version_is_older_than(installed, bundled)
+            }
+        }
         _ => false,
     }
 }
@@ -548,13 +556,16 @@ fn binary_is_runnable(path: &Path) -> bool {
 }
 
 fn read_installed_sniffer_version(binary: &Path) -> Option<String> {
-    let output = Command::new(binary)
+    let mut command = Command::new(binary);
+    command
         .arg("--version")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    command.creation_flags(crate::sniffer_local::sniffer_spawn_creation_flags());
+
+    let output = command.output().ok()?;
 
     if !output.status.success() {
         return None;
@@ -1159,7 +1170,7 @@ mod tests {
         remote_status_script, remote_stop_script, run_host_command, should_replace_local_sniffer,
         sniffer_version_matches, suggested_sniffer_url, RemoteSnifferConfig,
     };
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     fn sample_config() -> RemoteSnifferConfig {
         RemoteSnifferConfig {
@@ -1315,6 +1326,7 @@ mod tests {
         assert!(should_replace_local_sniffer(Some("0.1.0"), Some("0.1.1"), true));
         assert!(!should_replace_local_sniffer(Some("0.1.1"), Some("0.1.1"), true));
         assert!(!should_replace_local_sniffer(Some("0.2.0"), Some("0.1.1"), true));
+        assert!(should_replace_local_sniffer(Some("not-a-semver"), Some("0.1.1"), true));
     }
 
     #[test]
@@ -1340,6 +1352,113 @@ mod tests {
         assert!(check.ok);
         assert!(check.directory_writable);
         assert!(!check.build_present);
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[cfg(unix)]
+    fn write_fake_sniffer_script(dir: &Path, version_line: &str) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+
+        let binary = dir.join("ham-radio-sniffer");
+        let script = format!(
+            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo {version_line}; fi\nexit 0\n"
+        );
+        std::fs::write(&binary, script).expect("write fake sniffer");
+        let mut permissions = std::fs::metadata(&binary)
+            .expect("metadata")
+            .permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(&binary, permissions).expect("chmod +x");
+        binary
+    }
+
+    #[cfg(unix)]
+    fn local_check_config_for_dir(dir: &Path) -> RemoteSnifferConfig {
+        RemoteSnifferConfig {
+            ssh_enabled: false,
+            ssh_host: String::new(),
+            ssh_port: 22,
+            remote_directory: dir.to_string_lossy().into_owned(),
+            remote_start_command: "./ham-radio-sniffer".into(),
+            port: 3010,
+            bind_host: "127.0.0.1".into(),
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn native_local_check_reads_version_from_executable_probe() {
+        let temp = std::env::temp_dir().join(format!(
+            "hambench-sniffer-version-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).expect("temp dir");
+        write_fake_sniffer_script(&temp, "0.1.1");
+
+        let check = build_local_check_result(&local_check_config_for_dir(&temp), Some("0.1.1".into()));
+        assert!(check.ok);
+        assert!(check.build_present);
+        assert_eq!(check.installed_version.as_deref(), Some("0.1.1"));
+        assert!(check.version_match);
+        assert!(
+            !check
+                .messages
+                .iter()
+                .any(|m| m.contains("not installed")),
+            "expected installed message, got {:?}",
+            check.messages
+        );
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn native_local_check_marks_version_mismatch_without_failing_ok() {
+        let temp = std::env::temp_dir().join(format!(
+            "hambench-sniffer-mismatch-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).expect("temp dir");
+        write_fake_sniffer_script(&temp, "0.1.0");
+
+        let check = build_local_check_result(&local_check_config_for_dir(&temp), Some("0.1.1".into()));
+        assert!(check.ok);
+        assert!(check.build_present);
+        assert_eq!(check.installed_version.as_deref(), Some("0.1.0"));
+        assert!(!check.version_match);
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn native_local_check_non_executable_binary_is_not_build_present() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp = std::env::temp_dir().join(format!(
+            "hambench-sniffer-nonexec-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).expect("temp dir");
+
+        let binary = temp.join("ham-radio-sniffer");
+        std::fs::write(&binary, b"#!/bin/sh\necho 0.1.1\n").expect("write binary");
+        let mut permissions = std::fs::metadata(&binary)
+            .expect("metadata")
+            .permissions();
+        permissions.set_mode(0o644);
+        std::fs::set_permissions(&binary, permissions).expect("chmod 644");
+
+        let check = build_local_check_result(&local_check_config_for_dir(&temp), Some("0.1.1".into()));
+        assert!(check.ok);
+        assert!(check.sources_present);
+        assert!(!check.build_present);
+        assert!(check.installed_version.is_none());
 
         let _ = std::fs::remove_dir_all(&temp);
     }
