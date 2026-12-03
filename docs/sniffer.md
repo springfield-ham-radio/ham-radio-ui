@@ -18,7 +18,7 @@ Open **Sniffer** in the app header. A read-only line shows the current choice, f
 
 1. Pick the **Radio port** (USB programming cable) and refresh the list beside the selector.
 2. Set **Baud / RTS / DTR** (defaults from the radio module).
-3. **Start capture** starts the local sniffer if needed, creates the virtual port pair, and opens the bridge. Capture keeps running while you use other tabs or open Read/Write dialogs (the header **Sniffer** tab shows a **●** badge while capture is active). Use **Sniffer virtual port** in Read/Write while capture runs.
+3. **Start capture** starts the local sniffer if needed, creates the virtual port pair, and opens the bridge. Capture keeps running while you use other tabs or open Read/Write dialogs (the header **Sniffer** tab shows a **●** badge while capture is active). Use **Sniffer virtual port** in Read/Write while capture runs; HamBench opens that PTY with the same programming baud you choose in the dialog (not baud `0`).
 3. **macOS / Linux:** PTY pair under `<install>/ports/vendor` (app / Read/Write) and `ports/sniffer` (sniffer computer port).
 4. **Windows:** com0com pair (App port / Sniffer port in capture settings).
 5. **Stop capture** tears down the bridge and saves the capture log. Leaving the Sniffer tab does not stop capture.

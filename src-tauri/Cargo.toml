@@ -44,3 +44,9 @@ tauri-plugin-window-state = "=2.5.0"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[target.'cfg(unix)'.dev-dependencies]
+serialport = "4.10.1"
+
+[patch.crates-io]
+serialport = { path = "vendor/serialport" }

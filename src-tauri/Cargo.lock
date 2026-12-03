@@ -1825,6 +1825,7 @@ dependencies = [
  "reqwest 0.12.28",
  "serde",
  "serde_json",
+ "serialport",
  "sha2 0.11.2",
  "sqlx 0.9.1",
  "tauri",
@@ -4694,8 +4695,6 @@ dependencies = [
 [[package]]
 name = "serialport"
 version = "4.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ba5f8f29aa20853c4e3e85a33ec580eb66be1f057142e77a333834a318bacf2"
 dependencies = [
  "bitflags 2.13.1",
  "cfg-if",

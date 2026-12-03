@@ -40,6 +40,10 @@ class MockTauriSerialPort {
   }
 
   open = vi.fn(async () => {
+    if (!this.options.baudRate) {
+      throw new Error('baudRate cannot be empty');
+    }
+
     openAttempt += 1;
     if (openAttempt <= openFailUntilAttempt) {
       throw new Error('No such file or directory');
@@ -88,6 +92,18 @@ class MockTauriSerialPort {
     this.isOpen = false;
   });
 }
+
+vi.mock('../../app/utils/radio-memory-file-io.ts', () => ({
+  isTauriRuntime: () => true,
+}));
+
+vi.mock('../../app/utils/sniffer-local.ts', () => ({
+  classifySerialPath: vi.fn(async (path: string) => ({
+    virtualPath: path.startsWith('/dev/ttys') || path.startsWith('/dev/pts/'),
+    exists: true,
+    canonical: path,
+  })),
+}));
 
 vi.mock('tauri-plugin-serialplugin-api', () => ({
   ClearBuffer: { Input: 'input' },
@@ -672,5 +688,31 @@ describe('TauriNodeSerialPort native close fallback', () => {
 
     port.close();
     await vi.waitFor(() => expect(forceCloseCalls).toEqual([path]));
+  });
+});
+
+describe('TauriNodeSerialPort sniffer virtual PTY', () => {
+  beforeEach(() => {
+    resetSerialPathCloseTracking();
+    resetSerialPortReconnectHooks();
+    tauriInstances.length = 0;
+    openCalls.length = 0;
+    openAttempt = 0;
+    listedPorts = ['/dev/ttys000'];
+  });
+
+  it('opens virtual PTY paths with a truthy programming baud', async () => {
+    const { port, tauri } = await openAdapterPort({ path: '/dev/ttys000', dtr: true, rts: true });
+
+    expect(tauri.open).toHaveBeenCalled();
+    expect(tauri.options.baudRate).toBe(9600);
+    expect(port.isOpen).toBe(true);
+  });
+
+  it('keeps a non-zero baud on ordinary serial paths', async () => {
+    const { tauri } = await openAdapterPort({ path: '/dev/cu.usbmodem1' });
+
+    expect(tauri.options.baudRate).toBe(9600);
+    expect(tauri.open).toHaveBeenCalled();
   });
 });

@@ -1422,4 +1422,45 @@ mod tests {
         destroy_local_sniffer_pair_inner(&state).expect("destroy pair");
         assert!(state.inner.lock().expect("lock").pair.is_none());
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn serialport_opens_pty_slave_at_nonzero_baud_and_sets_rate() {
+        use std::ffi::CStr;
+        use std::io::Error;
+
+        let _guard = lock_pty_tests();
+
+        let mut master: libc::c_int = 0;
+        let mut slave: libc::c_int = 0;
+        let rc = unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(rc, 0, "openpty failed: {}", Error::last_os_error());
+
+        let mut buf = [0_i8; 64];
+        let name_rc = unsafe { libc::ttyname_r(slave, buf.as_mut_ptr(), buf.len()) };
+        assert_eq!(name_rc, 0, "ttyname_r failed: {}", Error::last_os_error());
+        let path = unsafe { CStr::from_ptr(buf.as_ptr()) }
+            .to_string_lossy()
+            .into_owned();
+
+        let mut port = serialport::new(&path, 9_600)
+            .open()
+            .unwrap_or_else(|error| panic!("open PTY {path} at 9600: {error}"));
+
+        port.set_baud_rate(115_200)
+            .unwrap_or_else(|error| panic!("set_baud_rate 115200 on PTY {path}: {error}"));
+
+        unsafe {
+            libc::close(master);
+            libc::close(slave);
+        }
+    }
 }

@@ -398,9 +398,6 @@ export class TauriNodeSerialPort extends EventEmitter {
 
     try {
       this.virtualOpen = await this.resolveVirtualOpen();
-      if (this.virtualOpen) {
-        this.tauriPort.options.baudRate = 0;
-      }
 
       await waitForSerialPathClose(this.path);
       await this.waitForPathThenOpen(generation);
