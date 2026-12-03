@@ -115,6 +115,11 @@ export function menuCaptureRestoreAllowsExport(session: MenuCaptureSessionState)
   return session.baselineByteLength > 0;
 }
 
+/** Stop-session “save to Downloads” uses the same gate as export after restore. */
+export function menuCaptureStopExportAllowed(session: MenuCaptureSessionState): boolean {
+  return menuCaptureRestoreAllowsExport(session);
+}
+
 export function patchMenuCaptureSessionRestore(
   session: MenuCaptureSessionState,
   restore: MenuCaptureRestoreRecord,

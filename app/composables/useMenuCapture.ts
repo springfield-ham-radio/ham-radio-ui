@@ -12,9 +12,8 @@ import {
   removeMenuCaptureSessionStepFrom,
   sha256Hex,
   type MenuCaptureSessionState,
-  MENU_CAPTURE_FILE_EXTENSION,
 } from '~/utils/menu-capture';
-import { buildMenuCaptureExportDocument } from '~/utils/menu-capture-export';
+import { buildMenuCaptureExportDocument, menuCaptureExportFileName } from '~/utils/menu-capture-export';
 import {
   deleteMenuCaptureImages,
   discardMenuCaptureSession,
@@ -22,6 +21,7 @@ import {
   loadMenuCaptureSession,
   loadMenuCaptureStepImage,
   saveBinaryFileWithPicker,
+  saveMenuCaptureToDownloads,
   saveMenuCaptureBaseline,
   saveMenuCaptureSession,
   saveMenuCaptureStepImage,
@@ -516,7 +516,11 @@ export function useMenuCapture() {
     }
   }
 
-  async function exportCapture(input: { callsign?: string; notes?: string; firmware?: string | null }): Promise<string | undefined> {
+  async function buildMenuCaptureExportBundle(input: {
+    callsign?: string;
+    notes?: string;
+    firmware?: string | null;
+  }): Promise<{ zip: Uint8Array; fileName: string } | undefined> {
     const savedRadioId = savedRadio.value?.id;
     const current = session.value;
     const radioId = catalogRadioId.value;
@@ -554,10 +558,21 @@ export function useMenuCapture() {
     const zip = buildMenuCaptureZip(document, images);
     const vendor = backupFileSegment(radioId.manufacturer);
     const model = backupFileSegment(String(radioId.model));
-    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
-    const defaultPath = `${vendor}_${model}_${stamp}.${MENU_CAPTURE_FILE_EXTENSION}`;
+    const fileName = menuCaptureExportFileName(vendor, model);
 
-    const savedPath = await saveBinaryFileWithPicker(zip, defaultPath, 'Save menu capture');
+    return { zip, fileName };
+  }
+
+  async function exportCapture(input: { callsign?: string; notes?: string; firmware?: string | null }): Promise<string | undefined> {
+    const savedRadioId = savedRadio.value?.id;
+    const current = session.value;
+    const bundle = await buildMenuCaptureExportBundle(input);
+
+    if (!savedRadioId || !current || !bundle) {
+      return undefined;
+    }
+
+    const savedPath = await saveBinaryFileWithPicker(bundle.zip, bundle.fileName, 'Save menu capture');
 
     if (savedPath) {
       const completedAt = new Date().toISOString();
@@ -571,6 +586,31 @@ export function useMenuCapture() {
     }
 
     return savedPath;
+  }
+
+  /**
+   * Writes `.hmenucap` to the user Downloads folder without marking the session completed.
+   * On success the on-disk session is discarded and the port hold is released.
+   */
+  async function exportCaptureToDownloads(input: {
+    callsign?: string;
+    notes?: string;
+    firmware?: string | null;
+  }): Promise<string> {
+    const bundle = await buildMenuCaptureExportBundle(input);
+
+    if (!bundle) {
+      throw new Error('Menu capture is not ready to export yet.');
+    }
+
+    try {
+      const path = await saveMenuCaptureToDownloads(bundle.zip, bundle.fileName);
+      await discardSession();
+      return path;
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      throw new Error(message || 'Could not save the capture file to Downloads.');
+    }
   }
 
   function releasePortHold(): void {
@@ -650,6 +690,7 @@ export function useMenuCapture() {
     restoreBaseline,
     verifyRestoredBaseline,
     exportCapture,
+    exportCaptureToDownloads,
     completeExportedSession,
     releasePortHold,
     discardSession,

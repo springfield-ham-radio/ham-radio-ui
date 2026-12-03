@@ -5,10 +5,10 @@ const wizard = readFileSync(new URL('../../app/components/RadioMenuCapture.vue',
 const useMenuCapture = readFileSync(new URL('../../app/composables/useMenuCapture.ts', import.meta.url), 'utf8');
 
 describe('menu capture restore wizard UI', () => {
-  it('exposes one global Discard session control', () => {
-    expect(wizard.match(/@click="discardConfirmOpen = true"/g) ?? []).toHaveLength(1);
-    expect(wizard).not.toMatch(/phase === 'intro'[\s\S]*discardConfirmOpen = true/);
-    expect(wizard).not.toMatch(/phase === 'export'[\s\S]*@click="discardConfirmOpen = true"/);
+  it('exposes one global Stop session control', () => {
+    expect(wizard.match(/@click="onStopSessionClick"/g) ?? []).toHaveLength(1);
+    expect(wizard).not.toMatch(/phase === 'intro'[\s\S]*onStopSessionClick/);
+    expect(wizard).not.toMatch(/phase === 'export'[\s\S]*@click="onStopSessionClick"/);
   });
 
   it('offers Verify again without rewrite on Restore', () => {

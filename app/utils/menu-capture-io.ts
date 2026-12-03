@@ -84,3 +84,17 @@ export async function saveBinaryFileWithPicker(bytes: Uint8Array, defaultPath: s
   await invoke('save_binary_file', { path, contents: Array.from(bytes) });
   return path;
 }
+
+export async function saveMenuCaptureToDownloads(bytes: Uint8Array, fileName: string): Promise<string> {
+  if (!isTauriRuntime()) {
+    throw new Error('Save the capture file from the HamBench desktop app.');
+  }
+
+  const { downloadDir, join } = await import('@tauri-apps/api/path');
+  const { invoke } = await import('@tauri-apps/api/core');
+  const dir = await downloadDir();
+  const path = await join(dir, fileName);
+
+  await invoke('save_binary_file', { path, contents: Array.from(bytes) });
+  return path;
+}

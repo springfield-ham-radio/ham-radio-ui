@@ -5,8 +5,15 @@ import { menuCaptureReviewHasVisibleDiff } from '~/utils/menu-capture-review';
 import {
   menuCaptureRestoreAllowsExport,
   menuCaptureRestoreIsVerified,
+  menuCaptureStopExportAllowed,
   menuCaptureWizardResumePhase,
 } from '~/utils/menu-capture-restore';
+import {
+  openMenuCaptureStopDialogAfterWrite,
+  openMenuCaptureStopDialogIfRequested,
+  requestMenuCaptureStopSession,
+  useMenuCaptureStopSessionState,
+} from '~/utils/menu-capture-stop-session';
 import { savedRadioModelLabel } from '~/utils/saved-radios';
 
 type WizardPhase = 'intro' | 'baseline' | 'change' | 'review' | 'more' | 'restore' | 'export';
@@ -16,7 +23,8 @@ const emit = defineEmits<{
 }>();
 
 const toast = useToast();
-const { cancelTransfer } = useRadio();
+const { cancelTransfer, progressOpen, progressKind } = useRadio();
+const { dialogOpen: stopDialogOpen, stopAfterTransfer, openDialogWhenIdle } = useMenuCaptureStopSessionState();
 
 const {
   session,
@@ -39,6 +47,7 @@ const {
   restoreBaseline,
   verifyRestoredBaseline,
   exportCapture,
+  exportCaptureToDownloads,
   completeExportedSession,
   discardSession,
   defaultCallsign,
@@ -67,8 +76,11 @@ const restoring = ref(false);
 const verifying = ref(false);
 const exportSavedPath = ref<string | undefined>();
 const exportCompleted = ref(false);
-const discardConfirmOpen = ref(false);
 const exporting = ref(false);
+const stopSaving = ref(false);
+const stopDialogRestoring = ref(false);
+const stopDialogRestoreConfirmed = ref(false);
+const lastSavedToDownloadsPath = ref<string | undefined>();
 
 const stepperItems = [
   { title: 'Start', value: 'intro' },
@@ -137,6 +149,10 @@ const canContinueToExport = computed(
     !captureBusy.value,
 );
 
+const canStopExportToDownloads = computed(() =>
+  Boolean(session.value && menuCaptureStopExportAllowed(session.value)),
+);
+
 const showVerifyAgain = computed(() => {
   const restore = session.value?.restore;
   if (!restore?.writtenAt) {
@@ -183,6 +199,15 @@ watch(
   },
   { immediate: true },
 );
+
+watch(captureBusy, (busy, wasBusy) => {
+  openMenuCaptureStopDialogIfRequested({
+    wasBusy: Boolean(wasBusy),
+    captureBusy: busy,
+    openDialogWhenIdle,
+    dialogOpen: stopDialogOpen,
+  });
+});
 
 onMounted(() => {
   callsign.value = defaultCallsign() ?? '';
@@ -337,6 +362,7 @@ async function onRestore(): Promise<void> {
     }
   } finally {
     restoring.value = false;
+    openMenuCaptureStopDialogAfterWrite({ stopAfterTransfer, dialogOpen: stopDialogOpen });
   }
 }
 
@@ -378,12 +404,86 @@ async function onDone(): Promise<void> {
   emit('close');
 }
 
-async function onConfirmDiscardSession(): Promise<void> {
-  discardConfirmOpen.value = false;
-  await discardSession();
+function resetWizardAfterStop(): void {
+  pendingBeforeImage.value = undefined;
+  pendingAfterImage.value = undefined;
+  pendingAnalysis.value = undefined;
+  menuNumber.value = undefined;
+  menuName.value = '';
+  changeFrom.value = '';
+  changeTo.value = '';
+  changeNote.value = '';
+  restoreConfirmed.value = false;
+  stopDialogRestoreConfirmed.value = false;
   exportSavedPath.value = undefined;
   exportCompleted.value = false;
+  operatorNotes.value = '';
+  firmware.value = '';
+  lastSavedToDownloadsPath.value = undefined;
   phase.value = 'intro';
+}
+
+function onStopSessionClick(): void {
+  requestMenuCaptureStopSession({
+    captureBusy: captureBusy.value,
+    progressOpen: progressOpen.value,
+    progressKind: progressKind.value,
+    cancelTransfer,
+    dialogOpen: stopDialogOpen,
+    stopAfterTransfer,
+    openDialogWhenIdle,
+  });
+}
+
+async function onStopDiscardEverything(): Promise<void> {
+  stopDialogOpen.value = false;
+  await discardSession();
+  resetWizardAfterStop();
+}
+
+async function onStopSaveToDownloads(): Promise<void> {
+  stopSaving.value = true;
+
+  try {
+    const path = await exportCaptureToDownloads({
+      callsign: callsign.value,
+      notes: operatorNotes.value,
+      firmware: firmware.value.trim() || null,
+    });
+    lastSavedToDownloadsPath.value = path;
+    stopDialogOpen.value = false;
+    resetWizardAfterStop();
+    toast.add({
+      title: 'Capture saved to Downloads',
+      description: path,
+      color: 'success',
+      icon: 'i-lucide-circle-check',
+    });
+  } catch (cause) {
+    toast.add({
+      title: 'Could not save capture',
+      description: cause instanceof Error ? cause.message : String(cause),
+      color: 'error',
+      icon: 'i-lucide-circle-alert',
+    });
+  } finally {
+    stopSaving.value = false;
+  }
+}
+
+async function onStopDialogRestore(): Promise<void> {
+  if (!stopDialogRestoreConfirmed.value) {
+    return;
+  }
+
+  stopDialogRestoring.value = true;
+
+  try {
+    await restoreBaseline();
+  } finally {
+    stopDialogRestoring.value = false;
+    openMenuCaptureStopDialogAfterWrite({ stopAfterTransfer, dialogOpen: stopDialogOpen });
+  }
 }
 </script>
 
@@ -418,18 +518,17 @@ async function onConfirmDiscardSession(): Promise<void> {
 
     <template v-else-if="wizardGate === 'ready' && !loadingSession">
       <p v-if="isCaptureActive" class="text-xs text-muted">
-        This programming port stays reserved for menu capture until you restore the radio and export, or discard the session.
+        This programming port stays reserved for menu capture until you restore the radio and export, or stop the session.
         Read and Write on this card are paused.
       </p>
 
       <div v-if="session" class="flex flex-wrap gap-2">
         <UButton
-          label="Discard session"
+          label="Stop session"
           color="neutral"
           variant="ghost"
           size="sm"
-          :disabled="captureBusy || restoring || verifying"
-          @click="discardConfirmOpen = true"
+          @click="onStopSessionClick"
         />
       </div>
 
@@ -577,7 +676,7 @@ async function onConfirmDiscardSession(): Promise<void> {
           export the capture for your maintainer.
         </p>
         <p v-else-if="session?.restore?.status === 'write-failed'" class="text-sm text-error">
-          The baseline image was not written. Confirm the checkbox and use Write original image to radio, or discard the session.
+          The baseline image was not written. Confirm the checkbox and use Write original image to radio, or stop the session.
         </p>
         <p
           v-else-if="session?.restore?.matchesBaseline === false && !session?.restore?.status"
@@ -626,15 +725,56 @@ async function onConfirmDiscardSession(): Promise<void> {
       </section>
     </template>
 
-    <UModal v-model:open="discardConfirmOpen" :ui="{ content: 'sm:max-w-md' }">
+    <UModal v-model:open="stopDialogOpen" :ui="{ content: 'sm:max-w-lg' }">
       <template #content>
         <div class="space-y-4 p-4">
-          <p class="text-sm text-toned">
-            Discard this menu capture session? Baseline and step images on this card will be deleted and the programming port will be released.
+          <h3 class="text-base font-semibold text-highlighted">Stop menu capture session?</h3>
+          <p class="text-sm text-muted">
+            Stopping does not write to the radio. Menus you changed on the radio stay as they are unless you choose restore
+            below. End the session by discarding images on this card or saving a capture file to Downloads.
           </p>
-          <div class="flex justify-end gap-2">
-            <UButton label="Cancel" color="neutral" variant="ghost" @click="discardConfirmOpen = false" />
-            <UButton label="Discard session" color="error" @click="onConfirmDiscardSession" />
+          <div v-if="canStopExportToDownloads" class="flex flex-col gap-2">
+            <UButton
+              label="Save to Downloads and stop"
+              icon="i-lucide-download"
+              color="primary"
+              :loading="stopSaving"
+              :disabled="stopDialogRestoring"
+              @click="onStopSaveToDownloads"
+            />
+          </div>
+          <p v-else class="text-sm text-muted">No baseline image yet — you can only discard this session.</p>
+          <UButton
+            label="Discard everything"
+            color="error"
+            variant="outline"
+            :disabled="stopSaving || stopDialogRestoring"
+            @click="onStopDiscardEverything"
+          />
+          <div v-if="canStopExportToDownloads" class="space-y-2 border-t border-default pt-3">
+            <p class="text-sm text-muted">
+              Optional: write the saved baseline back to the radio and verify. You still need to discard or save to Downloads
+              afterward.
+            </p>
+            <UCheckbox
+              v-model="stopDialogRestoreConfirmed"
+              label="I understand. Write the original baseline image to the radio."
+            />
+            <UButton
+              label="Restore baseline and verify"
+              icon="i-hambench-radio-write"
+              color="neutral"
+              variant="outline"
+              :disabled="!stopDialogRestoreConfirmed"
+              :loading="stopDialogRestoring || captureBusy"
+              @click="onStopDialogRestore"
+            />
+            <p v-if="session && menuCaptureRestoreIsVerified(session.restore)" class="text-sm text-success">
+              Radio matches the baseline read.
+            </p>
+          </div>
+          <div class="flex justify-end">
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="stopDialogOpen = false" />
           </div>
         </div>
       </template>
