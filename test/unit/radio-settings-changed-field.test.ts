@@ -26,6 +26,8 @@ describe('changed settings fields', () => {
     expect(source).toContain('@update:model-value="updateSelect(coordinateHemispherePart(cell)!.field, $event)"');
     expect(source).not.toContain('class="w-full"\n          @update:model-value="editCoordinate');
     expect(form).toContain('layoutSettingsSection(section.fields)');
+    expect(form).toContain('rounded-lg bg-primary/5 px-3 py-1.5 dark:bg-primary/10');
+    expect(form).not.toContain('border-t-2 border-accented');
 
     const preferences = readFileSync('app/pages/preferences.vue', 'utf8');
     expect(preferences).toContain('aria-label="Show radio menu numbers"');

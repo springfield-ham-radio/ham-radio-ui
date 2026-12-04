@@ -90,7 +90,9 @@ const {
   seedErrorReportDevFixture,
   seedWriteFailedDevFixture,
   seedChannelPrintDevFixture,
+  seedThD74SettingsDevFixture,
 } = useRadio();
+const thD74SettingsFixtureOpened = ref(false);
 
 function maybeOpenWriteReviewFixture(): void {
   if (import.meta.dev && route.query.fixture === 'write-review') {
@@ -135,6 +137,17 @@ function maybeOpenChannelPrintFixture(): void {
 function hideLandingGuides(): void {
   modulesInstallOpen.value = false;
   closeOnboarding();
+}
+
+function maybeOpenThD74SettingsFixture(): void {
+  if (!import.meta.dev || route.query.fixture !== 'th-d74-settings' || thD74SettingsFixtureOpened.value) {
+    return;
+  }
+
+  thD74SettingsFixtureOpened.value = true;
+  modulesInstallOpen.value = false;
+  closeOnboarding();
+  void seedThD74SettingsDevFixture();
 }
 
 function maybeOpenLandingFixture(): void {
@@ -208,6 +221,7 @@ onMounted(() => {
   maybeOpenWriteFailedFixture();
   maybeOpenChannelPrintFixture();
   maybeOpenPacketFixture();
+  maybeOpenThD74SettingsFixture();
   maybeOpenLandingFixture();
 });
 
@@ -219,6 +233,7 @@ watch(() => route.query.fixture, () => {
   maybeOpenWriteFailedFixture();
   maybeOpenChannelPrintFixture();
   maybeOpenPacketFixture();
+  maybeOpenThD74SettingsFixture();
   maybeOpenLandingFixture();
 });
 
