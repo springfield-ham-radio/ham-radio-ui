@@ -11,4 +11,11 @@ describe('app-version', () => {
     expect(APP_VERSION).toBe(packageJson.version);
     expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+/);
   });
+
+  it('should render the header version badge at size sm', () => {
+    const header = readFileSync(new URL('../../app/components/AppHeader.vue', import.meta.url), 'utf8');
+    const match = header.match(/:label="`v\$\{APP_VERSION\}`"[^>]*?size="(\w+)"/);
+
+    expect(match?.[1]).toBe('sm');
+  });
 });
