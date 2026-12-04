@@ -1,14 +1,28 @@
 import type { RadioSettingValue } from '@springfield/ham-radio-api';
 import type { RadioMemoryMapUiField } from '@springfield/ham-radio-utils';
-import { formatMemoryMapFieldValue } from '@springfield/ham-radio-utils';
+import {
+  displayUnitsToStored,
+  formatMemoryMapFieldValue,
+  memoryMapStorageOffset,
+  storedUnitsToDisplay,
+} from '@springfield/ham-radio-utils';
 
 function positiveFinite(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-/** EEPROM integer divisor: display value = stored / scale. */
+/** EEPROM integer divisor: display value = (stored + storageOffset) / scale. */
 export function settingsIntegerDisplayScale(field: Pick<RadioMemoryMapUiField, 'ui'>): number | undefined {
   return positiveFinite(field.ui.scale);
+}
+
+export function settingsIntegerStorageOffset(field: Pick<RadioMemoryMapUiField, 'ui'>): number {
+  return memoryMapStorageOffset(field.ui);
+}
+
+/** True when stored values are shown in display units (scale and/or storageOffset). */
+export function settingsIntegerUsesDisplayUnits(field: Pick<RadioMemoryMapUiField, 'ui'>): boolean {
+  return settingsIntegerDisplayScale(field) !== undefined || settingsIntegerStorageOffset(field) !== 0;
 }
 
 export function settingsIntegerDisplayUnit(field: Pick<RadioMemoryMapUiField, 'ui'>): string | undefined {
@@ -26,12 +40,20 @@ export function settingsIntegerDisplayStep(field: Pick<RadioMemoryMapUiField, 'u
   return positiveFinite(field.ui.step);
 }
 
-export function storedIntegerToDisplay(stored: number, scale: number): number {
-  return stored / scale;
+export function storedIntegerToDisplay(
+  stored: number,
+  scale: number | undefined,
+  storageOffset = 0,
+): number {
+  return storedUnitsToDisplay(stored, scale, storageOffset);
 }
 
-export function displayIntegerToStored(display: number, scale: number): number {
-  return Math.round(display * scale);
+export function displayIntegerToStored(
+  display: number,
+  scale: number | undefined,
+  storageOffset = 0,
+): number {
+  return displayUnitsToStored(display, scale, storageOffset);
 }
 
 function formatDisplayNumber(value: number, step: number | undefined): string {
@@ -68,9 +90,7 @@ function fractionDigitsFromStep(step: number | undefined): number | undefined {
 export function settingsIntegerFormatOptions(
   field: Pick<RadioMemoryMapUiField, 'ui'>,
 ): { useGrouping: false; maximumFractionDigits: number; minimumFractionDigits?: number } | undefined {
-  const scale = settingsIntegerDisplayScale(field);
-
-  if (!scale) {
+  if (!settingsIntegerUsesDisplayUnits(field)) {
     return undefined;
   }
 
@@ -84,23 +104,35 @@ export function settingsIntegerFormatOptions(
 }
 
 export function settingsIntegerDisplayMin(field: RadioMemoryMapUiField): number | undefined {
-  const scale = settingsIntegerDisplayScale(field);
-
-  if (!scale || field.value?.kind !== 'integer' || typeof field.value.min !== 'number') {
-    return field.value?.kind === 'integer' ? field.value.min : undefined;
+  if (field.value?.kind !== 'integer' || typeof field.value.min !== 'number') {
+    return undefined;
   }
 
-  return field.value.min / scale;
+  if (!settingsIntegerUsesDisplayUnits(field)) {
+    return field.value.min;
+  }
+
+  return storedUnitsToDisplay(
+    field.value.min,
+    settingsIntegerDisplayScale(field),
+    settingsIntegerStorageOffset(field),
+  );
 }
 
 export function settingsIntegerDisplayMax(field: RadioMemoryMapUiField): number | undefined {
-  const scale = settingsIntegerDisplayScale(field);
-
-  if (!scale || field.value?.kind !== 'integer' || typeof field.value.max !== 'number') {
-    return field.value?.kind === 'integer' ? field.value.max : undefined;
+  if (field.value?.kind !== 'integer' || typeof field.value.max !== 'number') {
+    return undefined;
   }
 
-  return field.value.max / scale;
+  if (!settingsIntegerUsesDisplayUnits(field)) {
+    return field.value.max;
+  }
+
+  return storedUnitsToDisplay(
+    field.value.max,
+    settingsIntegerDisplayScale(field),
+    settingsIntegerStorageOffset(field),
+  );
 }
 
 /**
@@ -110,9 +142,7 @@ export function settingsIntegerModelValue(
   field: RadioMemoryMapUiField,
   stored: RadioSettingValue | undefined,
 ): number | null {
-  const scale = settingsIntegerDisplayScale(field);
-
-  if (scale) {
+  if (settingsIntegerUsesDisplayUnits(field)) {
     if (stored === undefined || stored === null) {
       return null;
     }
@@ -121,7 +151,11 @@ export function settingsIntegerModelValue(
       return null;
     }
 
-    return storedIntegerToDisplay(stored, scale);
+    return storedUnitsToDisplay(
+      stored,
+      settingsIntegerDisplayScale(field),
+      settingsIntegerStorageOffset(field),
+    );
   }
 
   return typeof stored === 'number' && Number.isFinite(stored) ? stored : 0;
@@ -131,11 +165,14 @@ export function settingsIntegerModelUpdate(
   field: RadioMemoryMapUiField,
   display: number | null | undefined,
 ): number {
-  const scale = settingsIntegerDisplayScale(field);
   const numeric = typeof display === 'number' && Number.isFinite(display) ? display : 0;
 
-  if (scale) {
-    return displayIntegerToStored(numeric, scale);
+  if (settingsIntegerUsesDisplayUnits(field)) {
+    return displayUnitsToStored(
+      numeric,
+      settingsIntegerDisplayScale(field),
+      settingsIntegerStorageOffset(field),
+    );
   }
 
   return numeric;
@@ -150,17 +187,23 @@ export function settingsIntegerConstraintText(field: Pick<RadioMemoryMapUiField,
     return undefined;
   }
 
-  const scale = settingsIntegerDisplayScale(field);
   const unit = settingsIntegerDisplayUnit(field);
   const step = settingsIntegerDisplayStep(field);
 
-  if (scale) {
-    const min = storedIntegerToDisplay(field.value.min, scale);
-    const max = storedIntegerToDisplay(field.value.max, scale);
+  if (settingsIntegerUsesDisplayUnits(field)) {
+    const min = storedUnitsToDisplay(
+      field.value.min,
+      settingsIntegerDisplayScale(field),
+      settingsIntegerStorageOffset(field),
+    );
+    const max = storedUnitsToDisplay(
+      field.value.max,
+      settingsIntegerDisplayScale(field),
+      settingsIntegerStorageOffset(field),
+    );
     const suffix = unit ? ` ${unit}` : '';
-    const range = `Range ${formatDisplayNumber(min, step)}–${formatDisplayNumber(max, step)}${suffix}`;
 
-    return range;
+    return `Range ${formatDisplayNumber(min, step)}–${formatDisplayNumber(max, step)}${suffix}`;
   }
 
   return `Range ${field.value.min}–${field.value.max}`;
@@ -173,10 +216,12 @@ export function formatSettingsReviewFieldValue(
   value: RadioSettingValue | undefined,
   field: Pick<RadioMemoryMapUiField, 'ui' | 'value' | 'fieldId'>,
 ): string {
-  const scale = settingsIntegerDisplayScale(field);
-
-  if (scale && typeof value === 'number' && Number.isFinite(value)) {
-    const display = storedIntegerToDisplay(value, scale);
+  if (settingsIntegerUsesDisplayUnits(field) && typeof value === 'number' && Number.isFinite(value)) {
+    const display = storedUnitsToDisplay(
+      value,
+      settingsIntegerDisplayScale(field),
+      settingsIntegerStorageOffset(field),
+    );
     const step = settingsIntegerDisplayStep(field);
     const unit = settingsIntegerDisplayUnit(field);
     const text = formatDisplayNumber(display, step);
