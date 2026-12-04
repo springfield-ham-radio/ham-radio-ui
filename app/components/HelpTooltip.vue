@@ -26,6 +26,7 @@ const ariaLabel = computed(() => {
   >
     <button
       type="button"
+      tabindex="-1"
       class="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted hover:text-highlighted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       :aria-label="ariaLabel"
       @click.stop
