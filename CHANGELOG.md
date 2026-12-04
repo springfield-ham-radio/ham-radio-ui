@@ -1,3 +1,9 @@
+## [3.31.3](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.31.2...v3.31.3) (2026-12-04)
+
+### Bug Fixes
+
+* add opaque sticky headers to settings sections ([#280](https://github.com/springfield-ham-radio/ham-radio-ui/issues/280)) ([dbbf750](https://github.com/springfield-ham-radio/ham-radio-ui/commit/dbbf750e7c29c3e70c0ee72664277b75ac4e82ae))
+
 ## [3.31.2](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.31.1...v3.31.2) (2026-12-04)
 
 ### Bug Fixes
