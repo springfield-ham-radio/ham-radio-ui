@@ -24,8 +24,11 @@ export {
 export {
   collectChannelMemoryMapUiFields,
   collectMemoryMapUiFields,
+  displayUnitsToStored,
   formatMemoryMapFieldValue,
   groupMemoryMapUiFields,
+  memoryMapStorageOffset,
+  storedUnitsToDisplay,
 } from '../../node_modules/@springfield/ham-radio-utils/dist/memory/memory-map-ui.js';
 export type { RadioMemoryMapUiField } from '../../node_modules/@springfield/ham-radio-utils/dist/memory/memory-map-ui.js';
 export {

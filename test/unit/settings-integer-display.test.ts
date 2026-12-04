@@ -4,6 +4,8 @@ import {
   displayIntegerToStored,
   formatSettingsReviewFieldValue,
   settingsIntegerConstraintText,
+  settingsIntegerDisplayMax,
+  settingsIntegerDisplayMin,
   settingsIntegerModelUpdate,
   settingsIntegerModelValue,
   storedIntegerToDisplay,
@@ -24,6 +26,24 @@ function scaledHzField(extra?: Partial<RadioMemoryMapUiField>): RadioMemoryMapUi
     },
     value: { kind: 'integer', min: 76_000_000, max: 108_000_000 },
     ...extra,
+  };
+}
+
+function offsetHzField(): RadioMemoryMapUiField {
+  return {
+    path: 'vhfList.0.freq',
+    structId: 'vhfList',
+    fieldId: 'freq',
+    ui: {
+      group: 'vhf',
+      label: 'Channel',
+      widget: 'integer',
+      scale: 1_000_000,
+      storageOffset: -1_000_000,
+      unit: 'MHz',
+      step: 1,
+    },
+    value: { kind: 'integer', min: 174_000_000, max: 180_000_000 },
   };
 }
 
@@ -73,6 +93,43 @@ describe('settings-integer-display', () => {
     expect(settingsIntegerConstraintText(field)).toBe('Range 76–108 MHz');
     expect(formatSettingsReviewFieldValue(88_100_000, field)).toBe('88.1 MHz');
     expect(formatSettingsReviewFieldValue(0, field)).toBe('0 MHz');
+  });
+
+  it('should apply storageOffset with scale for display, edit, bounds, and review', () => {
+    const field = offsetHzField();
+    const scale = 1_000_000;
+    const offset = -1_000_000;
+
+    expect(storedIntegerToDisplay(174_000_000, scale, offset)).toBe(173);
+    expect(displayIntegerToStored(172, scale, offset)).toBe(173_000_000);
+    expect(settingsIntegerModelValue(field, 174_000_000)).toBe(173);
+    expect(settingsIntegerModelUpdate(field, 172)).toBe(173_000_000);
+    expect(settingsIntegerDisplayMin(field)).toBe(173);
+    expect(settingsIntegerDisplayMax(field)).toBe(179);
+    expect(settingsIntegerConstraintText(field)).toBe('Range 173–179 MHz');
+    expect(formatSettingsReviewFieldValue(174_000_000, field)).toBe('173 MHz');
+  });
+
+  it('should treat offset zero like scale-only conversion (FM MHz)', () => {
+    const field = scaledHzField({ ui: { ...scaledHzField().ui, storageOffset: 0 } });
+
+    expect(storedIntegerToDisplay(88_100_000, 1_000_000, 0)).toBe(88.1);
+    expect(settingsIntegerModelValue(field, 88_100_000)).toBe(88.1);
+    expect(formatSettingsReviewFieldValue(88_100_000, field)).toBe('88.1 MHz');
+    expect(settingsIntegerConstraintText(field)).toBe('Range 76–108 MHz');
+  });
+
+  it('should use display conversion when only storageOffset is set', () => {
+    const field: RadioMemoryMapUiField = {
+      path: 'demo.offsetOnly',
+      structId: 'demo',
+      fieldId: 'offsetOnly',
+      ui: { group: 'demo', label: 'Demo', widget: 'integer', storageOffset: 5 },
+      value: { kind: 'integer', min: 10, max: 20 },
+    };
+
+    expect(settingsIntegerModelValue(field, 10)).toBe(15);
+    expect(settingsIntegerModelUpdate(field, 12)).toBe(7);
   });
 
   it('should fall back to codec formatting when no scale is set', () => {

@@ -18,7 +18,6 @@ import {
 import { recordFieldLabel } from '~/utils/settings-record';
 import { getSettingAtPath, setSettingAtPath } from '~/utils/settings-path';
 import {
-  settingsIntegerDisplayScale,
   settingsIntegerDisplayStep,
   settingsIntegerDisplayUnit,
   settingsIntegerDisplayMax,
@@ -26,6 +25,7 @@ import {
   settingsIntegerFormatOptions,
   settingsIntegerModelUpdate,
   settingsIntegerModelValue,
+  settingsIntegerUsesDisplayUnits,
 } from '~/utils/settings-integer-display';
 import { memoryTableFieldAt, type SettingsMemoryTableCell } from '~/utils/settings-memory-table';
 import { settingsSwitchCheckboxHelp, type SettingsSwitchGroup } from '~/utils/settings-switch-groups';
@@ -149,7 +149,7 @@ function integerModelValue(field: RadioMemoryMapUiField): number | null {
 }
 
 function integerInputMin(field: RadioMemoryMapUiField): number | undefined {
-  if (settingsIntegerDisplayScale(field)) {
+  if (settingsIntegerUsesDisplayUnits(field)) {
     return settingsIntegerDisplayMin(field);
   }
 
@@ -157,7 +157,7 @@ function integerInputMin(field: RadioMemoryMapUiField): number | undefined {
 }
 
 function integerInputMax(field: RadioMemoryMapUiField): number | undefined {
-  if (settingsIntegerDisplayScale(field)) {
+  if (settingsIntegerUsesDisplayUnits(field)) {
     return settingsIntegerDisplayMax(field);
   }
 
@@ -169,7 +169,7 @@ function integerInputStep(field: RadioMemoryMapUiField): number | undefined {
 }
 
 function integerUsesDisplayScale(field: RadioMemoryMapUiField): boolean {
-  return settingsIntegerDisplayScale(field) !== undefined;
+  return settingsIntegerUsesDisplayUnits(field);
 }
 
 function updateNumber(field: RadioMemoryMapUiField, value: number | null | undefined): void {
