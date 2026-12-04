@@ -1,3 +1,9 @@
+## [3.30.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.29.0...v3.30.0) (2026-12-04)
+
+### Features
+
+* show settings section headings as tinted banners ([#277](https://github.com/springfield-ham-radio/ham-radio-ui/issues/277)) ([b6ed9f6](https://github.com/springfield-ham-radio/ham-radio-ui/commit/b6ed9f6a475a8930d0741d5db1f7ba154139ee4c))
+
 ## [3.29.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.28.1...v3.29.0) (2026-12-03)
 
 ### Features
