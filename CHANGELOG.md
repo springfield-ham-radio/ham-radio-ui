@@ -1,3 +1,9 @@
+## [3.31.1](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.31.0...v3.31.1) (2026-12-04)
+
+### Bug Fixes
+
+* clear a used FM radio slot when the MHz box is emptied ([#275](https://github.com/springfield-ham-radio/ham-radio-ui/issues/275)) ([153e09a](https://github.com/springfield-ham-radio/ham-radio-ui/commit/153e09afd6dbf559fcef0d0bfbd0746e20f94a61))
+
 ## [3.31.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.30.0...v3.31.0) (2026-12-04)
 
 ### Features
