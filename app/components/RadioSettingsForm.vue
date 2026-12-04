@@ -45,8 +45,15 @@ watch(
   { immediate: true },
 );
 
+const contentScrolled = ref(false);
+
+function onContentScroll(): void {
+  contentScrolled.value = (contentPane.value?.scrollTop ?? 0) > 0;
+}
+
 watch(selectedGroup, () => {
   contentPane.value?.scrollTo({ top: 0 });
+  contentScrolled.value = false;
 });
 
 const selectedEntry = computed(() => {
@@ -158,7 +165,10 @@ function selectGroup(group: string): void {
     </nav>
 
     <div class="flex min-h-0 min-w-0 flex-1 flex-col md:pl-6">
-      <header class="mb-3 flex shrink-0 items-center gap-1">
+      <header
+        class="relative z-20 flex shrink-0 items-center gap-1 border-b border-default bg-default pb-2"
+        :class="{ 'shadow-sm': contentScrolled }"
+      >
         <div class="flex items-center gap-2">
           <UIcon v-if="selectedEntry" :name="groupIcon(selectedEntry)" class="size-4 text-muted" />
           <h2 class="text-sm font-semibold text-highlighted">{{ selectedEntry?.label }}</h2>
@@ -166,8 +176,8 @@ function selectGroup(group: string): void {
         <HelpTooltip v-if="selectedEntry?.description" :text="selectedEntry.description" />
       </header>
 
-      <div ref="contentPane" class="min-h-0 flex-1 overflow-y-auto pb-8">
-        <div :key="selectedGroup" class="space-y-5">
+      <div ref="contentPane" class="min-h-0 flex-1 overflow-y-auto pb-8" @scroll.passive="onContentScroll">
+        <div :key="selectedGroup" class="space-y-5 pt-3">
           <UAlert
             v-if="selectedEntry?.warning"
             color="warning"
@@ -182,13 +192,12 @@ function selectGroup(group: string): void {
             :key="section.id"
             class="space-y-3"
           >
-            <header
-              v-if="section.label"
-              class="flex items-center gap-1 rounded-lg bg-primary/5 px-3 py-1.5 dark:bg-primary/10"
-            >
-              <h3 class="text-sm font-semibold text-highlighted">{{ section.label }}</h3>
-              <HelpTooltip v-if="section.description" :text="section.description" />
-            </header>
+            <div v-if="section.label" class="sticky top-0 z-10 bg-default">
+              <header class="flex items-center gap-1 rounded-lg bg-primary/5 px-3 py-1.5 dark:bg-primary/10">
+                <h3 class="text-sm font-semibold text-highlighted">{{ section.label }}</h3>
+                <HelpTooltip v-if="section.description" :text="section.description" />
+              </header>
+            </div>
 
             <SettingsFieldGrid
               :cells="layoutSettingsSection(section.fields)"
