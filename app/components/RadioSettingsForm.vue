@@ -193,6 +193,7 @@ function selectGroup(group: string): void {
             <SettingsFieldGrid
               :cells="layoutSettingsSection(section.fields)"
               :settings="settings"
+              :memory-map="memoryMap"
               :changed-paths="changedPaths"
               :help-by-path="helpByPath"
               @update:settings="emit('update:settings', $event)"

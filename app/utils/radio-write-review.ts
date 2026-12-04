@@ -24,6 +24,7 @@ import { formatCoordinate, fieldComposite, type SettingsCoordinateComposite } fr
 import { collectMemoryMapUiGroups, fieldSubgroup, type SettingsUiGroup } from '~/utils/settings-groups';
 import { memoryTableReviewLabel } from '~/utils/settings-memory-table';
 import { fieldRecord, recordFieldLabel } from '~/utils/settings-record';
+import { isMemoryMapEmptySlotSentinel } from '~/utils/settings-empty-slot';
 import { formatSettingsReviewFieldValue } from '~/utils/settings-integer-display';
 import { getSettingAtPath } from '~/utils/settings-path';
 
@@ -546,12 +547,20 @@ function isBlankReviewValue(id: string, value: string): boolean {
   return false;
 }
 
+function isBlankStoredInteger(value: RadioSettingValue | undefined): boolean {
+  return value == null || isMemoryMapEmptySlotSentinel(value);
+}
+
 function settingValuesEqual(left: RadioSettingValue | undefined, right: RadioSettingValue | undefined): boolean {
   if (Object.is(left, right)) {
     return true;
   }
 
   if (left == null && right == null) {
+    return true;
+  }
+
+  if (isBlankStoredInteger(left) && isBlankStoredInteger(right)) {
     return true;
   }
 

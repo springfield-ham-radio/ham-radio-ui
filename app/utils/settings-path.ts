@@ -1,7 +1,7 @@
 import type { RadioSettingValue } from '@springfield/ham-radio-api';
 
 /** Clone nested settings. structuredClone cannot clone Vue reactive proxies. */
-function cloneSettingValue(value: RadioSettingValue): RadioSettingValue {
+export function cloneSettingValue(value: RadioSettingValue): RadioSettingValue {
   if (Array.isArray(value)) {
     return value.map((entry) => cloneSettingValue(entry));
   }

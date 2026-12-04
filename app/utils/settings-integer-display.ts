@@ -6,6 +6,7 @@ import {
   memoryMapStorageOffset,
   storedUnitsToDisplay,
 } from '@springfield/ham-radio-utils';
+import { isMemoryMapEmptySlotSentinel } from '~/utils/settings-empty-slot';
 
 function positiveFinite(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
@@ -151,6 +152,10 @@ export function settingsIntegerModelValue(
       return null;
     }
 
+    if (isMemoryMapEmptySlotSentinel(stored)) {
+      return null;
+    }
+
     return storedUnitsToDisplay(
       stored,
       settingsIntegerDisplayScale(field),
@@ -161,21 +166,33 @@ export function settingsIntegerModelValue(
   return typeof stored === 'number' && Number.isFinite(stored) ? stored : 0;
 }
 
+/**
+ * Stored integer from the number input. Returns undefined when the user cleared the
+ * box and the value must not default to zero (display-unit fields outside 0…min).
+ */
 export function settingsIntegerModelUpdate(
   field: RadioMemoryMapUiField,
   display: number | null | undefined,
-): number {
-  const numeric = typeof display === 'number' && Number.isFinite(display) ? display : 0;
+): number | undefined {
+  const hasNumber = typeof display === 'number' && Number.isFinite(display);
+
+  if (!hasNumber) {
+    if (settingsIntegerUsesDisplayUnits(field)) {
+      return undefined;
+    }
+
+    return 0;
+  }
 
   if (settingsIntegerUsesDisplayUnits(field)) {
     return displayUnitsToStored(
-      numeric,
+      display,
       settingsIntegerDisplayScale(field),
       settingsIntegerStorageOffset(field),
     );
   }
 
-  return numeric;
+  return display;
 }
 
 export function settingsIntegerConstraintText(field: Pick<RadioMemoryMapUiField, 'value' | 'ui'>): string | undefined {
@@ -216,6 +233,10 @@ export function formatSettingsReviewFieldValue(
   value: RadioSettingValue | undefined,
   field: Pick<RadioMemoryMapUiField, 'ui' | 'value' | 'fieldId'>,
 ): string {
+  if (isMemoryMapEmptySlotSentinel(value)) {
+    return '';
+  }
+
   if (settingsIntegerUsesDisplayUnits(field) && typeof value === 'number' && Number.isFinite(value)) {
     const display = storedUnitsToDisplay(
       value,
