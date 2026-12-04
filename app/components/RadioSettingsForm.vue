@@ -178,12 +178,14 @@ function selectGroup(group: string): void {
           />
 
           <section
-            v-for="(section, index) in selectedSections"
+            v-for="section in selectedSections"
             :key="section.id"
             class="space-y-3"
-            :class="index > 0 ? 'border-t-2 border-accented pt-5' : undefined"
           >
-            <header v-if="section.label" class="flex items-center gap-1">
+            <header
+              v-if="section.label"
+              class="flex items-center gap-1 rounded-lg bg-primary/5 px-3 py-1.5 dark:bg-primary/10"
+            >
               <h3 class="text-sm font-semibold text-highlighted">{{ section.label }}</h3>
               <HelpTooltip v-if="section.description" :text="section.description" />
             </header>

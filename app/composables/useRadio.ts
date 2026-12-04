@@ -3089,6 +3089,56 @@ export function useRadio() {
     openReadFromRadio(cardId);
   }
 
+  /** Dev-only: TH-D74 menu map on a guest card for settings UI screenshots (`?fixture=th-d74-settings`). */
+  async function seedThD74SettingsDevFixture(): Promise<void> {
+    if (!import.meta.dev) {
+      return;
+    }
+
+    await waitForRadioCatalog();
+
+    const {
+      TH_D74_SETTINGS_FIXTURE_MODEL,
+      thD74SettingsFixtureConfig,
+      thD74SettingsFixtureMemory,
+    } = await import('~/utils/th-d74-settings-dev-fixture');
+
+    let config = configurations.value.find((item) => String(item.id.model) === TH_D74_SETTINGS_FIXTURE_MODEL);
+
+    if (!config) {
+      config = thD74SettingsFixtureConfig();
+      configurations.value = [...configurations.value, config];
+    }
+
+    modulesInstallRequired.value = false;
+    modulesInstallOpen.value = false;
+
+    const cardId = openGuestCard({
+      name: 'TH-D74',
+      manufacturer: String(config.id.manufacturer),
+      model: TH_D74_SETTINGS_FIXTURE_MODEL,
+      serialPort: DEV_FIXTURE_SERIAL_PORT,
+    });
+    focusCard(cardId);
+    setLayout('tile');
+
+    const loaded = thD74SettingsFixtureMemory(config);
+    const radioId: RadioId = {
+      model: config.id.model,
+      name: config.id.name,
+      manufacturer: config.id.manufacturer,
+    };
+
+    patchSession(cardId, {
+      memory: loaded.memory,
+      program: loaded.program,
+      loadedProgram: cloneRadioProgram(loaded.program),
+      activeRadioId: radioId,
+      channels: loaded.program.channels,
+      settingsMemoryMap: memoryMapFromConfig(config),
+    });
+  }
+
   async function programValidationFixtureChannels(cardId: string, config: LoadedRadioConfig): Promise<void> {
     const session = readSession(cardId);
 
@@ -3285,6 +3335,7 @@ export function useRadio() {
     seedChannelPrintDevFixture,
     seedWriteReviewDevFixture,
     seedDialogMessageDevFixture,
+    seedThD74SettingsDevFixture,
     seedErrorReportDevFixture,
     seedWriteFailedDevFixture,
     memoryUnsaved,
