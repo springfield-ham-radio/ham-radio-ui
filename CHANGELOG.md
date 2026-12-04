@@ -1,3 +1,9 @@
+## [3.31.2](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.31.1...v3.31.2) (2026-12-04)
+
+### Bug Fixes
+
+* keep settings help icons out of the Tab order ([#279](https://github.com/springfield-ham-radio/ham-radio-ui/issues/279)) ([0b47dbe](https://github.com/springfield-ham-radio/ham-radio-ui/commit/0b47dbe2ba6cd0cbf3d52cdcc00cd79fd16f68d4))
+
 ## [3.31.1](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.31.0...v3.31.1) (2026-12-04)
 
 ### Bug Fixes
