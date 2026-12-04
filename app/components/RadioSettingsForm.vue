@@ -166,7 +166,7 @@ function selectGroup(group: string): void {
 
     <div class="flex min-h-0 min-w-0 flex-1 flex-col md:pl-6">
       <header
-        class="relative z-20 flex shrink-0 items-center gap-1 border-b border-default bg-default pb-2"
+        class="relative z-20 flex shrink-0 items-center gap-1 border-b border-default bg-default pb-2 dark:border-muted"
         :class="{ 'shadow-sm': contentScrolled }"
       >
         <div class="flex items-center gap-2">

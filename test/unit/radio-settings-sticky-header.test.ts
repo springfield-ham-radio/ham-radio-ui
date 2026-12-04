@@ -68,6 +68,7 @@ describe('RadioSettingsForm sticky headers', () => {
     expect(sectionHeader).toBeTruthy();
     expect(sectionHeader!.className).toContain('border-b');
     expect(sectionHeader!.className).toContain('border-default');
+    expect(sectionHeader!.className).toContain('dark:border-muted');
     expect(sectionHeader!.className).toContain('bg-default');
     expect(sectionHeader!.className).toContain('z-20');
     expect(sectionHeader!.className).not.toContain('shadow-sm');
@@ -99,6 +100,17 @@ describe('RadioSettingsForm sticky headers', () => {
 
     let sectionHeader = sectionTitleHeader(wrapper);
 
+    expect(sectionHeader!.className).toContain('shadow-sm');
+
+    Object.defineProperty(pane.element, 'scrollTop', { value: 0, writable: true, configurable: true });
+    await pane.trigger('scroll');
+
+    sectionHeader = sectionTitleHeader(wrapper);
+    expect(sectionHeader!.className).not.toContain('shadow-sm');
+
+    Object.defineProperty(pane.element, 'scrollTop', { value: 40, writable: true, configurable: true });
+    await pane.trigger('scroll');
+    sectionHeader = sectionTitleHeader(wrapper);
     expect(sectionHeader!.className).toContain('shadow-sm');
 
     const txRxNav = wrapper
