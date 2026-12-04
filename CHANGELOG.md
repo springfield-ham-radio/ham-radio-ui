@@ -1,3 +1,9 @@
+## [3.31.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.30.0...v3.31.0) (2026-12-04)
+
+### Features
+
+* apply memory map display offsets in settings ([#278](https://github.com/springfield-ham-radio/ham-radio-ui/issues/278)) ([4e5bf4c](https://github.com/springfield-ham-radio/ham-radio-ui/commit/4e5bf4c475d1856fe645359199e58b829784878d))
+
 ## [3.30.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.29.0...v3.30.0) (2026-12-04)
 
 ### Features
