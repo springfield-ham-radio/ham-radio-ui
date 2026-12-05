@@ -747,24 +747,9 @@ async function onStopDialogRestore(): Promise<void> {
             Stopping does not write to the radio. Menus you changed on the radio stay as they are unless you choose restore
             below. End the session by discarding images on this card or saving a capture file to Downloads.
           </p>
-          <div v-if="canStopExportToDownloads" class="flex flex-col gap-2">
-            <UButton
-              label="Save to Downloads and stop"
-              icon="i-lucide-download"
-              color="primary"
-              :loading="stopSaving"
-              :disabled="stopDialogRestoring"
-              @click="onStopSaveToDownloads"
-            />
-          </div>
-          <p v-else class="text-sm text-muted">No baseline image yet — you can only discard this session.</p>
-          <UButton
-            label="Discard everything"
-            color="error"
-            variant="outline"
-            :disabled="stopSaving || stopDialogRestoring"
-            @click="onStopDiscardEverything"
-          />
+          <p v-if="!canStopExportToDownloads" class="text-sm text-muted">
+            No baseline image yet — you can only discard this session.
+          </p>
           <div v-if="canStopExportToDownloads" class="space-y-2 border-t border-default pt-3">
             <p class="text-sm text-muted">
               Optional: write the saved baseline back to the radio and verify. You still need to discard or save to Downloads
@@ -774,7 +759,29 @@ async function onStopDialogRestore(): Promise<void> {
               v-model="stopDialogRestoreConfirmed"
               label="I understand. Write the original baseline image to the radio."
             />
+            <p v-if="session && menuCaptureRestoreIsVerified(session.restore)" class="text-sm text-success">
+              Radio matches the baseline read.
+            </p>
+          </div>
+          <div class="flex w-full flex-wrap justify-end gap-2">
             <UButton
+              v-if="canStopExportToDownloads"
+              label="Save to Downloads and stop"
+              icon="i-lucide-download"
+              color="primary"
+              :loading="stopSaving"
+              :disabled="stopDialogRestoring"
+              @click="onStopSaveToDownloads"
+            />
+            <UButton
+              label="Discard everything"
+              color="error"
+              variant="outline"
+              :disabled="stopSaving || stopDialogRestoring"
+              @click="onStopDiscardEverything"
+            />
+            <UButton
+              v-if="canStopExportToDownloads"
               label="Restore baseline and verify"
               icon="i-hambench-radio-write"
               color="neutral"
@@ -783,11 +790,6 @@ async function onStopDialogRestore(): Promise<void> {
               :loading="stopDialogRestoring || captureBusy"
               @click="onStopDialogRestore"
             />
-            <p v-if="session && menuCaptureRestoreIsVerified(session.restore)" class="text-sm text-success">
-              Radio matches the baseline read.
-            </p>
-          </div>
-          <div class="flex justify-end">
             <UButton label="Cancel" color="neutral" variant="ghost" @click="stopDialogOpen = false" />
           </div>
         </div>
