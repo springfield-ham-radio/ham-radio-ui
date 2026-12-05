@@ -27,11 +27,13 @@ export interface SnifferSettings {
   startCommand: string;
   /** When true, install/start/stop run on `host` over SSH. */
   sshEnabled: boolean;
-  /** Remote HTTP bridge vs same-computer local capture on Radio → Sniffer. */
+  /** TCP port for `ssh` / `scp` when {@link SnifferSettings.sshEnabled} is true. */
+  sshPort: number;
+  /** Remote HTTP bridge vs same-computer local capture on the Sniffer tab. */
   captureMode: SnifferCaptureMode;
-  /** Windows com0com: application side of the pair. */
+  /** Windows virtual COM pair: application side (HamBench Read/Write). */
   comAppPort?: string;
-  /** Windows com0com: sniffer computerPort side of the pair. */
+  /** Windows virtual COM pair: sniffer computerPort side. */
   comSnifferPort?: string;
 }
 
@@ -57,10 +59,39 @@ export function defaultSnifferSettings(): SnifferSettings {
     installDirectory: DEFAULT_SNIFFER_INSTALL_DIRECTORY,
     startCommand: DEFAULT_SNIFFER_START_COMMAND,
     sshEnabled: false,
+    sshPort: DEFAULT_SNIFFER_SSH_PORT,
     captureMode: 'local',
     comAppPort: '',
     comSnifferPort: '',
   };
+}
+
+const MAX_SSH_PORT = 65535;
+
+/**
+ * Parse a stored SSH port (1–65535), or return the default when missing or invalid.
+ */
+export function readSnifferSshPort(value: unknown, fallback = DEFAULT_SNIFFER_SSH_PORT): number {
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    return fallback;
+  }
+
+  if (value < 1 || value > MAX_SSH_PORT) {
+    return fallback;
+  }
+
+  return value;
+}
+
+/**
+ * Validate the SSH port field from Preferences before autosave.
+ */
+export function snifferSshPortError(value: number): string | undefined {
+  if (!Number.isInteger(value) || value < 1 || value > MAX_SSH_PORT) {
+    return 'Enter a valid SSH port (1–65535).';
+  }
+
+  return undefined;
 }
 
 function readPositiveInt(value: unknown, fallback: number): number {
@@ -405,6 +436,7 @@ export function parseSnifferSettings(raw: string | null): SnifferSettings {
         readOptionalString(record.remoteStartCommand, defaults.startCommand) ||
         defaults.startCommand,
       sshEnabled,
+      sshPort: readSnifferSshPort(record.sshPort, defaults.sshPort),
       captureMode,
       comAppPort: readOptionalString(record.comAppPort, defaults.comAppPort ?? ''),
       comSnifferPort: readOptionalString(record.comSnifferPort, defaults.comSnifferPort ?? ''),
@@ -421,6 +453,7 @@ export function serializeSnifferSettings(settings: SnifferSettings): string {
     installDirectory: settings.installDirectory.trim() || DEFAULT_SNIFFER_INSTALL_DIRECTORY,
     startCommand: settings.startCommand.trim() || DEFAULT_SNIFFER_START_COMMAND,
     sshEnabled: settings.sshEnabled,
+    sshPort: settings.sshPort,
     captureMode: settings.captureMode,
     comAppPort: settings.comAppPort?.trim() ?? '',
     comSnifferPort: settings.comSnifferPort?.trim() ?? '',

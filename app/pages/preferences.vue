@@ -419,12 +419,21 @@
                 <p class="text-xs text-muted">
                   Include a username when SSH needs one, for example pi@192.168.1.10. The Sniffer tab uses this host over HTTP.
                 </p>
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
                   <UFormField label="Host" class="w-full">
                     <UInput v-model="snifferHostInput" placeholder="192.168.1.10" class="w-full" />
                   </UFormField>
-                  <UFormField label="Port" class="w-full">
+                  <UFormField label="Port" description="Sniffer HTTP" class="w-full">
                     <UInput v-model.number="snifferPortInput" type="number" min="1" class="w-full" />
+                  </UFormField>
+                  <UFormField label="SSH port" description="Default 22" class="w-full">
+                    <UInput
+                      v-model.number="snifferSshPortInput"
+                      type="number"
+                      min="1"
+                      max="65535"
+                      class="w-full"
+                    />
                   </UFormField>
                 </div>
                 <UFormField label="Install directory" class="w-full">
@@ -538,6 +547,7 @@ import {
   readSnifferSettings,
   snifferRunsOnFromSettings,
   snifferSettingsForManagementCheck,
+  snifferSshPortError,
   type SnifferRunsOn,
   snifferSshTarget,
   writeSnifferSettings,
@@ -706,6 +716,7 @@ const snifferHostInput = ref(initialSnifferSettings.host);
 const snifferPortInput = ref(initialSnifferSettings.port);
 const snifferInstallDirectoryInput = ref(initialSnifferSettings.installDirectory);
 const snifferStartCommandInput = ref(initialSnifferSettings.startCommand);
+const snifferSshPortInput = ref(initialSnifferSettings.sshPort);
 const snifferSshEnabledInput = ref(initialSnifferSettings.sshEnabled);
 const snifferSettingsError = ref('');
 const snifferSshBusy = ref<'install' | 'start' | 'stop'>();
@@ -734,6 +745,10 @@ const canRunSnifferActions = computed(() => {
 
   if (snifferRunsOnInput.value === 'this-computer') {
     return true;
+  }
+
+  if (snifferSshPortError(snifferSshPortInput.value) !== undefined) {
+    return false;
   }
 
   const target = snifferSshTarget(draftSnifferSettings());
@@ -880,6 +895,7 @@ function draftSnifferSettings() {
       installDirectory: snifferInstallDirectoryInput.value,
       startCommand: snifferStartCommandInput.value,
       sshEnabled: snifferSshEnabledInput.value,
+      sshPort: snifferSshPortInput.value,
       captureMode: snifferRunsOnInput.value === 'this-computer' ? 'local' : 'remote',
     }),
   );
@@ -932,6 +948,13 @@ function saveSnifferSettings(): boolean {
       snifferSettingsError.value = 'Enter a host and port, for example 192.168.1.10 and 3010';
       return false;
     }
+
+    const sshPortMessage = snifferSshPortError(snifferSshPortInput.value);
+
+    if (sshPortMessage) {
+      snifferSettingsError.value = sshPortMessage;
+      return false;
+    }
   }
 
   applyingSnifferSettings = true;
@@ -942,6 +965,7 @@ function saveSnifferSettings(): boolean {
     snifferPortInput.value = parsed.port;
     snifferInstallDirectoryInput.value = parsed.installDirectory;
     snifferStartCommandInput.value = parsed.startCommand;
+    snifferSshPortInput.value = parsed.sshPort;
     snifferSshEnabledInput.value = parsed.sshEnabled;
     snifferRunsOnInput.value = snifferRunsOnFromSettings(parsed);
     snifferSettingsError.value = '';
@@ -982,6 +1006,7 @@ watch(
     snifferPortInput,
     snifferInstallDirectoryInput,
     snifferStartCommandInput,
+    snifferSshPortInput,
     snifferSshEnabledInput,
   ],
   () => {

@@ -22,11 +22,15 @@ import {
   resolveLocalCaptureLogFile,
 } from '~/utils/sniffer-local';
 import {
+  captureFileOpenState,
   canStartLocalCapture,
   localCaptureStartDisabledReason,
   localCaptureStatusLine,
   localSnifferConnectionBadge,
   pickDefaultSnifferRadioPort,
+  requireWindowsComPair,
+  WINDOWS_COM_APP_PORT_PLACEHOLDER,
+  WINDOWS_COM_SNIFFER_PORT_PLACEHOLDER,
   readRememberedSnifferRadioPort,
   readSnifferCaptureSerialPrefs,
   SNIFFER_CAPTURE_SERIAL_KEY,
@@ -43,6 +47,7 @@ import {
   snifferVersionTooOldForLocalCapture,
 } from '~/utils/sniffer-version';
 import { isSnifferBaudApiUnsupported, registerSnifferBaudFollow } from '~/utils/sniffer-baud-follow';
+import { fetchRemoteSnifferCapture } from '~/utils/sniffer-remote';
 import { classifySerialPath } from '~/utils/sniffer-local';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import {
@@ -66,6 +71,7 @@ const {
   appPortPath,
   snifferComputerPath,
   lastCaptureLogFile,
+  lastCaptureLogFileMode,
   lastSnifferProcessLog,
 } = useSnifferCaptureSession();
 
@@ -311,6 +317,17 @@ const canToggleBridge = computed(() => {
 });
 
 const localCaptureBusy = ref(false);
+const openingCaptureFile = ref(false);
+
+const captureFileButtonState = computed(() =>
+  captureFileOpenState({
+    mode: captureMode.value,
+    running: status.value.running,
+    logFile: status.value.logFile,
+    localCachedPath: lastCaptureLogFile.value,
+    localCachedPathMode: lastCaptureLogFileMode.value,
+  }),
+);
 
 const baudFollowMayBeUnavailable = computed(() => {
   if (!isLocalCapture.value || !status.value.running) {
@@ -515,12 +532,13 @@ async function prepareLocalPaths(): Promise<void> {
 
   if (platform === 'windows') {
     persistComPorts();
-    if (!comAppPort.value.trim() || !comSnifferPort.value.trim()) {
-      throw new Error('Choose both COM ports for the com0com pair.');
-    }
+    const comPair = requireWindowsComPair({
+      comAppPort: comAppPort.value,
+      comSnifferPort: comSnifferPort.value,
+    });
 
-    appPortPath.value = comAppPort.value.trim();
-    snifferComputerPath.value = comSnifferPort.value.trim();
+    appPortPath.value = comPair.comAppPort;
+    snifferComputerPath.value = comPair.comSnifferPort;
     vendorPort.value = appPortPath.value;
     return;
   }
@@ -571,6 +589,7 @@ async function onStartCapture(): Promise<void> {
       }
 
       lastCaptureLogFile.value = logFile;
+      lastCaptureLogFileMode.value = 'local';
       await registerLocalBaudFollow(appPortPath.value, body.baudRate);
       markCaptureActive(true);
       localCapturing.value = true;
@@ -602,6 +621,9 @@ async function onStartCapture(): Promise<void> {
 async function onStopCapture(): Promise<void> {
   if (isLocalCapture.value) {
     lastCaptureLogFile.value = status.value.logFile ?? lastCaptureLogFile.value;
+    if (lastCaptureLogFile.value) {
+      lastCaptureLogFileMode.value = 'local';
+    }
   }
 
   await stop();
@@ -623,12 +645,44 @@ async function onToggleBridge(next: boolean): Promise<void> {
 }
 
 async function openCaptureFile(): Promise<void> {
-  const path = lastCaptureLogFile.value ?? status.value.logFile;
-  if (!path) {
+  if (captureFileButtonState.value.disabled) {
     return;
   }
 
-  await openExternalPath(path);
+  if (isLocalCapture.value) {
+    const cached =
+      lastCaptureLogFileMode.value === 'local' || lastCaptureLogFileMode.value === undefined
+        ? lastCaptureLogFile.value
+        : undefined;
+    const path = cached ?? status.value.logFile;
+
+    if (!path) {
+      return;
+    }
+
+    await openExternalPath(path);
+    return;
+  }
+
+  const remoteLogFile = status.value.logFile?.trim();
+
+  if (!remoteLogFile) {
+    return;
+  }
+
+  openingCaptureFile.value = true;
+  errorMessage.value = '';
+
+  try {
+    const localPath = await fetchRemoteSnifferCapture(readSnifferSettings(), remoteLogFile);
+    lastCaptureLogFile.value = localPath;
+    lastCaptureLogFileMode.value = 'remote';
+    await openExternalPath(localPath);
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    openingCaptureFile.value = false;
+  }
 }
 
 async function openProcessLog(): Promise<void> {
@@ -835,14 +889,24 @@ onBeforeUnmount(() => {
           <p v-if="localRadioPortsError" class="-mt-1 text-xs text-error">{{ localRadioPortsError }}</p>
 
           <p v-if="isDesktop && isWindows" class="text-xs text-muted">
-            Install a virtual COM pair (com0com or Eltima VSPD), then enter both COM port names before starting capture.
+            Install a virtual COM pair (Eltima VSPD or com0com), then enter both COM port names before starting capture.
           </p>
           <div v-if="isDesktop && isWindows" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <UFormField label="App port (Windows COM)" class="w-full">
-              <UInput v-model="comAppPort" placeholder="COM20" :disabled="status.running" @blur="persistComPorts" />
+              <UInput
+                v-model="comAppPort"
+                :placeholder="WINDOWS_COM_APP_PORT_PLACEHOLDER"
+                :disabled="status.running"
+                @blur="persistComPorts"
+              />
             </UFormField>
             <UFormField label="Sniffer port (Windows COM)" class="w-full">
-              <UInput v-model="comSnifferPort" placeholder="COM21" :disabled="status.running" @blur="persistComPorts" />
+              <UInput
+                v-model="comSnifferPort"
+                :placeholder="WINDOWS_COM_SNIFFER_PORT_PLACEHOLDER"
+                :disabled="status.running"
+                @blur="persistComPorts"
+              />
             </UFormField>
           </div>
 
@@ -951,9 +1015,13 @@ onBeforeUnmount(() => {
               size="sm"
               label="Open capture file"
               icon="i-lucide-file-text"
-              :disabled="!lastCaptureLogFile && !status.logFile"
+              :loading="openingCaptureFile"
+              :disabled="captureFileButtonState.disabled"
               @click="openCaptureFile"
             />
+            <p v-if="captureFileButtonState.hint" class="w-full text-xs text-muted">
+              {{ captureFileButtonState.hint }}
+            </p>
             <UButton
               color="neutral"
               variant="outline"
@@ -1062,9 +1130,13 @@ onBeforeUnmount(() => {
               size="sm"
               label="Open capture file"
               icon="i-lucide-file-text"
-              :disabled="!lastCaptureLogFile && !status.logFile"
+              :loading="openingCaptureFile"
+              :disabled="captureFileButtonState.disabled"
               @click="openCaptureFile"
             />
+            <p v-if="captureFileButtonState.hint" class="w-full text-xs text-muted">
+              {{ captureFileButtonState.hint }}
+            </p>
           </div>
 
           <div class="flex items-center justify-between gap-3">

@@ -2,6 +2,14 @@
  * Shared state while the Sniffer tab runs local capture (virtual vendor port for Read/Write).
  */
 
+import type { SnifferCaptureMode } from '~/utils/sniffer-settings';
+
+export const WINDOWS_COM_APP_PORT_PLACEHOLDER = 'COM10';
+export const WINDOWS_COM_SNIFFER_PORT_PLACEHOLDER = 'COM11';
+
+export const WINDOWS_COM_PAIR_REQUIRED_MESSAGE =
+  'Enter both COM port names for your virtual COM pair (Eltima VSPD or com0com).';
+
 export const SNIFFER_LOCAL_VENDOR_PORT_KEY = 'sniffer-local-vendor-port';
 export const SNIFFER_LAST_RADIO_PORT_KEY = 'sniffer-last-radio-port';
 export const SNIFFER_CAPTURE_SERIAL_KEY = 'sniffer-capture-serial';
@@ -83,16 +91,38 @@ export function shouldKeepSnifferTransportAlive(pinned: boolean, watchRefCount: 
   return pinned || watchRefCount > 0;
 }
 
+export function capturePathForMode(
+  mode: SnifferCaptureMode,
+  path: string | undefined,
+  pathMode: SnifferCaptureMode | undefined,
+): string | undefined {
+  const trimmed = path?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  if (pathMode === undefined || pathMode === mode) {
+    return trimmed;
+  }
+
+  return undefined;
+}
+
 export function useSnifferCaptureSession() {
   const appPortPath = useState('sniffer-capture-app-port', () => '');
   const snifferComputerPath = useState('sniffer-capture-sniffer-port', () => '');
   const lastCaptureLogFile = useState<string | undefined>('sniffer-capture-last-log', () => undefined);
+  const lastCaptureLogFileMode = useState<SnifferCaptureMode | undefined>(
+    'sniffer-capture-last-log-mode',
+    () => undefined,
+  );
   const lastSnifferProcessLog = useState<string | undefined>('sniffer-capture-process-log', () => undefined);
 
   return {
     appPortPath,
     snifferComputerPath,
     lastCaptureLogFile,
+    lastCaptureLogFileMode,
     lastSnifferProcessLog,
   };
 }
@@ -148,10 +178,60 @@ export function localCaptureStartDisabledReason(input: {
   }
 
   if (input.isWindows && (!input.comAppPort?.trim() || !input.comSnifferPort?.trim())) {
-    return 'Enter both COM ports for the virtual pair (com0com or Eltima VSPD).';
+    return WINDOWS_COM_PAIR_REQUIRED_MESSAGE;
   }
 
   return undefined;
+}
+
+export function requireWindowsComPair(input: { comAppPort: string; comSnifferPort: string }): {
+  comAppPort: string;
+  comSnifferPort: string;
+} {
+  const comAppPort = input.comAppPort.trim();
+  const comSnifferPort = input.comSnifferPort.trim();
+
+  if (!comAppPort || !comSnifferPort) {
+    throw new Error(WINDOWS_COM_PAIR_REQUIRED_MESSAGE);
+  }
+
+  return { comAppPort, comSnifferPort };
+}
+
+export function captureFileOpenState(input: {
+  mode: 'local' | 'remote';
+  running: boolean;
+  logFile?: string;
+  localCachedPath?: string;
+  localCachedPathMode?: SnifferCaptureMode;
+}): { disabled: boolean; hint?: string } {
+  const logFile = input.logFile?.trim();
+  const localCachedPath = capturePathForMode(
+    input.mode,
+    input.localCachedPath,
+    input.localCachedPathMode,
+  );
+
+  if (input.mode === 'local') {
+    if (!logFile && !localCachedPath) {
+      return { disabled: true };
+    }
+
+    return { disabled: false };
+  }
+
+  if (input.running) {
+    return {
+      disabled: true,
+      hint: 'Stop the bridge first so the capture file is written on the remote host.',
+    };
+  }
+
+  if (!logFile) {
+    return { disabled: true };
+  }
+
+  return { disabled: false };
 }
 
 export function localSnifferConnectionBadge(input: {

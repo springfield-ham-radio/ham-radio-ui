@@ -674,6 +674,7 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
             sniffer_ssh::install_remote_sniffer,
             sniffer_ssh::start_remote_sniffer,
             sniffer_ssh::stop_remote_sniffer,
+            sniffer_ssh::fetch_remote_sniffer_capture,
             sniffer_ssh::remote_sniffer_status,
             sniffer_local::classify_serial_path_command,
             sniffer_local::create_local_sniffer_pair,
