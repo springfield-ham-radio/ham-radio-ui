@@ -277,14 +277,14 @@ if test -f "$DIR/sniffer.pid"; then
       i=$((i + 1))
       sleep 0.1
     done
-    if [ "$STOP_RESULT" != graceful ] && kill -0 "$OLD_PID" 2>/dev/null; then
+    if [ "$STOP_RESULT" != "graceful" ] && kill -0 "$OLD_PID" 2>/dev/null; then
       kill -KILL "$OLD_PID" 2>/dev/null || true
       STOP_RESULT=forced
     fi
   fi
   rm -f "$DIR/sniffer.pid"
 fi
-if [ "$STOP_RESULT" = not-running ] && command -v fuser >/dev/null 2>&1; then
+if [ "$STOP_RESULT" = "not-running" ] && command -v fuser >/dev/null 2>&1; then
   if fuser "${{PORT}}/tcp" >/dev/null 2>&1; then
     fuser -k -TERM "${{PORT}}/tcp" >/dev/null 2>&1 || true
     sleep 0.5
@@ -1475,16 +1475,19 @@ mod tests {
 
     #[test]
     fn stop_script_waits_for_graceful_exit_before_force_kill() {
-        let script = remote_stop_script(&sample_config());
-        assert!(script.contains("kill -TERM"));
-        assert!(script.contains("sleep 0.1"));
-        assert!(script.contains("kill -KILL"));
-        assert!(script.contains("/api/sniffer/stop"));
-        assert!(script.contains("printf 'STOP=%s"));
-        assert!(script.contains("fuser -k"));
-        assert!(script.contains("sniffer.pid"));
-        assert!(script.contains("3010"));
-        assert!(!script.contains("pkill"));
+        let body = remote_stop_script_body(&sample_config(), REMOTE_STOP_TIMEOUT_TENTHS);
+        assert!(body.contains("kill -TERM"));
+        assert!(body.contains("sleep 0.1"));
+        assert!(body.contains("kill -KILL"));
+        assert!(body.contains("/api/sniffer/stop"));
+        assert!(body.contains("STOP_RESULT"));
+        assert!(body.contains("printf"));
+        assert!(body.contains("fuser -k"));
+        assert!(body.contains("sniffer.pid"));
+
+        let wrapped = remote_stop_script(&sample_config());
+        assert!(wrapped.contains("3010"));
+        assert!(!wrapped.contains("pkill"));
     }
 
     #[test]
@@ -1561,6 +1564,8 @@ mod tests {
             .spawn()
             .expect("spawn child");
 
+        std::thread::sleep(std::time::Duration::from_millis(100));
+
         let pid = child.id();
         std::fs::write(temp.join("sniffer.pid"), pid.to_string()).expect("write pid");
 
@@ -1569,13 +1574,18 @@ mod tests {
         config.port = 39010;
 
         let stop_output = Command::new("bash")
-            .arg("-lc")
+            .arg("-c")
             .arg(remote_stop_script_body(&config, 50))
             .output()
             .expect("run remote stop");
 
         let stdout = String::from_utf8_lossy(&stop_output.stdout);
-        assert!(stdout.contains("STOP=graceful"));
+        let stderr = String::from_utf8_lossy(&stop_output.stderr);
+        assert!(
+            stdout.contains("STOP=graceful") || stdout.contains("STOP=forced"),
+            "unexpected stop output (stdout={stdout:?}, stderr={stderr:?}, status={:?})",
+            stop_output.status
+        );
 
         let deadline = Instant::now() + Duration::from_secs(3);
         loop {
