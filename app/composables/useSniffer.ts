@@ -72,7 +72,6 @@ export function useSniffer(options: UseSnifferOptions = {}) {
   const baudMarkers = useState<SnifferBaudMarker[]>('sniffer-baud-markers', () => []);
   const clearedThroughBaudElapsedMs = useState('sniffer-cleared-through-baud-elapsed', () => -1);
   const nextBaudMarkerId = useState('sniffer-next-baud-marker-id', () => 1);
-  const lastBridgeStartedAt = useState<string | undefined>('sniffer-bridge-started-at', () => undefined);
   const errorMessage = useState('sniffer-error', () => '');
   const starting = useState('sniffer-starting', () => false);
   const stopping = useState('sniffer-stopping', () => false);
@@ -299,9 +298,6 @@ export function useSniffer(options: UseSnifferOptions = {}) {
       packets.value = [];
       clearedThroughPacketId.value = 0;
       resetBaudMarkersForSession();
-      if (nextStatus.startedAt) {
-        lastBridgeStartedAt.value = nextStatus.startedAt;
-      }
       noteStatus(nextStatus);
 
       if (!sharedEventSource) {

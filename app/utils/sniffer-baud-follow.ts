@@ -1,7 +1,9 @@
+import { ref } from 'vue';
 import { snifferFetchErrorMessage } from '~/utils/sniffer-api';
 import { SNIFFER_MIN_BAUD_FOLLOW_VERSION } from '~/utils/sniffer-version';
 
 const BAUD_REQUEST_TIMEOUT_MS = 3000;
+const baudApiUnsupported = ref(false);
 
 export interface SnifferBaudFollowRegistration {
   baseUrl: string;
@@ -13,25 +15,25 @@ export interface SnifferBaudFollowRegistration {
 
 interface SnifferBaudFollowState extends SnifferBaudFollowRegistration {
   lastKnownRadioBaudRate?: number;
-  baudApiUnsupported?: boolean;
 }
 
 let active: SnifferBaudFollowState | undefined;
 
 export function registerSnifferBaudFollow(registration: SnifferBaudFollowRegistration): void {
+  baudApiUnsupported.value = false;
   active = {
     ...registration,
     lastKnownRadioBaudRate: registration.startBaudRate,
-    baudApiUnsupported: false,
   };
 }
 
 export function isSnifferBaudApiUnsupported(): boolean {
-  return active?.baudApiUnsupported === true;
+  return baudApiUnsupported.value;
 }
 
 export function clearSnifferBaudFollow(): void {
   active = undefined;
+  baudApiUnsupported.value = false;
 }
 
 export function snifferBaudFollowActive(): boolean {
@@ -130,7 +132,7 @@ export async function followSnifferBaud(
   }
 
   if (response.status === 404) {
-    state.baudApiUnsupported = true;
+    baudApiUnsupported.value = true;
 
     if (state.lastKnownRadioBaudRate === baudRate || state.startBaudRate === baudRate) {
       return;

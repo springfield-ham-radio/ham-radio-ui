@@ -7,12 +7,22 @@ on:
         description: Git tag to build (e.g. v0.1.0)
         required: true
         type: string
+      sniffer_ref:
+        description: ham-radio-sniffer git ref (tag, branch, or SHA) bundled into the release
+        required: false
+        type: string
+        default: v0.2.0
   workflow_dispatch:
     inputs:
       tag:
         description: Git tag to rebuild (e.g. v0.1.0)
         required: true
         type: string
+      sniffer_ref:
+        description: ham-radio-sniffer git ref (tag, branch, or SHA) bundled into the release
+        required: false
+        type: string
+        default: v0.2.0
 
 permissions:
   contents: write
@@ -35,10 +45,18 @@ jobs:
   sniffer-linux-arm64:
     runs-on: ubuntu-22.04-arm
     steps:
+      - name: Require sniffer ref
+        run: |
+          if [ -z "${{ inputs.sniffer_ref }}" ]; then
+            echo "::error::inputs.sniffer_ref must not be empty"
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
         with:
           repository: springfield-ham-radio/ham-radio-sniffer
           path: ham-radio-sniffer
+          ref: ${{ inputs.sniffer_ref }}
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -95,10 +113,18 @@ jobs:
           ref: ${{ inputs.tag }}
           token: ${{ steps.app-token.outputs.token }}
 
+      - name: Require sniffer ref
+        run: |
+          if [ -z "${{ inputs.sniffer_ref }}" ]; then
+            echo "::error::inputs.sniffer_ref must not be empty"
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
         with:
           repository: springfield-ham-radio/ham-radio-sniffer
           path: vendor/ham-radio-sniffer
+          ref: ${{ inputs.sniffer_ref }}
 
       - uses: actions/download-artifact@v8
         with:

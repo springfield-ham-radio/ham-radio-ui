@@ -18,7 +18,7 @@ On macOS and Linux the app port is a PTY: `TauriNodeSerialPort` treats it as vir
 2. **`TauriNodeSerialPort`** calls follow on **open** (before `watch` / `emit('open')`) and on **update** (before the virtual-path return). Failures reject open/update so the driver does not proceed at the wrong rate.
 3. **Errors:** **404** from the baud endpoint marks the API unavailable for the capture session; throw when the rate differs from the last known radio rate, otherwise no-op. Health `version` gates UI hints only (not HTTP). 409, 500, timeout → explicit errors.
 4. **UI:** Sniffer tab traffic list interleaves **BAUD** marker rows from SSE and from `log.events` after reload. Bridge diagnostics show live radio/computer baud when present.
-5. **Bundled sniffer:** Release builds should pin the sniffer checkout once **v0.2.0** exists (`SNIFFER_REF` in `release-tauri.yml`); until then operators Install a 0.2.0+ binary manually.
+5. **Bundled sniffer:** Release Tauri pins both ham-radio-sniffer checkouts to the `sniffer_ref` workflow input in `release-tauri.yml` (default tag **v0.2.0**).
 
 ## Consequences
 
