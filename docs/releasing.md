@@ -17,7 +17,7 @@ Release tags use the format `vX.Y.Z`. Published releases are named `HamBench vX.
 ## How to cut a release
 
 1. Merge PRs with conventional commits into `main` (`feat:`, `fix:`, `chore:`, `ci:`, and so on).
-2. After each push to `main`, once `build`, `rust-host`, and `rust-linux-aarch64` pass, CI runs **release-please**. It opens or updates a single standing **release PR** that collects unreleased changes: version bumps in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `.release-please-manifest.json`, and an updated `CHANGELOG.md`.
+2. After each push to `main`, once `build`, `rust-host`, and `rust-linux-aarch64` pass, CI runs **release-please**. It opens or updates a single standing **release PR** that collects unreleased changes: version bumps in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `.release-please-manifest.json`, and an updated `CHANGELOG.md`. CI then runs **collect-release-notes** to gather user-facing release notes onto that release PR (see [Release notes](#release-notes)).
 3. When you are ready to ship, merge the release PR. That merge triggers release-please again, which creates a **draft** GitHub Release and the `vX.Y.Z` tag, then CI calls the **Release Tauri** workflow.
 4. Release Tauri builds installers for every platform, uploads them to the draft release, renames downloads, repairs `latest.json`, **publishes** the release (title `HamBench vX.Y.Z`), and finally points `releases/latest` at the newest stable version.
 
@@ -26,6 +26,50 @@ Ordinary feature and fix merges do **not** create tags or installer builds. Only
 While the release is still a draft, `releases/latest/download/latest.json` continues to point at the previous published release, so in-app updaters never see a release without complete assets.
 
 You can rebuild installers for an existing tag from the Actions UI (**Release Tauri** → Run workflow → enter the tag). Manual rebuilds upload to the existing release; the publish step is a no-op when the release is already published.
+
+## Release notes
+
+User-facing release notes are gathered from pull requests, written into [`RELEASE_NOTES.md`](../RELEASE_NOTES.md) at the repo root, and checked before a release ships. The design is recorded in [ADR 0016: User-facing release notes](https://github.com/springfield-ham-radio/ham-radio-docs/blob/main/docs/developer/adr/0016-user-facing-release-notes.md) on the docs site.
+
+### Writing a release note
+
+Every pull request uses the template's `## Release note` section. Write one or two plain sentences a radio operator can understand: what they can do now, or what changed on screen. Leave the section empty or write `none` for chore, CI, test, refactor, and dependency work. Do not use markdown (no backticks, list markers, links, or HTML). Coder agents draft the note; Bryan can edit it before merge.
+
+### `RELEASE_NOTES.md`
+
+One markdown file, newest release first. Each version is `## X.Y.Z (YYYY-MM-DD)` with one plain-text bullet per note. An optional `(#123)` at the end of a bullet links back to the pull request. Every release has an entry. When nothing user-facing landed, the entry has exactly one bullet: `No user-visible changes in this release.` History starts with the first release after this process; older 3.x releases are not backfilled.
+
+### What the collector does
+
+On every push to `main`, after **release-please**, **collect-release-notes** looks for the open `release-please--` release PR, reads the version from the title, and confirms it matches `package.json` on that branch. It gathers `## Release note` sections from pull requests merged into `main` since the last stable tag, then upserts that version's entry on the release branch as the release GitHub App (`chore: collect release notes for X.Y.Z`). When the entry's bullets are unchanged, it does not commit.
+
+If the release branch still predates `RELEASE_NOTES.md` on `main`, the collector fails with a message to re-run release-please after the next `fix:` or `feat:` merge lands. It does not merge `main` into the release branch.
+
+### Force-push and re-runs
+
+release-please **force-pushes** its release branch whenever it updates the PR, which removes the collector's previous commit. The next **collect-release-notes** run rebuilds the pending entry from pull-request bodies and pushes again. To collect by hand, use Actions → **Collect release notes** → Run workflow (release PR number optional). The collector never force-pushes.
+
+The `release-notes` check on the release PR may be red briefly after each release-please update until the collector push reruns CI.
+
+### Where to edit
+
+- **Pending release:** edit the merged pull request's body and re-run the collector. Do not hand-edit the release branch; those edits are overwritten.
+- **Older releases:** open a normal pull request to `main`.
+
+### The release PR check
+
+`yarn release-notes:check` runs on every pull request. On the release PR it also passes `--require-version` from `package.json`, and fails when that version has no entry. Locally:
+
+```sh
+yarn release-notes:check
+yarn release-notes:check --require-version 3.33.1
+```
+
+A separate **release-note-lint** job (not required) validates the `## Release note` section in each pull request body.
+
+### `CHANGELOG.md` vs `RELEASE_NOTES.md`
+
+`CHANGELOG.md` is the developer log generated by release-please from conventional commits. Do not hand-edit it. Type internal work as `ci`, `build`, `chore`, `test`, or `refactor` (not `fix(ci)`) so it stays out of the developer changelog when possible.
 
 ### When a platform build fails
 

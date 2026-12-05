@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, edited, synchronize, reopened]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -134,6 +135,36 @@ jobs:
           test "$yarn_version" = "4.18.0"
           yarn install --immutable
 
+  release-notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm install -g corepack@0.36.0
+      - run: corepack enable
+      - run: yarn install --immutable
+      - name: Check RELEASE_NOTES.md
+        if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+        run: yarn release-notes:check
+      - name: Check RELEASE_NOTES.md has this release
+        if: startsWith(github.head_ref, 'release-please--')
+        run: yarn release-notes:check --require-version "$(node -p 'require("./package.json").version')"
+
+  release-note-lint:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Lint pull request release note
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/lint-pull-request-release-note.ts
+
   release-please:
     needs: [build, rust-host, rust-linux-aarch64]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -164,6 +195,14 @@ jobs:
         id: release
         with:
           token: ${{ steps.app-token.outputs.token }}
+
+  collect-release-notes:
+    needs: release-please
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-please.outputs.release_created != 'true'
+    uses: ./.github/workflows/collect-release-notes.yml
+    secrets: inherit
+    permissions:
+      contents: read
 
   tauri:
     needs: release-please

@@ -1,0 +1,368 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  collectNoteFromPullRequestBody,
+  compareReleaseVersions,
+  formatReleaseBody,
+  formatReleaseNotes,
+  NO_USER_VISIBLE_CHANGES,
+  parseReleaseNotes,
+  ReleaseNotesFormatError,
+  removeVersionEntry,
+  upsertVersionEntry,
+  validatePullRequestReleaseNote,
+  validateReleaseNotes,
+} from '../../app/utils/release-notes.ts';
+
+const SEED = `# Release notes
+
+User-facing changes in each HamBench release. Newest first.
+`;
+
+describe('parseReleaseNotes', () => {
+  it('parses the seed as an empty list', () => {
+    expect(parseReleaseNotes(SEED)).toEqual([]);
+  });
+
+  it('parses two entries in file order', () => {
+    const markdown = `${SEED}
+## 3.34.0 (2026-12-10)
+
+- First change. (#284)
+
+## 3.33.1 (2026-12-05)
+
+- Second change. (#281)
+`;
+    expect(parseReleaseNotes(markdown)).toEqual([
+      { version: '3.34.0', date: '2026-12-10', items: ['First change. (#284)'] },
+      { version: '3.33.1', date: '2026-12-05', items: ['Second change. (#281)'] },
+    ]);
+  });
+
+  it('ignores preamble before the first version heading', () => {
+    const markdown = `Random intro
+
+## 3.34.0 (2026-12-10)
+
+- A change.
+`;
+    expect(parseReleaseNotes(markdown)).toEqual([
+      { version: '3.34.0', date: '2026-12-10', items: ['A change.'] },
+    ]);
+  });
+
+  it('accepts CRLF and trailing spaces on headings', () => {
+    const markdown = `## 3.34.0 (2026-12-10)   \r\n\r\n- A change.\r\n`;
+    expect(parseReleaseNotes(markdown)).toEqual([
+      { version: '3.34.0', date: '2026-12-10', items: ['A change.'] },
+    ]);
+  });
+
+  it('throws on invalid input', () => {
+    expect(() => parseReleaseNotes('## 3.33.1\n\n- broken')).toThrow(
+      ReleaseNotesFormatError,
+    );
+  });
+});
+
+describe('validateReleaseNotes', () => {
+  it('accepts the seed', () => {
+    expect(validateReleaseNotes(SEED)).toEqual([]);
+  });
+
+  it('reports bad version headings', () => {
+    expect(
+      validateReleaseNotes(`${SEED}\n## 3.33.1\n\n- one`),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^line \d+: version heading must look like/),
+      ]),
+    );
+    expect(
+      validateReleaseNotes(`${SEED}\n## v3.33.1 (2026-12-05)\n\n- one`),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^line \d+: version heading must look like/),
+      ]),
+    );
+  });
+
+  it('rejects nested headings and malformed bullets', () => {
+    const nested = `${SEED}
+## 3.33.1 (2026-12-05)
+
+### Fixes
+
+- one
+`;
+    expect(validateReleaseNotes(nested)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^line \d+: no headings inside a version section/),
+      ]),
+    );
+
+    const duplicate = `${SEED}
+## 3.33.1 (2026-12-05)
+
+- one
+
+## 3.33.1 (2026-12-06)
+
+- two
+`;
+    expect(validateReleaseNotes(duplicate)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/duplicate version/)]),
+    );
+
+    const outOfOrder = `${SEED}
+## 3.33.1 (2026-12-05)
+
+- one
+
+## 3.34.0 (2026-12-06)
+
+- two
+`;
+    expect(validateReleaseNotes(outOfOrder)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/newest first/)]),
+    );
+  });
+
+  it('rejects banned markup and overlong bullets', () => {
+    for (const character of ['`', '*', '_', '[', ']', '<', '>'] as const) {
+      const markdown = `${SEED}
+## 3.33.1 (2026-12-05)
+
+- bad ${character} text
+`;
+      expect(validateReleaseNotes(markdown)).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(new RegExp(`must not contain "${character.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}"`)),
+        ]),
+      );
+    }
+
+    const long = 'x'.repeat(401);
+    expect(
+      validateReleaseNotes(`${SEED}\n## 3.33.1 (2026-12-05)\n\n- ${long}`),
+    ).toEqual(
+      expect.arrayContaining([expect.stringMatching(/at most 400 characters/)]),
+    );
+    expect(
+      validateReleaseNotes(`${SEED}\n## 3.33.1 (2026-12-05)\n\n- ${'x'.repeat(400)}`),
+    ).toEqual([]);
+  });
+
+  it('allows parentheses in bullets', () => {
+    const markdown = `${SEED}
+## 3.33.1 (2026-12-05)
+
+- A note (#284) with (parentheses).
+`;
+    expect(validateReleaseNotes(markdown)).toEqual([]);
+  });
+});
+
+describe('formatReleaseNotes', () => {
+  it('formats the seed when empty', () => {
+    expect(formatReleaseNotes([])).toBe(SEED);
+  });
+
+  it('round-trips canonical input', () => {
+    const markdown = `${SEED}
+## 3.34.0 (2026-12-10)
+
+- First. (#1)
+
+## 3.33.1 (2026-12-05)
+
+- Second. (#2)
+`;
+    expect(formatReleaseNotes(parseReleaseNotes(markdown))).toBe(markdown);
+  });
+});
+
+describe('upsertVersionEntry', () => {
+  it('inserts into the seed after the intro', () => {
+    const entry = {
+      version: '3.33.1',
+      date: '2026-12-05',
+      items: [NO_USER_VISIBLE_CHANGES],
+    };
+    const result = upsertVersionEntry(SEED, entry);
+    expect(parseReleaseNotes(result)).toEqual([entry]);
+  });
+
+  it('replaces an existing version idempotently', () => {
+    const entry = {
+      version: '3.33.1',
+      date: '2026-12-05',
+      items: ['Updated text. (#12)'],
+    };
+    const base = upsertVersionEntry(SEED, entry);
+    const again = upsertVersionEntry(base, entry);
+    expect(again).toBe(base);
+    expect((base.match(/## 3.33.1/g) ?? []).length).toBe(1);
+  });
+
+  it('keeps older hand-edited entries when inserting a newer version', () => {
+    const older = {
+      version: '3.33.0',
+      date: '2026-12-04',
+      items: ['Hand edited.'],
+    };
+    const base = upsertVersionEntry(SEED, older);
+    const newer = upsertVersionEntry(base, {
+      version: '3.34.0',
+      date: '2026-12-10',
+      items: ['Fresh change. (#4)'],
+    });
+    expect(parseReleaseNotes(newer)).toEqual([
+      { version: '3.34.0', date: '2026-12-10', items: ['Fresh change. (#4)'] },
+      older,
+    ]);
+  });
+
+  it('rejects a non-newest insert', () => {
+    const base = upsertVersionEntry(SEED, {
+      version: '3.34.0',
+      date: '2026-12-10',
+      items: ['Top.'],
+    });
+    expect(() =>
+      upsertVersionEntry(base, {
+        version: '3.33.1',
+        date: '2026-12-05',
+        items: ['Too old.'],
+      }),
+    ).toThrow(ReleaseNotesFormatError);
+  });
+});
+
+describe('removeVersionEntry', () => {
+  it('removes only the requested version', () => {
+    const markdown = `${SEED}
+## 3.34.0 (2026-12-10)
+
+- Top.
+
+## 3.33.1 (2026-12-05)
+
+- Bottom.
+`;
+    const result = removeVersionEntry(markdown, '3.34.0');
+    expect(parseReleaseNotes(result)).toEqual([
+      { version: '3.33.1', date: '2026-12-05', items: ['Bottom.'] },
+    ]);
+  });
+
+  it('returns the input unchanged when the version is missing', () => {
+    expect(removeVersionEntry(SEED, '9.9.9')).toBe(SEED);
+  });
+});
+
+describe('formatReleaseBody', () => {
+  it('prints bullets only', () => {
+    const entry = {
+      version: '3.33.1',
+      date: '2026-12-05',
+      items: [NO_USER_VISIBLE_CHANGES],
+    };
+    expect(formatReleaseBody(entry)).toBe(`- ${NO_USER_VISIBLE_CHANGES}`);
+  });
+});
+
+describe('collectNoteFromPullRequestBody', () => {
+  it('returns undefined for missing or empty sections', () => {
+    expect(collectNoteFromPullRequestBody('')).toBeUndefined();
+    expect(collectNoteFromPullRequestBody('## Summary\n\nNo release note.')).toBeUndefined();
+    expect(
+      collectNoteFromPullRequestBody('## Release note\n\n'),
+    ).toBeUndefined();
+    expect(
+      collectNoteFromPullRequestBody(
+        '## Release note\n\n<!-- template comment -->',
+      ),
+    ).toBeUndefined();
+    expect(collectNoteFromPullRequestBody('## Release note\n\nnone')).toBeUndefined();
+    expect(collectNoteFromPullRequestBody('## Release note\n\nNone')).toBeUndefined();
+    expect(collectNoteFromPullRequestBody('## Release note\n\n n/a ')).toBeUndefined();
+    expect(collectNoteFromPullRequestBody('## Release note\n\nN/A')).toBeUndefined();
+  });
+
+  it('joins multi-line notes and strips list markers', () => {
+    const body = `## Release note
+
+First sentence.
+- Second sentence.
+
+## Testing
+`;
+    expect(collectNoteFromPullRequestBody(body)).toBe(
+      'First sentence. Second sentence.',
+    );
+  });
+
+  it('stops at the next second-level heading', () => {
+    const body = `## Release note
+
+Visible change.
+
+### Not a stop
+
+More text.
+
+## Summary
+`;
+    expect(collectNoteFromPullRequestBody(body)).toBe(
+      'Visible change. ### Not a stop More text.',
+    );
+  });
+});
+
+describe('validatePullRequestReleaseNote', () => {
+  it('allows plain text with underscores, stars, and backticks', () => {
+    expect(validatePullRequestReleaseNote('Use _test_ and *star* with `cmd`.')).toEqual([]);
+  });
+
+  it('rejects markdown structures called out in the validator', () => {
+    expect(validatePullRequestReleaseNote('# heading')).toEqual(
+      expect.arrayContaining([expect.stringMatching(/headings/)]),
+    );
+    expect(validatePullRequestReleaseNote('- list item')).toEqual(
+      expect.arrayContaining([expect.stringMatching(/list markers/)]),
+    );
+    expect(validatePullRequestReleaseNote('<b>html</b>')).toEqual(
+      expect.arrayContaining([expect.stringMatching(/HTML tags/)]),
+    );
+    expect(validatePullRequestReleaseNote('see [link](https://example.com)')).toEqual(
+      expect.arrayContaining([expect.stringMatching(/markdown links/)]),
+    );
+    expect(validatePullRequestReleaseNote('```code```')).toEqual(
+      expect.arrayContaining([expect.stringMatching(/fenced code/)]),
+    );
+  });
+});
+
+describe('compareReleaseVersions', () => {
+  it('compares numeric versions', () => {
+    expect(compareReleaseVersions('3.10.0', '3.9.9')).toBe(1);
+    expect(compareReleaseVersions('3.9.9', '3.9.9')).toBe(0);
+    expect(() => compareReleaseVersions('v3.0.0', '3.0.0')).toThrow(
+      ReleaseNotesFormatError,
+    );
+  });
+});
+
+describe('pull request template', () => {
+  it('contains a release note section with no collected note by default', () => {
+    const template = readFileSync(
+      resolve('.github/pull_request_template.md'),
+      'utf8',
+    );
+    expect(template).toContain('## Release note');
+    expect(collectNoteFromPullRequestBody(template)).toBeUndefined();
+  });
+});
