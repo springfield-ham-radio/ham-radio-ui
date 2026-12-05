@@ -1894,7 +1894,7 @@ mod tests {
         std::fs::create_dir_all(&temp).expect("temp dir");
 
         let port = 39250 + (std::process::id() % 100) as u16;
-        let listener = Command::new("python3")
+        let mut listener = Command::new("python3")
             .arg("-c")
             .arg(format!(
                 "import socket,time;s=socket.socket();\
