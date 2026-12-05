@@ -17,6 +17,7 @@ import {
   removeSavedRadio,
   savedRadioDraftHasIssues,
   savedRadioDraftIssues,
+  savedRadioNameIssue,
   serializeSavedRadioStore,
   txPowerTextForSavedRadio,
   txPowerWattsFieldError,
@@ -96,6 +97,18 @@ describe('saved radios', () => {
     const store = { radios: [mobile, base] };
 
     expect(parseSavedRadioStore(serializeSavedRadioStore(store))).toEqual(store);
+  });
+
+  it('should flag blank and duplicate names the same way the draft check does', () => {
+    expect(savedRadioNameIssue('  ', { radios: [mobile] })).toBe('Enter a name');
+    expect(savedRadioNameIssue(' mobile ', { radios: [mobile] })).toBe('A radio already uses this name');
+    expect(savedRadioNameIssue(' mobile ', { radios: [mobile], ignoreId: mobile.id })).toBeUndefined();
+    expect(savedRadioNameIssue('Base', { radios: [mobile] })).toBeUndefined();
+
+    for (const name of ['  ', ' mobile ', 'Base']) {
+      const draft: SavedRadioDraft = { name, manufacturer: 'Baofeng', model: 'baofeng-uv5r', serialPort: '/dev/x' };
+      expect(savedRadioDraftIssues(draft, { radios: [mobile] }).name).toBe(savedRadioNameIssue(name, { radios: [mobile] }));
+    }
   });
 
   it('should require a unique name, model, and port, and baud only when several rates exist', () => {
