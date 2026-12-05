@@ -5,15 +5,13 @@
  * Map uses that same selected callsign.
  */
 const APRS_PANEL_TABS_BASE = [
-  { label: 'Stations', icon: 'i-lucide-list', slot: 'stations', value: 'stations' },
-  { label: 'Map', icon: 'i-lucide-map', slot: 'map', value: 'map' },
-  { label: 'Messages', icon: 'i-lucide-message-square', slot: 'messages', value: 'messages' },
+  { label: 'Stations', value: 'stations' },
+  { label: 'Map', value: 'map' },
+  { label: 'Messages', value: 'messages' },
 ] as const;
 
 const APRS_PANEL_TAB_RAW_LOG = {
   label: 'Raw log',
-  icon: 'i-lucide-scroll-text',
-  slot: 'log',
   value: 'log',
 } as const;
 

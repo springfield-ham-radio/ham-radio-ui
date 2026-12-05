@@ -248,15 +248,20 @@ describe('shared TNC connection bar', () => {
     expect(aprsConnectionHeaderHelp({
       statusHelp: 'Detail one.',
       silenceHint: 'Quiet hint.',
-    })).toContain('Detail one.');
-    expect(aprsConnectionHeaderHelp({
-      statusHelp: 'Detail one.',
-      silenceHint: 'Quiet hint.',
-    })).toContain('Quiet hint.');
+    })).toBe('Detail one. Quiet hint.');
     expect(aprsConnectionHeaderHelp({
       hostNotice: 'Packet needs Host mode.',
     })).toBe('Packet needs Host mode.');
     expect(aprsConnectionHeaderHelp({})).toBeUndefined();
+  });
+
+  it('maps Connecting to a neutral header badge icon', () => {
+    expect(aprsRadioTabHeaderBadge({ label: 'Connecting', color: 'info' }, false)).toEqual({
+      label: 'Connecting',
+      color: 'neutral',
+      icon: 'i-lucide-plug',
+    });
+    expect(aprsRadioTabHeaderBadge({ label: 'Connected · Monitor', color: 'success' }, true).icon).toBe('i-lucide-plug-zap');
   });
 
   it('keeps the connection status on one line and moves details into help', () => {
@@ -299,7 +304,7 @@ describe('shared TNC connection bar', () => {
       connection: 'Disconnected',
       tnc: { open: undefined, kissConfirmed: false, detectPhase: 'idle', commandPhase: 'idle' },
     });
-    expect(closed).toEqual({ label: 'Disconnected', color: 'neutral', icon: 'i-lucide-plug' });
+    expect(closed).toEqual({ label: 'Disconnected', color: 'neutral' });
 
     const monitor = aprsStatusBadge({
       connection: 'Connected',
@@ -307,9 +312,8 @@ describe('shared TNC connection bar', () => {
     });
     expect(monitor.label).toBe('Connected · Monitor');
     expect(monitor.color).toBe('success');
-    expect(monitor.icon).toBe('i-lucide-plug-zap');
     expect(monitor.tooltip).toContain('Nothing is written');
-    expect(aprsRadioTabHeaderBadge(monitor)).toMatchObject({
+    expect(aprsRadioTabHeaderBadge(monitor, true)).toMatchObject({
       label: 'Connected · Monitor',
       color: 'success',
       icon: 'i-lucide-plug-zap',

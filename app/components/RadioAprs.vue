@@ -72,7 +72,7 @@ const detailsCall = ref<string | undefined>();
 const stationScroller = useTemplateRef<HTMLElement>('stationScroller');
 const logScroller = useTemplateRef<HTMLElement>('logScroller');
 const contentPane = useTemplateRef<HTMLElement>('contentPane');
-const { scrolled, onScroll } = useScrolledShadow();
+const { scrolled, onScroll } = useScrolledShadow(contentPane);
 
 if (props.cardId) {
   watchCard(props.cardId);
@@ -211,14 +211,9 @@ const { virtualRows: logRows, paddingTop: logPadTop, paddingBottom: logPadBottom
 
 const tabs = computed<TabsItem[]>(() => aprsPanelTabs(developerPanels.value.aprsRawLog).map((tab) => ({ ...tab })));
 
-watch(
-  () => developerPanels.value.aprsRawLog,
-  (showRawLog) => {
-    if (!showRawLog && activeTab.value === 'log') {
-      activeTab.value = 'stations';
-    }
-  },
-);
+watch(activeTab, () => {
+  void nextTick(onScroll);
+});
 
 watch(
   () => route.query.aprs,
@@ -430,6 +425,7 @@ function onClear(): void {
 </script>
 
 <template>
+  <!-- -mx-4 and -mt-2 cancel the workspace tab content padding and UTabs gap. -->
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
     <AprsConnectionBar
       v-model:tab="activeTab"
@@ -441,10 +437,10 @@ function onClear(): void {
     />
     <div
       ref="contentPane"
-      class="min-h-0 flex-1 overflow-y-auto px-4 pt-3"
+      class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3"
       @scroll.passive="onScroll"
     >
-    <div v-if="activeMode === 'host'" class="mb-2 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+      <div v-if="activeMode === 'host'" class="mb-2 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
       <UFormField label="My callsign" :error="mineError" class="w-40">
         <UInput ref="mineInput" :model-value="mine" class="w-full" placeholder="N0CALL" autocapitalize="characters" @update:model-value="onMine" />
       </UFormField>
@@ -454,10 +450,10 @@ function onClear(): void {
         :description="ackDetail"
         @update:model-value="onAck"
       />
-    </div>
-    <AprsBeacon v-if="activeMode === 'host'" :card-id="cardId" :mine="mine" class="mb-2 shrink-0" />
+      </div>
+      <AprsBeacon v-if="activeMode === 'host'" :card-id="cardId" :mine="mine" class="mb-2 shrink-0" />
 
-    <UAlert
+      <UAlert
       v-if="tncPreview"
       color="neutral"
       variant="subtle"
@@ -465,9 +461,9 @@ function onClear(): void {
       title="Fixture TNC mode"
       description="The mode pill is sample detection state. No port was opened and nothing was written."
       class="mb-2 shrink-0"
-    />
+      />
 
-    <UAlert
+      <UAlert
       v-if="examplePackets"
       color="neutral"
       variant="subtle"
@@ -475,16 +471,16 @@ function onClear(): void {
       title="Example packets"
       :description="`These stations are sample monitor lines for the map layout, not a live radio. ${profile?.monitorNote ?? ''}`"
       class="mb-2 shrink-0"
-    />
+      />
 
-    <UAlert
+      <UAlert
       v-if="hostSnapshot?.detectPhase === 'failed'"
       color="warning"
       variant="subtle"
       icon="i-lucide-radio"
       :title="failureHeadline"
       class="mb-2 shrink-0"
-    >
+      >
       <template #description>
         <UCollapsible :unmount-on-hide="false">
           <UButton color="neutral" variant="ghost" size="xs" label="Details" trailing-icon="i-lucide-chevron-down" />
@@ -493,9 +489,9 @@ function onClear(): void {
           </template>
         </UCollapsible>
       </template>
-    </UAlert>
+      </UAlert>
 
-    <UAlert
+      <UAlert
       v-if="snapshot?.error || hostSnapshot?.error"
       color="error"
       variant="subtle"
@@ -503,9 +499,9 @@ function onClear(): void {
       title="APRS COM"
       :description="hostSnapshot?.error ?? snapshot?.error"
       class="mb-2 shrink-0"
-    />
+      />
 
-    <div v-show="activeTab === 'stations'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div v-show="activeTab === 'stations'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div class="@container flex min-h-0 flex-1 flex-col overflow-hidden pb-2">
           <div class="flex min-h-0 flex-1 flex-col @min-[42rem]:flex-row">
             <div
@@ -637,9 +633,9 @@ function onClear(): void {
             </div>
           </div>
         </div>
-    </div>
+      </div>
 
-    <div v-show="activeTab === 'map'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden pb-2">
+      <div v-show="activeTab === 'map'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden pb-2">
           <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
             <p class="flex min-w-0 items-center gap-1 text-xs text-muted">
               <span>{{ mapCaption }}</span>
@@ -695,13 +691,13 @@ function onClear(): void {
           <p v-if="plottedCount === 0" class="shrink-0 text-sm text-muted">
             No decoded positions yet. Stations without a position stay in the list.
           </p>
-    </div>
+      </div>
 
-    <div v-show="activeTab === 'messages'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div v-show="activeTab === 'messages'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <AprsMessages :card-id="cardId" :mine="mine" @focus-mine="focusMineCallsign" />
-    </div>
+      </div>
 
-    <div v-show="activeTab === 'log'" class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden pb-2">
+      <div v-show="activeTab === 'log'" class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden pb-2">
         <section class="flex min-h-48 min-w-0 flex-1 flex-col gap-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-medium text-highlighted">Serial reply</h3>
@@ -761,7 +757,7 @@ function onClear(): void {
             </div>
           </div>
         </div>
-    </div>
+      </div>
     </div>
   </div>
 </template>

@@ -222,7 +222,11 @@ async function onCopy(): Promise<void> {
 
 const peerReady = computed(() => canonicalAx25Call(peer.value) !== undefined);
 const contentPane = useTemplateRef<HTMLElement>('contentPane');
-const { scrolled, onScroll } = useScrolledShadow();
+const { scrolled, onScroll } = useScrolledShadow(contentPane);
+
+watch(pane, () => {
+  void nextTick(onScroll);
+});
 
 const callStationTooltip = computed(() => packetCallStationTooltip({
   portOpen: portOpen.value,
@@ -237,6 +241,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
 </script>
 
 <template>
+  <!-- -mx-4 and -mt-2 cancel the workspace tab content padding and UTabs gap. -->
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
     <AprsConnectionBar
       v-model:tab="pane"
@@ -249,10 +254,10 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
     />
     <div
       ref="contentPane"
-      class="min-h-0 flex-1 overflow-y-auto px-4 pt-3"
+      class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3"
       @scroll.passive="onScroll"
     >
-    <div class="mb-2 flex shrink-0 flex-wrap items-end gap-2">
+      <div class="mb-2 flex shrink-0 flex-wrap items-end gap-2">
       <p class="pb-1.5 font-mono text-sm text-highlighted">{{ myCall ?? 'No callsign' }}</p>
       <UFormField v-if="!ssidLocked" label="SSID" class="w-20">
         <USelect
@@ -263,9 +268,9 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
           @update:model-value="onSsid"
         />
       </UFormField>
-    </div>
+      </div>
 
-    <div v-show="pane === 'monitor'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+      <div v-show="pane === 'monitor'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       <div class="flex shrink-0 flex-wrap items-end gap-2">
         <UFormField label="Callsign" class="w-40">
           <UInput
@@ -329,9 +334,9 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
           </tbody>
         </table>
       </div>
-    </div>
+      </div>
 
-    <div v-show="pane === 'terminal'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+      <div v-show="pane === 'terminal'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       <div class="flex shrink-0 flex-wrap items-end gap-2">
         <UBadge
           :label="terminal.linkLabel"
@@ -393,7 +398,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
         <UButton type="submit" label="Send" :disabled="!terminal.canSend" />
         <UButton color="neutral" variant="ghost" label="Clear" @click="props.cardId && packet.clearScrollback(props.cardId)" />
       </form>
-    </div>
+      </div>
     </div>
   </div>
 </template>

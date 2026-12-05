@@ -41,8 +41,8 @@ describe('developer panels wiring', () => {
     expect(aprs).toContain('useDeveloperPanels');
     expect(aprs).toContain('aprsPanelTabs');
     expect(aprs).toContain('developerPanels.value.aprsRawLog');
-    expect(aprs).toContain("activeTab.value === 'log'");
-    expect(aprs).toContain("activeTab.value = 'stations'");
+    expect(aprs).toContain('v-model:tab="activeTab"');
+    expect(aprs).toContain('aprsPanelTabs(developerPanels.value.aprsRawLog)');
     expect(packet).not.toContain('aprsRawLog');
   });
 

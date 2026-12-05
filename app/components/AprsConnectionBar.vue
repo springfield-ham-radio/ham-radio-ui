@@ -163,7 +163,10 @@ const statusBadge = computed(() => aprsStatusBadge({
   connection: connection.value.badge,
   tnc: tncInput.value,
 }));
-const headerBadge = computed(() => aprsRadioTabHeaderBadge(statusBadge.value));
+const headerBadge = computed(() => aprsRadioTabHeaderBadge(
+  statusBadge.value,
+  connection.value.badge === 'Connected',
+));
 
 const aprsSerialPort = computed(() => effectiveAprsSerialPort({
   profile: profile.value,
@@ -470,6 +473,16 @@ const retryDetectionDisabled = computed(() =>
     :tabs="tabs"
     :scrolled="scrolled"
   >
+    <template #status>
+      <p class="min-w-0 truncate text-sm font-medium text-highlighted" aria-live="polite">
+        {{ statusLine }}
+        <NuxtLink
+          v-if="!connection.open"
+          to="/preferences?section=radios"
+          class="text-primary underline"
+        >Edit in Preferences</NuxtLink>
+      </p>
+    </template>
     <template #actions="{ compact }">
       <UFieldGroup v-if="!connection.open" size="sm">
         <UTooltip :text="connectTooltip ?? connectLabel" :disabled="!connectTooltip && !compact">
