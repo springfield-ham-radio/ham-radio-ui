@@ -48,7 +48,7 @@ The content toolbar uses `bg-default`, the same as the pane, so it does not read
 
 - **Session badge and actions** — in the card name row. At most one `ConnectionStatusBadge`, with the mode in the label or detail (`Connected · CAT`, `Connected · KISS`, `Monitor only`, `Menu capture`). At most one action: Connect, Disconnect, Switch to &lt;mode&gt;, or Stop session. File Open / Save / Read / Write stay in the top-level tab row's trailing slot.
 - **Sub-tabs** — soft-primary pills at the top of the content, in `RadioTabToolbar`, when there are two or more.
-- **Leftover status** — a short line of current tab state that does not repeat the card subtitle or the badge (APRS packet count, Packet frames, Driver version). Right side of `RadioTabToolbar`. Drop CAT's `model · port` (it repeats the subtitle) and Driver's reserved-port line while a capture is running (the badge and Stop session already say it). Channels and Settings fold their lines into existing content chrome. Debug pills (Serial, CAT, Hex Dump) keep summary and actions inside each pill; the byte caption on Hex Dump stays in that pane.
+- **Leftover status** — a short line of current tab state that does not repeat the card subtitle or the badge (APRS packet count, Packet frames, Driver version). Right side of `RadioTabToolbar`. Drop CAT's `model · port` (it repeats the subtitle) and Driver's reserved-port line while a capture is running (the badge and Stop session already say it). Channels and Settings fold their lines into existing content chrome. The card **Debug** tab (when **Radio Debug tab** is on) shows Serial, CAT when supported, and Hex Dump pills with summary and actions inside each pill.
 - **Help** — explanatory copy in `HelpTooltip`, next to leftover status, or next to the card-level Connect cluster for session help. Legends that decode on-screen data stay visible in content.
 - **Alerts** — in content, under the toolbar.
 
@@ -87,5 +87,5 @@ Shared mechanics:
 - `AppPageHeader` and the card name row share `ConnectionStatusBadge` and tokens via `header-ui.ts`. `RadioTabToolbar` wraps `ContentToolbar` and shares only the pill presets and `healRadioTabModel`.
 - A new main page adds a row to `app-sections.ts` and wraps itself in `AppPage`; the unit test fails if it does not.
 - Header content is ordinary Vue slots on the page's own state, so it needs no cleanup on navigation, and a page can be tested without a router or store.
-- Card Debug Serial and CAT pills honor **Radio Debug tab** ([0023](./0023-developer-panels.md)); hiding it does not stop serial capture.
+- The card Debug tab and its pills honor **Radio Debug tab** ([0023](./0023-developer-panels.md)); hiding it does not stop serial capture.
 

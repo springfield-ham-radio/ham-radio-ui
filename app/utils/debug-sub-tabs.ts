@@ -18,10 +18,8 @@ const CARD_DEBUG_HEX_SUB_TAB: TabsItem = {
   icon: 'i-lucide-binary',
 };
 
-export interface CardDebugSubTabOptions {
-  showSerial: boolean;
-  showCatDebug: boolean;
-  showHexDump: boolean;
+export interface CardDebugSubTabInput {
+  supportsCat: boolean;
 }
 
 const DRIVER_EDITOR_BASE_SECTIONS: TabsItem[] = [
@@ -38,28 +36,17 @@ const DRIVER_EDITOR_DEBUG_SECTION: TabsItem = {
   icon: 'i-lucide-bug',
 };
 
-/** Card Debug tab pills in order: Serial, CAT, Hex Dump — each only when its gate is on. */
-export function cardDebugSubTabs(options: CardDebugSubTabOptions): TabsItem[] {
-  const tabs: TabsItem[] = [];
+/** Card Debug tab pills: Serial, optional CAT, Hex Dump (when Radio Debug tab is on). */
+export function cardDebugSubTabs(input: CardDebugSubTabInput): TabsItem[] {
+  const tabs: TabsItem[] = [CARD_DEBUG_SERIAL_SUB_TAB];
 
-  if (options.showSerial) {
-    tabs.push(CARD_DEBUG_SERIAL_SUB_TAB);
-  }
-
-  if (options.showCatDebug) {
+  if (input.supportsCat) {
     tabs.push(CARD_DEBUG_CAT_SUB_TAB);
   }
 
-  if (options.showHexDump) {
-    tabs.push(CARD_DEBUG_HEX_SUB_TAB);
-  }
+  tabs.push(CARD_DEBUG_HEX_SUB_TAB);
 
   return tabs;
-}
-
-/** Debug card tab is on when any pill gate is on. */
-export function cardDebugTabVisible(options: CardDebugSubTabOptions): boolean {
-  return options.showSerial || options.showCatDebug || options.showHexDump;
 }
 
 export function driverEditorTabItems(radioDebug: boolean): TabsItem[] {

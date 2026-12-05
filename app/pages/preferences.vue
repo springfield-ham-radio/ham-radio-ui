@@ -296,27 +296,8 @@
           <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
             <div class="flex items-center justify-between gap-4 px-4 py-3">
               <div class="min-w-0">
-                <p class="text-sm font-medium text-highlighted">Radio Hex Dump tab</p>
-                <p class="text-xs text-muted">Show the hex dump and memory map on each radio card.</p>
-              </div>
-              <ClientOnly>
-                <USwitch
-                  :model-value="developerPanels.radioHex"
-                  aria-label="Radio Hex Dump tab"
-                  @update:model-value="(on) => setDeveloperPanel('radioHex', on)"
-                />
-                <template #fallback>
-                  <div class="h-5 w-9 rounded-full bg-elevated" />
-                </template>
-              </ClientOnly>
-            </div>
-          </div>
-
-          <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
-            <div class="flex items-center justify-between gap-4 px-4 py-3">
-              <div class="min-w-0">
                 <p class="text-sm font-medium text-highlighted">Radio Debug tab</p>
-                <p class="text-xs text-muted">Show clone serial traffic and Save serial log on each radio card.</p>
+                <p class="text-xs text-muted">Show the Debug tab with serial traffic, CAT debug, and the hex memory map on each radio card.</p>
               </div>
               <ClientOnly>
                 <USwitch

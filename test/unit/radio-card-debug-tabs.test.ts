@@ -38,37 +38,25 @@ describe('card Debug tab pills', () => {
   }
 
   it('should not render a toolbar on CAT when there are no CAT sub-tabs', () => {
-    const radioCat = readRadioCatSource();
+    const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
 
     expect(radioCat).not.toContain('RadioTabToolbar');
   });
 
-  it('should show Serial and CAT pills on Debug when both gates are on', () => {
-    const wrapper = mountToolbar(cardDebugSubTabs({ showSerial: true, showCatDebug: true, showHexDump: false }));
+  it('shows Serial and Hex Dump pills on non-CAT radios', () => {
+    const wrapper = mountToolbar(cardDebugSubTabs({ supportsCat: false }));
     expect(wrapper.find('[data-test="sub-tabs"]').exists()).toBe(true);
   });
 
-  it('should show no toolbar on Debug when only one pill is visible', () => {
-    const wrapper = mountToolbar(cardDebugSubTabs({ showSerial: true, showCatDebug: false, showHexDump: false }));
-    expect(wrapper.html()).toBe('<!--v-if-->');
-
-    const hexOnly = mountToolbar(
-      cardDebugSubTabs({ showSerial: false, showCatDebug: false, showHexDump: true }),
-      'hex',
-    );
-    expect(hexOnly.html()).toBe('<!--v-if-->');
+  it('shows Serial, CAT, and Hex Dump pills on CAT-capable radios', () => {
+    const wrapper = mountToolbar(cardDebugSubTabs({ supportsCat: true }));
+    expect(wrapper.find('[data-test="sub-tabs"]').exists()).toBe(true);
   });
 
-  it('should heal Debug → CAT to the first visible pill when CAT is hidden', async () => {
+  it('heals Debug → CAT to Serial when CAT support disappears', async () => {
     const pill = ref('cat');
-    const showCatDebug = ref(true);
-    const toolbarTabs = computed(() =>
-      cardDebugSubTabs({
-        showSerial: true,
-        showCatDebug: showCatDebug.value,
-        showHexDump: false,
-      }),
-    );
+    const supportsCat = ref(true);
+    const toolbarTabs = computed(() => cardDebugSubTabs({ supportsCat: supportsCat.value }));
 
     watch(
       toolbarTabs,
@@ -82,25 +70,19 @@ describe('card Debug tab pills', () => {
       { immediate: true, deep: true },
     );
 
-    showCatDebug.value = false;
+    supportsCat.value = false;
     await nextTick();
 
     expect(pill.value).toBe('serial');
   });
 
-  it('shows the Hex Dump pill when radioHex is enabled alongside another gate', () => {
-    const wrapper = mountToolbar(cardDebugSubTabs({ showSerial: true, showCatDebug: false, showHexDump: true }));
-    expect(wrapper.find('[data-test="sub-tabs"]').exists()).toBe(true);
-  });
-
-  it('heals a persisted hex workspace tab to Debug with the Hex Dump pill when radioHex is on', () => {
-    expect(healLegacyWorkspaceActiveTab(LEGACY_HEX_WORKSPACE_TAB, { radioHex: true, showDebugTab: true })).toEqual({
+  it('heals a persisted hex workspace tab to Debug when radioDebug is on', () => {
+    expect(healLegacyWorkspaceActiveTab(LEGACY_HEX_WORKSPACE_TAB, { radioDebug: true })).toEqual({
       tab: 'debug',
       debugPill: 'hex',
     });
+    expect(healLegacyWorkspaceActiveTab(LEGACY_HEX_WORKSPACE_TAB, { radioDebug: false })).toEqual({
+      tab: 'channels',
+    });
   });
 });
-
-function readRadioCatSource(): string {
-  return readFileSync('app/components/RadioCat.vue', 'utf8');
-}

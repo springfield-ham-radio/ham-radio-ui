@@ -13,7 +13,7 @@ export interface DeveloperPanels {
   driverDevelopment: boolean;
   /** Radio card Driver tab (protocol inspector and menu capture). */
   radioDriver: boolean;
-  radioHex: boolean;
+  /** Radio card Debug tab (serial log, CAT debug, hex dump). */
   radioDebug: boolean;
   /** Top-level Sniffer tab in the app header (capture / bridge). */
   snifferTab: boolean;
@@ -28,7 +28,6 @@ export function defaultDeveloperPanels(): DeveloperPanels {
   return {
     driverDevelopment: false,
     radioDriver: false,
-    radioHex: false,
     radioDebug: false,
     snifferTab: false,
     aprsRawLog: false,
@@ -59,7 +58,6 @@ export function parseDeveloperPanels(raw: string | null): DeveloperPanels {
     return {
       driverDevelopment: parseDeveloperPanelFlag(record.driverDevelopment),
       radioDriver: parseDeveloperPanelFlag(record.radioDriver),
-      radioHex: parseDeveloperPanelFlag(record.radioHex),
       radioDebug: parseDeveloperPanelFlag(record.radioDebug),
       snifferTab:
         parseDeveloperPanelFlag(record.snifferTab) || parseDeveloperPanelFlag(record.radioSniffer),
@@ -74,7 +72,6 @@ export function serializeDeveloperPanels(panels: DeveloperPanels): string {
   return JSON.stringify({
     driverDevelopment: panels.driverDevelopment === true,
     radioDriver: panels.radioDriver === true,
-    radioHex: panels.radioHex === true,
     radioDebug: panels.radioDebug === true,
     snifferTab: panels.snifferTab === true,
     /** @deprecated Kept in storage so older builds still see the flag. */
@@ -95,7 +92,6 @@ function migrateDeveloperPanelsFromLegacy(): DeveloperPanels {
   return {
     driverDevelopment: legacyDeveloperFlagOn(localStorage.getItem(LEGACY_DEVELOPER_MODE_STORAGE_KEY)),
     radioDriver: legacyDeveloperFlagOn(localStorage.getItem(LEGACY_DEVELOPER_TOOLS_STORAGE_KEY)),
-    radioHex: false,
     radioDebug: false,
     snifferTab: false,
     aprsRawLog: false,

@@ -124,7 +124,6 @@ describe('developer panels preference', () => {
       expect(readDeveloperPanels()).toEqual({
         driverDevelopment: true,
         radioDriver: true,
-        radioHex: false,
         radioDebug: false,
         snifferTab: false,
         aprsRawLog: false,
@@ -144,7 +143,6 @@ describe('developer panels preference', () => {
       expect(readDeveloperPanels()).toEqual({
         driverDevelopment: true,
         radioDriver: false,
-        radioHex: false,
         radioDebug: false,
         snifferTab: false,
         aprsRawLog: false,
@@ -160,7 +158,6 @@ describe('developer panels preference', () => {
       expect(readDeveloperPanels()).toEqual({
         driverDevelopment: false,
         radioDriver: true,
-        radioHex: false,
         radioDebug: false,
         snifferTab: false,
         aprsRawLog: false,
@@ -184,20 +181,21 @@ describe('developer panels preference', () => {
     }
   });
 
-  it('ignores a legacy showDebugTabs value in stored panels JSON', () => {
+  it('ignores legacy showDebugTabs and radioHex values in stored panels JSON', () => {
     expect(
-      parseDeveloperPanels(JSON.stringify({ showDebugTabs: true, radioDebug: false })),
+      parseDeveloperPanels(JSON.stringify({ showDebugTabs: true, radioHex: true, radioDebug: false })),
     ).toEqual(defaultDeveloperPanels());
   });
 
-  it('wires six Developer section switches in preferences', () => {
+  it('wires five Developer section switches in preferences', () => {
     const preferences = readFileSync('app/pages/preferences.vue', 'utf8');
 
     expect(preferences).toContain('aria-label="Driver development"');
     expect(preferences).not.toContain('Show debug tabs');
     expect(preferences).not.toContain("setDeveloperPanel('showDebugTabs'");
+    expect(preferences).not.toContain('Radio Hex Dump tab');
+    expect(preferences).not.toContain("setDeveloperPanel('radioHex'");
     expect(preferences).toContain('aria-label="Radio Driver tab"');
-    expect(preferences).toContain('aria-label="Radio Hex Dump tab"');
     expect(preferences).toContain('aria-label="Radio Debug tab"');
     expect(preferences).toContain('aria-label="Sniffer tab"');
     expect(preferences).toContain('aria-label="Raw log"');

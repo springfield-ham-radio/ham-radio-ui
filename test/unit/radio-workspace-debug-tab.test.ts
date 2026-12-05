@@ -23,8 +23,6 @@ describe('RadioWorkspace Debug tab', () => {
     expect(debugTab).not.toMatch(/<div\s+v-else\s+class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">/);
     expect(debugTab).toContain('<RadioTabToolbar');
     expect(debugTab).toContain('<RadioCatDebugPanel');
-    expect(debugTab).toMatch(
-      /<RadioCatDebugPanel[\s\S]*v-show="showCardDebugCatPill\s+&&\s+cardDebugPill\s+===\s+'cat'"/,
-    );
+    expect(debugTab).toMatch(/<RadioCatDebugPanel[\s\S]*v-show="supportsCat\s+&&\s+cardDebugPill\s+===\s+'cat'"/);
   });
 });

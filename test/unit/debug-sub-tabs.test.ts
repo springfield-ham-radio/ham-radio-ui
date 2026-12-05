@@ -3,11 +3,7 @@ import { readFileSync } from 'node:fs';
 import { computed, nextTick, ref, watch } from 'vue';
 import { describe, expect, it } from 'vitest';
 import { createCatSerialLog } from '../../app/utils/cat-serial-log.ts';
-import {
-  cardDebugSubTabs,
-  cardDebugTabVisible,
-  driverEditorTabItems,
-} from '../../app/utils/debug-sub-tabs.ts';
+import { cardDebugSubTabs, driverEditorTabItems } from '../../app/utils/debug-sub-tabs.ts';
 import { defaultDeveloperPanels } from '../../app/utils/developer-panels.ts';
 import { healRadioTabModel } from '../../app/utils/radio-tab-header.ts';
 
@@ -16,42 +12,23 @@ describe('debug sub-tabs', () => {
     expect(defaultDeveloperPanels().radioDebug).toBe(false);
   });
 
-  it('lists Debug pills in order: Serial, CAT, Hex Dump when each gate is on', () => {
-    expect(
-      cardDebugSubTabs({ showSerial: false, showCatDebug: false, showHexDump: false }).map((tab) => tab.label),
-    ).toEqual([]);
-    expect(cardDebugSubTabs({ showSerial: true, showCatDebug: false, showHexDump: false }).map((tab) => tab.label)).toEqual(
-      ['Serial'],
-    );
-    expect(cardDebugSubTabs({ showSerial: true, showCatDebug: true, showHexDump: false }).map((tab) => tab.label)).toEqual([
-      'Serial',
-      'CAT',
-    ]);
-    expect(cardDebugSubTabs({ showSerial: false, showCatDebug: false, showHexDump: true }).map((tab) => tab.label)).toEqual([
-      'Hex Dump',
-    ]);
-    expect(cardDebugSubTabs({ showSerial: true, showCatDebug: true, showHexDump: true }).map((tab) => tab.label)).toEqual([
+  it('lists Serial and Hex Dump on non-CAT radios when Radio Debug tab is on', () => {
+    expect(cardDebugSubTabs({ supportsCat: false }).map((tab) => tab.label)).toEqual(['Serial', 'Hex Dump']);
+  });
+
+  it('lists Serial, CAT, and Hex Dump on CAT-capable radios when Radio Debug tab is on', () => {
+    expect(cardDebugSubTabs({ supportsCat: true }).map((tab) => tab.label)).toEqual([
       'Serial',
       'CAT',
       'Hex Dump',
     ]);
   });
 
-  it('shows the Debug card tab when any pill gate is on', () => {
-    expect(cardDebugTabVisible({ showSerial: false, showCatDebug: false, showHexDump: false })).toBe(false);
-    expect(cardDebugTabVisible({ showSerial: false, showCatDebug: false, showHexDump: true })).toBe(true);
-    expect(cardDebugTabVisible({ showSerial: true, showCatDebug: false, showHexDump: false })).toBe(true);
-  });
-
-  it('heals the active pill to the first visible pill in tab order', () => {
-    const hexOnly = cardDebugSubTabs({ showSerial: false, showCatDebug: false, showHexDump: true });
-    const serialOnly = cardDebugSubTabs({ showSerial: true, showCatDebug: false, showHexDump: false });
-    const serialAndCat = cardDebugSubTabs({ showSerial: true, showCatDebug: true, showHexDump: false });
-
-    expect(healRadioTabModel(undefined, hexOnly)).toBe('hex');
-    expect(healRadioTabModel('serial', hexOnly)).toBe('hex');
-    expect(healRadioTabModel('cat', serialOnly)).toBe('serial');
-    expect(healRadioTabModel('serial', serialAndCat)).toBe('serial');
+  it('heals hidden pills to Serial', () => {
+    const catRadio = cardDebugSubTabs({ supportsCat: true });
+    expect(healRadioTabModel('cat', catRadio)).toBe('cat');
+    expect(healRadioTabModel('hex', catRadio)).toBe('hex');
+    expect(healRadioTabModel(undefined, catRadio)).toBe('serial');
   });
 
   it('omits Debug from Driver editor tabs when radioDebug is off', () => {
@@ -59,38 +36,32 @@ describe('debug sub-tabs', () => {
     expect(driverEditorTabItems(true).map((tab) => tab.label)).toContain('Debug');
   });
 
-  it('turning radioDebug off does not disable CAT serial capture', async () => {
+  it('turning off CAT support heals the active pill to Serial without stopping capture', async () => {
     const log = createCatSerialLog();
     log.setEnabled(true);
     log.append('SEND', new Uint8Array([0x49]));
     expect(log.snapshot().entries.length).toBe(1);
 
-    const showSerial = ref(true);
-    const showCatDebug = ref(true);
-    const showHexDump = ref(false);
-    const activeTab = ref('cat');
-    const gates = computed(() => ({
-      showSerial: showSerial.value,
-      showCatDebug: showCatDebug.value,
-      showHexDump: showHexDump.value,
-    }));
+    const supportsCat = ref(true);
+    const activePill = ref('cat');
+    const toolbarTabs = computed(() => cardDebugSubTabs({ supportsCat: supportsCat.value }));
 
     watch(
-      gates,
-      (options) => {
-        const healed = healRadioTabModel(activeTab.value, cardDebugSubTabs(options));
+      toolbarTabs,
+      (tabs) => {
+        const healed = healRadioTabModel(activePill.value, tabs);
 
-        if (healed !== undefined && healed !== activeTab.value) {
-          activeTab.value = healed;
+        if (healed !== undefined && healed !== activePill.value) {
+          activePill.value = healed;
         }
       },
       { immediate: true, deep: true },
     );
 
-    showCatDebug.value = false;
+    supportsCat.value = false;
     await nextTick();
 
-    expect(activeTab.value).toBe('serial');
+    expect(activePill.value).toBe('serial');
     log.append('RECV', new Uint8Array([0x4f]));
     expect(log.isEnabled()).toBe(true);
     expect(log.snapshot().entries.length).toBe(2);
@@ -98,22 +69,20 @@ describe('debug sub-tabs', () => {
 });
 
 describe('debug sub-tabs wiring', () => {
-  it('keeps CAT on Control only and moves CAT debug to the card Debug tab', () => {
+  it('keeps CAT on Control only and gates Debug on radioDebug', () => {
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
     const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
 
     expect(radioCat).not.toContain('RadioTabToolbar');
     expect(radioCat).not.toContain('catSubTabs');
     expect(workspace).toContain('cardDebugSubTabs');
-    expect(workspace).toContain('cardDebugTabVisible');
-    expect(workspace).toContain('showCardDebugTab');
+    expect(workspace).toContain('radioDebug: developerPanels.value.radioDebug');
+    expect(workspace).not.toContain('cardDebugTabVisible');
+    expect(workspace).not.toContain('radioHex');
     expect(workspace).toContain('RadioCatDebugPanel');
     expect(workspace).toContain('RadioTabToolbar');
-    expect(workspace).toContain('developerPanels.value.radioDebug');
-    expect(workspace).not.toMatch(/developerPanels\.value\.showDebugTabs/);
     expect(workspace).not.toContain('slot: \'hex\'');
     expect(workspace).not.toMatch(/<template\s+#hex>/);
-    expect(workspace).toContain('showCardDebugHexPill');
     expect(workspace).toContain('LEGACY_HEX_WORKSPACE_TAB');
   });
 
