@@ -1398,7 +1398,7 @@ mod tests {
         build_local_check_result, local_host_uses_shell, quote_remote_shell_arg, read_version_file,
         remote_capture_file_name, remote_capture_read_script, remote_directory_assignment_rhs,
         remote_launch_command, remote_start_script, remote_status_script, remote_stop_message_from_stdout,
-        remote_stop_script, remote_stop_script_body, remote_stop_script_with_timeout, run_host_command,
+        remote_stop_script, remote_stop_script_body, run_host_command,
         scp_upload_args, should_replace_local_sniffer, sniffer_version_matches, ssh_base_args,
         started_sniffer_message, suggested_sniffer_url, RemoteSnifferConfig,
     };
@@ -1475,7 +1475,7 @@ mod tests {
 
     #[test]
     fn stop_script_waits_for_graceful_exit_before_force_kill() {
-        let body = remote_stop_script_body(&sample_config(), REMOTE_STOP_TIMEOUT_TENTHS);
+        let body = remote_stop_script_body(&sample_config(), 50);
         assert!(body.contains("kill -TERM"));
         assert!(body.contains("sleep 0.1"));
         assert!(body.contains("kill -KILL"));
