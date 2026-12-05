@@ -1893,20 +1893,31 @@ mod tests {
         let _ = std::fs::remove_dir_all(&temp);
         std::fs::create_dir_all(&temp).expect("temp dir");
 
-        let port = 39250 + (std::process::id() % 100) as u16;
         let mut listener = Command::new("python3")
             .arg("-c")
-            .arg(format!(
-                "import socket,time;s=socket.socket();\
-s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',{port}));\
-s.listen();time.sleep(120)"
-            ))
-            .stdout(Stdio::null())
+            .arg(
+                "import socket,sys,time;s=socket.socket();\
+s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',0));\
+s.listen();sys.stdout.write(str(s.getsockname()[1]));sys.stdout.flush();sys.stdout.close();time.sleep(120)",
+            )
+            .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .expect("listener");
 
-        std::thread::sleep(Duration::from_millis(400));
+        let port = {
+            use std::io::Read;
+            let mut handle = listener.stdout.take().expect("listener stdout");
+            let mut port_bytes = Vec::new();
+            handle.read_to_end(&mut port_bytes).expect("read port");
+            port_bytes
+                .iter()
+                .map(|byte| char::from(*byte))
+                .collect::<String>()
+                .trim()
+                .parse::<u16>()
+                .expect("parse port")
+        };
 
         let mut config = sample_config();
         config.remote_directory = temp.to_string_lossy().into_owned();
@@ -1944,21 +1955,32 @@ s.listen();time.sleep(120)"
         let _ = std::fs::remove_dir_all(&temp);
         std::fs::create_dir_all(&temp).expect("temp dir");
 
-        let port = 39350 + (std::process::id() % 100) as u16;
         let mut listener = Command::new("python3")
             .arg("-c")
             .arg(format!(
-                "import os,socket,time;os.chdir({});\
-s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);\
-s.bind(('127.0.0.1',{port}));s.listen();time.sleep(120)",
+                "import os,socket,sys,time;os.chdir({});s=socket.socket();\
+s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',0));\
+s.listen();sys.stdout.write(str(s.getsockname()[1]));sys.stdout.flush();sys.stdout.close();time.sleep(120)",
                 quote_remote_shell_arg(&temp.to_string_lossy())
             ))
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .expect("listener");
 
-        std::thread::sleep(Duration::from_millis(400));
+        let port = {
+            use std::io::Read;
+            let mut handle = listener.stdout.take().expect("listener stdout");
+            let mut port_bytes = Vec::new();
+            handle.read_to_end(&mut port_bytes).expect("read port");
+            port_bytes
+                .iter()
+                .map(|byte| char::from(*byte))
+                .collect::<String>()
+                .trim()
+                .parse::<u16>()
+                .expect("parse port")
+        };
 
         let mut config = sample_config();
         config.remote_directory = temp.to_string_lossy().into_owned();
