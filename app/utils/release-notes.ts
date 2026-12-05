@@ -142,8 +142,8 @@ function joinNoteLines(lines: string[]): string {
 
 function noteErrors(lines: string[]): string[] {
   const errors: string[] = [];
-  if (lines.some((line) => /^([#>\-*+]|\d+[.)])/.test(line.trim()))) {
-    errors.push('must not start a line with #, >, -, *, + or a list number like "1." or "1)"');
+  if (lines.some((line) => /^([#>\-*+]|\d+[.)]\s)/.test(line.trim()))) {
+    errors.push('must not start a line with #, >, -, *, + or a list number like "1. " or "1) "');
   }
 
   const note = joinNoteLines(lines);

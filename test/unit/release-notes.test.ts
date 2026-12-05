@@ -147,7 +147,7 @@ describe('validateReleaseNotes', () => {
     const bullet = (text: string) =>
       validateReleaseNotes(`${SEED}\n## 3.33.1 (2026-12-05)\n\n- ${text}\n`);
 
-    for (const text of ['# heading', '> quote', '+ item', '* item', '1. step', '2) step']) {
+    for (const text of ['# heading', '> quote', '+ item', '* item', '1. step', '2) step', '10. step']) {
       expect(bullet(text)).toEqual([expect.stringMatching(/^line 7: bullet must not start a line/)]);
     }
     expect(bullet('Press <kbd>Enter</kbd>.')).toEqual([expect.stringMatching(/HTML tags/)]);
@@ -155,6 +155,7 @@ describe('validateReleaseNotes', () => {
     expect(bullet('See ![logo] here.')).toEqual([expect.stringMatching(/images or links/)]);
     expect(bullet('See [docs](https://example.com).')).toEqual([expect.stringMatching(/images or links/)]);
     expect(bullet('Run ```yarn``` now.')).toEqual([expect.stringMatching(/code fences/)]);
+    expect(bullet('3.5 kHz steps now work.')).toEqual([]);
     expect(bullet('x'.repeat(401))).toEqual([expect.stringMatching(/at most 400 characters/)]);
     expect(bullet('x'.repeat(400))).toEqual([]);
     expect(bullet(`${'x'.repeat(400)} (#306)`)).toEqual([]);
@@ -354,11 +355,22 @@ describe('validatePullRequestReleaseNote', () => {
   });
 
   it('rejects markdown block markers at the start of any line', () => {
-    for (const marker of ['#', '>', '-', '*', '+', '1.', '1)']) {
+    for (const marker of ['#', '>', '-', '*', '+', '1.', '1)', '10.']) {
       expect(lint(`First sentence.\n${marker} second line`)).toEqual([
         expect.stringMatching(/^release note must not start a line/),
       ]);
     }
+  });
+
+  it('rejects "10. foo" and "1) foo" as list items', () => {
+    for (const note of ['10. foo', '1) foo']) {
+      expect(lint(note)).toEqual([expect.stringMatching(/^release note must not start a line/)]);
+    }
+  });
+
+  it('allows a number that is not a list marker', () => {
+    expect(lint('3.5 kHz steps now work.')).toEqual([]);
+    expect(lint('Steps are finer.\n3.5 kHz is the new default.')).toEqual([]);
   });
 
   it('rejects HTML tags, images, links, and code fences', () => {
