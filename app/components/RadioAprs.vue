@@ -2,7 +2,6 @@
 import type { TabsItem } from '@nuxt/ui';
 import { useFixedVirtualRows } from '~/composables/useFixedVirtualRows';
 import { APRS_PANEL_TABS } from '~/utils/aprs-panels';
-import { aprsDecodedStationsResetKey } from '~/composables/aprs-decoded-clear-context';
 import { canonicalAx25Call, encodeAx25Ui, formatAx25Call } from '~/utils/aprs-ax25';
 import { APRS_MAP_EXAMPLE_TEXT } from '~/utils/aprs-map-example';
 import {
@@ -201,11 +200,6 @@ const { virtualRows: stationRows, paddingTop: stationPadTop, paddingBottom: stat
 );
 const tabs = computed<TabsItem[]>(() => APRS_PANEL_TABS.map((tab) => ({ ...tab })));
 
-provide(aprsDecodedStationsResetKey, () => {
-  selectedCall.value = undefined;
-  detailsCall.value = undefined;
-});
-
 watch(activeTab, () => {
   void nextTick(onScroll);
 });
@@ -385,9 +379,6 @@ function dismissMapDetails(): void {
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
     <AprsConnectionBar
       v-model:tab="activeTab"
-      :card-id="cardId"
-      :model="model"
-      :radio-name="radioName"
       :tabs="tabs"
       :scrolled="scrolled"
     />

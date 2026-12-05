@@ -265,9 +265,6 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
     <AprsConnectionBar
       v-model:tab="pane"
-      :card-id="cardId"
-      :model="model"
-      :radio-name="radioName"
       :tabs="packetPanes"
       :status="packetToolbarStatus"
       :host-notice="hostNotice"

@@ -153,7 +153,6 @@ describe('RadioCardSessionControl', () => {
       setSelectedMode,
     }));
     vi.stubGlobal('useRoute', () => ({ query: {} }));
-    vi.stubGlobal('isSerialPortPathAvailable', vi.fn(async () => true));
   });
 
   afterEach(() => {
@@ -182,18 +181,31 @@ describe('RadioCardSessionControl', () => {
       '<input type="checkbox" data-test="monitor-only" :checked="modelValue" :disabled="disabled" @change="onInput" />',
   });
 
+  function radioModelFor(radioId: string): string {
+    if (radioId === 'cat-only') {
+      return 'th-d74';
+    }
+
+    if (radioId === 'passive-only') {
+      return 'monitor-only';
+    }
+
+    return 'tm-d710a';
+  }
+
   function mountControl(radioId: string, tab = 'cat') {
     const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
     setRadioWorkspaceTab(radioId, tab);
+    const model = radioModelFor(radioId);
 
     const aprs = reactive(useAprsCardConnection(
       () => radioId,
-      () => (radioId === 'cat-only' ? 'th-d74' : 'tm-d710a'),
+      () => model,
       () => undefined,
     ));
 
     return mount(RadioCardSessionControl, {
-      props: { radioId, radioModel: radioId === 'cat-only' ? 'th-d74' : 'tm-d710a' },
+      props: { radioId, radioModel: model },
       global: {
         provide: {
           [aprsCardConnectionKey]: aprs,
@@ -284,6 +296,141 @@ describe('RadioCardSessionControl', () => {
 
     expect(hostConnect).toHaveBeenCalled();
     expect(monitorConnect).not.toHaveBeenCalled();
+  });
+
+  it('should not open host when picking APRS on a passive-only profile', async () => {
+    vi.stubGlobal('useRadio', () => ({
+      configurations: ref([
+        {
+          id: { model: 'monitor-only', manufacturer: 'Test', name: 'Monitor TNC' },
+          serialConfig: {},
+          capabilities: { liveControl: true, aprsReceive: true },
+          cat: { protocol: 'kenwood' },
+          aprs: { mode: 'monitor', baudRate: 9600, baudRates: [9600] },
+        },
+      ]),
+      menuCaptureActive: () => false,
+      cancelTransfer: vi.fn(),
+      progressOpen: ref(false),
+      progressKind: ref(undefined),
+      transferInFlight: ref(false),
+    }));
+    vi.stubGlobal('useSavedRadios', () => ({
+      radioById: () => ({
+        id: 'passive-only',
+        name: 'Monitor',
+        model: 'monitor-only',
+        serialPort: '/dev/ttyUSB0',
+        aprsSerialPort: '/dev/ttyUSB1',
+        baudRate: 19200,
+      }),
+      rememberSavedRadioPort: vi.fn(),
+    }));
+
+    const wrapper = mountControl('passive-only', 'channels');
+    expect(wrapper.find('[data-test="connect-menu"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="action"]').attributes('data-label')).toBe('Connect · CAT');
+  });
+
+  it('should show Connect · CAT on Channels for passive-only APRS with CAT but no APRS menu item', () => {
+    vi.stubGlobal('useRadio', () => ({
+      configurations: ref([
+        {
+          id: { model: 'monitor-only', manufacturer: 'Test', name: 'Monitor TNC' },
+          serialConfig: {},
+          capabilities: { liveControl: true, aprsReceive: true },
+          cat: { protocol: 'kenwood' },
+          aprs: { mode: 'monitor', baudRate: 9600, baudRates: [9600] },
+        },
+      ]),
+      menuCaptureActive: () => false,
+      cancelTransfer: vi.fn(),
+      progressOpen: ref(false),
+      progressKind: ref(undefined),
+      transferInFlight: ref(false),
+    }));
+    vi.stubGlobal('useSavedRadios', () => ({
+      radioById: () => ({
+        id: 'passive-only',
+        name: 'Monitor',
+        model: 'monitor-only',
+        serialPort: '/dev/ttyUSB0',
+        aprsSerialPort: '/dev/ttyUSB1',
+        baudRate: 19200,
+      }),
+      rememberSavedRadioPort: vi.fn(),
+    }));
+
+    expect(mountControl('passive-only', 'channels').find('[data-test="action"]').attributes('data-label')).toBe(
+      'Connect · CAT',
+    );
+  });
+
+  it('should hide Connect on Channels when passive-only APRS has no CAT', () => {
+    vi.stubGlobal('useRadio', () => ({
+      configurations: ref([
+        {
+          id: { model: 'monitor-only', manufacturer: 'Test', name: 'Monitor TNC' },
+          serialConfig: {},
+          capabilities: { aprsReceive: true },
+          aprs: { mode: 'monitor', baudRate: 9600, baudRates: [9600] },
+        },
+      ]),
+      menuCaptureActive: () => false,
+      cancelTransfer: vi.fn(),
+      progressOpen: ref(false),
+      progressKind: ref(undefined),
+      transferInFlight: ref(false),
+    }));
+    vi.stubGlobal('useSavedRadios', () => ({
+      radioById: () => ({
+        id: 'passive-only',
+        name: 'Monitor',
+        model: 'monitor-only',
+        aprsSerialPort: '/dev/ttyUSB1',
+        baudRate: 19200,
+      }),
+      rememberSavedRadioPort: vi.fn(),
+    }));
+
+    expect(mountControl('passive-only', 'channels').find('[data-test="action"]').exists()).toBe(false);
+  });
+
+  it('should start passive monitor from Connect on the APRS tab for passive-only profiles', async () => {
+    vi.stubGlobal('useRadio', () => ({
+      configurations: ref([
+        {
+          id: { model: 'monitor-only', manufacturer: 'Test', name: 'Monitor TNC' },
+          serialConfig: {},
+          capabilities: { liveControl: true, aprsReceive: true },
+          cat: { protocol: 'kenwood' },
+          aprs: { mode: 'monitor', baudRate: 9600, baudRates: [9600] },
+        },
+      ]),
+      menuCaptureActive: () => false,
+      cancelTransfer: vi.fn(),
+      progressOpen: ref(false),
+      progressKind: ref(undefined),
+      transferInFlight: ref(false),
+    }));
+    vi.stubGlobal('useSavedRadios', () => ({
+      radioById: () => ({
+        id: 'passive-only',
+        name: 'Monitor',
+        model: 'monitor-only',
+        serialPort: '/dev/ttyUSB0',
+        aprsSerialPort: '/dev/ttyUSB1',
+        baudRate: 19200,
+      }),
+      rememberSavedRadioPort: vi.fn(),
+    }));
+
+    const wrapper = mountControl('passive-only', 'aprs');
+    await wrapper.find('[data-test="action"]').trigger('click');
+    await flushPromises();
+
+    expect(monitorConnect).toHaveBeenCalled();
+    expect(hostConnect).not.toHaveBeenCalled();
   });
 
   it('should hide Connect on clone-only radios', () => {

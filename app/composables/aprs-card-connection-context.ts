@@ -1,6 +1,6 @@
-import type { InjectionKey } from 'vue';
+import type { InjectionKey, Reactive, UnwrapNestedRefs } from 'vue';
 import type { useAprsCardConnection } from '~/composables/useAprsCardConnection';
 
-export type AprsCardConnectionState = ReturnType<typeof useAprsCardConnection>;
+export type AprsCardConnectionState = UnwrapNestedRefs<ReturnType<typeof useAprsCardConnection>>;
 
-export const aprsCardConnectionKey: InjectionKey<AprsCardConnectionState> = Symbol('aprs-card-connection');
+export const aprsCardConnectionKey: InjectionKey<Reactive<AprsCardConnectionState>> = Symbol('aprs-card-connection');

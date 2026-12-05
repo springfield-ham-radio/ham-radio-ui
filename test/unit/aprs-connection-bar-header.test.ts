@@ -85,9 +85,6 @@ describe('AprsConnectionBar radio tab toolbar', () => {
 
     return mount(AprsConnectionBar, {
       props: {
-        cardId: 'card-1',
-        model: 'tm-d710a',
-        radioName: 'Radio',
         tab: 'stations',
         tabs: [{ label: 'Stations', value: 'stations' }],
       },
@@ -124,8 +121,6 @@ describe('AprsConnectionBar radio tab toolbar', () => {
       props: {
         tabs,
         tab: 'monitor',
-        cardId: 'card-1',
-        model: 'tm-d710a',
       },
       global: {
         provide: { [aprsCardConnectionKey]: aprs },
@@ -161,5 +156,34 @@ describe('AprsConnectionBar radio tab toolbar', () => {
     const wrapper = mountBar({ hostConnected: true });
     expect(wrapper.find('[data-test="retry"]').exists()).toBe(true);
     expect(wrapper.find('[data-test="prefs-link"]').exists()).toBe(false);
+  });
+
+  it('includes the Packet host notice in toolbar help when hostNotice is set', () => {
+    const aprs = reactive(useAprsCardConnection(() => 'card-1', () => 'tm-d710a', () => 'Radio'));
+    const hostNotice = 'Packet needs Host mode. Monitor only does not open a KISS session.';
+
+    const wrapper = mount(AprsConnectionBar, {
+      props: {
+        tab: 'monitor',
+        tabs: [{ label: 'Monitor', value: 'monitor' }],
+        hostNotice,
+      },
+      global: {
+        provide: { [aprsCardConnectionKey]: aprs },
+        stubs: {
+          RadioTabToolbar: {
+            name: 'RadioTabToolbar',
+            props: ['tabs', 'tab', 'status', 'help', 'scrolled'],
+            template: '<div data-test="radio-tab-toolbar" />',
+          },
+          UButton: true,
+          UTooltip: { template: '<span><slot /></span>' },
+          NuxtLink: true,
+        },
+      },
+    });
+
+    const toolbar = wrapper.findComponent({ name: 'RadioTabToolbar' });
+    expect(String(toolbar.props('help'))).toContain('Packet needs Host mode');
   });
 });

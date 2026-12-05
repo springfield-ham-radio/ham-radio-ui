@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { aprsDecodedStationsResetKey } from '~/composables/aprs-decoded-clear-context';
 import { useFixedVirtualRows } from '~/composables/useFixedVirtualRows';
 import { formatAprsHeardAt } from '~/utils/aprs-display';
 import { APRS_HOST_TRACE_FIXTURE, formatTrace, serialTranscript } from '~/utils/aprs-serial-trace';
@@ -10,7 +9,6 @@ const props = defineProps<{
 
 const monitor = useAprs();
 const host = useAprsHost();
-const resetDecodedStationSelection = inject(aprsDecodedStationsResetKey, undefined);
 const route = useRoute();
 
 const traceFixture = computed(() => import.meta.dev && route.query.fixture === 'aprs-host-trace');
@@ -69,7 +67,6 @@ function onClear(): void {
   }
 
   monitor.clear(props.cardId);
-  resetDecodedStationSelection?.();
 }
 </script>
 

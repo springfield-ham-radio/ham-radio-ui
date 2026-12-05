@@ -75,7 +75,9 @@ describe('TNC flow control from the radio module', () => {
     expect(cardConnection).toContain('aprsConnectionStatusHelp');
     expect(cardConnection).toContain('hasReceivedAprsText');
     expect(bar).toContain('RadioTabToolbar');
-    expect(bar).toContain('useAprsCardConnection');
+    expect(bar).toContain('aprsCardConnectionKey');
+    expect(bar).toContain('aprsConnectionHeaderHelp');
+    expect(packet).toContain(':host-notice="hostNotice"');
     expect(bar).not.toContain('aprsRadioTabHeaderBadge');
     expect(aprs).toContain('v-model:tab="activeTab"');
     expect(packet).toContain('v-model:tab="pane"');

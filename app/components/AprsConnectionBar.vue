@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { inject, reactive } from 'vue';
+import { computed, inject } from 'vue';
 import type { TabsItem } from '@nuxt/ui';
 import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
-import { useAprsCardConnection } from '~/composables/useAprsCardConnection';
+import { aprsConnectionHeaderHelp } from '~/utils/aprs-connection';
 
 const props = defineProps<{
-  cardId?: string;
-  model?: string;
-  radioName?: string;
   tabs?: TabsItem[];
   scrolled?: boolean;
   hostNotice?: string;
@@ -17,20 +14,24 @@ const props = defineProps<{
 
 const tab = defineModel<string>('tab');
 
-const injectedAprs = inject(aprsCardConnectionKey, undefined);
-const aprs = injectedAprs ?? reactive(useAprsCardConnection(
-  () => props.cardId,
-  () => props.model,
-  () => props.radioName,
-  { hostNotice: () => props.hostNotice },
-));
+const aprs = inject(aprsCardConnectionKey);
+if (!aprs) {
+  throw new Error('AprsConnectionBar requires aprsCardConnection from RadioCard');
+}
+
+const toolbarHelp = computed(() =>
+  aprsConnectionHeaderHelp({
+    statusHelp: aprs.headerHelp,
+    hostNotice: props.hostNotice,
+  }),
+);
 </script>
 
 <template>
   <RadioTabToolbar
     v-model:tab="tab"
     :status="status ?? aprs.statusLine"
-    :help="aprs.headerHelp"
+    :help="toolbarHelp"
     :tabs="tabs"
     :scrolled="scrolled"
   >

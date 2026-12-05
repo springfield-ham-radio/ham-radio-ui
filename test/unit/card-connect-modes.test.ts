@@ -4,6 +4,8 @@ import {
   cardConnectModesForRadio,
   cardConnectUsesModeMenu,
   cardSessionSwitchLabel,
+  cardSessionSwitchTargetLabel,
+  cardSessionTabConnectable,
 } from '../../app/utils/card-connect-modes.ts';
 
 describe('cardConnectModesForRadio', () => {
@@ -12,6 +14,39 @@ describe('cardConnectModesForRadio', () => {
     expect(
       cardConnectModesForRadio({ supportsCat: true, supportsAprs: true, supportsPacket: true }),
     ).toEqual(['cat', 'aprs', 'packet']);
+  });
+
+  it('should omit APRS and Packet from the menu without a host path', () => {
+    expect(cardConnectModesForRadio({ supportsCat: true, supportsAprs: false, supportsPacket: false })).toEqual([
+      'cat',
+    ]);
+    expect(cardConnectModesForRadio({ supportsAprs: true })).toEqual(['aprs']);
+  });
+});
+
+describe('cardSessionTabConnectable', () => {
+  it('should allow APRS tab Connect on passive-only profiles without a menu APRS mode', () => {
+    expect(
+      cardSessionTabConnectable({
+        workspaceTab: 'aprs',
+        modes: ['cat'],
+        supportsAprsPassive: true,
+      }),
+    ).toBe(true);
+    expect(
+      cardSessionTabConnectable({
+        workspaceTab: 'packet',
+        modes: ['cat'],
+        supportsAprsPassive: true,
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('cardSessionSwitchTargetLabel', () => {
+  it('should strip the Switch to prefix for the confirm dialog', () => {
+    expect(cardSessionSwitchTargetLabel('Switch to APRS')).toBe('APRS');
+    expect(cardSessionSwitchTargetLabel(undefined)).toBe('the new mode');
   });
 });
 

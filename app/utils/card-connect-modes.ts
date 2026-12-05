@@ -8,7 +8,11 @@ export const CARD_CONNECT_MODE_LABEL: Record<CardConnectMode, string> = {
   packet: 'Packet',
 };
 
-/** Supported connect modes for this radio profile, fixed order CAT → APRS → Packet. */
+/**
+ * Connect modes offered in the card name row (non-session Connect menu and labels).
+ * APRS and Packet appear only when the profile supports the KISS host path, matching Packet.
+ * The APRS tab's own Connect still starts passive monitor on passive-only profiles.
+ */
 export function cardConnectModesForRadio(input: {
   supportsCat: boolean;
   supportsAprs?: boolean;
@@ -29,6 +33,37 @@ export function cardConnectModesForRadio(input: {
   }
 
   return modes;
+}
+
+/** Whether the active session tab can show Connect for its implied mode. */
+export function cardSessionTabConnectable(input: {
+  workspaceTab: string;
+  modes: readonly CardConnectMode[];
+  supportsAprsPassive: boolean;
+}): boolean {
+  const desired = cardDesiredSessionMode(input.workspaceTab);
+
+  if (!desired) {
+    return false;
+  }
+
+  if (desired === 'aprs') {
+    if (input.workspaceTab === 'packet') {
+      return input.modes.includes('packet');
+    }
+
+    return input.supportsAprsPassive;
+  }
+
+  return input.modes.includes(desired);
+}
+
+export function cardSessionSwitchTargetLabel(switchLabel: string | undefined): string {
+  if (!switchLabel?.startsWith('Switch to ')) {
+    return switchLabel ?? 'the new mode';
+  }
+
+  return switchLabel.slice('Switch to '.length);
 }
 
 export function isCardSessionWorkspaceTab(tab: string): boolean {

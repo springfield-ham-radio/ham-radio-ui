@@ -35,7 +35,6 @@ import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import { isSerialPortPathAvailable } from '~/utils/serial-port-reconnect';
 
 export interface AprsCardConnectionOptions {
-  hostNotice?: MaybeRefOrGetter<string | undefined>;
   fixtureLine?: MaybeRefOrGetter<string | undefined>;
 }
 
@@ -355,7 +354,6 @@ export function useAprsCardConnection(
     entryGuidance: showEntryGuidance.value ? entryGuidance.value : undefined,
     silenceHint: silenceHint.value,
     modeHint: modeHint.value,
-    hostNotice: toValue(options.hostNotice),
   }));
 
   let silenceTimer: ReturnType<typeof setInterval> | undefined;
@@ -398,7 +396,15 @@ export function useAprsCardConnection(
       return;
     }
 
-    if (mode === selectedMode.value && connectTooltip.value) {
+    const disabledReason = aprsConnectDisabledReason({
+      hasRadio: Boolean(savedRadio.value),
+      hasPort: Boolean(aprsPort.value),
+      portBusy: portBusy.value,
+      hostAvailable: Boolean(profile.value?.host),
+      mode,
+    });
+
+    if (disabledReason) {
       return;
     }
 

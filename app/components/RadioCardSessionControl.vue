@@ -16,6 +16,8 @@ import {
   cardDesiredSessionMode,
   cardLiveSessionMode,
   cardSessionSwitchLabel,
+  cardSessionSwitchTargetLabel,
+  cardSessionTabConnectable,
 } from '~/utils/card-connect-modes';
 import { CAT_SESSION_HELP, catCardConnectionStatus } from '~/utils/radio-card-cat-status';
 import { requestMenuCaptureStopSession, useMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
@@ -69,7 +71,8 @@ const aprsProfile = computed(() =>
   }),
 );
 const supportsAprs = computed(() => aprsProfile.value !== undefined);
-const supportsPacket = computed(() => supportsAprs.value);
+const supportsAprsHost = computed(() => Boolean(aprsProfile.value?.host));
+const supportsPacket = computed(() => supportsAprsHost.value);
 const cloneOnly = computed(() => Boolean(boundConfig.value) && !supportsCat.value && !supportsAprs.value);
 const boundPort = computed(() => cardById(props.radioId)?.catPort);
 
@@ -132,7 +135,7 @@ const workspaceTab = computed(() => radioWorkspaceTabFor(props.radioId) ?? 'chan
 const connectModes = computed(() =>
   cardConnectModesForRadio({
     supportsCat: supportsCat.value,
-    supportsAprs: supportsAprs.value,
+    supportsAprs: supportsAprsHost.value,
     supportsPacket: supportsPacket.value,
   }),
 );
@@ -166,14 +169,18 @@ const showConnect = computed(() => {
     return false;
   }
 
-  if (connectModes.value.length === 0) {
-    return false;
-  }
-
   const desired = cardDesiredSessionMode(workspaceTab.value);
 
   if (desired) {
-    return connectModes.value.includes(desired);
+    return cardSessionTabConnectable({
+      workspaceTab: workspaceTab.value,
+      modes: connectModes.value,
+      supportsAprsPassive: supportsAprs.value,
+    });
+  }
+
+  if (connectModes.value.length === 0) {
+    return false;
   }
 
   return true;
@@ -469,7 +476,7 @@ function onStopSession(): void {
           <h2 class="text-lg font-semibold text-highlighted">Switch session mode?</h2>
           <p class="text-sm text-muted">
             This ends the current session on this port, then starts
-            {{ switchLabel?.replace(/^Switch to /, '') ?? 'the new mode' }}.
+            {{ cardSessionSwitchTargetLabel(switchLabel) }}.
           </p>
           <div class="flex justify-end gap-2">
             <UButton color="neutral" variant="outline" label="Cancel" @click="switchDialogOpen = false" />
