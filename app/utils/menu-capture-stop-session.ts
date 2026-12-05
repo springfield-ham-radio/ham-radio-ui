@@ -96,3 +96,45 @@ export function openMenuCaptureStopDialogAfterWrite(input: {
   input.stopAfterTransfer.value = false;
   input.dialogOpen.value = true;
 }
+
+export type MenuCaptureStopDialogRadioChoice = 'leave' | 'restore';
+export type MenuCaptureStopDialogImagesChoice = 'save' | 'discard';
+
+export const MENU_CAPTURE_STOP_DIALOG_RADIO_ITEMS = [
+  { label: 'Leave the radio as it is', value: 'leave' as const },
+  { label: 'Restore the baseline first (write and verify)', value: 'restore' as const },
+];
+
+export const MENU_CAPTURE_STOP_DIALOG_IMAGES_ITEMS = [
+  { label: 'Save a capture file to Downloads', value: 'save' as const },
+  { label: 'Discard everything', value: 'discard' as const },
+];
+
+export type MenuCaptureStopDialogRunResult =
+  | { ok: true }
+  | { ok: false; reason: 'restore-failed' };
+
+/** Restore (when chosen), then save or discard. Fails closed when restore does not verify. */
+export async function runMenuCaptureStopDialogActions(input: {
+  radio: MenuCaptureStopDialogRadioChoice;
+  images: MenuCaptureStopDialogImagesChoice;
+  restoreBaseline: () => Promise<{ verified: boolean }>;
+  saveToDownloads: () => Promise<void>;
+  discardEverything: () => Promise<void>;
+}): Promise<MenuCaptureStopDialogRunResult> {
+  if (input.radio === 'restore') {
+    const restore = await input.restoreBaseline();
+
+    if (!restore.verified) {
+      return { ok: false, reason: 'restore-failed' };
+    }
+  }
+
+  if (input.images === 'save') {
+    await input.saveToDownloads();
+  } else {
+    await input.discardEverything();
+  }
+
+  return { ok: true };
+}

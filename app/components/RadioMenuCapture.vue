@@ -8,9 +8,14 @@ import {
   menuCaptureWizardResumePhase,
 } from '~/utils/menu-capture-restore';
 import {
+  MENU_CAPTURE_STOP_DIALOG_IMAGES_ITEMS,
+  MENU_CAPTURE_STOP_DIALOG_RADIO_ITEMS,
   openMenuCaptureStopDialogAfterWrite,
   openMenuCaptureStopDialogIfRequested,
   requestMenuCaptureStopSession,
+  runMenuCaptureStopDialogActions,
+  type MenuCaptureStopDialogImagesChoice,
+  type MenuCaptureStopDialogRadioChoice,
   useMenuCaptureStopSessionState,
 } from '~/utils/menu-capture-stop-session';
 import { savedRadioModelLabel } from '~/utils/saved-radios';
@@ -80,10 +85,13 @@ const verifying = ref(false);
 const exportSavedPath = ref<string | undefined>();
 const exportCompleted = ref(false);
 const exporting = ref(false);
-const stopSaving = ref(false);
-const stopDialogRestoring = ref(false);
-const stopDialogRestoreConfirmed = ref(false);
+const stopDialogRadioChoice = ref<MenuCaptureStopDialogRadioChoice>('leave');
+const stopDialogImagesChoice = ref<MenuCaptureStopDialogImagesChoice>('save');
+const stopDialogError = ref('');
+const stopSessionConfirming = ref(false);
 const lastSavedToDownloadsPath = ref<string | undefined>();
+
+const stopDialogConfirmColor = computed(() => (stopDialogImagesChoice.value === 'discard' ? 'error' : 'primary'));
 
 const stepperItems = [
   { title: 'Baseline', value: 'baseline' },
@@ -209,8 +217,14 @@ watch(captureBusy, (busy, wasBusy) => {
   });
 });
 
-watch(stopDialogOpen, () => {
-  stopDialogRestoreConfirmed.value = false;
+watch(stopDialogOpen, (open) => {
+  if (!open) {
+    return;
+  }
+
+  stopDialogRadioChoice.value = 'leave';
+  stopDialogImagesChoice.value = 'save';
+  stopDialogError.value = '';
 });
 
 onMounted(() => {
@@ -413,7 +427,6 @@ function resetWizardAfterStop(): void {
   changeTo.value = '';
   changeNote.value = '';
   restoreConfirmed.value = false;
-  stopDialogRestoreConfirmed.value = false;
   exportSavedPath.value = undefined;
   exportCompleted.value = false;
   operatorNotes.value = '';
@@ -434,53 +447,52 @@ function onStopSessionClick(): void {
   });
 }
 
-async function onStopDiscardEverything(): Promise<void> {
-  stopDialogOpen.value = false;
+async function discardStopSession(): Promise<void> {
   await discardSession();
   resetWizardAfterStop();
 }
 
-async function onStopSaveToDownloads(): Promise<void> {
-  stopSaving.value = true;
+async function saveStopSessionToDownloads(): Promise<void> {
+  const path = await exportCaptureToDownloads({
+    callsign: callsign.value,
+    notes: operatorNotes.value,
+    firmware: firmware.value.trim() || null,
+  });
 
-  try {
-    const path = await exportCaptureToDownloads({
-      callsign: callsign.value,
-      notes: operatorNotes.value,
-      firmware: firmware.value.trim() || null,
-    });
-    lastSavedToDownloadsPath.value = path;
-    stopDialogOpen.value = false;
-    resetWizardAfterStop();
-    toast.add({
-      title: 'Capture saved to Downloads',
-      description: path,
-      color: 'success',
-      icon: 'i-lucide-circle-check',
-    });
-  } catch (cause) {
-    toast.add({
-      title: 'Could not save capture',
-      description: cause instanceof Error ? cause.message : String(cause),
-      color: 'error',
-      icon: 'i-lucide-circle-alert',
-    });
-  } finally {
-    stopSaving.value = false;
-  }
+  lastSavedToDownloadsPath.value = path;
+  resetWizardAfterStop();
+  toast.add({
+    title: 'Capture saved to Downloads',
+    description: path,
+    color: 'success',
+    icon: 'i-lucide-circle-check',
+  });
 }
 
-async function onStopDialogRestore(): Promise<void> {
-  if (!stopDialogRestoreConfirmed.value) {
-    return;
-  }
-
-  stopDialogRestoring.value = true;
+async function onStopDialogConfirm(): Promise<void> {
+  stopSessionConfirming.value = true;
+  stopDialogError.value = '';
 
   try {
-    await restoreBaseline();
+    const result = await runMenuCaptureStopDialogActions({
+      radio: stopDialogRadioChoice.value,
+      images: stopDialogImagesChoice.value,
+      restoreBaseline,
+      saveToDownloads: saveStopSessionToDownloads,
+      discardEverything: discardStopSession,
+    });
+
+    if (!result.ok) {
+      stopDialogError.value =
+        'Could not restore and verify the baseline. Check the cable and programming port, or choose Leave the radio as it is.';
+      return;
+    }
+
+    stopDialogOpen.value = false;
+  } catch (cause) {
+    stopDialogError.value = cause instanceof Error ? cause.message : String(cause);
   } finally {
-    stopDialogRestoring.value = false;
+    stopSessionConfirming.value = false;
     openMenuCaptureStopDialogAfterWrite({ stopAfterTransfer, dialogOpen: stopDialogOpen });
   }
 }
@@ -729,48 +741,36 @@ async function onStopDialogRestore(): Promise<void> {
         <div class="space-y-4 p-4">
           <h3 class="text-base font-semibold text-highlighted">Stop menu capture session?</h3>
           <p class="text-sm text-muted">
-            Stopping does not write to the radio. Menus you changed on the radio stay as they are unless you choose restore
-            below. End the session by discarding images on this card or saving a capture file to Downloads.
+            This ends the menu capture session. Nothing is written to the radio unless you choose to restore the baseline
+            first.
           </p>
-          <div class="space-y-2 border-t border-default pt-3">
-            <p class="text-sm text-muted">
-              Optional: write the saved baseline back to the radio and verify. You still need to discard or save to Downloads
-              afterward.
-            </p>
-            <UCheckbox
-              v-model="stopDialogRestoreConfirmed"
-              label="I understand. Write the original baseline image to the radio."
-            />
-            <p v-if="session && menuCaptureRestoreIsVerified(session.restore)" class="text-sm text-success">
-              Radio matches the baseline read.
-            </p>
-          </div>
-          <div class="flex w-full flex-wrap justify-end gap-2">
+          <UFormField label="Radio">
+            <URadioGroup v-model="stopDialogRadioChoice" :items="MENU_CAPTURE_STOP_DIALOG_RADIO_ITEMS" :disabled="stopSessionConfirming" />
+          </UFormField>
+          <UFormField label="Images">
+            <URadioGroup v-model="stopDialogImagesChoice" :items="MENU_CAPTURE_STOP_DIALOG_IMAGES_ITEMS" :disabled="stopSessionConfirming" />
+          </UFormField>
+          <UAlert
+            v-if="stopDialogError"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-circle-alert"
+            :description="stopDialogError"
+          />
+          <div class="flex w-full justify-end gap-2">
             <UButton
-              label="Save to Downloads and stop"
-              icon="i-lucide-download"
-              color="primary"
-              :loading="stopSaving"
-              :disabled="stopDialogRestoring"
-              @click="onStopSaveToDownloads"
-            />
-            <UButton
-              label="Discard everything"
-              color="error"
-              variant="outline"
-              :disabled="stopSaving || stopDialogRestoring"
-              @click="onStopDiscardEverything"
-            />
-            <UButton
-              label="Restore baseline and verify"
-              icon="i-hambench-radio-write"
+              label="Cancel"
               color="neutral"
-              variant="outline"
-              :disabled="!stopDialogRestoreConfirmed"
-              :loading="stopDialogRestoring || captureBusy"
-              @click="onStopDialogRestore"
+              variant="ghost"
+              :disabled="stopSessionConfirming"
+              @click="stopDialogOpen = false"
             />
-            <UButton label="Cancel" color="neutral" variant="ghost" @click="stopDialogOpen = false" />
+            <UButton
+              label="Stop session"
+              :color="stopDialogConfirmColor"
+              :loading="stopSessionConfirming"
+              @click="onStopDialogConfirm"
+            />
           </div>
         </div>
       </template>

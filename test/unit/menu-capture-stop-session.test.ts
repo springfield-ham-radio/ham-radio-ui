@@ -10,6 +10,7 @@ import {
   openMenuCaptureStopDialogAfterWrite,
   openMenuCaptureStopDialogIfRequested,
   requestMenuCaptureStopSession,
+  runMenuCaptureStopDialogActions,
 } from '../../app/utils/menu-capture-stop-session';
 
 const wizard = readFileSync(new URL('../../app/components/RadioMenuCapture.vue', import.meta.url), 'utf8');
@@ -193,20 +194,27 @@ describe('menu capture stop session UI', () => {
     expect(progressDialog).toMatch(/useMenuCaptureStopSessionState\(\s*\(\) => progressCardId\.value/);
   });
 
-  it('resets restore confirmation whenever the stop dialog opens or closes', () => {
-    expect(wizard).toMatch(/watch\(stopDialogOpen[\s\S]*stopDialogRestoreConfirmed\.value = false/);
+  it('resets stop dialog choices when the dialog opens', () => {
+    expect(wizard).toMatch(/watch\(stopDialogOpen[\s\S]*stopDialogRadioChoice\.value = 'leave'/);
+    expect(wizard).toMatch(/stopDialogImagesChoice\.value = 'save'/);
+    expect(wizard).toContain('URadioGroup');
+    expect(wizard).toContain('onStopDialogConfirm');
+    expect(wizard).not.toContain('stopDialogRestoreConfirmed');
+    expect(wizard).not.toContain('Save to Downloads and stop');
   });
 
-  it('stop discard and save handlers do not restore the baseline', () => {
-    const discard = extractAsyncFunction(wizard, 'onStopDiscardEverything');
-    const save = extractAsyncFunction(wizard, 'onStopSaveToDownloads');
+  it('uses error color on Stop session when discarding images', () => {
+    expect(wizard).toContain("stopDialogImagesChoice.value === 'discard' ? 'error' : 'primary'");
+  });
+
+  it('stop session helpers do not call restore on their own', () => {
+    const discard = extractAsyncFunction(wizard, 'discardStopSession');
+    const save = extractAsyncFunction(wizard, 'saveStopSessionToDownloads');
 
     expect(discard.length).toBeGreaterThan(0);
     expect(save.length).toBeGreaterThan(0);
     expect(discard).not.toContain('restoreBaseline');
-    expect(discard).not.toContain('onStopDialogRestore');
     expect(save).not.toContain('restoreBaseline');
-    expect(save).not.toContain('onStopDialogRestore');
   });
 
   it('exportCaptureToDownloads discards only after a successful Downloads save', () => {
@@ -217,6 +225,98 @@ describe('menu capture stop session UI', () => {
     expect(catchBlock).not.toContain('discardSession');
   });
 
+});
+
+describe('runMenuCaptureStopDialogActions', () => {
+  it('leave + save runs only save', async () => {
+    const calls: string[] = [];
+
+    const result = await runMenuCaptureStopDialogActions({
+      radio: 'leave',
+      images: 'save',
+      restoreBaseline: async () => {
+        calls.push('restore');
+        return { verified: true };
+      },
+      saveToDownloads: async () => {
+        calls.push('save');
+      },
+      discardEverything: async () => {
+        calls.push('discard');
+      },
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(calls).toEqual(['save']);
+  });
+
+  it('leave + discard runs only discard', async () => {
+    const calls: string[] = [];
+
+    await runMenuCaptureStopDialogActions({
+      radio: 'leave',
+      images: 'discard',
+      restoreBaseline: async () => {
+        calls.push('restore');
+        return { verified: true };
+      },
+      saveToDownloads: async () => {
+        calls.push('save');
+      },
+      discardEverything: async () => {
+        calls.push('discard');
+      },
+    });
+
+    expect(calls).toEqual(['discard']);
+  });
+
+  it('restore + save runs restore then save when verification succeeds', async () => {
+    const calls: string[] = [];
+
+    const result = await runMenuCaptureStopDialogActions({
+      radio: 'restore',
+      images: 'save',
+      restoreBaseline: async () => {
+        calls.push('restore');
+        return { verified: true };
+      },
+      saveToDownloads: async () => {
+        calls.push('save');
+      },
+      discardEverything: async () => {
+        calls.push('discard');
+      },
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(calls).toEqual(['restore', 'save']);
+  });
+
+  it('does not save or discard when restore verification fails', async () => {
+    const calls: string[] = [];
+
+    const result = await runMenuCaptureStopDialogActions({
+      radio: 'restore',
+      images: 'discard',
+      restoreBaseline: async () => {
+        calls.push('restore');
+        return { verified: false };
+      },
+      saveToDownloads: async () => {
+        calls.push('save');
+      },
+      discardEverything: async () => {
+        calls.push('discard');
+      },
+    });
+
+    expect(result).toEqual({ ok: false, reason: 'restore-failed' });
+    expect(calls).toEqual(['restore']);
+  });
+});
+
+describe('menu capture stop session progress overlay', () => {
   it('progress overlay offers Stop session during menu capture transfers', () => {
     expect(progressDialog).toContain('onStopMenuCaptureSession');
     expect(progressDialog).toContain('requestMenuCaptureStopSession');
