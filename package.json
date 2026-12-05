@@ -18,6 +18,7 @@
     "build": "nuxt build",
     "prepare": "yarn build",
     "bundle:sniffer": "node scripts/bundle-sniffer-resources.ts",
+    "release-notes:check": "node scripts/check-release-notes.ts",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "lint": "oxlint",

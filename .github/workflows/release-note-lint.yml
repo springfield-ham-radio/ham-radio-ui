@@ -1,0 +1,27 @@
+name: Release note lint
+
+# Not a required check. Kept out of ci.yml so editing a pull request body
+# does not rerun or cancel the build jobs.
+on:
+  pull_request:
+    types: [opened, edited, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-note-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Lint pull request release note
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/lint-pull-request-release-note.ts
