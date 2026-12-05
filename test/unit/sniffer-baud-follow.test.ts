@@ -13,7 +13,7 @@ describe('sniffer baud follow wiring', () => {
     const capture = readFileSync('app/composables/useSnifferCapture.ts', 'utf8');
 
     expect(sniffer).toContain('registerSnifferBaudFollow');
-    expect(sniffer).toContain('registerLocalBaudFollow');
+    expect(sniffer).toContain('registerLocalBaudFollow(pairStatus.vendorPath');
     expect(capture).toContain('clearSnifferBaudFollow');
   });
 });
@@ -98,7 +98,11 @@ describe('followSnifferBaud', () => {
     await followSnifferBaud('/install/ports/vendor', 57600);
   });
 
-  it('should skip HTTP when the sniffer version is below 0.2.0 and baud differs', async () => {
+  it('should call the baud API even when health reports 0.1.1', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ radioBaudRate: 57600 }), { status: 200 }),
+    );
+
     registerSnifferBaudFollow({
       baseUrl: 'http://127.0.0.1:3010',
       vendorPath: '/install/ports/vendor',
@@ -106,8 +110,8 @@ describe('followSnifferBaud', () => {
       snifferVersion: '0.1.1',
     });
 
-    await expect(followSnifferBaud('/install/ports/vendor', 57600)).rejects.toThrow(/needs 0\.2\.0/);
-    expect(fetchMock).not.toHaveBeenCalled();
+    await followSnifferBaud('/install/ports/vendor', 57600);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('should map 409 and 500 to clear errors', async () => {

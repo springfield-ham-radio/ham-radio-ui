@@ -99,7 +99,11 @@ vi.mock('../../app/utils/radio-memory-file-io.ts', () => ({
 }));
 
 vi.mock('../../app/utils/sniffer-baud-follow.ts', () => ({
-  followSnifferBaud: (...args: unknown[]) => followSnifferBaud(...args),
+  followSnifferBaud: (...args: unknown[]) => {
+    const options = args[2] as { reason?: string } | undefined;
+    portCallOrder.push(`follow-${options?.reason ?? 'unknown'}`);
+    return followSnifferBaud(...args);
+  },
 }));
 
 vi.mock('../../app/utils/sniffer-local.ts', () => ({
@@ -196,6 +200,7 @@ describe('TauriNodeSerialPort sniffer baud follow', () => {
     await port.update({ baudRate: 57600 });
 
     expect(followSnifferBaud).toHaveBeenCalledWith('/dev/cu.usbmodem1', 57600, { reason: 'update' });
+    expect(followSnifferBaud.mock.invocationCallOrder[0]).toBeLessThan(tauri.setBaudRate.mock.invocationCallOrder[0]!);
     expect(tauri.setBaudRate).toHaveBeenCalledWith(57600);
   });
 
@@ -220,7 +225,7 @@ describe('TauriNodeSerialPort sniffer baud follow', () => {
     await vi.waitFor(() => expect(port.isOpen).toBe(true));
 
     expect(followSnifferBaud).toHaveBeenCalledWith('/dev/ttys000', 9600, { reason: 'open' });
-    expect(portCallOrder.indexOf('watch')).toBeGreaterThanOrEqual(0);
+    expect(portCallOrder.indexOf('follow-open')).toBeLessThan(portCallOrder.indexOf('watch'));
   });
 
   it('should reject open when baud follow fails', async () => {
@@ -234,6 +239,8 @@ describe('TauriNodeSerialPort sniffer baud follow', () => {
 
     await vi.waitFor(() => expect(errors.length).toBeGreaterThan(0));
     expect(port.isOpen).toBe(false);
+    const tauri = tauriInstances[0];
+    expect(tauri?.close).toHaveBeenCalled();
     expect(errors[0]?.message).toContain('capture not running');
   });
 

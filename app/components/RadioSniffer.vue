@@ -42,7 +42,7 @@ import {
   snifferMeetsMinimumVersion,
   snifferVersionTooOldForLocalCapture,
 } from '~/utils/sniffer-version';
-import { registerSnifferBaudFollow } from '~/utils/sniffer-baud-follow';
+import { isSnifferBaudApiUnsupported, registerSnifferBaudFollow } from '~/utils/sniffer-baud-follow';
 import { classifySerialPath } from '~/utils/sniffer-local';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import {
@@ -312,8 +312,16 @@ const canToggleBridge = computed(() => {
 
 const localCaptureBusy = ref(false);
 
-const baudFollowUnsupported = computed(() => {
-  if (!isLocalCapture.value || !status.value.running || !snifferVersion.value) {
+const baudFollowMayBeUnavailable = computed(() => {
+  if (!isLocalCapture.value || !status.value.running) {
+    return false;
+  }
+
+  if (isSnifferBaudApiUnsupported()) {
+    return true;
+  }
+
+  if (!snifferVersion.value) {
     return false;
   }
 
@@ -764,12 +772,16 @@ onBeforeUnmount(() => {
     />
 
     <UAlert
-      v-if="isLocalCapture && status.running && reachable && baudFollowUnsupported"
+      v-if="isLocalCapture && status.running && reachable && baudFollowMayBeUnavailable"
       color="info"
       variant="subtle"
       icon="i-lucide-gauge"
-      title="Sniffer baud follow unavailable"
-      :description="`Installed sniffer ${snifferVersion ?? 'unknown'} does not support live baud changes (needs ${SNIFFER_MIN_BAUD_FOLLOW_VERSION}). Read/Write clone at a higher baud may fail until you Install a newer sniffer.`"
+      title="Sniffer baud follow may be unavailable"
+      :description="
+        isSnifferBaudApiUnsupported()
+          ? `This sniffer build does not expose the baud API. Read/Write clone at a higher baud may fail until you run Install under Preferences → Sniffer (${SNIFFER_MIN_BAUD_FOLLOW_VERSION} or newer).`
+          : `Installed sniffer ${snifferVersion ?? 'unknown'} may not support live baud changes (needs ${SNIFFER_MIN_BAUD_FOLLOW_VERSION}). Install a newer copy before relying on clone baud switches.`
+      "
     />
 
     <UAlert

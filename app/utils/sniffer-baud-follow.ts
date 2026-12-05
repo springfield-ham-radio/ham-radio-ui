@@ -1,5 +1,5 @@
 import { snifferFetchErrorMessage } from '~/utils/sniffer-api';
-import { SNIFFER_MIN_BAUD_FOLLOW_VERSION, snifferMeetsMinimumVersion } from '~/utils/sniffer-version';
+import { SNIFFER_MIN_BAUD_FOLLOW_VERSION } from '~/utils/sniffer-version';
 
 const BAUD_REQUEST_TIMEOUT_MS = 3000;
 
@@ -22,10 +22,12 @@ export function registerSnifferBaudFollow(registration: SnifferBaudFollowRegistr
   active = {
     ...registration,
     lastKnownRadioBaudRate: registration.startBaudRate,
-    baudApiUnsupported: registration.snifferVersion
-      ? !snifferMeetsMinimumVersion(registration.snifferVersion, SNIFFER_MIN_BAUD_FOLLOW_VERSION)
-      : false,
+    baudApiUnsupported: false,
   };
+}
+
+export function isSnifferBaudApiUnsupported(): boolean {
+  return active?.baudApiUnsupported === true;
 }
 
 export function clearSnifferBaudFollow(): void {
@@ -111,14 +113,6 @@ export async function followSnifferBaud(
 
   if (!state || !pathMatchesRegistration(path, state)) {
     return;
-  }
-
-  if (state.baudApiUnsupported) {
-    if (state.lastKnownRadioBaudRate === baudRate || state.startBaudRate === baudRate) {
-      return;
-    }
-
-    throw new Error(baudFollow404Message(state, baudRate));
   }
 
   let response: Response;

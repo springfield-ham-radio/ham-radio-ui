@@ -71,7 +71,8 @@ export function useSniffer(options: UseSnifferOptions = {}) {
   const clearedThroughPacketId = useState('sniffer-cleared-through-packet-id', () => 0);
   const baudMarkers = useState<SnifferBaudMarker[]>('sniffer-baud-markers', () => []);
   const clearedThroughBaudElapsedMs = useState('sniffer-cleared-through-baud-elapsed', () => -1);
-  let nextBaudMarkerId = 1;
+  const nextBaudMarkerId = useState('sniffer-next-baud-marker-id', () => 1);
+  const lastBridgeStartedAt = useState<string | undefined>('sniffer-bridge-started-at', () => undefined);
   const errorMessage = useState('sniffer-error', () => '');
   const starting = useState('sniffer-starting', () => false);
   const stopping = useState('sniffer-stopping', () => false);
@@ -108,10 +109,13 @@ export function useSniffer(options: UseSnifferOptions = {}) {
       return;
     }
 
+    const markerId = nextBaudMarkerId.value;
+    nextBaudMarkerId.value = markerId + 1;
+
     baudMarkers.value = [
       ...baudMarkers.value,
       {
-        id: nextBaudMarkerId++,
+        id: markerId,
         timestamp: change.timestamp,
         elapsedMs: change.elapsedMs,
         change,
@@ -122,8 +126,14 @@ export function useSniffer(options: UseSnifferOptions = {}) {
   function replaceBaudMarkersFromLog(log: unknown): void {
     const parsed = snifferBaudMarkersFromLog(log);
     const filtered = parsed.filter((marker) => marker.elapsedMs > clearedThroughBaudElapsedMs.value);
-    nextBaudMarkerId = filtered.reduce((max, marker) => Math.max(max, marker.id), 0) + 1;
+    nextBaudMarkerId.value = filtered.reduce((max, marker) => Math.max(max, marker.id), 0) + 1;
     baudMarkers.value = filtered;
+  }
+
+  function resetBaudMarkersForSession(): void {
+    clearedThroughBaudElapsedMs.value = -1;
+    baudMarkers.value = [];
+    nextBaudMarkerId.value = 1;
   }
 
   function noteStatus(nextStatus: SnifferStatus): void {
@@ -131,9 +141,6 @@ export function useSniffer(options: UseSnifferOptions = {}) {
 
     if (nextStatus.packetCount === 0) {
       clearedThroughPacketId.value = 0;
-      clearedThroughBaudElapsedMs.value = -1;
-      baudMarkers.value = [];
-      nextBaudMarkerId = 1;
     }
 
     if (snifferPacketsNeedReload(packets.value.length, nextStatus.packetCount, clearedThroughPacketId.value)) {
@@ -291,9 +298,10 @@ export function useSniffer(options: UseSnifferOptions = {}) {
 
       packets.value = [];
       clearedThroughPacketId.value = 0;
-      clearedThroughBaudElapsedMs.value = -1;
-      baudMarkers.value = [];
-      nextBaudMarkerId = 1;
+      resetBaudMarkersForSession();
+      if (nextStatus.startedAt) {
+        lastBridgeStartedAt.value = nextStatus.startedAt;
+      }
       noteStatus(nextStatus);
 
       if (!sharedEventSource) {
