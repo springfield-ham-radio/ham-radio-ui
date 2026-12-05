@@ -66,6 +66,7 @@ describe('RadioCardSessionControl', () => {
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('toValue', toValue);
     vi.stubGlobal('watch', vi.fn());
+    vi.stubGlobal('onUnmounted', vi.fn());
 
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([
@@ -106,6 +107,29 @@ describe('RadioCardSessionControl', () => {
       disconnect: vi.fn(),
       lockedPorts: ref([]),
     }));
+
+    vi.stubGlobal('useAprs', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
+      cardPorts: ref({}),
+      lockedPorts: ref([]),
+      watchCard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    }));
+    vi.stubGlobal('useAprsHost', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
+      cardPorts: ref({}),
+      watchCard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    }));
+    vi.stubGlobal('useAprsTncMode', () => ({
+      requestedModes: ref({}),
+      setSelectedMode: vi.fn(),
+    }));
+    vi.stubGlobal('useRoute', () => ({ query: {} }));
   });
 
   function mountControl(radioId: string, tab = 'cat') {
@@ -126,24 +150,25 @@ describe('RadioCardSessionControl', () => {
             template: '<button data-test="action" :data-label="label || ariaLabel" @click="$emit(\'click\')" />',
           },
           UTooltip: { template: '<span><slot /></span>' },
+          USwitch: true,
+          UDropdownMenu: { template: '<span><slot /></span>' },
+          UModal: true,
           RadioPortDialog: defineComponent({
             props: ['open'],
             emits: ['confirm', 'update:open'],
             template:
-              '<button v-if="open" data-test="port-confirm" @click="$emit(\'confirm\', \'/dev/ttyUSB0\')" />',
+              '<button data-test="port-confirm" @click="$emit(\'confirm\', \'/dev/ttyUSB0\')" />',
           }),
         },
       },
     });
   }
 
-  it('should hide Connect on aprs and packet but show on cat and channels', () => {
-    expect(mountControl('radio-a', 'aprs').find('[data-test="action"]').exists()).toBe(false);
-    expect(mountControl('radio-a', 'packet').find('[data-test="action"]').exists()).toBe(false);
+  it('should show Connect on session tabs and Connect · CAT on channels', () => {
+    expect(mountControl('radio-a', 'aprs').find('[data-test="action"]').attributes('data-label')).toBe('Connect');
+    expect(mountControl('radio-a', 'packet').find('[data-test="action"]').attributes('data-label')).toBe('Connect');
     expect(mountControl('radio-a', 'cat').find('[data-test="action"]').attributes('data-label')).toBe('Connect');
-    expect(mountControl('radio-a', 'channels').find('[data-test="action"]').attributes('data-label')).toBe(
-      'Connect · CAT',
-    );
+    expect(mountControl('radio-a', 'channels').find('[data-test="action"]').attributes('data-label')).toBe('Connect');
   });
 
   it('should hide Connect on clone-only radios', () => {

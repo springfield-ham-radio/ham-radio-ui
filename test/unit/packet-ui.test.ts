@@ -33,6 +33,8 @@ import {
   packetCallTransmitNote,
   packetLinePayload,
   packetLinkBadgeLabel,
+  packetLinkStatus,
+  packetToolbarStatusLine,
   packetScrollText,
   packetTerminalView,
 } from '~/utils/packet-terminal';
@@ -111,6 +113,27 @@ describe('Packet monitor and terminal', () => {
     expect(copy).toContain('PID f0');
     expect(copy).toContain('Hello\\r');
     expect(clearPacketMonitor(monitor).rows).toEqual([]);
+  });
+
+  it('maps AX.25 link phases to ConnectionStatus and builds the packet toolbar line', () => {
+    expect(packetLinkStatus({ phase: 'disconnected' })).toEqual({ state: 'disconnected' });
+    expect(packetLinkStatus({
+      phase: 'connecting',
+      peer: 'W1AW-1',
+      connectAttempt: 2,
+      n2: 10,
+    })).toMatchObject({ state: 'connecting', label: 'Calling', detail: 'W1AW-1', tooltip: 'Attempt 2 of 10' });
+    expect(packetLinkStatus({ phase: 'connected', peer: 'W1AW-1' })).toMatchObject({
+      state: 'connected',
+      detail: 'W1AW-1',
+    });
+    expect(packetLinkStatus({ phase: 'disconnected', noAnswer: 'No reply after 10 tries' })).toMatchObject({
+      state: 'error',
+      label: 'No answer',
+    });
+    expect(packetToolbarStatusLine({ portOpen: true, myCall: 'N0CALL-7', frameCount: 12 })).toBe(
+      'KISS · N0CALL-7 · 12 frames',
+    );
   });
 
   it('sends a terminal line with CR and keeps connect disabled until KISS is ready', () => {

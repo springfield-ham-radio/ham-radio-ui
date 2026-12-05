@@ -5,7 +5,13 @@ import { packetNeedsHostNotice } from '~/utils/aprs-connection';
 import { formatPacketTime, packetFixturePayloads } from '~/utils/packet-monitor';
 import type { PacketTypeFilter } from '~/utils/packet-monitor';
 import { packetMyCallLabel } from '~/utils/packet-settings';
-import { packetCallStationTooltip, packetCallTransmitNote, packetTerminalView } from '~/utils/packet-terminal';
+import {
+  packetCallStationTooltip,
+  packetCallTransmitNote,
+  packetLinkStatus,
+  packetTerminalView,
+  packetToolbarStatusLine,
+} from '~/utils/packet-terminal';
 import { useScrolledShadow } from '~/composables/useScrolledShadow';
 
 const props = defineProps<{
@@ -228,6 +234,20 @@ watch(pane, () => {
   void nextTick(onScroll);
 });
 
+const packetToolbarStatus = computed(() =>
+  packetToolbarStatusLine({
+    portOpen: portOpen.value,
+    myCall: myCall.value,
+    frameCount: hostSnapshot.value?.frames,
+  }),
+);
+const packetLinkConnection = computed(() => packetLinkStatus({
+  phase: state.value?.phase ?? 'none',
+  peer: state.value?.peer ?? (peer.value.trim() || undefined),
+  connectAttempt: state.value?.connectAttempt,
+  n2: state.value?.n2,
+  noAnswer: state.value?.noAnswer,
+}));
 const callStationTooltip = computed(() => packetCallStationTooltip({
   portOpen: portOpen.value,
   phase: state.value?.phase ?? 'none',
@@ -249,6 +269,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
       :model="model"
       :radio-name="radioName"
       :tabs="packetPanes"
+      :status="packetToolbarStatus"
       :host-notice="hostNotice"
       :scrolled="scrolled"
     />
@@ -338,11 +359,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
 
       <div v-show="pane === 'terminal'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       <div class="flex shrink-0 flex-wrap items-end gap-2">
-        <UBadge
-          :label="terminal.linkLabel"
-          :color="state?.phase === 'connected' ? 'success' : (state?.noAnswer ? 'warning' : 'neutral')"
-          variant="subtle"
-        />
+        <ConnectionStatusBadge :status="packetLinkConnection" size="sm" />
         <UFormField label="Station" class="w-36" :error="peer.length > 0 && !peerReady ? 'Enter a callsign' : undefined">
           <UInput v-model="peer" placeholder="W1AW-1" class="w-full font-mono" :disabled="terminal.canDisconnect" />
         </UFormField>

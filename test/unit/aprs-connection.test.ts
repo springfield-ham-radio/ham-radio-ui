@@ -20,7 +20,6 @@ import {
   aprsConnectionStatusHelp,
   aprsConnectionStatusLine,
   aprsMonitorSilenceHint,
-  aprsRadioTabHeaderBadge,
   aprsStatusBadge,
   aprsTncModeBadge,
   nextAprsMonitorQuiet,
@@ -252,15 +251,6 @@ describe('shared TNC connection bar', () => {
     expect(aprsConnectionHeaderHelp({})).toBeUndefined();
   });
 
-  it('maps Connecting to a neutral header badge icon', () => {
-    expect(aprsRadioTabHeaderBadge({ label: 'Connecting', color: 'info' }, false)).toEqual({
-      label: 'Connecting',
-      color: 'neutral',
-      icon: 'i-lucide-plug',
-    });
-    expect(aprsRadioTabHeaderBadge({ label: 'Connected · Monitor', color: 'success' }, true).icon).toBe('i-lucide-plug-zap');
-  });
-
   it('keeps the connection status on one line and moves details into help', () => {
     expect(aprsConnectionStatusLine({
       hasSavedRadio: true,
@@ -301,52 +291,45 @@ describe('shared TNC connection bar', () => {
       connection: 'Disconnected',
       tnc: { open: undefined, kissConfirmed: false, detectPhase: 'idle', commandPhase: 'idle' },
     });
-    expect(closed).toEqual({ label: 'Disconnected', color: 'neutral' });
+    expect(closed).toEqual({ state: 'disconnected' });
 
     const monitor = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'passive', kissConfirmed: false, detectPhase: 'idle', commandPhase: 'idle' },
     });
-    expect(monitor.label).toBe('Connected · Monitor');
-    expect(monitor.color).toBe('success');
+    expect(monitor).toMatchObject({ state: 'connected', detail: 'Monitor' });
     expect(monitor.tooltip).toContain('Nothing is written');
-    expect(aprsRadioTabHeaderBadge(monitor, true)).toMatchObject({
-      label: 'Connected · Monitor',
-      color: 'success',
-      icon: 'i-lucide-plug-zap',
-    });
 
     const confirmed = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'host', kissConfirmed: true, detectPhase: 'waiting-traffic', commandPhase: 'restart-sent' },
     });
-    expect(confirmed.label).toBe('Connected · Host · KISS confirmed');
-    expect(confirmed.color).toBe('success');
+    expect(confirmed).toMatchObject({ state: 'connected', detail: 'KISS' });
     expect(confirmed.tooltip).toContain('AX.25 UI');
 
     const waiting = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'host', kissConfirmed: false, detectPhase: 'waiting-traffic', commandPhase: 'restart-sent' },
     });
-    expect(waiting).toMatchObject({ label: 'Connected · Host · KISS waiting', color: 'warning' });
+    expect(waiting).toMatchObject({ state: 'degraded', label: 'KISS waiting' });
 
     const detecting = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'host', kissConfirmed: false, detectPhase: 'listening', commandPhase: 'idle' },
     });
-    expect(detecting).toMatchObject({ label: 'Connected · Host · Detecting', color: 'warning' });
+    expect(detecting).toMatchObject({ state: 'connecting', label: 'Detecting' });
 
     const command = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'host', kissConfirmed: false, detectPhase: 'entering', commandPhase: 'prompt' },
     });
-    expect(command).toMatchObject({ label: 'Connected · Host · Command', color: 'warning' });
+    expect(command).toMatchObject({ state: 'connecting', label: 'Command' });
 
     const failed = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'host', kissConfirmed: false, detectPhase: 'failed', commandPhase: 'timed-out' },
     });
-    expect(failed).toMatchObject({ label: 'Connected · Host · No reply', color: 'error' });
+    expect(failed).toMatchObject({ state: 'error', label: 'No reply' });
     expect(aprsHostShouldExitKiss({
       open: 'host', kissConfirmed: true, detectPhase: 'waiting-traffic', commandPhase: 'restart-sent',
     })).toBe(true);

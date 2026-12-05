@@ -1,15 +1,16 @@
 // @vitest-environment happy-dom
-import { computed, ref } from 'vue';
+import { computed, ref, toValue } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AprsConnectionBar from '../../app/components/AprsConnectionBar.vue';
 
-describe('AprsConnectionBar radio tab header', () => {
+describe('AprsConnectionBar radio tab toolbar', () => {
   beforeEach(() => {
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('watch', vi.fn());
     vi.stubGlobal('onUnmounted', vi.fn());
+    vi.stubGlobal('toValue', toValue);
     vi.stubGlobal('useRoute', () => ({ query: {} }));
 
     vi.stubGlobal('useAprs', () => ({
@@ -18,12 +19,18 @@ describe('AprsConnectionBar radio tab header', () => {
       cardPorts: ref({}),
       lockedPorts: ref({}),
       watchCard: vi.fn(),
+      disconnect: vi.fn(),
+      connect: vi.fn(),
+      unavailable: vi.fn(),
     }));
     vi.stubGlobal('useAprsHost', () => ({
       snapshots: ref({}),
       connecting: ref({}),
       cardPorts: ref({}),
       watchCard: vi.fn(),
+      disconnect: vi.fn(),
+      connect: vi.fn(),
+      retryDetection: vi.fn(),
     }));
     vi.stubGlobal('useSavedRadios', () => ({ radioById: () => undefined }));
     vi.stubGlobal('useRadio', () => ({ configurations: ref([]) }));
@@ -39,7 +46,7 @@ describe('AprsConnectionBar radio tab header', () => {
     vi.resetAllMocks();
   });
 
-  it('forwards tabs and v-model:tab to RadioTabHeader', () => {
+  it('forwards tabs and v-model:tab to RadioTabToolbar', () => {
     const tabs = [
       { label: 'Monitor', value: 'monitor' },
       { label: 'Terminal', value: 'terminal' },
@@ -52,20 +59,19 @@ describe('AprsConnectionBar radio tab header', () => {
       },
       global: {
         stubs: {
-          RadioTabHeader: {
-            name: 'RadioTabHeader',
-            props: ['tabs', 'tab', 'status', 'help', 'badge', 'scrolled'],
-            template: '<div data-test="radio-tab-header" />',
+          RadioTabToolbar: {
+            name: 'RadioTabToolbar',
+            props: ['tabs', 'tab', 'status', 'help', 'scrolled'],
+            template: '<div data-test="radio-tab-toolbar" />',
           },
           UButton: true,
-          USwitch: true,
           UTooltip: { template: '<span><slot /></span>' },
           NuxtLink: true,
         },
       },
     });
 
-    const headerVm = wrapper.findComponent({ name: 'RadioTabHeader' });
+    const headerVm = wrapper.findComponent({ name: 'RadioTabToolbar' });
     expect(headerVm.props('tabs')).toEqual(tabs);
     expect(headerVm.props('tab')).toBe('monitor');
   });

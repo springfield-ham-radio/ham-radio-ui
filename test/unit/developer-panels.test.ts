@@ -27,7 +27,14 @@ describe('developer panels preference', () => {
     expect(parseDeveloperPanels(JSON.stringify({ driverDevelopment: '1' }))).toEqual(defaultDeveloperPanels());
   });
 
-  it('treats a stored object without aprsRawLog as off', () => {
+  it('ignores a stored aprsRawLog flag', () => {
+    expect(parseDeveloperPanels(JSON.stringify({ aprsRawLog: true, radioDebug: true }))).toEqual({
+      ...defaultDeveloperPanels(),
+      radioDebug: true,
+    });
+  });
+
+  it('treats legacy radioSniffer without aprsRawLog as snifferTab', () => {
     expect(parseDeveloperPanels(JSON.stringify({ radioSniffer: true }))).toEqual({
       ...defaultDeveloperPanels(),
       snifferTab: true,
@@ -126,7 +133,6 @@ describe('developer panels preference', () => {
         radioDriver: true,
         radioDebug: false,
         snifferTab: false,
-        aprsRawLog: false,
       });
       expect(localStorage.getItem(DEVELOPER_PANELS_STORAGE_KEY)).not.toBeNull();
 
@@ -145,7 +151,6 @@ describe('developer panels preference', () => {
         radioDriver: false,
         radioDebug: false,
         snifferTab: false,
-        aprsRawLog: false,
       });
     });
   });
@@ -160,7 +165,6 @@ describe('developer panels preference', () => {
         radioDriver: true,
         radioDebug: false,
         snifferTab: false,
-        aprsRawLog: false,
       });
     });
   });
@@ -187,7 +191,7 @@ describe('developer panels preference', () => {
     ).toEqual(defaultDeveloperPanels());
   });
 
-  it('wires five Developer section switches in preferences', () => {
+  it('wires four Developer section switches in preferences', () => {
     const preferences = readFileSync('app/pages/preferences.vue', 'utf8');
 
     expect(preferences).toContain('aria-label="Driver development"');
@@ -198,8 +202,8 @@ describe('developer panels preference', () => {
     expect(preferences).toContain('aria-label="Radio Driver tab"');
     expect(preferences).toContain('aria-label="Radio Debug tab"');
     expect(preferences).toContain('aria-label="Sniffer tab"');
-    expect(preferences).toContain('aria-label="Raw log"');
-    expect(preferences).toContain("setDeveloperPanel('aprsRawLog'");
+    expect(preferences).not.toContain('aria-label="Raw log"');
+    expect(preferences).not.toContain("setDeveloperPanel('aprsRawLog'");
     expect(preferences).toContain('setDeveloperPanel');
     expect(preferences).toContain('useDeveloperPanels');
   });

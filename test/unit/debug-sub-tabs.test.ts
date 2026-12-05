@@ -12,20 +12,25 @@ describe('debug sub-tabs', () => {
     expect(defaultDeveloperPanels().radioDebug).toBe(false);
   });
 
-  it('lists Serial and Hex Dump on non-CAT radios when Radio Debug tab is on', () => {
-    expect(cardDebugSubTabs({ supportsCat: false }).map((tab) => tab.label)).toEqual(['Serial', 'Hex Dump']);
+  it('lists Serial, APRS, and Hex Dump on non-CAT APRS radios when Radio Debug tab is on', () => {
+    expect(cardDebugSubTabs({ supportsCat: false, supportsAprs: true }).map((tab) => tab.label)).toEqual([
+      'Serial',
+      'APRS',
+      'Hex Dump',
+    ]);
   });
 
-  it('lists Serial, CAT, and Hex Dump on CAT-capable radios when Radio Debug tab is on', () => {
-    expect(cardDebugSubTabs({ supportsCat: true }).map((tab) => tab.label)).toEqual([
+  it('lists Serial, CAT, APRS, and Hex Dump on CAT-capable APRS radios when Radio Debug tab is on', () => {
+    expect(cardDebugSubTabs({ supportsCat: true, supportsAprs: true }).map((tab) => tab.label)).toEqual([
       'Serial',
       'CAT',
+      'APRS',
       'Hex Dump',
     ]);
   });
 
   it('heals hidden pills to Serial', () => {
-    const catRadio = cardDebugSubTabs({ supportsCat: true });
+    const catRadio = cardDebugSubTabs({ supportsCat: true, supportsAprs: false });
     expect(healRadioTabModel('cat', catRadio)).toBe('cat');
     expect(healRadioTabModel('hex', catRadio)).toBe('hex');
     expect(healRadioTabModel(undefined, catRadio)).toBe('serial');
@@ -44,7 +49,7 @@ describe('debug sub-tabs', () => {
 
     const supportsCat = ref(true);
     const activePill = ref('cat');
-    const toolbarTabs = computed(() => cardDebugSubTabs({ supportsCat: supportsCat.value }));
+    const toolbarTabs = computed(() => cardDebugSubTabs({ supportsCat: supportsCat.value, supportsAprs: false }));
 
     watch(
       toolbarTabs,

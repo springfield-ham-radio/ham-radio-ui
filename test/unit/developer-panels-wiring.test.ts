@@ -37,16 +37,17 @@ describe('developer panels wiring', () => {
     expect(driver).toContain("driverTab === 'menu-capture'");
   });
 
-  it('gates the APRS Raw log sub-tab from Developer panels', () => {
+  it('moves the APRS raw log to Debug and gates Messages hint from radioDebug', () => {
     const aprs = readFileSync('app/components/RadioAprs.vue', 'utf8');
-    const packet = readFileSync('app/components/RadioPacket.vue', 'utf8');
+    const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
+    const messages = readFileSync('app/components/AprsMessages.vue', 'utf8');
 
-    expect(aprs).toContain('useDeveloperPanels');
-    expect(aprs).toContain('aprsPanelTabs');
-    expect(aprs).toContain('developerPanels.value.aprsRawLog');
-    expect(aprs).toContain('v-model:tab="activeTab"');
-    expect(aprs).toContain('aprsPanelTabs(developerPanels.value.aprsRawLog)');
-    expect(packet).not.toContain('aprsRawLog');
+    expect(aprs).toContain('aprsPanelTabs()');
+    expect(aprs).not.toContain('aprsRawLog');
+    expect(workspace).toContain('AprsDebugRawLogPanel');
+    expect(workspace).toContain("cardDebugPill === 'aprs'");
+    expect(messages).toContain('developerPanels.radioDebug');
+    expect(messages).toContain('Debug → APRS');
   });
 
   it('gates the main Driver editor from Developer panels', () => {

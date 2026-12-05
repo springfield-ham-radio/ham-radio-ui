@@ -12,6 +12,12 @@ const CARD_DEBUG_CAT_SUB_TAB: TabsItem = {
   icon: 'i-lucide-bug',
 };
 
+const CARD_DEBUG_APRS_SUB_TAB: TabsItem = {
+  label: 'APRS',
+  value: 'aprs',
+  icon: 'i-lucide-radio',
+};
+
 const CARD_DEBUG_HEX_SUB_TAB: TabsItem = {
   label: 'Hex Dump',
   value: 'hex',
@@ -20,6 +26,7 @@ const CARD_DEBUG_HEX_SUB_TAB: TabsItem = {
 
 export interface CardDebugSubTabInput {
   supportsCat: boolean;
+  supportsAprs: boolean;
 }
 
 const DRIVER_EDITOR_BASE_SECTIONS: TabsItem[] = [
@@ -36,12 +43,16 @@ const DRIVER_EDITOR_DEBUG_SECTION: TabsItem = {
   icon: 'i-lucide-bug',
 };
 
-/** Card Debug tab pills: Serial, optional CAT, Hex Dump (when Radio Debug tab is on). */
+/** Card Debug tab pills: Serial, optional CAT, optional APRS, Hex Dump (when Radio Debug tab is on). */
 export function cardDebugSubTabs(input: CardDebugSubTabInput): TabsItem[] {
   const tabs: TabsItem[] = [CARD_DEBUG_SERIAL_SUB_TAB];
 
   if (input.supportsCat) {
     tabs.push(CARD_DEBUG_CAT_SUB_TAB);
+  }
+
+  if (input.supportsAprs) {
+    tabs.push(CARD_DEBUG_APRS_SUB_TAB);
   }
 
   tabs.push(CARD_DEBUG_HEX_SUB_TAB);

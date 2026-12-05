@@ -44,19 +44,19 @@ describe('card Debug tab pills', () => {
   });
 
   it('shows Serial and Hex Dump pills on non-CAT radios', () => {
-    const wrapper = mountToolbar(cardDebugSubTabs({ supportsCat: false }));
+    const wrapper = mountToolbar(cardDebugSubTabs({ supportsCat: false, supportsAprs: false }));
     expect(wrapper.find('[data-test="sub-tabs"]').exists()).toBe(true);
   });
 
   it('shows Serial, CAT, and Hex Dump pills on CAT-capable radios', () => {
-    const wrapper = mountToolbar(cardDebugSubTabs({ supportsCat: true }));
+    const wrapper = mountToolbar(cardDebugSubTabs({ supportsCat: true, supportsAprs: false }));
     expect(wrapper.find('[data-test="sub-tabs"]').exists()).toBe(true);
   });
 
   it('heals Debug → CAT to Serial when CAT support disappears', async () => {
     const pill = ref('cat');
     const supportsCat = ref(true);
-    const toolbarTabs = computed(() => cardDebugSubTabs({ supportsCat: supportsCat.value }));
+    const toolbarTabs = computed(() => cardDebugSubTabs({ supportsCat: supportsCat.value, supportsAprs: false }));
 
     watch(
       toolbarTabs,

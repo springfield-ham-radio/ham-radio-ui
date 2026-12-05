@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
+import { aprsReceiveProfile } from '~/utils/aprs-capability';
+import { useAprsCardConnection } from '~/composables/useAprsCardConnection';
 import { useCardCatConnectScope } from '~/composables/useCardCatConnect';
 import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
 import { resolveProgrammingBaudRate } from '~/utils/radio-baud-rate';
@@ -9,7 +11,13 @@ import {
   cardConnectActionLabel,
   cardConnectModesForRadio,
   cardConnectUsesModeMenu,
+  isCardSessionWorkspaceTab,
 } from '~/utils/card-connect-modes';
+import {
+  cardDesiredSessionMode,
+  cardLiveSessionMode,
+  cardSessionSwitchLabel,
+} from '~/utils/card-session-action';
 import { CAT_SESSION_HELP, catCardConnectionStatus } from '~/utils/radio-card-cat-status';
 import { requestMenuCaptureStopSession, useMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
 
@@ -54,7 +62,16 @@ const boundConfig = computed(() => {
   return configurations.value.find((config) => String(config.id.model) === model);
 });
 const supportsCat = computed(() => (boundConfig.value ? radioSupportsLiveCat(boundConfig.value) : false));
-const cloneOnly = computed(() => Boolean(boundConfig.value) && !supportsCat.value);
+const aprsProfile = computed(() =>
+  aprsReceiveProfile({
+    config: boundConfig.value,
+    model: savedRadio.value?.model ?? props.radioModel,
+    name: savedRadio.value?.name,
+  }),
+);
+const supportsAprs = computed(() => aprsProfile.value !== undefined);
+const supportsPacket = computed(() => supportsAprs.value);
+const cloneOnly = computed(() => Boolean(boundConfig.value) && !supportsCat.value && !supportsAprs.value);
 const boundPort = computed(() => cardById(props.radioId)?.catPort);
 
 const visibleLiveRadios = computed(() => {
@@ -67,10 +84,18 @@ const visibleLiveRadios = computed(() => {
   return liveRadios.value.filter((radio) => radio.port === port);
 });
 
-const menuCaptureOnCard = computed(() => menuCaptureActive(props.radioId));
-const cardConnected = computed(() => visibleLiveRadios.value.length > 0);
+const aprs = useAprsCardConnection(
+  () => props.radioId,
+  () => savedRadio.value?.model ?? props.radioModel,
+  () => savedRadio.value?.name,
+);
 
-const connectionStatus = computed(() =>
+const menuCaptureOnCard = computed(() => menuCaptureActive(props.radioId));
+const catLive = computed(() => visibleLiveRadios.value.length > 0);
+const aprsLive = computed(() => aprs.sessionOpen.value);
+const liveSessionMode = computed(() => cardLiveSessionMode({ catLive: catLive.value, aprsLive: aprsLive.value }));
+
+const catConnectionStatus = computed(() =>
   catCardConnectionStatus({
     menuCaptureActive: menuCaptureOnCard.value,
     cardHasRadioId: true,
@@ -80,16 +105,62 @@ const connectionStatus = computed(() =>
   }),
 );
 
+const connectionStatus = computed(() => {
+  if (menuCaptureOnCard.value) {
+    return catConnectionStatus.value;
+  }
+
+  if (liveSessionMode.value === 'cat') {
+    return catConnectionStatus.value;
+  }
+
+  if (liveSessionMode.value === 'aprs') {
+    return aprs.connectionStatus.value.state === 'disconnected' ? undefined : aprs.connectionStatus.value;
+  }
+
+  if (connectingForCard.value || connectFailedForCard.value) {
+    return catConnectionStatus.value;
+  }
+
+  if (aprs.connecting.value) {
+    return aprs.connectionStatus.value;
+  }
+
+  return undefined;
+});
+
 const workspaceTab = computed(() => radioWorkspaceTabFor(props.radioId) ?? 'channels');
 
 const connectModes = computed(() =>
   cardConnectModesForRadio({
     supportsCat: supportsCat.value,
+    supportsAprs: supportsAprs.value,
+    supportsPacket: supportsPacket.value,
   }),
 );
 
+const switchLabel = computed(() =>
+  cardSessionSwitchLabel({ liveMode: liveSessionMode.value, workspaceTab: workspaceTab.value }),
+);
+
+const showMonitorOnly = computed(() => {
+  if (menuCaptureOnCard.value || cloneOnly.value || liveSessionMode.value) {
+    return false;
+  }
+
+  if (workspaceTab.value !== 'aprs' && workspaceTab.value !== 'packet') {
+    return false;
+  }
+
+  return aprs.modeMenuVisible.value;
+});
+
 const showConnect = computed(() => {
-  if (cloneOnly.value || menuCaptureOnCard.value || cardConnected.value) {
+  if (cloneOnly.value || menuCaptureOnCard.value || switchLabel.value) {
+    return false;
+  }
+
+  if (liveSessionMode.value) {
     return false;
   }
 
@@ -97,8 +168,10 @@ const showConnect = computed(() => {
     return false;
   }
 
-  if (workspaceTab.value === 'aprs' || workspaceTab.value === 'packet') {
-    return false;
+  if (isCardSessionWorkspaceTab(workspaceTab.value)) {
+    const desired = workspaceTab.value === 'cat' ? 'cat' : 'aprs';
+
+    return connectModes.value.includes(desired);
   }
 
   return true;
@@ -119,7 +192,23 @@ const connectModeMenuItems = computed(() => [
   })),
 ]);
 
-const showDisconnect = computed(() => !menuCaptureOnCard.value && cardConnected.value && supportsCat.value);
+const showDisconnect = computed(() => {
+  if (menuCaptureOnCard.value || switchLabel.value) {
+    return false;
+  }
+
+  if (liveSessionMode.value === 'cat') {
+    return catLive.value && supportsCat.value;
+  }
+
+  if (liveSessionMode.value === 'aprs') {
+    return aprsLive.value;
+  }
+
+  return false;
+});
+
+const switchDialogOpen = ref(false);
 
 const { dialogOpen: stopDialogOpen, stopAfterTransfer, openDialogWhenIdle } = useMenuCaptureStopSessionState(
   () => props.radioId,
@@ -127,7 +216,21 @@ const { dialogOpen: stopDialogOpen, stopAfterTransfer, openDialogWhenIdle } = us
 
 const portOpen = ref(false);
 
-const catHelpVisible = computed(() => showConnect.value || showDisconnect.value);
+const sessionHelpVisible = computed(
+  () => showConnect.value || showDisconnect.value || Boolean(switchLabel.value) || showMonitorOnly.value,
+);
+
+const sessionHelpText = computed(() => {
+  if (workspaceTab.value === 'cat' || (liveSessionMode.value === 'cat' && workspaceTab.value !== 'aprs')) {
+    return CAT_SESSION_HELP;
+  }
+
+  if (supportsAprs.value) {
+    return aprs.headerHelp ?? 'APRS COM session on this radio.';
+  }
+
+  return CAT_SESSION_HELP;
+});
 
 async function connectSavedRadio(serialPortPath: string): Promise<void> {
   beginConnectAttempt();
@@ -167,12 +270,52 @@ async function disconnectSavedRadio(): Promise<void> {
 }
 
 function requestConnect(): void {
-  portOpen.value = true;
+  if (workspaceTab.value === 'cat' || (!isCardSessionWorkspaceTab(workspaceTab.value) && connectModes.value.length === 1 && connectModes.value[0] === 'cat')) {
+    portOpen.value = true;
+    return;
+  }
+
+  void connectAprsSession();
+}
+
+async function connectAprsSession(): Promise<void> {
+  await aprs.connectAprs();
+}
+
+async function disconnectLiveSession(): Promise<void> {
+  if (liveSessionMode.value === 'cat') {
+    await disconnectSavedRadio();
+    return;
+  }
+
+  await aprs.disconnectAprs();
 }
 
 function onPickConnectMode(mode: CardConnectMode): void {
   if (mode === 'cat') {
-    requestConnect();
+    portOpen.value = true;
+    return;
+  }
+
+  void connectAprsSession();
+}
+
+function requestSwitchSession(): void {
+  switchDialogOpen.value = true;
+}
+
+async function confirmSwitchSession(): Promise<void> {
+  switchDialogOpen.value = false;
+
+  if (liveSessionMode.value === 'cat') {
+    await disconnectSavedRadio();
+    await connectAprsSession();
+    return;
+  }
+
+  if (liveSessionMode.value === 'aprs') {
+    await aprs.disconnectAprs();
+    portOpen.value = true;
   }
 }
 
@@ -196,7 +339,7 @@ function onStopSession(): void {
       :status="connectionStatus"
       :variant="compactBadge === true ? 'compact' : 'default'"
     />
-    <HelpTooltip v-if="catHelpVisible" :text="CAT_SESSION_HELP" class="shrink-0" />
+    <HelpTooltip v-if="sessionHelpVisible" :text="sessionHelpText" class="shrink-0" />
 
     <UTooltip
       v-if="menuCaptureOnCard"
@@ -214,11 +357,36 @@ function onStopSession(): void {
       />
     </UTooltip>
 
+    <USwitch
+      v-if="showMonitorOnly"
+      :model-value="aprs.selectedMode === 'passive'"
+      label="Monitor only"
+      :disabled="aprs.connecting"
+      class="shrink-0"
+      @update:model-value="aprs.onMonitorOnly"
+    />
+
+    <UTooltip
+      v-if="switchLabel"
+      :text="switchLabel"
+      :disabled="compactAction !== true"
+    >
+      <UButton
+        color="primary"
+        variant="solid"
+        size="sm"
+        icon="i-lucide-arrow-left-right"
+        :label="compactAction === true ? undefined : switchLabel"
+        :aria-label="switchLabel"
+        @click="requestSwitchSession"
+      />
+    </UTooltip>
+
     <UDropdownMenu
-      v-else-if="showConnect && connectModeMenuVisible"
+      v-if="!menuCaptureOnCard && !switchLabel && showConnect && connectModeMenuVisible"
       :items="connectModeMenuItems"
       :content="{ align: 'end' }"
-      :disabled="connectingForCard"
+      :disabled="connectingForCard || aprs.connecting"
     >
       <UTooltip :text="connectActionLabel ?? 'Connect'" :disabled="compactAction !== true">
         <UButton
@@ -228,13 +396,13 @@ function onStopSession(): void {
           icon="i-lucide-cable"
           :label="compactAction === true ? undefined : connectActionLabel"
           :aria-label="connectActionLabel"
-          :loading="connectingForCard"
+          :loading="connectingForCard || aprs.connecting"
         />
       </UTooltip>
     </UDropdownMenu>
 
     <UTooltip
-      v-else-if="showConnect"
+      v-else-if="!menuCaptureOnCard && !switchLabel && showConnect"
       :text="connectActionLabel ?? 'Connect'"
       :disabled="compactAction !== true"
     >
@@ -245,12 +413,13 @@ function onStopSession(): void {
         icon="i-lucide-cable"
         :label="compactAction === true ? undefined : connectActionLabel"
         :aria-label="connectActionLabel"
-        :loading="connectingForCard"
+        :loading="connectingForCard || aprs.connecting.value"
+        :disabled="Boolean(aprs.connectTooltip)"
         @click="requestConnect"
       />
     </UTooltip>
 
-    <UTooltip v-else-if="showDisconnect" text="Disconnect" :disabled="compactAction !== true">
+    <UTooltip v-if="!menuCaptureOnCard && !switchLabel && showDisconnect" text="Disconnect" :disabled="compactAction !== true">
       <UButton
         color="neutral"
         variant="outline"
@@ -258,7 +427,7 @@ function onStopSession(): void {
         icon="i-lucide-unplug"
         :label="compactAction === true ? undefined : 'Disconnect'"
         aria-label="Disconnect"
-        @click="disconnectSavedRadio"
+        @click="disconnectLiveSession"
       />
     </UTooltip>
 
@@ -273,6 +442,21 @@ function onStopSession(): void {
       omit-unavailable-ports
       @confirm="connectSavedRadio"
     />
+
+    <UModal v-model:open="switchDialogOpen">
+      <template #content>
+        <div class="flex flex-col gap-4 p-4">
+          <h2 class="text-lg font-semibold text-highlighted">Switch session mode?</h2>
+          <p class="text-sm text-muted">
+            This ends the current session on this port, then starts
+            {{ CARD_CONNECT_MODE_LABEL[cardDesiredSessionMode(workspaceTab) ?? 'cat'] }}.
+          </p>
+          <div class="flex justify-end gap-2">
+            <UButton color="neutral" variant="outline" label="Cancel" @click="switchDialogOpen = false" />
+            <UButton color="primary" :label="switchLabel ?? 'Switch'" @click="confirmSwitchSession" />
+          </div>
+        </div>
+      </template>
+    </UModal>
   </div>
 </template>
-

@@ -10,22 +10,11 @@ const APRS_PANEL_TABS_BASE = [
   { label: 'Messages', value: 'messages' },
 ] as const;
 
-const APRS_PANEL_TAB_RAW_LOG = {
-  label: 'Raw log',
-  value: 'log',
-} as const;
+/** @deprecated Raw log moved to Debug → APRS. */
+export const APRS_PANEL_TABS = [...APRS_PANEL_TABS_BASE] as const;
 
-/** @deprecated Use {@link aprsPanelTabs} so Raw log can respect developer preferences. */
-export const APRS_PANEL_TABS = [...APRS_PANEL_TABS_BASE, APRS_PANEL_TAB_RAW_LOG] as const;
+export type AprsPanelTabValue = (typeof APRS_PANEL_TABS_BASE)[number]['value'];
 
-export type AprsPanelTabValue =
-  | (typeof APRS_PANEL_TABS_BASE)[number]['value']
-  | (typeof APRS_PANEL_TAB_RAW_LOG)['value'];
-
-export function aprsPanelTabs(showRawLog: boolean): typeof APRS_PANEL_TABS {
-  if (!showRawLog) {
-    return [...APRS_PANEL_TABS_BASE];
-  }
-
-  return [...APRS_PANEL_TABS_BASE, APRS_PANEL_TAB_RAW_LOG];
+export function aprsPanelTabs(): typeof APRS_PANEL_TABS {
+  return [...APRS_PANEL_TABS_BASE];
 }

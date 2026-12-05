@@ -5,6 +5,7 @@
 
 import { canonicalAx25Call, type Ax25Call } from '~/utils/aprs-ax25';
 import { formatTraceClock } from '~/utils/aprs-serial-trace';
+import type { ConnectionStatus } from '~/utils/connection-status';
 import type { PacketLinkPhase } from '~/utils/packet-link';
 import type { PacketDetectPhase } from '~/utils/packet-port';
 import { packetLinkBlockReason } from '~/utils/packet-port';
@@ -39,6 +40,68 @@ const LABELS: Record<PacketLinkPhase | 'none', string> = {
   'timer-recovery': 'Retrying',
   disconnecting: 'Disconnecting',
 };
+
+export function packetLinkStatus(input: {
+  phase: PacketLinkPhase | 'none';
+  peer?: string;
+  connectAttempt?: number;
+  n2?: number;
+  noAnswer?: string;
+}): ConnectionStatus {
+  if (input.noAnswer && input.phase === 'disconnected') {
+    return { state: 'error', label: 'No answer', tooltip: input.noAnswer };
+  }
+
+  if (input.phase === 'connecting' && input.peer) {
+    const attempt = input.connectAttempt && input.n2
+      ? `Attempt ${input.connectAttempt} of ${input.n2}`
+      : undefined;
+
+    return {
+      state: 'connecting',
+      label: 'Calling',
+      detail: input.peer,
+      tooltip: attempt,
+    };
+  }
+
+  if (input.phase === 'connected' && input.peer) {
+    return { state: 'connected', detail: input.peer };
+  }
+
+  if (input.phase === 'timer-recovery' && input.peer) {
+    return { state: 'degraded', label: 'Retrying', detail: input.peer };
+  }
+
+  if (input.phase === 'disconnecting') {
+    return { state: 'connecting', label: 'Disconnecting' };
+  }
+
+  return { state: 'disconnected' };
+}
+
+/** One-line status for the Packet tab toolbar. */
+export function packetToolbarStatusLine(input: {
+  portOpen: boolean;
+  myCall?: string;
+  frameCount?: number;
+}): string | undefined {
+  if (!input.portOpen) {
+    return undefined;
+  }
+
+  const parts = ['KISS'];
+
+  if (input.myCall) {
+    parts.push(input.myCall);
+  }
+
+  if (input.frameCount !== undefined) {
+    parts.push(`${input.frameCount} frames`);
+  }
+
+  return parts.join(' · ');
+}
 
 export function packetLinkBadgeLabel(input: {
   phase: PacketLinkPhase | 'none';
