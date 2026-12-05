@@ -6,7 +6,7 @@ import {
   type MenuCaptureSessionState,
 } from '~/utils/menu-capture';
 
-export type MenuCaptureWizardPhase = 'intro' | 'baseline' | 'change' | 'more' | 'restore' | 'export';
+export type MenuCaptureWizardPhase = 'baseline' | 'change' | 'more' | 'restore' | 'export';
 
 /** Upper bound for menu-capture restore verification reads (wait + retries). */
 export const MENU_CAPTURE_RESTORE_READ_DEADLINE_MS = 45_000;

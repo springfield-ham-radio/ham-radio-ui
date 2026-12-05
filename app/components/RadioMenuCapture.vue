@@ -5,7 +5,6 @@ import { menuCaptureReviewHasVisibleDiff } from '~/utils/menu-capture-review';
 import {
   menuCaptureRestoreAllowsExport,
   menuCaptureRestoreIsVerified,
-  menuCaptureStopExportAllowed,
   menuCaptureWizardResumePhase,
 } from '~/utils/menu-capture-restore';
 import {
@@ -16,7 +15,10 @@ import {
 } from '~/utils/menu-capture-stop-session';
 import { savedRadioModelLabel } from '~/utils/saved-radios';
 
-type WizardPhase = 'intro' | 'baseline' | 'change' | 'review' | 'more' | 'restore' | 'export';
+type WizardPhase = 'baseline' | 'change' | 'review' | 'more' | 'restore' | 'export';
+
+const menuCaptureIntroCopy =
+  'HamBench will read a baseline image, you change one front-panel menu at a time, then HamBench writes the original image back. Save the capture file and send it to your driver maintainer. Nothing is uploaded.';
 
 const emit = defineEmits<{
   close: [];
@@ -30,14 +32,12 @@ const {
   loadingSession,
   captureBusy,
   canPersist,
-  hasBaseline,
   isCaptureActive,
   savedRadio,
   cardRadio,
   activeConfig,
   wizardGate,
   configurations,
-  startSession,
   readBaseline,
   readStepImage,
   recordCapturedStep,
@@ -61,7 +61,7 @@ const menuCaptureSavedRadioId = computed(() => savedRadio.value?.id);
 const { dialogOpen: stopDialogOpen, stopAfterTransfer, openDialogWhenIdle } =
   useMenuCaptureStopSessionState(menuCaptureSavedRadioId);
 
-const phase = ref<WizardPhase>('intro');
+const phase = ref<WizardPhase>('baseline');
 const menuNumber = ref<number | undefined>();
 const menuName = ref('');
 const menuNameSource = ref<'map' | 'operator'>('operator');
@@ -86,7 +86,6 @@ const stopDialogRestoreConfirmed = ref(false);
 const lastSavedToDownloadsPath = ref<string | undefined>();
 
 const stepperItems = [
-  { title: 'Start', value: 'intro' },
   { title: 'Baseline', value: 'baseline' },
   { title: 'Capture', value: 'change' },
   { title: 'Restore', value: 'restore' },
@@ -94,8 +93,6 @@ const stepperItems = [
 ];
 
 const phaseInstructions: Record<WizardPhase, string | undefined> = {
-  intro:
-    'HamBench will read a baseline image, you change one front-panel menu at a time, then HamBench writes the original image back. Save the capture file and send it to your driver maintainer. Nothing is uploaded.',
   baseline: 'Put the radio in clone mode. Do not change any menus. When you are ready, read the baseline image.',
   change:
     'On the radio, change exactly one menu and save it on the radio (use the confirm key if the manual requires it). Enter the menu number and what changed, then read the radio.',
@@ -107,6 +104,10 @@ const phaseInstructions: Record<WizardPhase, string | undefined> = {
 };
 
 const activePhaseInstruction = computed(() => {
+  if (phase.value === 'baseline') {
+    return undefined;
+  }
+
   const resolved = phase.value === 'more' ? 'more' : phase.value === 'review' ? 'review' : phase.value;
 
   return phaseInstructions[resolved];
@@ -152,10 +153,6 @@ const canContinueToExport = computed(
     !captureBusy.value,
 );
 
-const canStopExportToDownloads = computed(() =>
-  Boolean(session.value && menuCaptureStopExportAllowed(session.value)),
-);
-
 const showVerifyAgain = computed(() => {
   const restore = session.value?.restore;
   if (!restore?.writtenAt) {
@@ -173,7 +170,7 @@ watch(
   session,
   (value) => {
     if (!value) {
-      phase.value = 'intro';
+      phase.value = 'baseline';
       return;
     }
 
@@ -196,7 +193,7 @@ watch(
       return;
     }
 
-    if (phase.value === 'intro' || phase.value === 'baseline') {
+    if (phase.value === 'baseline') {
       phase.value = resume;
     }
   },
@@ -225,11 +222,6 @@ onBeforeUnmount(() => {
     cancelTransfer();
   }
 });
-
-async function onStart(): Promise<void> {
-  await startSession();
-  phase.value = 'baseline';
-}
 
 async function onReadBaseline(): Promise<void> {
   const ok = await readBaseline();
@@ -398,7 +390,7 @@ async function onStartNewCapture(): Promise<void> {
   exportCompleted.value = false;
   operatorNotes.value = '';
   firmware.value = '';
-  phase.value = 'intro';
+  phase.value = 'baseline';
 }
 
 async function onDone(): Promise<void> {
@@ -407,7 +399,7 @@ async function onDone(): Promise<void> {
   exportCompleted.value = false;
   operatorNotes.value = '';
   firmware.value = '';
-  phase.value = 'intro';
+  phase.value = 'baseline';
   emit('close');
 }
 
@@ -427,7 +419,7 @@ function resetWizardAfterStop(): void {
   operatorNotes.value = '';
   firmware.value = '';
   lastSavedToDownloadsPath.value = undefined;
-  phase.value = 'intro';
+  phase.value = 'baseline';
 }
 
 function onStopSessionClick(): void {
@@ -558,20 +550,13 @@ async function onStopDialogRestore(): Promise<void> {
         {{ activePhaseInstruction }}
       </p>
 
-      <section v-if="phase === 'intro'" class="space-y-3">
-        <div class="flex flex-wrap gap-2">
-          <UButton v-if="!session" label="Start menu capture" color="primary" :disabled="captureBusy" @click="onStart" />
-          <UButton
-            v-else
-            label="Resume session"
-            color="primary"
-            variant="outline"
-            @click="phase = hasBaseline ? 'change' : 'baseline'"
-          />
-        </div>
-      </section>
-
-      <section v-else-if="phase === 'baseline'" class="space-y-3">
+      <section v-if="phase === 'baseline'" class="space-y-3">
+        <p class="text-sm text-muted">
+          {{ menuCaptureIntroCopy }}
+        </p>
+        <p class="text-sm text-muted">
+          {{ phaseInstructions.baseline }}
+        </p>
         <UButton label="Read baseline" icon="i-hambench-radio-read" color="primary" :loading="captureBusy" @click="onReadBaseline" />
       </section>
 
@@ -747,10 +732,7 @@ async function onStopDialogRestore(): Promise<void> {
             Stopping does not write to the radio. Menus you changed on the radio stay as they are unless you choose restore
             below. End the session by discarding images on this card or saving a capture file to Downloads.
           </p>
-          <p v-if="!canStopExportToDownloads" class="text-sm text-muted">
-            No baseline image yet — you can only discard this session.
-          </p>
-          <div v-if="canStopExportToDownloads" class="space-y-2 border-t border-default pt-3">
+          <div class="space-y-2 border-t border-default pt-3">
             <p class="text-sm text-muted">
               Optional: write the saved baseline back to the radio and verify. You still need to discard or save to Downloads
               afterward.
@@ -765,7 +747,6 @@ async function onStopDialogRestore(): Promise<void> {
           </div>
           <div class="flex w-full flex-wrap justify-end gap-2">
             <UButton
-              v-if="canStopExportToDownloads"
               label="Save to Downloads and stop"
               icon="i-lucide-download"
               color="primary"
@@ -781,7 +762,6 @@ async function onStopDialogRestore(): Promise<void> {
               @click="onStopDiscardEverything"
             />
             <UButton
-              v-if="canStopExportToDownloads"
               label="Restore baseline and verify"
               icon="i-hambench-radio-write"
               color="neutral"

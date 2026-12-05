@@ -180,8 +180,11 @@ describe('menu capture stop session UI', () => {
     expect(headerStop).toContain('icon="i-lucide-circle-stop"');
     expect(headerStop).toContain('color="neutral"');
     expect(wizard).toMatch(
-      /v-if="isCaptureActive \|\| session"[\s\S]*?justify-between[\s\S]*?programming port stays reserved[\s\S]*?v-if="session"[\s\S]*?onStopSessionClick/,
+      /v-if="isCaptureActive \|\| session"[\s\S]*?v-if="session"[\s\S]*?onStopSessionClick/,
     );
+    expect(wizard).not.toContain('No baseline image yet');
+    expect(useMenuCapture).not.toContain('async function startSession');
+    expect(useMenuCapture).toMatch(/async function readBaseline[\s\S]*persistSession\(next\)/);
   });
 
   it('keys stop session state per saved radio', () => {

@@ -28,5 +28,10 @@ describe('menu capture session port hold', () => {
         }),
       ),
     ).toBe(false);
+    expect(
+      menuCaptureSessionNeedsPortHold(
+        baseSession({ baselineByteLength: 0, baselineSha256: '', baselineReadAt: '' }),
+      ),
+    ).toBe(false);
   });
 });

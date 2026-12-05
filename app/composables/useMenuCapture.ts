@@ -164,41 +164,17 @@ export function useMenuCapture() {
     await saveMenuCaptureSession(savedRadioId, next);
   }
 
-  async function startSession(): Promise<void> {
-    const savedRadioId = savedRadio.value?.id;
-    const port = savedRadio.value?.serialPort;
-
-    if (!canStartMenuCaptureSession({ savedRadioId, serialPort: port, config: activeConfig.value })) {
-      toast.add({
-        title: 'Radio not ready',
-        description: !port
-          ? 'Save this radio with a programming port before starting menu capture.'
-          : !activeConfig.value
-            ? 'Install the driver for this radio under Preferences → Drivers.'
-            : 'This radio cannot be restored from HamBench because its driver has no memory write.',
-        color: 'warning',
-        icon: 'i-lucide-triangle-alert',
-      });
-      return;
-    }
-
-    await refreshIgnoreList();
-    const now = new Date().toISOString();
-    const next: MenuCaptureSessionState = {
-      sessionId: crypto.randomUUID(),
-      savedRadioId,
-      createdAt: now,
-      updatedAt: now,
-      baselineReadAt: '',
-      baselineSha256: '',
-      baselineByteLength: 0,
-      serialPort: port,
-      baudRate: savedRadio.value.baudRate,
-      steps: [],
-    };
-
-    await persistSession(next);
-    setMenuCapturePortHold(savedRadioId, port);
+  function warnMenuCaptureNotReady(port: string | undefined): void {
+    toast.add({
+      title: 'Radio not ready',
+      description: !port
+        ? 'Save this radio with a programming port before starting menu capture.'
+        : !activeConfig.value
+          ? 'Install the driver for this radio under Preferences → Drivers.'
+          : 'This radio cannot be restored from HamBench because its driver has no memory write.',
+      color: 'warning',
+      icon: 'i-lucide-triangle-alert',
+    });
   }
 
   async function readBaseline(): Promise<boolean> {
@@ -206,18 +182,29 @@ export function useMenuCapture() {
     const savedRadioId = savedRadio.value?.id;
     const port = session.value?.serialPort ?? savedRadio.value?.serialPort;
 
-    if (!id || !savedRadioId || !port || !session.value) {
+    if (!id || !savedRadioId || !port) {
+      return false;
+    }
+
+    if (
+      !canStartMenuCaptureSession({ savedRadioId, serialPort: port, config: activeConfig.value }) &&
+      !session.value
+    ) {
+      warnMenuCaptureNotReady(port);
       return false;
     }
 
     working.value = true;
 
     try {
-      const image = await readRadioImageForMenuCapture(id, port, session.value.baudRate);
+      const baudRate = session.value?.baudRate ?? savedRadio.value?.baudRate;
+      const image = await readRadioImageForMenuCapture(id, port, baudRate);
 
       if (!image) {
         return false;
       }
+
+      await refreshIgnoreList();
 
       let stored = image;
 
@@ -240,13 +227,32 @@ export function useMenuCapture() {
       }
 
       const hash = await sha256Hex(stored);
-      await persistSession({
-        ...session.value,
-        updatedAt: new Date().toISOString(),
-        baselineReadAt: session.value.baselineReadAt || new Date().toISOString(),
-        baselineSha256: hash,
-        baselineByteLength: stored.length,
-      });
+      const now = new Date().toISOString();
+      const current = session.value;
+      const next: MenuCaptureSessionState = current
+        ? {
+            ...current,
+            updatedAt: now,
+            baselineReadAt: current.baselineReadAt || now,
+            baselineSha256: hash,
+            baselineByteLength: stored.length,
+            serialPort: current.serialPort ?? port,
+            baudRate: current.baudRate ?? savedRadio.value?.baudRate,
+          }
+        : {
+            sessionId: crypto.randomUUID(),
+            savedRadioId,
+            createdAt: now,
+            updatedAt: now,
+            baselineReadAt: now,
+            baselineSha256: hash,
+            baselineByteLength: stored.length,
+            serialPort: port,
+            baudRate: savedRadio.value?.baudRate,
+            steps: [],
+          };
+
+      await persistSession(next);
       setMenuCapturePortHold(savedRadioId, port);
       return true;
     } finally {
@@ -680,7 +686,6 @@ export function useMenuCapture() {
     configurations,
     activeConfig: activeConfig as ComputedRef<LoadedRadioConfig | undefined>,
     ignoreEntries,
-    startSession,
     readBaseline,
     readStepImage,
     recordCapturedStep,

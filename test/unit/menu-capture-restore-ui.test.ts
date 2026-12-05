@@ -7,7 +7,7 @@ const useMenuCapture = readFileSync(new URL('../../app/composables/useMenuCaptur
 describe('menu capture restore wizard UI', () => {
   it('exposes one global Stop session control', () => {
     expect(wizard.match(/@click="onStopSessionClick"/g) ?? []).toHaveLength(1);
-    expect(wizard).not.toMatch(/phase === 'intro'[\s\S]*onStopSessionClick/);
+    expect(wizard).not.toContain("'intro'");
     expect(wizard).not.toMatch(/phase === 'export'[\s\S]*@click="onStopSessionClick"/);
   });
 
