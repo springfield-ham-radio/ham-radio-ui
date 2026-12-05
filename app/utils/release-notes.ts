@@ -19,6 +19,9 @@ const VERSION_HEADING = /^## (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)$/;
 const BULLET_LINE = /^- (.+)$/;
 const PULL_REQUEST_REF = / \(#\d+\)$/;
 const MAX_NOTE_LENGTH = 400;
+// Complete HTML comments are stripped before this runs, so <!-- only matches an
+// unclosed comment. <div and <details cover footers that tools append to PR bodies.
+const SECTION_END = /^(#|---$|<!--|<div|<details)/i;
 
 interface SectionScan {
   version: string;
@@ -304,8 +307,7 @@ function releaseNoteLines(body: string): string[] | undefined {
 
   const section: string[] = [];
   for (const line of lines.slice(heading + 1)) {
-    // Tools such as the Cursor agent append an HTML footer after the last section.
-    if (line.startsWith('## ') || line.trimStart().startsWith('<')) {
+    if (SECTION_END.test(line.trim())) {
       break;
     }
     section.push(line);

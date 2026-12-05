@@ -316,27 +316,42 @@ Second   sentence.
     );
   });
 
-  it('stops before HTML footers and the next second-level heading', () => {
-    const htmlBody = `## Release note
+  const CURSOR_FOOTER = `<!-- CURSOR_AGENT_PR_BODY_END -->
 
-Shipped a fix.
-
-<div><a href="https://example.com">link</a></div>
+<div><a href="https://cursor.com/agents/bc-74c8b62a-3eaf-560e-9ec0-1a64d27706e0?cursor_ref=pr_footer&cursor_cta=open_in_web"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cursor.com/assets/images/open-in-web-dark.png"><img alt="Open in Web" width="114" height="28" src="https://cursor.com/assets/images/open-in-web-dark.png"></picture></a>&nbsp;</div>
 `;
-    expect(collectNoteFromPullRequestBody(htmlBody)).toBe('Shipped a fix.');
-    const body = `## Release note
 
-Visible change.
+  it('ends the section cleanly at the Cursor PR footer', () => {
+    const body = `<!-- CURSOR_AGENT_PR_BODY_BEGIN -->\n## Release note\n\nShipped a fix.\n${CURSOR_FOOTER}`;
+    expect(collectNoteFromPullRequestBody(body)).toBe('Shipped a fix.');
+    expect(validatePullRequestReleaseNote(body)).toEqual([]);
+    const none = `## Release note\n\nnone\n${CURSOR_FOOTER}`;
+    expect(collectNoteFromPullRequestBody(none)).toBeUndefined();
+    expect(validatePullRequestReleaseNote(none)).toEqual([]);
+  });
 
-### Not a stop
+  it('ends the section at a heading, ---, an unclosed comment, <div or <details', () => {
+    for (const end of ['## Summary', '### Details', '# Title', '---', '<!-- unclosed', '<div>', '<details>', '<DETAILS open>']) {
+      const body = `## Release note\n\nVisible change.\n${end}\nMore text.\n`;
+      expect(collectNoteFromPullRequestBody(body)).toBe('Visible change.');
+    }
+  });
 
-More text.
+  it('matches the Release note heading in any case', () => {
+    for (const heading of ['## Release Note', '## RELEASE NOTE', '##  release note ']) {
+      expect(collectNoteFromPullRequestBody(`${heading}\n\nVisible change.`)).toBe('Visible change.');
+    }
+  });
 
-## Summary
-`;
-    expect(collectNoteFromPullRequestBody(body)).toBe(
-      'Visible change. ### Not a stop More text.',
-    );
+  it('reads a note written below the template comment', () => {
+    const template = readFileSync(resolve('.github/pull_request_template.md'), 'utf8');
+    expect(collectNoteFromPullRequestBody(`${template}\nVisible change.\n`)).toBe('Visible change.');
+  });
+
+  it('keeps other HTML in the note so the lint can reject it', () => {
+    const body = '## Release note\n\n<b>New</b> thing\n';
+    expect(collectNoteFromPullRequestBody(body)).toBe('<b>New</b> thing');
+    expect(validatePullRequestReleaseNote(body)).toEqual([expect.stringMatching(/HTML tags/)]);
   });
 });
 
@@ -355,7 +370,7 @@ describe('validatePullRequestReleaseNote', () => {
   });
 
   it('rejects markdown block markers at the start of any line', () => {
-    for (const marker of ['#', '>', '-', '*', '+', '1.', '1)', '10.']) {
+    for (const marker of ['>', '-', '*', '+', '1.', '1)', '10.']) {
       expect(lint(`First sentence.\n${marker} second line`)).toEqual([
         expect.stringMatching(/^release note must not start a line/),
       ]);
@@ -371,6 +386,11 @@ describe('validatePullRequestReleaseNote', () => {
   it('allows a number that is not a list marker', () => {
     expect(lint('3.5 kHz steps now work.')).toEqual([]);
     expect(lint('Steps are finer.\n3.5 kHz is the new default.')).toEqual([]);
+  });
+
+  it('rejects "<b>New</b> thing" and a leading <span>', () => {
+    expect(lint('<b>New</b> thing')).toEqual([expect.stringMatching(/HTML tags/)]);
+    expect(lint('<span>New</span> thing')).toEqual([expect.stringMatching(/HTML tags/)]);
   });
 
   it('rejects HTML tags, images, links, and code fences', () => {
