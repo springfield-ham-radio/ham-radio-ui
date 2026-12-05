@@ -1,3 +1,7 @@
+import type { DropdownMenuItem } from '@nuxt/ui';
+
+import type { SavedRadio } from './saved-radios';
+
 export const RADIO_BOARD_STORAGE_KEY = 'ham-radio-board';
 
 export type RadioBoardLayout = 'tabs' | 'tile';
@@ -149,4 +153,44 @@ export function focusedCardAfterHydrate(focusedId: string | undefined, cards: re
   }
 
   return cards[0]?.id;
+}
+
+const newRadioMenuItem = (onNew: () => void): DropdownMenuItem => ({
+  label: 'New radio…',
+  icon: 'i-lucide-plus',
+  onSelect: onNew,
+});
+
+/** Add radio menu groups: saved radios to open, then always "New radio…". */
+export function addRadioMenuItems(options: {
+  radios: readonly SavedRadio[];
+  openSavedRadioIds: readonly string[];
+  modelLabel: (radio: SavedRadio) => string;
+  onOpen: (savedRadioId: string) => void;
+  onNew: () => void;
+}): DropdownMenuItem[][] {
+  const { radios, openSavedRadioIds, modelLabel, onOpen, onNew } = options;
+  const open = new Set(openSavedRadioIds);
+  const newGroup: DropdownMenuItem[] = [newRadioMenuItem(onNew)];
+
+  if (radios.length === 0) {
+    return [newGroup];
+  }
+
+  const available = radios.filter((radio) => !open.has(radio.id));
+
+  if (available.length === 0) {
+    return [[{ label: 'Every saved radio is open', disabled: true }], newGroup];
+  }
+
+  return [
+    available.map((radio) => ({
+      label: radio.name,
+      description: modelLabel(radio),
+      onSelect: () => {
+        onOpen(radio.id);
+      },
+    })),
+    newGroup,
+  ];
 }

@@ -369,6 +369,28 @@ export function savedRadioNameKey(name: string): string {
   return name.trim().toLocaleLowerCase();
 }
 
+/** Name error for the add/edit radio form, shared by the live check and save. */
+export function savedRadioNameIssue(
+  name: string,
+  options: { radios: readonly SavedRadio[]; ignoreId?: string },
+): string | undefined {
+  const trimmed = name.trim();
+
+  if (trimmed.length === 0) {
+    return 'Enter a name';
+  }
+
+  if (
+    options.radios.some(
+      (radio) => radio.id !== options.ignoreId && savedRadioNameKey(radio.name) === savedRadioNameKey(trimmed),
+    )
+  ) {
+    return 'A radio already uses this name';
+  }
+
+  return undefined;
+}
+
 /**
  * Field errors for the add/edit radio form.
  *
@@ -386,16 +408,10 @@ export function savedRadioDraftIssues(
   },
 ): SavedRadioDraftIssues {
   const issues: SavedRadioDraftIssues = {};
-  const name = draft.name.trim();
+  const nameIssue = savedRadioNameIssue(draft.name, options);
 
-  if (name.length === 0) {
-    issues.name = 'Enter a name';
-  } else if (
-    options.radios.some(
-      (radio) => radio.id !== options.ignoreId && savedRadioNameKey(radio.name) === savedRadioNameKey(name),
-    )
-  ) {
-    issues.name = 'A radio already uses this name';
+  if (nameIssue) {
+    issues.name = nameIssue;
   }
 
   if (draft.manufacturer.trim().length === 0) {

@@ -23,6 +23,7 @@ import {
   resolveSavedRadioStationDraft,
   savedRadioDraftHasIssues,
   savedRadioDraftIssues,
+  savedRadioNameIssue,
   savedRadioStationSelectItems,
   savedRadioStationSelectValue,
   txPowerWattsFieldError,
@@ -69,6 +70,16 @@ const portError = shallowRef<string | undefined>();
 const aprsBaudError = shallowRef<string | undefined>();
 const aprsPortError = shallowRef<string | undefined>();
 const txPowerError = shallowRef<string | undefined>();
+
+const liveNameIssue = computed(() =>
+  savedRadioNameIssue(name.value, { radios: radios.value, ignoreId: props.radio?.id }),
+);
+const nameFieldError = computed(() => nameError.value ?? (name.value.trim() ? liveNameIssue.value : undefined));
+const canSave = computed(() => liveNameIssue.value === undefined);
+
+watch(name, () => {
+  nameError.value = undefined;
+});
 
 const isCreate = computed(() => props.radio === undefined);
 const title = computed(() => (isCreate.value ? 'Add radio' : 'Edit radio'));
@@ -399,7 +410,7 @@ function save(): void {
   >
     <template #body>
       <div class="flex flex-col gap-4">
-        <UFormField label="Name" :error="nameError" required>
+        <UFormField label="Name" :error="nameFieldError" required>
           <UInput v-model="name" class="w-full" placeholder="Mobile" />
         </UFormField>
 
@@ -561,7 +572,7 @@ function save(): void {
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <UButton color="neutral" variant="outline" label="Cancel" @click="close" />
-        <UButton color="primary" :label="isCreate ? 'Add' : 'Save'" @click="save" />
+        <UButton color="primary" :label="isCreate ? 'Add' : 'Save'" :disabled="!canSave" @click="save" />
       </div>
     </template>
   </UModal>

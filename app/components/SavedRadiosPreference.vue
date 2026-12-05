@@ -7,7 +7,8 @@ import { formatEquipmentBands, radioBandsFromConfig } from '~/utils/radio-bands'
 import { savedRadioAntennaDetailNames } from '~/utils/antenna-station';
 import { savedRadioModelLabel, type SavedRadio, type SavedRadioDraft } from '~/utils/saved-radios';
 
-const { radios, addRadio, saveRadio, deleteRadio } = useSavedRadios();
+const { radios, saveRadio, deleteRadio } = useSavedRadios();
+const { addSavedRadio } = useAddSavedRadio();
 const { removeRadioAntennas, stations, store: stationAntennaStore, syncRadioStationAntennas } = useStationAntennas();
 const { clearCardSession, configurations } = useRadio();
 const { cardById, closeCard } = useRadioBoard();
@@ -31,24 +32,23 @@ function openEdit(radio: SavedRadio): void {
 
 function onSave(draft: SavedRadioDraft, stationAntennaIds: string[]): void {
   const current = editing.value;
-  let saved: SavedRadio | undefined;
 
-  if (current) {
-    saved = saveRadio(current.id, draft);
-
-    if (!saved) {
-      return;
+  if (!current) {
+    if (addSavedRadio(draft, stationAntennaIds)) {
+      editorOpen.value = false;
     }
 
-    if (saved.model !== current.model) {
-      clearCardSession(saved.id);
-    }
-  } else {
-    saved = addRadio(draft) ?? undefined;
+    return;
+  }
 
-    if (!saved) {
-      return;
-    }
+  const saved = saveRadio(current.id, draft);
+
+  if (!saved) {
+    return;
+  }
+
+  if (saved.model !== current.model) {
+    clearCardSession(saved.id);
   }
 
   syncRadioStationAntennas(saved.id, saved.stationId, stationAntennaIds);

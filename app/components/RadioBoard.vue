@@ -2,8 +2,8 @@
 import type { DropdownMenuItem, TabsItem, ToggleGroupItem } from '@nuxt/ui';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { useImportExportRunner } from '~/importExport/runner';
-import type { RadioBoardLayout } from '~/utils/radio-board';
-import { savedRadioModelLabel, type SavedRadio } from '~/utils/saved-radios';
+import { addRadioMenuItems, persistedBoardOpenIds, type RadioBoardLayout } from '~/utils/radio-board';
+import { savedRadioModelLabel, type SavedRadio, type SavedRadioDraft } from '~/utils/saved-radios';
 import { DEV_FIXTURE_SERIAL_PORT } from '~/utils/add-to-radio-dev-fixture';
 import { LANDING_TM_D710_FIXTURE_MODEL } from '~/utils/landing-tm-d710-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
@@ -14,11 +14,13 @@ const {
   configurations,
   clearCardSession,
   modulesInstallOpen,
+  openModulesInstall,
   seedLandingDevFixture,
   landingFixtureProgrammed,
   landingFixtureChannelCount,
   landingFixtureHeroReady,
 } = useRadio();
+const { addSavedRadio } = useAddSavedRadio();
 const landingHeroEditorReady = useState('landing-hero-editor-ready', () => false);
 const { entry, run } = useImportExportRunner();
 const readFromRadio = entry(IMPORT_EXPORT_IDS.readFromRadio);
@@ -39,6 +41,7 @@ const route = useRoute();
 const { close: closeOnboarding, settled: onboardingSettled } = useOnboarding();
 const packetFixtureOpened = ref(false);
 const landingFixtureOpened = ref(false);
+const newRadioOpen = shallowRef(false);
 const landingFixtureActive = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
 
 const landingRadioReady = computed(() => {
@@ -270,29 +273,35 @@ const openRadios = computed(() => {
   });
 });
 
-const addRadioItems = computed<DropdownMenuItem[][]>(() => {
-  const available = radios.value.filter((radio) => !cards.value.some((card) => card.savedRadioId === radio.id));
-
-  if (radios.value.length === 0) {
-    return [[{
-      label: 'Add radios in Preferences',
-      icon: 'i-lucide-settings',
-      to: '/preferences?section=radios',
-    }]];
+function openNewRadio(): void {
+  if (configurations.value.length === 0) {
+    openModulesInstall();
+    return;
   }
 
-  if (available.length === 0) {
-    return [[{ label: 'Every saved radio is open', disabled: true }]];
+  newRadioOpen.value = true;
+}
+
+function onNewRadioSave(draft: SavedRadioDraft, stationAntennaIds: string[]): void {
+  const saved = addSavedRadio(draft, stationAntennaIds);
+
+  if (!saved) {
+    return;
   }
 
-  return [available.map((radio) => ({
-    label: radio.name,
-    description: savedRadioModelLabel(radio, configurations.value),
-    onSelect: () => {
-      openCard(radio.id);
-    },
-  }))];
-});
+  newRadioOpen.value = false;
+  openCard(saved.id);
+}
+
+const addRadioItems = computed<DropdownMenuItem[][]>(() =>
+  addRadioMenuItems({
+    radios: radios.value,
+    openSavedRadioIds: persistedBoardOpenIds(cards.value),
+    modelLabel: (radio) => savedRadioModelLabel(radio, configurations.value),
+    onOpen: openCard,
+    onNew: openNewRadio,
+  }),
+);
 
 const tabbed = computed(() => layout.value === 'tabs' && openRadios.value.length > 1);
 
@@ -391,7 +400,7 @@ async function closeRadio(id: string): Promise<void> {
       class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
     >
       <p class="max-w-md text-center text-sm text-muted">
-        Read from a connected radio, or add the radios you use under Preferences. Each saved radio keeps a name, model, baud rate, and default serial port.
+        Read from a connected radio, or add a radio you use. Each saved radio keeps a name, model, baud rate, and default serial port.
       </p>
       <div class="flex flex-wrap items-center justify-center gap-2">
         <UButton
@@ -401,11 +410,11 @@ async function closeRadio(id: string): Promise<void> {
           @click="run(readFromRadio.id)"
         />
         <UButton
-          label="Open radio preferences"
+          label="New radio"
           color="neutral"
           variant="outline"
-          icon="i-lucide-radio"
-          to="/preferences?section=radios"
+          icon="i-lucide-plus"
+          @click="openNewRadio"
         />
       </div>
     </div>
@@ -432,6 +441,13 @@ async function closeRadio(id: string): Promise<void> {
           variant="outline"
           icon="i-lucide-radio"
           @click="openCard(radio.id)"
+        />
+        <UButton
+          label="New radio"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-plus"
+          @click="openNewRadio"
         />
       </div>
     </div>
@@ -468,5 +484,6 @@ async function closeRadio(id: string): Promise<void> {
       </div>
     </div>
 
+    <SavedRadioEditor v-model:open="newRadioOpen" @save="onNewRadioSave" />
   </div>
 </template>
