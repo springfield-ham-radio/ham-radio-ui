@@ -17,10 +17,12 @@ describe('developer panels wiring', () => {
 
   it('gates the top-level Sniffer page from Developer panels', () => {
     const header = readFileSync('app/components/AppHeader.vue', 'utf8');
+    const sections = readFileSync('app/utils/app-sections.ts', 'utf8');
     const snifferPage = readFileSync('app/pages/sniffer.vue', 'utf8');
 
-    expect(header).toContain('developerPanels.value.snifferTab');
-    expect(header).toContain("value: 'sniffer'");
+    expect(header).toContain('snifferTab: developerPanels.value.snifferTab');
+    expect(sections).toContain("id: 'sniffer'");
+    expect(sections).toContain('options.snifferTab');
     expect(snifferPage).toContain('panels.value.snifferTab');
     expect(snifferPage).toContain('RadioSniffer');
   });

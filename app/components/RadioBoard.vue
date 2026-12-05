@@ -8,6 +8,15 @@ import { DEV_FIXTURE_SERIAL_PORT } from '~/utils/add-to-radio-dev-fixture';
 import { LANDING_TM_D710_FIXTURE_MODEL } from '~/utils/landing-tm-d710-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
+import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
+import {
+  radioBoardConnectedCount,
+  radioCardCatConnected,
+  radioPageStatusLine,
+} from '~/utils/radio-page-status';
+
+const RADIO_PAGE_HELP =
+  'Open a saved radio to read, write, or control it. Each card keeps its own memory.';
 
 const { radios } = useSavedRadios();
 const {
@@ -37,7 +46,10 @@ const {
   setLayout,
   cardById,
 } = useRadioBoard();
-const { disconnect } = useCat();
+const { disconnect, liveRadios } = useCat();
+const pageBody = useTemplateRef<HTMLElement>('pageBody');
+const { scrolled, onScroll } = useScrolledShadow(pageBody);
+const radioPillsNav = useTemplateRef<HTMLElement>('radioPillsNav');
 const route = useRoute();
 const { close: closeOnboarding, settled: onboardingSettled } = useOnboarding();
 const packetFixtureOpened = ref(false);
@@ -334,12 +346,10 @@ const addRadioItems = computed<DropdownMenuItem[][]>(() =>
 
 const tabbed = computed(() => layout.value === 'tabs' && openRadios.value.length > 1);
 
-const tabItems = computed<TabsItem[]>(() =>
-  openRadios.value.map((radio) => ({
-    label: radio.name,
-    value: radio.id,
-    icon: 'i-lucide-radio',
-  })),
+const liveCatPorts = computed(() => liveRadios.value.map((radio) => radio.port));
+
+const pageSubtitle = computed(() =>
+  radioPageStatusLine(openRadios.value.length, radioBoardConnectedCount(cards.value, liveCatPorts.value)),
 );
 
 const activeTabId = computed({
@@ -356,6 +366,36 @@ const activeTabId = computed({
     focusCard(String(id));
   },
 });
+
+const pillItems = computed<TabsItem[]>(() =>
+  openRadios.value.map((radio) => {
+    const connected = radioCardCatConnected(cardById(radio.id), liveCatPorts.value);
+    const item: TabsItem = {
+      label: radio.name,
+      value: radio.id,
+    };
+
+    if (connected) {
+      item.badge = '●';
+    }
+
+    return item;
+  }),
+);
+
+function scrollActivePillIntoView(): void {
+  nextTick(() => {
+    const active = radioPillsNav.value?.querySelector('[data-state="active"]');
+
+    active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+}
+
+watch(activeTabId, scrollActivePillIntoView);
+watch(
+  () => openRadios.value.length,
+  () => scrollActivePillIntoView(),
+);
 
 const panelClass = computed(() => {
   if (tabbed.value || openRadios.value.length <= 1) {
@@ -398,35 +438,49 @@ async function closeRadio(id: string): Promise<void> {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col overflow-hidden">
-    <div class="flex shrink-0 items-center justify-between gap-2 px-4 pt-2">
-      <p class="min-w-0 text-xs text-muted">
-        Open a saved radio to read, write, or control it. Each card keeps its own memory.
-      </p>
-      <div class="flex shrink-0 items-center gap-1.5">
-        <UToggleGroup
-          v-model="layoutToggle"
-          attached
-          size="sm"
-          color="neutral"
-          variant="outline"
-          active-variant="subtle"
-          :items="layoutToggleItems"
+  <AppPage
+    page="radio"
+    body="fill"
+    :subtitle="pageSubtitle"
+    :help="RADIO_PAGE_HELP"
+    :scrolled="!tabbed && scrolled"
+  >
+    <template #secondary>
+      <UToggleGroup
+        v-model="layoutToggle"
+        attached
+        size="md"
+        color="neutral"
+        variant="outline"
+        active-variant="subtle"
+        :items="layoutToggleItems"
+      />
+    </template>
+    <template #primary="{ compact }">
+      <UDropdownMenu :items="addRadioItems">
+        <UButton
+          icon="i-lucide-plus"
+          color="primary"
+          size="md"
+          :label="compact ? undefined : 'Add radio'"
+          aria-label="Add radio"
         />
-        <UDropdownMenu :items="addRadioItems">
-          <UButton
-            icon="i-lucide-plus"
-            color="primary"
-            size="sm"
-            label="Add radio"
-          />
-        </UDropdownMenu>
+      </UDropdownMenu>
+    </template>
+    <template v-if="tabbed" #nav>
+      <div ref="radioPillsNav" class="min-w-0">
+        <UTabs
+          v-model="activeTabId"
+          v-bind="pageNavPillsProps"
+          :items="pillItems"
+          :ui="pageNavPillsUi"
+        />
       </div>
-    </div>
+    </template>
 
     <div
       v-if="openRadios.length === 0 && radios.length === 0"
-      class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
+      class="flex h-full min-h-0 flex-col items-center justify-center gap-3 px-4"
     >
       <p class="max-w-md text-center text-sm text-muted">
         Read from a connected radio, or add a radio you use. Each saved radio keeps a name, model, baud rate, and default serial port.
@@ -481,24 +535,12 @@ async function closeRadio(id: string): Promise<void> {
       </div>
     </div>
 
-    <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-4">
-      <UTabs
-        v-if="tabbed"
-        v-model="activeTabId"
-        :items="tabItems"
-        :content="false"
-        color="neutral"
-        variant="pill"
-        size="sm"
-        class="mb-3 w-full shrink-0"
-        :ui="{
-          list: 'w-full overflow-x-auto',
-          trigger: 'grow-0 shrink-0',
-        }"
-      />
+    <div v-else class="flex h-full min-h-0 flex-col overflow-hidden px-4 pt-2 pb-4">
       <div
+        ref="pageBody"
         class="grid min-h-0 min-w-0 flex-1 gap-3"
         :class="panelClass"
+        @scroll.passive="onScroll"
       >
         <RadioCard
           v-for="radio in openRadios"
@@ -514,17 +556,17 @@ async function closeRadio(id: string): Promise<void> {
         />
       </div>
     </div>
+  </AppPage>
 
-    <SavedRadioEditor v-model:open="newRadioOpen" @save="onNewRadioSave" />
-    <SavedRadioEditor
-      v-model:open="saveRadioOpen"
-      lock-model
-      :initial-name="savingGuest?.name"
-      :initial-manufacturer="savingGuest?.manufacturer"
-      :initial-model="savingGuest?.model"
-      :initial-baud-rate="savingGuest?.baudRate"
-      :initial-serial-port="savingGuest?.serialPort"
-      @save="onGuestRadioSave"
-    />
-  </div>
+  <SavedRadioEditor v-model:open="newRadioOpen" @save="onNewRadioSave" />
+  <SavedRadioEditor
+    v-model:open="saveRadioOpen"
+    lock-model
+    :initial-name="savingGuest?.name"
+    :initial-manufacturer="savingGuest?.manufacturer"
+    :initial-model="savingGuest?.model"
+    :initial-baud-rate="savingGuest?.baudRate"
+    :initial-serial-port="savingGuest?.serialPort"
+    @save="onGuestRadioSave"
+  />
 </template>

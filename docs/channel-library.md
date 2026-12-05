@@ -66,7 +66,7 @@ Trip groups use the same **Band**, **On-air**, and **Distance from** controls. F
 
 ## Add to a radio
 
-1. On the Radio page, open the radio and load its memory (open a memory file or read from the radio).
+1. On the Radio page, pick the radio from the header pills (when several cards are open in Tabs layout), then load its memory (open a memory file or read from the radio).
 2. On **Channels**, select one or more rows.
 3. Choose **Add to radio**, then pick the radio. HamBench fills unused slots after the last programmed channel, then wraps to earlier free slots when the end of memory is full.
 4. Use **Write** on that radio's card to program the device.

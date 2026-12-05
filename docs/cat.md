@@ -8,7 +8,7 @@ Memory protocol is separate: TH-F6 programs memories with live CAT (`catRead` / 
 
 ## Open the page
 
-On the Radio page, open the **CAT** tab (after Channels and Settings). A band under the card tabs shows **model · serial port** on the left and the connection badge with **Connect** or **Disconnect** on the right. Hover the **?** icon for how Connect picks the saved port.
+On the Radio page, the page header band above the cards shows how many radios are open and how many have a live CAT session. Open the **CAT** tab on a card (after Channels and Settings). A smaller band under that card’s top tabs shows **model · serial port** on the left and the connection badge with **Connect** or **Disconnect** on the right. Hover the **?** on either band for help. The page **?** explains opening radios; the tab **?** explains how Connect picks the saved port.
 
 ## Connect
 

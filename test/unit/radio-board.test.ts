@@ -147,6 +147,20 @@ describe('radio board', () => {
     expect(fixtureBlock).not.toContain('writeToRadio');
   });
 
+  it('uses AppPage for the Radio page frame', () => {
+    const board = readFileSync(new URL('../../app/components/RadioBoard.vue', import.meta.url), 'utf8');
+
+    expect(board).toMatch(/<AppPage[^>]*page="radio"/);
+    expect(board).toContain('body="fill"');
+    expect(board).toContain(':scrolled="!tabbed && scrolled"');
+    expect(board).not.toContain('<AppPageHeader');
+    expect(board).toContain('radioPageStatusLine');
+    expect(board).toContain('pageNavPillsUi');
+    expect(board).toContain('RADIO_PAGE_HELP');
+    expect(board).toContain(':help="RADIO_PAGE_HELP"');
+    expect(board).not.toMatch(/<p[^>]*>[^<]*Open a saved radio to read/);
+  });
+
   it('wires new radio from the board without preferences links', () => {
     const board = readFileSync(new URL('../../app/components/RadioBoard.vue', import.meta.url), 'utf8');
     const prefs = readFileSync(new URL('../../app/components/SavedRadiosPreference.vue', import.meta.url), 'utf8');
