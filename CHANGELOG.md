@@ -1,3 +1,10 @@
+## [3.31.4](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.31.3...v3.31.4) (2026-12-05)
+
+### Bug Fixes
+
+* enlarge app version badge ([#281](https://github.com/springfield-ham-radio/ham-radio-ui/issues/281)) ([1a73b9e](https://github.com/springfield-ham-radio/ham-radio-ui/commit/1a73b9edc23253d2770a24b49857b1a937a53c48))
+* run local sniffer check and install natively so Windows start capture works ([#274](https://github.com/springfield-ham-radio/ham-radio-ui/issues/274)) ([2642dec](https://github.com/springfield-ham-radio/ham-radio-ui/commit/2642deceaf48fc639a46176e5cb1ece246ecbd30))
+
 ## [3.31.3](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.31.2...v3.31.3) (2026-12-04)
 
 ### Bug Fixes
