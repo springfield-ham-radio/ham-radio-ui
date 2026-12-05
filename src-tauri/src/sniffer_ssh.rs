@@ -1945,14 +1945,27 @@ s.listen();time.sleep(120)"
         std::fs::create_dir_all(&temp).expect("temp dir");
 
         let port = 39350 + (std::process::id() % 100) as u16;
-        let mut listener = Command::new("bash")
-            .arg("-c")
-            .arg(format!(
-                "cd '{}' && exec python3 -c \"import socket,time;s=socket.socket();\
-s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',{port}));\
-s.listen();time.sleep(120)\"",
-                temp.display()
-            ))
+        let listener_script = temp.join("port-listener.sh");
+        std::fs::write(
+            &listener_script,
+            format!(
+                "#!/bin/bash\nexec python3 -c \"import os,socket,time;os.chdir(os.environ['DIR']);\
+s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);\
+s.bind(('127.0.0.1',{port}));s.listen();time.sleep(120)\"\n"
+            ),
+        )
+        .expect("write listener script");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = std::fs::metadata(&listener_script)
+                .expect("listener metadata")
+                .permissions();
+            perms.set_mode(0o755);
+            std::fs::set_permissions(&listener_script, perms).expect("chmod listener");
+        }
+        let mut listener = Command::new(&listener_script)
+            .env("DIR", &temp)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
