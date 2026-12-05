@@ -263,7 +263,7 @@ install_dir_resolved() {
   readlink -f "$DIR" 2>/dev/null || (cd "$DIR" && pwd -P)
 }
 pid_managed_by_sniffer_dir() {
-  local pid="$1" dir exe cwd
+  local pid="$1" dir exe cwd pwd_line
   dir=$(install_dir_resolved)
   [ -n "$dir" ] || return 1
   exe=$(readlink -f "/proc/$pid/exe" 2>/dev/null || true)
@@ -273,6 +273,10 @@ pid_managed_by_sniffer_dir() {
   cwd=$(readlink -f "/proc/$pid/cwd" 2>/dev/null || true)
   case "$cwd" in
     "$dir"|"$dir"/*) return 0 ;;
+  esac
+  pwd_line=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep '^PWD=' | head -n 1 || true)
+  case "$pwd_line" in
+    PWD="$dir"|PWD="$dir"/*) return 0 ;;
   esac
   return 1
 }
@@ -1960,13 +1964,13 @@ s.listen();open({},'w').write(str(s.getsockname()[1]));time.sleep(120)",
 
         let port_file = temp.join("listener-port.txt");
         let mut listener = Command::new("python3")
+            .current_dir(&temp)
             .arg("-c")
-            .arg(format!(
-                "import os,socket,time;os.chdir({});s=socket.socket();\
+            .arg(
+                "import socket,time;s=socket.socket();\
 s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',0));\
 s.listen();open('listener-port.txt','w').write(str(s.getsockname()[1]));time.sleep(120)",
-                quote_remote_shell_arg(&temp.to_string_lossy())
-            ))
+            )
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
@@ -1991,6 +1995,12 @@ s.listen();open('listener-port.txt','w').write(str(s.getsockname()[1]));time.sle
         config.remote_directory = temp.to_string_lossy().into_owned();
         config.port = port;
 
+        assert_eq!(
+            listener.try_wait().unwrap(),
+            None,
+            "managed listener exited before stop"
+        );
+
         let stop_output = Command::new("bash")
             .arg("-c")
             .arg(remote_stop_script_body(&config, 10))
@@ -1998,7 +2008,11 @@ s.listen();open('listener-port.txt','w').write(str(s.getsockname()[1]));time.sle
             .expect("run remote stop");
 
         let stdout = String::from_utf8_lossy(&stop_output.stdout);
-        assert!(stdout.contains("STOP=forced-port"), "stdout={stdout:?}");
+        assert!(
+            stdout.contains("STOP=forced-port"),
+            "stdout={stdout:?}, port={port}, dir={}",
+            temp.display()
+        );
         assert!(
             listener.try_wait().unwrap().is_some(),
             "managed listener should exit"
