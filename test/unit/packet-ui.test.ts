@@ -181,7 +181,7 @@ describe('Packet monitor and terminal', () => {
     expect(packetTerminalView({ ...up, myCall: undefined, phase: 'none' }).connectBlocked).toMatch(/Preferences/);
   });
 
-  it('names the station button Call station and uses link tabs', () => {
+  it('names the station button Call station and uses the radio tab header', () => {
     const source = readFileSync(new URL('../../app/components/RadioPacket.vue', import.meta.url), 'utf8');
     expect(source).toContain('label="Call station"');
     expect(source).toContain(':text="callStationTooltip ?? \'\'"');
@@ -190,8 +190,9 @@ describe('Packet monitor and terminal', () => {
     expect(source).toContain(":variant=\"portOpen && terminal.canConnect ? 'solid' : 'outline'\"");
     expect(source).toContain('label="Disconnect"');
     expect(source).not.toContain('Hang up');
-    expect(source).toContain('variant="link"');
-    expect(source).not.toContain("pane === 'monitor'");
+    expect(source).toContain('<AprsConnectionBar');
+    expect(source).toContain('v-model:tab="pane"');
+    expect(source).toContain("v-show=\"pane === 'monitor'\"");
   });
 
   it('explains every disabled Call station state and stays quiet when enabled', () => {
