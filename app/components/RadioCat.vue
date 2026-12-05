@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
+import { catSubTabs, controlSubTabWhenDebugHidden } from '~/utils/debug-sub-tabs';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { contactAntennaLabel } from '~/utils/antenna-station';
 import { stationLogDraftFromCatVfo } from '~/utils/cat-log-draft';
@@ -43,6 +44,7 @@ const {
   clearSerialLog,
   saveSerialLog,
 } = useCat();
+const { panels: developerPanels } = useDeveloperPanels();
 const { createQso } = useStationLog();
 
 const connectOpen = ref(false);
@@ -93,10 +95,25 @@ const visibleLiveRadios = computed(() => {
   return liveRadios.value.filter((radio) => radio.port === port);
 });
 
-const items = computed<TabsItem[]>(() => [
-  { label: 'Control', icon: 'i-lucide-sliders-horizontal', slot: 'control' as const, value: 'control' },
-  { label: 'Debug', icon: 'i-lucide-bug', slot: 'debug' as const, value: 'debug' },
-]);
+const showDebugTabs = computed(() => developerPanels.value.showDebugTabs);
+const tabItems = computed<TabsItem[]>(() => catSubTabs(showDebugTabs.value).map((tab) => ({ ...tab })));
+const showControlContent = computed(() => !showDebugTabs.value || activeTab.value === 'control');
+const showDebugContent = computed(() => showDebugTabs.value && activeTab.value === 'debug');
+
+const sessionConnectionBadge = {
+  label: 'Connected',
+  color: 'success' as const,
+  icon: 'i-lucide-cable',
+  tooltip: 'Live CAT session on this serial port.',
+};
+
+watch(showDebugTabs, (show) => {
+  const next = controlSubTabWhenDebugHidden(activeTab.value, show, 'control');
+
+  if (next) {
+    activeTab.value = next;
+  }
+});
 
 const debugPortItems = computed(() => {
   const liveItems = visibleLiveRadios.value.map((radio) => ({
@@ -153,20 +170,6 @@ const debugSummary = computed(() => {
 });
 
 const cardConnected = computed(() => visibleLiveRadios.value.length > 0);
-
-const connectionBadge = computed(() => {
-  const count = visibleLiveRadios.value.length;
-
-  if (count === 0) {
-    return { label: 'Disconnected', color: 'neutral' as const, icon: 'i-lucide-plug' };
-  }
-
-  if (count === 1) {
-    return { label: 'Connected', color: 'success' as const, icon: 'i-lucide-cable' };
-  }
-
-  return { label: `${count} connected`, color: 'success' as const, icon: 'i-lucide-cable' };
-});
 
 watch(
   () => visibleLiveRadios.value.map((radio) => radio.port).join('\0'),
@@ -311,42 +314,39 @@ onBeforeUnmount(() => {
       <p class="min-w-0 text-xs text-muted">
         Live control for this radio. Connect uses its saved serial port unless you choose another.
       </p>
-      <div class="flex shrink-0 items-center gap-1.5">
-        <UBadge
-          :label="connectionBadge.label"
-          :color="connectionBadge.color"
-          variant="subtle"
-          :icon="connectionBadge.icon"
-        />
-        <UButton
-          v-if="savedRadioId ? boundSupportsCat && !cardConnected : catConfigs.length > 0"
-          :color="connected && !savedRadioId ? 'neutral' : 'primary'"
-          :variant="connected && !savedRadioId ? 'outline' : 'solid'"
-          size="sm"
-          icon="i-lucide-cable"
-          :label="savedRadioId || !connected ? 'Connect' : 'Connect another'"
-          :loading="connecting"
-          @click="requestConnect"
-        />
-      </div>
+      <UButton
+        v-if="savedRadioId ? boundSupportsCat && !cardConnected : catConfigs.length > 0"
+        :color="connected && !savedRadioId ? 'neutral' : 'primary'"
+        :variant="connected && !savedRadioId ? 'outline' : 'solid'"
+        size="sm"
+        icon="i-lucide-cable"
+        :label="savedRadioId || !connected ? 'Connect' : 'Connect another'"
+        :loading="connecting"
+        @click="requestConnect"
+      />
     </div>
 
-    <UTabs
-      v-model="activeTab"
-      color="primary"
-      variant="link"
-      :items="items"
-      class="flex min-h-0 flex-1 flex-col overflow-hidden"
-      :unmount-on-hide="false"
-      :ui="{
-        list: 'w-full shrink-0 items-center gap-0.5 border-b border-default',
-        trigger: 'grow-0 px-3 data-[state=inactive]:text-muted data-[state=active]:text-primary',
-        leadingIcon: 'text-current',
-        indicator: 'bg-primary h-0.5 rounded-full',
-        content: 'flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none',
-      }"
-    >
-      <template #control>
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <UTabs
+        v-if="showDebugTabs"
+        v-model="activeTab"
+        color="primary"
+        variant="link"
+        :items="tabItems"
+        :content="false"
+        class="w-full shrink-0"
+        :ui="{
+          list: 'w-full shrink-0 items-center gap-0.5 border-b border-default',
+          trigger: 'grow-0 px-3 data-[state=inactive]:text-muted data-[state=active]:text-primary',
+          leadingIcon: 'text-current',
+          indicator: 'bg-primary h-0.5 rounded-full',
+        }"
+      />
+
+      <div
+        v-show="showControlContent"
+        class="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
         <div class="min-h-0 flex-1 overflow-y-auto">
           <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 py-4">
             <div
@@ -425,6 +425,7 @@ onBeforeUnmount(() => {
                 v-for="radio in visibleLiveRadios"
                 :key="radio.port"
                 :radio="radio"
+                :connection-badge="sessionConnectionBadge"
                 :privilege="choiceForRadio(savedRadio)"
                 @disconnect="disconnectSavedRadio(radio.port)"
                 @frequency="(vfo, frequencyHz) => onFrequency(radio.port, vfo, frequencyHz)"
@@ -436,10 +437,12 @@ onBeforeUnmount(() => {
             </template>
           </div>
         </div>
-      </template>
+      </div>
 
-      <template #debug>
-        <div class="flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
+      <div
+        v-show="showDebugContent"
+        class="flex min-h-0 flex-1 flex-col overflow-hidden pt-2"
+      >
           <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
             <p class="min-w-0 text-xs text-muted">{{ debugSummary }}</p>
             <div class="flex flex-wrap items-center gap-2">
@@ -487,9 +490,8 @@ onBeforeUnmount(() => {
               "
             />
           </div>
-        </div>
-      </template>
-    </UTabs>
+      </div>
+    </div>
 
     <RadioPortDialog
       v-if="savedRadioId"
