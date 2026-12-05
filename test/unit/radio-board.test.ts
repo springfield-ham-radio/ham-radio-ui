@@ -173,6 +173,7 @@ describe('RadioBoard Save radio wiring', () => {
 
   it('wires Save radio on guest cards', () => {
     const board = readFileSync(boardPath, 'utf8');
+    const card = readFileSync(new URL('../../app/components/RadioCard.vue', import.meta.url), 'utf8');
     const workspace = readFileSync(workspacePath, 'utf8');
 
     expect(workspace).toContain("'Save memory file'");
@@ -182,6 +183,11 @@ describe('RadioBoard Save radio wiring', () => {
     expect(board).toContain('@save-radio');
     expect(board).toContain(':guest="cardById(radio.id)?.guest !== undefined"');
     expect(board).toContain('lock-model');
+    expect(card).not.toContain('Not saved');
+    expect(card).toContain('label="Save radio"');
+    expect(card).toContain('size="md"');
+    expect(card).toContain('color="primary"');
+    expect(card).toContain('variant="solid"');
 
     const guestSave = sliceFunction(board, 'function onGuestRadioSave');
     expect(guestSave).toContain('promoteGuestCard(id)');

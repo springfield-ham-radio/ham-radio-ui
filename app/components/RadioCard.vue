@@ -80,24 +80,25 @@ const cardClass = computed(() => ({
       <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-elevated">
         <UIcon name="i-lucide-radio" class="size-4 text-highlighted" />
       </div>
-      <div class="min-w-0 flex-1">
-        <p class="flex min-w-0 items-center gap-1.5 text-sm font-medium text-highlighted">
-          <span class="truncate">{{ radio.name }}</span>
-          <UTooltip v-if="guest" text="Not in Preferences → Radios. Save radio to keep it.">
-            <UBadge color="neutral" variant="outline" size="sm" label="Not saved" />
-          </UTooltip>
-          <span v-if="memoryUnsaved" class="shrink-0 font-normal text-warning">· Unsaved changes</span>
-        </p>
-        <p class="truncate text-xs text-muted">{{ detail }}</p>
+      <div class="flex min-w-0 flex-1 items-center gap-3">
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-medium text-highlighted">
+            {{ radio.name }}
+            <span v-if="memoryUnsaved" class="font-normal text-warning">· Unsaved changes</span>
+          </p>
+          <p class="truncate text-xs text-muted">{{ detail }}</p>
+        </div>
+        <UButton
+          v-if="canSaveRadio"
+          icon="i-lucide-bookmark-plus"
+          label="Save radio"
+          color="primary"
+          variant="solid"
+          size="md"
+          class="shrink-0"
+          @click="emit('saveRadio')"
+        />
       </div>
-      <UButton
-        v-if="canSaveRadio"
-        label="Save radio"
-        color="neutral"
-        variant="outline"
-        size="xs"
-        @click="emit('saveRadio')"
-      />
       <UButton
         icon="i-lucide-x"
         color="neutral"

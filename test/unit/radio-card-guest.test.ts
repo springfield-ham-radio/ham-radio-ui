@@ -22,18 +22,11 @@ const stubs = {
   RadioProgressDialog: defineComponent({ template: '<div />' }),
   UIcon: defineComponent({ template: '<span />' }),
   UAlert: defineComponent({ template: '<div />' }),
-  UBadge: defineComponent({
-    props: ['label'],
-    template: '<span class="u-badge">{{ label }}</span>',
-  }),
-  UTooltip: defineComponent({
-    props: ['text'],
-    template: '<span class="u-tooltip" :data-tooltip="text"><slot /></span>',
-  }),
   UButton: defineComponent({
-    props: ['label'],
+    props: ['label', 'icon', 'color', 'variant', 'size'],
     emits: ['click'],
-    template: '<button type="button" @click="$emit(\'click\')">{{ label }}</button>',
+    template:
+      '<button type="button" :data-icon="icon" :data-color="color" :data-variant="variant" :data-size="size" @click="$emit(\'click\')">{{ label }}</button>',
   }),
 };
 
@@ -50,6 +43,10 @@ function mountCard(props: { guest?: boolean; radio?: SavedRadio }) {
     global: { stubs },
     attachTo: document.body,
   });
+}
+
+function saveRadioButton(wrapper: ReturnType<typeof mountCard>) {
+  return wrapper.findAll('button').find((button) => button.text() === 'Save radio');
 }
 
 describe('RadioCard guest header', () => {
@@ -72,33 +69,35 @@ describe('RadioCard guest header', () => {
     document.body.innerHTML = '';
   });
 
-  it('shows Not saved and Save radio for a guest with a real port', async () => {
+  it('shows a prominent Save radio button for a guest with a real port', async () => {
     const wrapper = mountCard({ guest: true });
 
-    expect(wrapper.find('.u-badge').text()).toBe('Not saved');
-    expect(wrapper.find('.u-tooltip').attributes('data-tooltip')).toContain('Save radio to keep it');
+    expect(wrapper.text()).not.toContain('Not saved');
 
-    const saveButton = wrapper.findAll('button').find((button) => button.text() === 'Save radio');
-    expect(saveButton).toBeTruthy();
-    await saveButton!.trigger('click');
+    const button = saveRadioButton(wrapper);
+    expect(button).toBeTruthy();
+    expect(button!.attributes('data-color')).toBe('primary');
+    expect(button!.attributes('data-variant')).toBe('solid');
+    expect(button!.attributes('data-size')).toBe('md');
+    expect(button!.attributes('data-icon')).toBe('i-lucide-bookmark-plus');
+
+    await button!.trigger('click');
     expect(wrapper.emitted('saveRadio')).toHaveLength(1);
   });
 
-  it('hides Save radio on dev fixture ports but keeps Not saved', () => {
+  it('hides Save radio on dev fixture ports', () => {
     const wrapper = mountCard({
       guest: true,
       radio: { ...baseRadio, serialPort: DEV_FIXTURE_SERIAL_PORT },
     });
 
-    expect(wrapper.find('.u-badge').text()).toBe('Not saved');
-    expect(wrapper.findAll('button').some((button) => button.text() === 'Save radio')).toBe(false);
+    expect(saveRadioButton(wrapper)).toBeUndefined();
   });
 
-  it('hides guest chrome on saved cards', () => {
+  it('hides Save radio on saved cards', () => {
     const wrapper = mountCard({ guest: false });
 
-    expect(wrapper.find('.u-badge').exists()).toBe(false);
-    expect(wrapper.findAll('button').some((button) => button.text() === 'Save radio')).toBe(false);
+    expect(saveRadioButton(wrapper)).toBeUndefined();
   });
 
   it('shows Unsaved changes instead of Unsaved alone', () => {
