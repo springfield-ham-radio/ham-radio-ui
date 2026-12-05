@@ -1,3 +1,9 @@
+## [3.32.2](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.32.1...v3.32.2) (2026-12-05)
+
+### Bug Fixes
+
+* **ci:** run release workflow bash steps under bash on Windows ([#285](https://github.com/springfield-ham-radio/ham-radio-ui/issues/285)) ([e07823d](https://github.com/springfield-ham-radio/ham-radio-ui/commit/e07823dec5957b57136cc73928cc84e5f6eae63d))
+
 ## [3.32.1](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.32.0...v3.32.1) (2026-12-05)
 
 ### Bug Fixes
