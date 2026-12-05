@@ -29,7 +29,16 @@ vi.stubGlobal('useRadioBoard', () => ({
   clearTransfer: vi.fn(),
   setLayout: vi.fn(),
 }));
-vi.stubGlobal('useSavedRadios', () => ({ radios: ref([]) }));
+vi.stubGlobal('useSavedRadios', () => ({
+  radios: ref([
+    {
+      id: 'guest-card',
+      name: 'Guest HT',
+      manufacturer: 'Test',
+      model: 'test-ht',
+    },
+  ]),
+}));
 vi.stubGlobal('navigator', { userAgent: 'vitest' });
 
 const radioId = {
@@ -79,5 +88,66 @@ describe('driver switch helpers', () => {
     expect(radio.modelHasInFlightTransfer('test-ht')).toBe(true);
     transfers.value['card-a'] = { ...transfers.value['card-a'], inFlight: false };
     expect(radio.modelHasInFlightTransfer('test-ht')).toBe(false);
+  });
+
+  it('modelHasInFlightTransfer is true while menu capture holds the port', async () => {
+    const { useRadio } = await import('../../app/composables/useRadio.ts');
+    const radio = useRadio();
+    boardCards.value = [{ id: 'card-a' }];
+    const sessions = stateStore.get('radio-card-sessions')!;
+    sessions.value = {
+      'card-a': { activeRadioId: radioId },
+    };
+    const holds = stateStore.get('menu-capture-port-holds')!;
+    holds.value = { 'card-a': '/dev/ttyUSB0' };
+
+    expect(radio.modelHasInFlightTransfer('test-ht')).toBe(true);
+    holds.value = {};
+    expect(radio.modelHasInFlightTransfer('test-ht')).toBe(false);
+  });
+
+  it('modelHasInFlightTransfer uses the bound guest card when there is no activeRadioId', async () => {
+    const { useRadio } = await import('../../app/composables/useRadio.ts');
+    const radio = useRadio();
+    boardCards.value = [{ id: 'guest-card', guest: radioId }];
+    const sessions = stateStore.get('radio-card-sessions')!;
+    sessions.value = {
+      'guest-card': { program: { channels: [] }, memory: new Uint8Array(1) },
+    };
+    const transfers = stateStore.get('radio-card-transfers')!;
+    transfers.value = {
+      'guest-card': { inFlight: true, open: true, progress: 0, kind: 'read', port: '/dev/ttyUSB0' },
+    };
+
+    expect(radio.modelHasInFlightTransfer('test-ht')).toBe(true);
+  });
+
+  it('modelHasUnsavedOpenCard is true when memory history is dirty for that model', async () => {
+    const { useRadio } = await import('../../app/composables/useRadio.ts');
+    const radio = useRadio();
+    const sessions = stateStore.get('radio-card-sessions')!;
+    sessions.value = {
+      'card-a': {
+        activeRadioId: radioId,
+        program: { channels: [] },
+        memory: new Uint8Array(1),
+        memoryHistory: {
+          index: 1,
+          cleanIndex: 0,
+          labels: ['Read', 'Edit'],
+          timeline: [new Uint8Array(1), new Uint8Array(2)],
+        },
+      },
+    };
+
+    expect(radio.modelHasUnsavedOpenCard('test-ht')).toBe(true);
+    sessions.value['card-a'] = {
+      ...sessions.value['card-a'],
+      memoryHistory: {
+        ...sessions.value['card-a'].memoryHistory!,
+        cleanIndex: 1,
+      },
+    };
+    expect(radio.modelHasUnsavedOpenCard('test-ht')).toBe(false);
   });
 });

@@ -70,7 +70,7 @@ export function writeToRadioTooltip(options: {
 
   if (!options.writeSupported) {
     if (options.readOnly) {
-      return 'This driver is read only.';
+      return 'This driver is read-only.';
     }
 
     return `${options.radioName ?? 'This radio'} does not support writing memory`;

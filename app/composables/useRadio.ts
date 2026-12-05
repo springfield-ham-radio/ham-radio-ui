@@ -1179,7 +1179,7 @@ export function useRadio() {
           title: 'Write not supported',
           description:
             write.reason === 'read-only'
-              ? 'This driver is read only.'
+              ? 'This driver is read-only.'
               : `${radioId.name} does not support writing memory to the radio.`,
           color: 'error',
           icon: 'i-lucide-circle-alert',
@@ -1795,7 +1795,7 @@ export function useRadio() {
         title: 'Could not restore radio',
         description:
           write.reason === 'read-only'
-            ? 'This driver is read only.'
+            ? 'This driver is read-only.'
             : 'This driver cannot write memory back to the radio.',
         color: 'error',
         icon: 'i-lucide-circle-alert',
@@ -3434,7 +3434,6 @@ export function useRadio() {
     refreshCatalogState,
     openModulesInstall,
     uninstallRadio,
-    cardModelId,
     unloadCardsForModel,
     modelHasInFlightTransfer,
     modelHasUnsavedOpenCard,

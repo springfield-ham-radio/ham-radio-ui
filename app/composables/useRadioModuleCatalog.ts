@@ -17,14 +17,17 @@ import {
 import { buildInstalledRadioListItems } from '~/utils/radio-module-listing';
 import { isBetaDriverRecord } from '~/utils/radio-module-semver';
 
+export const RADIO_MODULE_CATALOG_RECORDS_KEY = 'radio-module-catalog-records';
+
 let reloadPromise: Promise<void> | undefined;
+let catalogSideEffectsRegistered = false;
 
 /**
  * Shared installed-driver list and official catalog fetch used by Preferences → Drivers
  * and the global driver update banner.
  */
 export function useRadioModuleCatalog() {
-  const catalogRecords = useState<RadioCatalogRecord[]>('radio-module-catalog-records', () => []);
+  const catalogRecords = useState<RadioCatalogRecord[]>(RADIO_MODULE_CATALOG_RECORDS_KEY, () => []);
   const catalogEntries = useState<RadioModuleCatalogEntry[]>('radio-module-catalog-entries', () => []);
   const catalogFailure = useState<OfficialModuleCatalogFailure | null>(
     'radio-module-catalog-failure',
@@ -100,8 +103,7 @@ export function useRadioModuleCatalog() {
     }
 
     reloadPromise = (async () => {
-      await refreshInstalledRadios();
-      await loadOfficialCatalog();
+      await Promise.all([refreshInstalledRadios(), loadOfficialCatalog()]);
 
       if (shouldFetchBeta.value) {
         await loadBetaCatalog();
@@ -110,12 +112,6 @@ export function useRadioModuleCatalog() {
     await reloadPromise;
     reloadPromise = undefined;
   }
-
-  watch(shouldFetchBeta, (enabled, wasEnabled) => {
-    if (enabled && !wasEnabled) {
-      void loadBetaCatalog();
-    }
-  });
 
   function setBetaDriversEnabled(enabled: boolean, acknowledgedAt?: string): void {
     const next: BetaDriverSettings = {
@@ -126,9 +122,19 @@ export function useRadioModuleCatalog() {
     writeBetaDriverSettings(next);
   }
 
-  watch(configurations, () => {
-    void refreshInstalledRadios();
-  });
+  if (!catalogSideEffectsRegistered) {
+    catalogSideEffectsRegistered = true;
+
+    watch(shouldFetchBeta, (enabled, wasEnabled) => {
+      if (enabled && !wasEnabled) {
+        void loadBetaCatalog();
+      }
+    });
+
+    watch(configurations, () => {
+      void refreshInstalledRadios();
+    });
+  }
 
   return {
     catalogRecords,
@@ -139,7 +145,6 @@ export function useRadioModuleCatalog() {
     betaCatalogEntries,
     betaCatalogFailure,
     betaCatalogLoading,
-    shouldFetchBeta,
     installedListItems,
     refreshInstalledRadios,
     loadOfficialCatalog,

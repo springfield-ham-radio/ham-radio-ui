@@ -89,7 +89,7 @@ describe('CAT memory transfer guard', () => {
         writeSupported: false,
         readOnly: true,
       }),
-    ).toBe('This driver is read only.');
+    ).toBe('This driver is read-only.');
   });
 
   it('should keep the CAT busy-port copy specific to that adapter', () => {

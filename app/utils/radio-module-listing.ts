@@ -1,10 +1,9 @@
 import type { RadioModuleCatalogEntry } from '@springfield/ham-radio-registry';
 import { isApiVersionCompatible } from '@springfield/ham-radio-registry';
 import type { RadioCatalogRecord } from '~/utils/radio-catalog-db';
+import { moduleRequiresNewerHamBench } from '~/utils/driver-module-blocked-reason';
 import { APP_HAM_RADIO_API_VERSION } from '~/utils/radio-module-install';
 import { compareDriverVersionsSafe, isBetaDriverRecord } from '~/utils/radio-module-semver';
-
-const APP_UPDATE_REQUIRED = 'This radio module requires a newer version of HamBench.';
 
 export interface BuildInstalledRadioListOptions {
   showBeta: boolean;
@@ -20,8 +19,10 @@ export interface InstalledRadioListItem {
   updateBlockedReason?: string;
   canSwitchToVerified: boolean;
   switchBlockedReason?: string;
+  showSwitchToBeta: boolean;
   canSwitchToBeta: boolean;
   switchToBetaBlockedReason?: string;
+  showSwitchToStable: boolean;
   canSwitchToOfficial: boolean;
   switchToOfficialBlockedReason?: string;
   readOnlyDriver: boolean;
@@ -157,18 +158,11 @@ export function installedDriverVersionLabel(record: Pick<RadioCatalogRecord, 've
   return `v${installedModuleVersion(record)} · ${record.modelId}`;
 }
 
-function catalogStableEntry(
+function catalogEntryForModel(
   record: RadioCatalogRecord,
-  stable: RadioModuleCatalogEntry[],
+  entries: RadioModuleCatalogEntry[],
 ): RadioModuleCatalogEntry | undefined {
-  return stable.find((entry) => entry.id === record.modelId);
-}
-
-function catalogBetaEntry(
-  record: RadioCatalogRecord,
-  beta: RadioModuleCatalogEntry[],
-): RadioModuleCatalogEntry | undefined {
-  return beta.find((entry) => entry.id === record.modelId);
+  return entries.find((entry) => entry.id === record.modelId);
 }
 
 function newerCatalogEntry(
@@ -200,8 +194,8 @@ export function catalogEntryForInstalledRadio(
   stable: RadioModuleCatalogEntry[],
   beta: RadioModuleCatalogEntry[] = [],
 ): RadioModuleCatalogEntry | undefined {
-  const stableEntry = catalogStableEntry(record, stable);
-  const betaEntry = catalogBetaEntry(record, beta);
+  const stableEntry = catalogEntryForModel(record, stable);
+  const betaEntry = catalogEntryForModel(record, beta);
 
   if (!isBetaDriverRecord(record)) {
     return stableEntry;
@@ -240,8 +234,8 @@ export function buildInstalledRadioListItems(
   options: BuildInstalledRadioListOptions = { showBeta: false },
 ): InstalledRadioListItem[] {
   return records.map((record) => {
-    const stableEntry = catalogStableEntry(record, stable);
-    const betaEntry = catalogBetaEntry(record, beta);
+    const stableEntry = catalogEntryForModel(record, stable);
+    const betaEntry = catalogEntryForModel(record, beta);
     const catalogEntry = catalogEntryForInstalledRadio(record, stable, beta);
     const installedVersion = installedModuleVersion(record);
     const betaRow = isBetaDriverRecord(record);
@@ -257,30 +251,27 @@ export function buildInstalledRadioListItems(
 
     const canSwitchToVerified = isUnverifiedDriverRecord(record) && stableEntry !== undefined && moduleCompatible(stableEntry);
 
-    const betaCompatible = betaEntry ? moduleCompatible(betaEntry) : false;
     const betaAboveInstalled =
       betaEntry !== undefined &&
       (compareDriverVersionsSafe(betaEntry.version, installedVersion) ?? -1) > 0;
 
-    const canSwitchToBeta =
+    const betaSwitchOffered =
       options.showBeta &&
       isVerifiedDriverRecord(record) &&
       !betaRow &&
       betaEntry !== undefined &&
-      betaEntry.version !== installedVersion &&
-      betaAboveInstalled &&
-      betaCompatible;
+      betaAboveInstalled;
 
-    const stableCompatible = stableEntry ? moduleCompatible(stableEntry) : false;
+    const betaCompatible = betaEntry ? moduleCompatible(betaEntry) : false;
+
     const stableNotNewerThanInstalled =
       stableEntry !== undefined &&
       (compareDriverVersionsSafe(stableEntry.version, installedVersion) ?? 1) <= 0;
 
-    const canSwitchToOfficial =
-      betaRow &&
-      stableEntry !== undefined &&
-      stableCompatible &&
-      stableNotNewerThanInstalled;
+    const stableSwitchOffered =
+      betaRow && stableEntry !== undefined && stableNotNewerThanInstalled;
+
+    const stableCompatible = stableEntry ? moduleCompatible(stableEntry) : false;
 
     return {
       record,
@@ -289,16 +280,22 @@ export function buildInstalledRadioListItems(
       ...(betaEntry ? { betaEntry } : {}),
       updateAvailable: newer,
       canUpdate: newer && updateCompatible,
-      ...(newer && !updateCompatible ? { updateBlockedReason: APP_UPDATE_REQUIRED } : {}),
+      ...(newer && !updateCompatible && catalogEntry
+        ? { updateBlockedReason: moduleRequiresNewerHamBench(catalogEntry.minApiVersion) }
+        : {}),
       canSwitchToVerified,
       ...(isUnverifiedDriverRecord(record) && stableEntry && !moduleCompatible(stableEntry)
-        ? { switchBlockedReason: APP_UPDATE_REQUIRED }
+        ? { switchBlockedReason: moduleRequiresNewerHamBench(stableEntry.minApiVersion) }
         : {}),
-      canSwitchToBeta,
-      ...(options.showBeta && betaEntry && !betaCompatible ? { switchToBetaBlockedReason: APP_UPDATE_REQUIRED } : {}),
-      canSwitchToOfficial,
-      ...(betaRow && stableEntry && !stableCompatible
-        ? { switchToOfficialBlockedReason: APP_UPDATE_REQUIRED }
+      showSwitchToBeta: betaSwitchOffered,
+      canSwitchToBeta: betaSwitchOffered && betaCompatible,
+      ...(betaSwitchOffered && betaEntry && !betaCompatible
+        ? { switchToBetaBlockedReason: moduleRequiresNewerHamBench(betaEntry.minApiVersion) }
+        : {}),
+      showSwitchToStable: stableSwitchOffered,
+      canSwitchToOfficial: stableSwitchOffered && stableCompatible,
+      ...(stableSwitchOffered && stableEntry && !stableCompatible
+        ? { switchToOfficialBlockedReason: moduleRequiresNewerHamBench(stableEntry.minApiVersion) }
         : {}),
       readOnlyDriver: record.capabilities.memoryWrite === false,
     };
@@ -404,8 +401,12 @@ export function buildAvailableManufacturerGroups(
           installedBeta,
           canInstall,
           canSwitchToVerified,
-          ...(canInstall && !compatible ? { installBlockedReason: APP_UPDATE_REQUIRED } : {}),
-          ...(installedUnverified && !compatible ? { switchBlockedReason: APP_UPDATE_REQUIRED } : {}),
+          ...(canInstall && !compatible
+            ? { installBlockedReason: moduleRequiresNewerHamBench(entry.minApiVersion) }
+            : {}),
+          ...(installedUnverified && !compatible
+            ? { switchBlockedReason: moduleRequiresNewerHamBench(entry.minApiVersion) }
+            : {}),
         };
       });
 
@@ -423,7 +424,12 @@ export function buildAvailableManufacturerGroups(
             !radio.canInstall &&
             !radio.canSwitchToVerified,
         )
-          ? { installBlockedReason: APP_UPDATE_REQUIRED }
+          ? {
+              installBlockedReason: moduleRequiresNewerHamBench(
+                radios.find((radio) => !radio.canInstall && !radio.canSwitchToVerified)?.entry
+                  .minApiVersion ?? '',
+              ),
+            }
           : {}),
       };
     })
@@ -458,7 +464,7 @@ export function buildAvailableBetaGroups(
         installedBeta: false,
         canInstall: compatible,
         canSwitchToVerified: false,
-        ...(compatible ? {} : { installBlockedReason: APP_UPDATE_REQUIRED }),
+        ...(compatible ? {} : { installBlockedReason: moduleRequiresNewerHamBench(entry.minApiVersion) }),
       };
     });
 
@@ -466,7 +472,13 @@ export function buildAvailableBetaGroups(
       manufacturer,
       radios,
       canInstall: radios.some((radio) => radio.canInstall),
-      ...(radios.some((radio) => !radio.canInstall) ? { installBlockedReason: APP_UPDATE_REQUIRED } : {}),
+      ...(radios.some((radio) => !radio.canInstall)
+        ? {
+            installBlockedReason: moduleRequiresNewerHamBench(
+              radios.find((radio) => !radio.canInstall)?.entry.minApiVersion ?? '',
+            ),
+          }
+        : {}),
     };
   });
 }

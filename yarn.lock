@@ -2672,7 +2672,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-registry@npm:^2.3.0":
+"@springfield/ham-radio-registry@npm:2.3.0":
   version: 2.3.0
   resolution: "@springfield/ham-radio-registry@npm:2.3.0"
   dependencies:
@@ -2691,7 +2691,7 @@ __metadata:
     "@nuxt/ui": "npm:4.13.1"
     "@springfield/ham-radio-api": "npm:18.7.0"
     "@springfield/ham-radio-driver": "npm:^3.8.2"
-    "@springfield/ham-radio-registry": "npm:^2.3.0"
+    "@springfield/ham-radio-registry": "npm:2.3.0"
     "@springfield/ham-radio-utils": "npm:^4.22.0"
     "@springfield/radio-module-baofeng": "npm:^3.1.0"
     "@tanstack/vue-virtual": "npm:^3.13.54"

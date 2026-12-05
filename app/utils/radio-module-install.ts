@@ -30,7 +30,7 @@ export const OFFICIAL_MODULE_CATALOG_URL =
 export const BETA_MODULE_CATALOG_URL =
   'https://springfield-ham-radio.github.io/radio-module-catalog/catalog-beta.json';
 
-export const BETA_CATALOG_NETWORK_TITLE = "Couldn't load the beta catalog";
+export const BETA_CATALOG_FAILURE_TITLE = "Couldn't load the beta catalog";
 
 /** Installed @springfield/ham-radio-api version. Catalog minApiVersion is compared against this. */
 export const APP_HAM_RADIO_API_VERSION: string = hamRadioApiPackage.version;
@@ -216,14 +216,10 @@ export async function fetchBetaModuleCatalog(
 export function betaCatalogFailureFromCause(cause: unknown): OfficialModuleCatalogFailure {
   const failure = officialCatalogFailureFromCause(cause);
 
-  if (failure.kind === 'network') {
-    return {
-      ...failure,
-      title: BETA_CATALOG_NETWORK_TITLE,
-    };
-  }
-
-  return failure;
+  return {
+    ...failure,
+    title: BETA_CATALOG_FAILURE_TITLE,
+  };
 }
 
 function assertApiCompatible(entry: RadioModuleCatalogEntry): void {

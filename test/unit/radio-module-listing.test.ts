@@ -214,7 +214,7 @@ describe('radio module listing', () => {
     expect(items[0]?.canSwitchToVerified).toBe(false);
   });
 
-  it('should offer replace with official when beta is newer than the catalog', () => {
+  it('should offer switch to stable when beta is newer than the catalog', () => {
     const beta = record({
       modelId: 'kenwood-th-d74',
       name: 'TH-D74',
@@ -422,7 +422,7 @@ describe('radio module listing', () => {
 
     expect(available[0]?.canInstall).toBe(false);
     expect(available[0]?.radios.every((radio) => radio.canInstall === false)).toBe(true);
-    expect(available[0]?.installBlockedReason).toContain('newer version of HamBench');
+    expect(available[0]?.installBlockedReason).toBe('Requires HamBench 99.0.0 or newer');
   });
 
   it('should allow install when minApiVersion matches the installed ham-radio-api', () => {
@@ -456,7 +456,7 @@ describe('radio module listing', () => {
 
     expect(items[0]?.updateAvailable).toBe(true);
     expect(items[0]?.canUpdate).toBe(false);
-    expect(items[0]?.updateBlockedReason).toContain('newer version of HamBench');
+    expect(items[0]?.updateBlockedReason).toBe(`Requires HamBench ${minApiVersion} or newer`);
   });
 
   it('should group catalog radios by manufacturer for the onboarding picker', () => {
@@ -507,6 +507,10 @@ describe('radio module listing', () => {
     expect(preference).toContain('Install from file…');
     expect(preference).not.toContain('entryIds');
     expect(preference).toContain('buildAvailableBetaGroups');
+    expect(preference).toContain('Switch to the beta driver?');
+    expect(preference).toContain('Switch to the stable driver?');
+    expect(preference).toContain('showSwitchToBeta');
+    expect(preference).toContain('showSwitchToStable');
   });
 
   it('should order 1.0.0-beta.1 below 1.0.0 for a verified row', () => {
@@ -542,6 +546,77 @@ describe('radio module listing', () => {
     expect(items[0]?.canSwitchToBeta).toBe(true);
   });
 
+  it('should not offer switch to beta when the beta sorts below the installed version', () => {
+    const installed = record({
+      modelId: 'baofeng-uv5r',
+      name: 'UV-5R',
+      manufacturer: 'Baofeng',
+      version: '3.8.0',
+      source: 'installed',
+      sourcePath: '/tmp/radio-modules/baofeng-uv5r/3.8.0',
+    });
+    const beta = { ...baofengEntry, version: '3.8.0-beta.1' } as RadioModuleCatalogEntry;
+    const items = buildInstalledRadioListItems([installed], [baofengEntry], [beta], { showBeta: true });
+
+    expect(items[0]?.showSwitchToBeta).toBe(false);
+    expect(items[0]?.canSwitchToBeta).toBe(false);
+  });
+
+  it('should show switch to beta disabled when the beta needs a newer HamBench', () => {
+    const installed = record({
+      modelId: 'baofeng-uv5r',
+      name: 'UV-5R',
+      manufacturer: 'Baofeng',
+      version: '3.7.0',
+      source: 'installed',
+      sourcePath: '/tmp/radio-modules/baofeng-uv5r/3.7.0',
+    });
+    const beta = {
+      ...baofengEntry,
+      version: '3.8.1-beta.1',
+      minApiVersion: '99.0.0',
+    } as RadioModuleCatalogEntry;
+    const items = buildInstalledRadioListItems([installed], [baofengEntry], [beta], { showBeta: true });
+
+    expect(items[0]?.showSwitchToBeta).toBe(true);
+    expect(items[0]?.canSwitchToBeta).toBe(false);
+    expect(items[0]?.switchToBetaBlockedReason).toBe('Requires HamBench 99.0.0 or newer');
+  });
+
+  it('should hide switch to stable when the stable catalog has no entry for the model', () => {
+    const beta = record({
+      modelId: 'baofeng-uv5r',
+      name: 'UV-5R',
+      manufacturer: 'Baofeng',
+      version: '3.8.1-beta.1',
+      source: 'installed',
+      sourcePath: '/tmp/radio-modules/baofeng-uv5r/3.8.1-beta.1',
+    });
+    const items = buildInstalledRadioListItems([beta], [], [], { showBeta: true });
+
+    expect(items[0]?.showSwitchToStable).toBe(false);
+    expect(items[0]?.canSwitchToOfficial).toBe(false);
+  });
+
+  it('should pick the newer beta catalog entry for update on a beta row', () => {
+    const beta = record({
+      modelId: 'kenwood-th-d74',
+      name: 'TH-D74',
+      manufacturer: 'Kenwood',
+      version: '1.11.1-beta.1',
+      source: 'user',
+      sourcePath: '/tmp/radio-modules/kenwood-th-d74/1.11.1-beta.1',
+    });
+    const newerBeta = {
+      ...kenwoodThD74,
+      version: '1.11.2-beta.1',
+    } as RadioModuleCatalogEntry;
+    const items = buildInstalledRadioListItems([beta], [kenwoodThD74], [newerBeta], { showBeta: true });
+
+    expect(items[0]?.updateAvailable).toBe(true);
+    expect(items[0]?.catalogEntry?.version).toBe('1.11.2-beta.1');
+  });
+
   it('should hide switch to beta when the setting is off', () => {
     const installed = record({
       modelId: 'baofeng-uv5r',
@@ -554,6 +629,7 @@ describe('radio module listing', () => {
     const beta = { ...baofengEntry, version: '3.8.1-beta.1' } as RadioModuleCatalogEntry;
     const items = buildInstalledRadioListItems([installed], [baofengEntry], [beta], { showBeta: false });
 
+    expect(items[0]?.showSwitchToBeta).toBe(false);
     expect(items[0]?.canSwitchToBeta).toBe(false);
     expect(items[0]?.canSwitchToOfficial).toBe(false);
   });

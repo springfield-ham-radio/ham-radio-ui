@@ -276,7 +276,9 @@ describe('driver trust badges', () => {
     expect(preference).toContain('function sourceBadge');
     expect(preference).toContain('DriverTrustBadges :badges="sourceBadge(item.record, item.catalogEntry)"');
     expect(preference).toContain('driverTrustBadges({ catalogEntry: radio.entry');
-    expect(preference).toContain('beta: true');
+    expect(preference).toContain(
+      'driverTrustBadges({ catalogEntry: pendingBetaCatalogEntry.entry, beta: true })',
+    );
     expect(dialog).toContain('driverTrustBadges({ catalogEntry: item.entry })');
     expect(badges).toContain('<UBadge');
     expect(badges).toContain('<UTooltip');

@@ -11,9 +11,11 @@ import {
   isLegacyManufacturerModulePath,
   isModuleInstallPath,
   isUserJsonCatalogSourcePath,
+  BETA_CATALOG_FAILURE_TITLE,
   OFFICIAL_CATALOG_INCOMPATIBLE_TITLE,
   OFFICIAL_CATALOG_NETWORK_TITLE,
   OfficialModuleCatalogError,
+  betaCatalogFailureFromCause,
   officialCatalogFailureFromCause,
   parseModuleInstallPath,
   planModuleInstallRepair,
@@ -133,6 +135,12 @@ describe('radio module install helpers', () => {
     expect(network.kind).toBe('network');
     expect(network.title).toBe(OFFICIAL_CATALOG_NETWORK_TITLE);
     expect(network.guidance).toContain('Connect to the internet');
+
+    const betaIncompatible = betaCatalogFailureFromCause(
+      new OfficialModuleCatalogError('incompatible', 'Beta catalog schema mismatch'),
+    );
+    expect(betaIncompatible.title).toBe(BETA_CATALOG_FAILURE_TITLE);
+    expect(betaIncompatible.kind).toBe('incompatible');
 
     const incompatible = officialCatalogFailureFromCause(
       new OfficialModuleCatalogError(

@@ -5,8 +5,9 @@ import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import { savedRadioAntennaDetailNames } from '~/utils/antenna-station';
 import { savedRadioModelLabel, type SavedRadio } from '~/utils/saved-radios';
 import { isDevFixtureSerialPort } from '~/utils/add-to-radio-dev-fixture';
-import { driverTrustBadges } from '~/utils/driver-trust-badge';
-import { isBetaDriverRecord } from '~/utils/radio-module-semver';
+import { cardHeaderBetaBadges } from '~/utils/driver-trust-badge';
+import { RADIO_MODULE_CATALOG_RECORDS_KEY } from '~/composables/useRadioModuleCatalog';
+import type { RadioCatalogRecord } from '~/utils/radio-catalog-db';
 
 const props = defineProps<{
   radio: SavedRadio;
@@ -23,16 +24,12 @@ const cardId = computed(() => props.radio.id);
 provide(radioCardIdKey, cardId);
 
 const { configurations, memoryUnsaved } = useRadio();
-const { catalogRecords } = useRadioModuleCatalog();
+const catalogRecords = useState<RadioCatalogRecord[]>(RADIO_MODULE_CATALOG_RECORDS_KEY, () => []);
 
 const cardDriverBadges = computed(() => {
   const record = catalogRecords.value.find((row) => row.modelId === props.radio.model);
 
-  if (!record || !isBetaDriverRecord(record)) {
-    return [];
-  }
-
-  return driverTrustBadges({ record });
+  return record ? cardHeaderBetaBadges(record) : [];
 });
 const { stations, store: stationAntennaStore } = useStationAntennas();
 const driverInstalled = computed(() => {

@@ -21,7 +21,20 @@ import {
   type InstalledRadioListItem,
 } from '~/utils/radio-module-listing';
 import { driverTrustBadges, type DriverTrustBadge } from '~/utils/driver-trust-badge';
-import { isBetaDriverRecord, isBetaZipFileName, versionFromZipName } from '~/utils/radio-module-semver';
+import {
+  betaDriversToggleStep,
+  betaDriversWarningConfirmed,
+} from '~/utils/beta-driver-toggle';
+import {
+  DRIVER_VERSION_CHANGE_UNSAVED_BODY,
+  shouldUnloadAfterDriverVersionChange,
+} from '~/utils/driver-version-change';
+import {
+  isBetaDriverRecord,
+  isBetaZipFileName,
+  moduleIdFromZipName,
+  versionFromZipName,
+} from '~/utils/radio-module-semver';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 
 const TRANSFER_BLOCKED = 'Finish or cancel the read or write on this radio first.';
@@ -63,8 +76,8 @@ const catalogBetaInstallOpen = ref(false);
 const switchBetaOpen = ref(false);
 const switchStableOpen = ref(false);
 const pendingSwitchItem = ref<InstalledRadioListItem | undefined>();
-const updateConfirmOpen = ref(false);
-const pendingUpdateItem = ref<InstalledRadioListItem | undefined>();
+const versionChangeConfirmOpen = ref(false);
+let pendingVersionChange: (() => Promise<void>) | undefined;
 
 const installedGroups = computed(() => groupInstalledRadiosByManufacturer(installedListItems.value));
 const availableGroups = computed(() =>
@@ -117,7 +130,7 @@ const switchBetaMessage = computed(() => {
   }
 
   const name = radioDisplayName(item.record.manufacturer, item.record.name);
-  return `Switch from official v${item.record.version} to beta v${betaEntry.version}? ${name} ${betaEntry.version} is a beta driver. It has had little testing. It can read a radio wrongly or stop partway. Back up your radio first and report problems on GitHub. Your saved radios keep working. Open cards for this radio will unload their memory, and any unsaved edits on those cards will be discarded. Read from the radio again after the switch.`;
+  return `Switch from stable v${item.record.version} to beta v${betaEntry.version}? ${name} ${betaEntry.version} is a beta driver. It has had little testing. It can read a radio wrongly or stop partway. Back up your radio first and report problems on GitHub. Your saved radios keep working. Open cards for this radio will unload their memory, and any unsaved edits on those cards will be discarded. Read from the radio again after the switch.`;
 });
 
 const switchStableMessage = computed(() => {
@@ -128,7 +141,7 @@ const switchStableMessage = computed(() => {
     return '';
   }
 
-  return `Replace beta v${item.record.version} with official v${stableEntry.version}? Official is the tested driver. The beta files on this computer will be removed. Your saved radios keep working. Open cards for this radio will unload their memory, and any unsaved edits on those cards will be discarded. Read from the radio again after the switch.`;
+  return `Replace beta v${item.record.version} with stable v${stableEntry.version}? Stable is the tested driver. The beta files on this computer will be removed. Your saved radios keep working. Open cards for this radio will unload their memory, and any unsaved edits on those cards will be discarded. Read from the radio again after the switch.`;
 });
 
 const catalogBetaInstallMessage = computed(() => {
@@ -164,11 +177,53 @@ function updateBlockedReason(item: InstalledRadioListItem): string | undefined {
 }
 
 function switchToBetaBlockedReason(item: InstalledRadioListItem): string | undefined {
-  return actionBlockedReason(item, item.switchToBetaBlockedReason);
+  if (item.switchToBetaBlockedReason) {
+    return item.switchToBetaBlockedReason;
+  }
+
+  if (item.canSwitchToBeta && modelHasInFlightTransfer(item.record.modelId)) {
+    return TRANSFER_BLOCKED;
+  }
+
+  return undefined;
 }
 
 function switchToStableBlockedReason(item: InstalledRadioListItem): string | undefined {
-  return actionBlockedReason(item, item.switchToOfficialBlockedReason);
+  if (item.switchToOfficialBlockedReason) {
+    return item.switchToOfficialBlockedReason;
+  }
+
+  if (item.canSwitchToOfficial && modelHasInFlightTransfer(item.record.modelId)) {
+    return TRANSFER_BLOCKED;
+  }
+
+  return undefined;
+}
+
+function runWithUnsavedGuard(modelIds: string | string[], action: () => Promise<void>): void {
+  const ids = Array.isArray(modelIds) ? modelIds : [modelIds];
+
+  if (ids.some((id) => modelHasUnsavedOpenCard(id))) {
+    pendingVersionChange = action;
+    versionChangeConfirmOpen.value = true;
+    return;
+  }
+
+  void action();
+}
+
+function afterDriverVersionChange(modelId: string, previousVersion: string, nextVersion: string): void {
+  if (shouldUnloadAfterDriverVersionChange(previousVersion, nextVersion)) {
+    unloadCardsForModel(modelId);
+  }
+}
+
+function modelIdFromPickedFile(picked: { path: string; kind: 'zip' | 'json' }): string | undefined {
+  if (picked.kind !== 'zip') {
+    return undefined;
+  }
+
+  return moduleIdFromZipName(localZipFileName(picked.path));
 }
 
 function isBusy(key: string): boolean {
@@ -222,7 +277,10 @@ async function installRadio(radio: AvailableRadioModelItem): Promise<void> {
   }
 }
 
-async function switchCatalogEntryToVerified(entry: RadioModuleCatalogEntry): Promise<void> {
+async function switchCatalogEntryToVerified(
+  entry: RadioModuleCatalogEntry,
+  previousVersion: string,
+): Promise<void> {
   if (!requireDesktopApp()) {
     return;
   }
@@ -234,6 +292,8 @@ async function switchCatalogEntryToVerified(entry: RadioModuleCatalogEntry): Pro
     await refreshCatalogState();
     await refreshInstalledRadios();
     const record = catalogRecords.value.find((row) => row.modelId === entry.id);
+    const nextVersion = record?.version ?? entry.version;
+    afterDriverVersionChange(entry.id, previousVersion, nextVersion);
     toast.add({
       title: 'Switched to verified driver',
       description: record
@@ -255,15 +315,30 @@ async function switchCatalogEntryToVerified(entry: RadioModuleCatalogEntry): Pro
   }
 }
 
-async function switchRadioToVerified(item: InstalledRadioListItem): Promise<void> {
+function switchRadioToVerified(item: InstalledRadioListItem): void {
   if (!item.catalogEntry) {
     return;
   }
 
-  await switchCatalogEntryToVerified(item.catalogEntry);
+  runWithUnsavedGuard(item.record.modelId, () =>
+    switchCatalogEntryToVerified(item.catalogEntry!, item.record.version),
+  );
 }
 
-async function switchAllToVerified(): Promise<void> {
+function switchCatalogRadioToVerified(radio: AvailableRadioModelItem): void {
+  const installed = catalogRecords.value.find((row) => row.modelId === radio.entry.id);
+
+  if (!installed) {
+    void switchCatalogEntryToVerified(radio.entry, radio.entry.version);
+    return;
+  }
+
+  runWithUnsavedGuard(installed.modelId, () =>
+    switchCatalogEntryToVerified(radio.entry, installed.version),
+  );
+}
+
+function switchAllToVerified(): void {
   if (!requireDesktopApp()) {
     return;
   }
@@ -274,7 +349,15 @@ async function switchAllToVerified(): Promise<void> {
     return;
   }
 
+  runWithUnsavedGuard(
+    targets.map((item) => item.record.modelId),
+    () => runSwitchAllToVerified(targets),
+  );
+}
+
+async function runSwitchAllToVerified(targets: InstalledRadioListItem[]): Promise<void> {
   busyKey.value = 'switch-all';
+  const previousVersions = new Map(targets.map((item) => [item.record.modelId, item.record.version]));
 
   try {
     const entries = targets.flatMap((item) => (item.catalogEntry ? [item.catalogEntry] : []));
@@ -282,10 +365,19 @@ async function switchAllToVerified(): Promise<void> {
     await refreshCatalogState();
     await refreshInstalledRadios();
 
+    for (const modelId of result.switchedIds) {
+      const record = catalogRecords.value.find((row) => row.modelId === modelId);
+      const previousVersion = previousVersions.get(modelId);
+
+      if (record && previousVersion) {
+        afterDriverVersionChange(modelId, previousVersion, record.version);
+      }
+    }
+
     if (result.failures.length === 0) {
       toast.add({
         title: 'Switched to verified drivers',
-        description: `${result.switchedIds.length} radios now use the official catalog.`,
+        description: `${result.switchedIds.length} radios now use the stable catalog.`,
         color: 'success',
         icon: 'i-lucide-check',
       });
@@ -317,30 +409,22 @@ async function switchAllToVerified(): Promise<void> {
 }
 
 function requestUpdateRadio(item: InstalledRadioListItem): void {
-  if (modelHasUnsavedOpenCard(item.record.modelId)) {
-    pendingUpdateItem.value = item;
-    updateConfirmOpen.value = true;
-    return;
-  }
-
-  void runUpdateRadio(item);
+  runWithUnsavedGuard(item.record.modelId, () => runUpdateRadio(item));
 }
 
-function cancelUpdateRadio(): void {
-  updateConfirmOpen.value = false;
-  pendingUpdateItem.value = undefined;
+function cancelVersionChangeConfirm(): void {
+  versionChangeConfirmOpen.value = false;
+  pendingVersionChange = undefined;
 }
 
-async function confirmUpdateRadio(): Promise<void> {
-  const item = pendingUpdateItem.value;
-  updateConfirmOpen.value = false;
-  pendingUpdateItem.value = undefined;
+async function confirmVersionChange(): Promise<void> {
+  const action = pendingVersionChange;
+  versionChangeConfirmOpen.value = false;
+  pendingVersionChange = undefined;
 
-  if (!item) {
-    return;
+  if (action) {
+    await action();
   }
-
-  await runUpdateRadio(item);
 }
 
 async function runUpdateRadio(item: InstalledRadioListItem): Promise<void> {
@@ -357,10 +441,7 @@ async function runUpdateRadio(item: InstalledRadioListItem): Promise<void> {
 
   try {
     await updateInstalledModule(item.catalogEntry, item.record);
-
-    if (item.catalogEntry.version !== previousVersion) {
-      unloadCardsForModel(item.record.modelId);
-    }
+    afterDriverVersionChange(item.record.modelId, previousVersion, item.catalogEntry.version);
 
     await refreshCatalogState();
     await refreshInstalledRadios();
@@ -465,9 +546,19 @@ async function onInstallFromFile(): Promise<void> {
 
 async function runLocalInstall(picked: { path: string; kind: 'zip' | 'json' }): Promise<void> {
   busyKey.value = picked.path;
+  const previousVersions = new Map(catalogRecords.value.map((row) => [row.modelId, row.version]));
 
   try {
     const result = await installPickedLocalModuleFile(picked);
+    for (const radio of result.radios) {
+      const modelId = String(radio.id.model);
+      const previousVersion = previousVersions.get(modelId);
+
+      if (previousVersion) {
+        afterDriverVersionChange(modelId, previousVersion, result.version);
+      }
+    }
+
     await refreshCatalogState();
     await refreshInstalledRadios();
     const isBeta =
@@ -500,6 +591,13 @@ async function confirmLocalInstall(): Promise<void> {
     return;
   }
 
+  const modelId = modelIdFromPickedFile(picked);
+
+  if (modelId) {
+    runWithUnsavedGuard(modelId, () => runLocalInstall(picked));
+    return;
+  }
+
   await runLocalInstall(picked);
 }
 
@@ -510,6 +608,13 @@ async function confirmBetaInstall(): Promise<void> {
   pendingBetaSha256.value = undefined;
 
   if (!picked) {
+    return;
+  }
+
+  const modelId = modelIdFromPickedFile(picked);
+
+  if (modelId) {
+    runWithUnsavedGuard(modelId, () => runLocalInstall(picked));
     return;
   }
 
@@ -528,18 +633,14 @@ function cancelBetaInstall(): void {
 }
 
 function onBetaDriversToggle(enabled: boolean): void {
-  if (!enabled) {
-    setBetaDriversEnabled(false);
+  const step = betaDriversToggleStep(betaSettings.value, enabled);
+
+  if (step.openWarning) {
+    betaEnableOpen.value = true;
     return;
   }
 
-  if (betaSettings.value.acknowledgedAt) {
-    setBetaDriversEnabled(true);
-    void loadBetaCatalog();
-    return;
-  }
-
-  betaEnableOpen.value = true;
+  setBetaDriversEnabled(step.settings.enabled, step.settings.acknowledgedAt);
 }
 
 function cancelBetaEnable(): void {
@@ -548,8 +649,8 @@ function cancelBetaEnable(): void {
 
 function confirmBetaEnable(): void {
   betaEnableOpen.value = false;
-  setBetaDriversEnabled(true, new Date().toISOString());
-  void loadBetaCatalog();
+  const confirmed = betaDriversWarningConfirmed();
+  setBetaDriversEnabled(true, confirmed.acknowledgedAt);
 }
 
 function requestCatalogBetaInstall(radio: AvailableRadioModelItem): void {
@@ -612,8 +713,9 @@ async function runDriverSwitch(item: InstalledRadioListItem, target: 'beta' | 'o
   busyKey.value = `${target === 'beta' ? 'switch-beta' : 'switch-official'}:${entry.id}`;
 
   try {
+    const previousVersion = item.record.version;
     await updateInstalledModule(entry, item.record);
-    unloadCardsForModel(item.record.modelId);
+    afterDriverVersionChange(item.record.modelId, previousVersion, entry.version);
     await refreshCatalogState();
     await refreshInstalledRadios();
     toast.add({
@@ -644,7 +746,7 @@ async function confirmSwitchBeta(): Promise<void> {
     return;
   }
 
-  await runDriverSwitch(item, 'beta');
+  runWithUnsavedGuard(item.record.modelId, () => runDriverSwitch(item, 'beta'));
 }
 
 async function confirmSwitchStable(): Promise<void> {
@@ -656,7 +758,7 @@ async function confirmSwitchStable(): Promise<void> {
     return;
   }
 
-  await runDriverSwitch(item, 'official');
+  runWithUnsavedGuard(item.record.modelId, () => runDriverSwitch(item, 'official'));
 }
 
 onMounted(() => {
@@ -672,7 +774,7 @@ onMounted(() => {
           <div class="min-w-0">
             <p class="text-sm font-medium text-highlighted">Installed drivers</p>
             <p class="text-xs text-muted">
-              Drivers on this computer, from the official catalog, the beta catalog, community sources, or a local file.
+              Drivers on this computer, from the stable catalog, the beta catalog, community sources, or a local file.
             </p>
           </div>
           <div class="flex shrink-0 items-center gap-2">
@@ -703,7 +805,6 @@ onMounted(() => {
         <div class="flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2.5">
           <div class="min-w-0">
             <p class="text-sm font-medium text-highlighted">Show beta drivers</p>
-            <p class="text-xs text-muted">List beta drivers from the catalog and allow switching an installed radio to its beta build.</p>
           </div>
           <USwitch
             :model-value="betaSettings.enabled"
@@ -762,21 +863,6 @@ onMounted(() => {
                       />
                     </span>
                   </UTooltip>
-                  <UTooltip
-                    v-else-if="item.canUpdate && item.catalogEntry && updateBlockedReason(item)"
-                    :text="updateBlockedReason(item)"
-                  >
-                    <span class="inline-flex">
-                      <UButton
-                        label="Update"
-                        color="primary"
-                        variant="subtle"
-                        size="xs"
-                        icon="i-lucide-download"
-                        disabled
-                      />
-                    </span>
-                  </UTooltip>
                   <UButton
                     v-else-if="item.canUpdate && item.catalogEntry"
                     label="Update"
@@ -800,8 +886,9 @@ onMounted(() => {
                     @click="switchRadioToVerified(item)"
                   />
                   <UTooltip
-                    v-if="item.canSwitchToBeta && item.betaEntry && (switchToBetaBlockedReason(item) || anyBusy)"
-                    :text="switchToBetaBlockedReason(item) || undefined"
+                    v-if="item.showSwitchToBeta && item.betaEntry"
+                    :text="switchToBetaBlockedReason(item)"
+                    :disabled="!switchToBetaBlockedReason(item)"
                   >
                     <span class="inline-flex">
                       <UButton
@@ -810,23 +897,20 @@ onMounted(() => {
                         variant="subtle"
                         size="xs"
                         icon="i-lucide-flask-conical"
-                        disabled
+                        :loading="isBusy(`switch-beta:${item.betaEntry.id}`)"
+                        :disabled="
+                          !item.canSwitchToBeta ||
+                          Boolean(switchToBetaBlockedReason(item)) ||
+                          anyBusy
+                        "
+                        @click="requestSwitchToBeta(item)"
                       />
                     </span>
                   </UTooltip>
-                  <UButton
-                    v-else-if="item.canSwitchToBeta && item.betaEntry"
-                    :label="`Switch to beta v${item.betaEntry.version}`"
-                    color="primary"
-                    variant="subtle"
-                    size="xs"
-                    icon="i-lucide-flask-conical"
-                    :disabled="anyBusy"
-                    @click="requestSwitchToBeta(item)"
-                  />
                   <UTooltip
-                    v-if="item.canSwitchToOfficial && item.stableEntry && (switchToStableBlockedReason(item) || anyBusy)"
-                    :text="switchToStableBlockedReason(item) || undefined"
+                    v-if="item.showSwitchToStable && item.stableEntry"
+                    :text="switchToStableBlockedReason(item)"
+                    :disabled="!switchToStableBlockedReason(item)"
                   >
                     <span class="inline-flex">
                       <UButton
@@ -835,20 +919,16 @@ onMounted(() => {
                         variant="subtle"
                         size="xs"
                         icon="i-lucide-shield-check"
-                        disabled
+                        :loading="isBusy(`switch-official:${item.stableEntry.id}`)"
+                        :disabled="
+                          !item.canSwitchToOfficial ||
+                          Boolean(switchToStableBlockedReason(item)) ||
+                          anyBusy
+                        "
+                        @click="requestSwitchToStable(item)"
                       />
                     </span>
                   </UTooltip>
-                  <UButton
-                    v-else-if="item.canSwitchToOfficial && item.stableEntry"
-                    :label="`Switch to stable v${item.stableEntry.version}`"
-                    color="primary"
-                    variant="subtle"
-                    size="xs"
-                    icon="i-lucide-shield-check"
-                    :disabled="anyBusy"
-                    @click="requestSwitchToStable(item)"
-                  />
                   <UTooltip
                     v-else-if="item.record.source === 'user' && !isBetaDriverRecord(item.record) && item.catalogEntry && !item.canSwitchToVerified"
                     :text="item.switchBlockedReason"
@@ -895,7 +975,7 @@ onMounted(() => {
 
         <div v-if="catalogLoading && catalogEntries.length === 0" class="flex items-center gap-2 text-sm text-muted">
           <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
-          Loading official catalog…
+          Loading stable catalog…
         </div>
 
         <div v-else-if="catalogFailure" class="rounded-lg bg-muted px-3 py-3 text-sm">
@@ -961,7 +1041,7 @@ onMounted(() => {
                     icon="i-lucide-shield-check"
                     :loading="isBusy(`switch:${radio.entry.id}`)"
                     :disabled="anyBusy"
-                    @click="switchCatalogEntryToVerified(radio.entry)"
+                    @click="switchCatalogRadioToVerified(radio)"
                   />
                 </div>
                 <UBadge
@@ -996,17 +1076,16 @@ onMounted(() => {
             </ul>
           </li>
         </ul>
-        <p v-else class="text-sm text-muted">All official drivers are installed.</p>
+        <p v-else class="text-sm text-muted">All stable drivers are installed.</p>
 
         <div v-if="betaSettings.enabled" class="flex flex-col gap-3 border-t border-default pt-4">
           <div class="min-w-0">
             <p class="text-sm font-medium text-highlighted">Beta drivers</p>
-            <p class="text-xs text-muted">Catalog betas you have not installed yet. To try a beta for a radio you already use, switch on its installed row.</p>
           </div>
 
           <div v-if="betaCatalogLoading && betaCatalogEntries.length === 0" class="flex items-center gap-2 text-sm text-muted">
             <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
-            Loading beta catalog…
+            <span>Loading…</span>
           </div>
 
           <div v-else-if="betaCatalogFailure" class="rounded-lg bg-muted px-3 py-3 text-sm">
@@ -1060,7 +1139,6 @@ onMounted(() => {
               </ul>
             </li>
           </ul>
-          <p v-else class="text-sm text-muted">No new beta drivers are listed right now.</p>
         </div>
 
         <div>
@@ -1153,7 +1231,13 @@ onMounted(() => {
         <div>
           <div class="flex items-center gap-2">
             <h2 class="text-lg font-semibold text-highlighted">Install beta driver?</h2>
-            <DriverTrustBadges :badges="driverTrustBadges({ record: { source: 'user' }, beta: true })" />
+            <DriverTrustBadges
+              :badges="
+                pendingBetaCatalogEntry
+                  ? driverTrustBadges({ catalogEntry: pendingBetaCatalogEntry.entry, beta: true })
+                  : []
+              "
+            />
           </div>
           <p class="mt-2 text-sm text-muted">{{ catalogBetaInstallMessage }}</p>
         </div>
@@ -1169,7 +1253,7 @@ onMounted(() => {
     <template #content>
       <div class="flex flex-col gap-4 p-5">
         <div>
-          <h2 class="text-lg font-semibold text-highlighted">Switch to beta driver?</h2>
+          <h2 class="text-lg font-semibold text-highlighted">Switch to the beta driver?</h2>
           <p class="mt-2 text-sm text-muted">{{ switchBetaMessage }}</p>
         </div>
         <div class="flex justify-end gap-2">
@@ -1184,7 +1268,7 @@ onMounted(() => {
     <template #content>
       <div class="flex flex-col gap-4 p-5">
         <div>
-          <h2 class="text-lg font-semibold text-highlighted">Switch to official driver?</h2>
+          <h2 class="text-lg font-semibold text-highlighted">Switch to the stable driver?</h2>
           <p class="mt-2 text-sm text-muted">{{ switchStableMessage }}</p>
         </div>
         <div class="flex justify-end gap-2">
@@ -1195,18 +1279,15 @@ onMounted(() => {
     </template>
   </UModal>
 
-  <UModal v-model:open="updateConfirmOpen" :ui="{ content: 'sm:max-w-md' }">
+  <UModal v-model:open="versionChangeConfirmOpen" :ui="{ content: 'sm:max-w-md' }">
     <template #content>
       <div class="flex flex-col gap-4 p-5">
-        <div>
-          <h2 class="text-lg font-semibold text-highlighted">Update driver?</h2>
-          <p class="mt-2 text-sm text-muted">
-            Updating closes open radios using this driver. Unsaved edits will be lost.
-          </p>
-        </div>
+        <p class="text-sm text-muted">
+          {{ DRIVER_VERSION_CHANGE_UNSAVED_BODY }}
+        </p>
         <div class="flex justify-end gap-2">
-          <UButton label="Cancel" color="neutral" variant="ghost" @click="cancelUpdateRadio" />
-          <UButton label="Update" color="primary" @click="confirmUpdateRadio" />
+          <UButton label="Cancel" color="neutral" variant="ghost" @click="cancelVersionChangeConfirm" />
+          <UButton label="Continue" color="primary" @click="confirmVersionChange" />
         </div>
       </div>
     </template>
