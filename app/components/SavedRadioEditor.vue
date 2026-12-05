@@ -35,10 +35,14 @@ import {
 const props = defineProps<{
   open: boolean;
   radio?: SavedRadio;
-  /** Create-only starting point, used when onboarding names a checked model. */
+  /** Create-only starting point, used by onboarding and Save radio. */
   initialManufacturer?: string;
   initialModel?: string;
   initialName?: string;
+  initialBaudRate?: number;
+  initialSerialPort?: string;
+  /** When true, manufacturer and model cannot be changed (Save radio on a guest card). */
+  lockModel?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -268,8 +272,8 @@ watch(
     name.value = draft?.name ?? (props.radio ? '' : props.initialName ?? '');
     manufacturer.value = draft?.manufacturer ?? (props.radio ? undefined : props.initialManufacturer);
     model.value = draft?.model ?? (props.radio ? undefined : props.initialModel);
-    baudRate.value = draft?.baudRate;
-    serialPort.value = draft?.serialPort;
+    baudRate.value = draft?.baudRate ?? (props.radio ? undefined : props.initialBaudRate);
+    serialPort.value = draft?.serialPort ?? (props.radio ? undefined : props.initialSerialPort);
     aprsBaudRate.value = draft?.aprsBaudRate;
     aprsSerialPort.value = draft?.aprsSerialPort;
     aprsFieldsReady.value = false;
@@ -418,6 +422,7 @@ function save(): void {
           <USelectMenu
             :model-value="manufacturer"
             :items="manufacturers"
+            :disabled="lockModel"
             placeholder="Select manufacturer"
             class="w-full"
             @update:model-value="onManufacturer"
@@ -429,7 +434,7 @@ function save(): void {
             v-model="model"
             :items="modelItems"
             value-key="value"
-            :disabled="!manufacturer"
+            :disabled="!manufacturer || lockModel"
             placeholder="Select model"
             class="w-full"
           />

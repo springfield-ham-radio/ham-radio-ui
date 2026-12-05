@@ -202,6 +202,21 @@ describe('addRadioMenuItems', () => {
     expect(groups[1][0]).toMatchObject({ label: 'New radio…' });
   });
 
+  it('wires Save radio on guest cards', () => {
+    const board = readFileSync(new URL('../../app/components/RadioBoard.vue', import.meta.url), 'utf8');
+    const workspace = readFileSync(new URL('../../app/components/RadioWorkspace.vue', import.meta.url), 'utf8');
+
+    expect(workspace).toContain("'Save memory file'");
+    expect(board).toContain('promoteGuestCard(');
+    expect(board).toContain('addSavedRadio(draft, stationAntennaIds, { id })');
+    expect(board).toContain('@save-radio');
+
+    const guestSave = board.slice(board.indexOf('function onGuestRadioSave'), board.indexOf('function onGuestRadioSave') + 420);
+    expect(guestSave).toContain('promoteGuestCard(id)');
+    expect(guestSave).not.toContain('clearCardSession');
+    expect(board).toContain('lock-model');
+  });
+
   it('does not treat a guest card as an open saved radio', () => {
     const onOpen = vi.fn();
     const groups = addRadioMenuItems({

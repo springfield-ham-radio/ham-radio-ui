@@ -32,6 +32,7 @@ const {
   focusCard,
   openCard,
   openGuestCard,
+  promoteGuestCard,
   closeCard,
   setLayout,
   cardById,
@@ -293,6 +294,35 @@ function onNewRadioSave(draft: SavedRadioDraft, stationAntennaIds: string[]): vo
   openCard(saved.id);
 }
 
+const savingGuestCardId = shallowRef<string | undefined>();
+const savingGuest = computed(() => cardById(savingGuestCardId.value)?.guest);
+const saveRadioOpen = computed({
+  get: () => savingGuest.value !== undefined,
+  set: (open: boolean) => {
+    if (!open) {
+      savingGuestCardId.value = undefined;
+    }
+  },
+});
+
+function onGuestRadioSave(draft: SavedRadioDraft, stationAntennaIds: string[]): void {
+  const id = savingGuestCardId.value;
+  const guest = savingGuest.value;
+
+  if (!id || !guest) {
+    return;
+  }
+
+  const saved = addSavedRadio(draft, stationAntennaIds, { id });
+
+  if (!saved) {
+    return;
+  }
+
+  promoteGuestCard(id);
+  savingGuestCardId.value = undefined;
+}
+
 const addRadioItems = computed<DropdownMenuItem[][]>(() =>
   addRadioMenuItems({
     radios: radios.value,
@@ -476,14 +506,26 @@ async function closeRadio(id: string): Promise<void> {
           v-show="!tabbed || radio.id === activeTabId"
           :key="radio.id"
           :radio="radio"
+          :guest="cardById(radio.id)?.guest !== undefined"
           :focused="focusedCardId === radio.id"
           :fill="tabbed || openRadios.length === 1"
           @focus="focusCard(radio.id)"
           @close="closeRadio(radio.id)"
+          @save-radio="savingGuestCardId = radio.id"
         />
       </div>
     </div>
 
     <SavedRadioEditor v-model:open="newRadioOpen" @save="onNewRadioSave" />
+    <SavedRadioEditor
+      v-model:open="saveRadioOpen"
+      lock-model
+      :initial-name="savingGuest?.name"
+      :initial-manufacturer="savingGuest?.manufacturer"
+      :initial-model="savingGuest?.model"
+      :initial-baud-rate="savingGuest?.baudRate"
+      :initial-serial-port="savingGuest?.serialPort"
+      @save="onGuestRadioSave"
+    />
   </div>
 </template>
