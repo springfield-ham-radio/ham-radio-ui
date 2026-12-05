@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  addRadioMenuItems,
   focusedCardAfterHydrate,
   hydratedBoardCards,
   parseRadioBoardSettings,
@@ -8,6 +9,7 @@ import {
   reconcileOpenRadioIds,
   serializeRadioBoardSettings,
 } from '../../app/utils/radio-board.ts';
+import type { SavedRadio } from '../../app/utils/saved-radios.ts';
 
 describe('radio board', () => {
   it('should fall back to tabs when storage is empty, invalid, or the old stacked layout', () => {
@@ -117,5 +119,100 @@ describe('radio board', () => {
     expect(fixtureBlock).toContain("fixture === 'write-failed'");
     expect(fixtureBlock).toContain('seedWriteFailedDevFixture');
     expect(fixtureBlock).not.toContain('writeToRadio');
+  });
+
+  it('wires new radio from the board without preferences links', () => {
+    const board = readFileSync(new URL('../../app/components/RadioBoard.vue', import.meta.url), 'utf8');
+    const prefs = readFileSync(new URL('../../app/components/SavedRadiosPreference.vue', import.meta.url), 'utf8');
+
+    expect(board).not.toContain('Add radios in Preferences');
+    expect(board).not.toContain('Open radio preferences');
+    expect(board).toContain('<SavedRadioEditor');
+    expect(board).toContain('useAddSavedRadio');
+    expect(board).toContain('label="New radio"');
+    expect(board).not.toContain('addRadio(');
+    expect(prefs).toContain('useAddSavedRadio');
+    expect(prefs).not.toContain('addRadio(');
+
+    const openNew = board.slice(board.indexOf('function openNewRadio'), board.indexOf('function openNewRadio') + 220);
+    expect(openNew).toContain('configurations.value.length === 0');
+    expect(openNew).toContain('openModulesInstall()');
+  });
+});
+
+describe('addRadioMenuItems', () => {
+  const sample = (id: string, name: string): SavedRadio => ({
+    id,
+    name,
+    manufacturer: 'Baofeng',
+    model: 'baofeng-uv5r',
+    serialPort: '/dev/ttyUSB0',
+    createdAt: 1,
+    updatedAt: 1,
+  });
+
+  it('shows only New radio when no radios are saved', () => {
+    const onNew = vi.fn();
+    const groups = addRadioMenuItems({
+      radios: [],
+      openSavedRadioIds: [],
+      modelLabel: () => 'UV-5R',
+      onOpen: vi.fn(),
+      onNew,
+    });
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toEqual([{ label: 'New radio…', icon: 'i-lucide-plus', onSelect: onNew }]);
+    const serialized = JSON.stringify(groups);
+    expect(serialized).not.toContain('Add radios in Preferences');
+  });
+
+  it('lists closed saved radios then New radio', () => {
+    const onOpen = vi.fn();
+    const onNew = vi.fn();
+    const groups = addRadioMenuItems({
+      radios: [sample('a', 'Alpha'), sample('b', 'Beta')],
+      openSavedRadioIds: ['a'],
+      modelLabel: (radio) => `Model ${radio.name}`,
+      onOpen,
+      onNew,
+    });
+
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toHaveLength(1);
+    expect(groups[0][0]).toMatchObject({ label: 'Beta', description: 'Model Beta' });
+    groups[0][0].onSelect?.({} as never);
+    expect(onOpen).toHaveBeenCalledWith('b');
+    expect(groups[1][0]).toMatchObject({ label: 'New radio…', icon: 'i-lucide-plus' });
+    groups[1][0].onSelect?.({} as never);
+    expect(onNew).toHaveBeenCalled();
+  });
+
+  it('shows every saved radio is open with New radio below', () => {
+    const groups = addRadioMenuItems({
+      radios: [sample('a', 'Alpha')],
+      openSavedRadioIds: ['a'],
+      modelLabel: () => 'UV-5R',
+      onOpen: vi.fn(),
+      onNew: vi.fn(),
+    });
+
+    expect(groups[0][0]).toMatchObject({ label: 'Every saved radio is open', disabled: true });
+    expect(groups[1][0]).toMatchObject({ label: 'New radio…' });
+  });
+
+  it('does not treat a guest card as an open saved radio', () => {
+    const onOpen = vi.fn();
+    const groups = addRadioMenuItems({
+      radios: [sample('saved-1', 'HT')],
+      openSavedRadioIds: [],
+      modelLabel: () => 'UV-5R',
+      onOpen,
+      onNew: vi.fn(),
+    });
+
+    expect(groups[0]).toHaveLength(1);
+    groups[0][0].onSelect?.({} as never);
+    expect(onOpen).toHaveBeenCalledWith('saved-1');
   });
 });
