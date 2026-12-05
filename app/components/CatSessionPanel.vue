@@ -5,19 +5,11 @@ import type { RadioPrivilegeChoice } from '~/utils/license-people';
 import { serialPortLabel } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 
-export type CatConnectionBadge = {
-  label: string;
-  color: 'neutral' | 'success' | 'warning' | 'error' | 'primary' | 'secondary' | 'info';
-  icon: string;
-  tooltip?: string;
-};
-
 const props = withDefaults(
   defineProps<{
     radio: CatLiveRadio;
     privilege?: RadioPrivilegeChoice;
-    connectionBadge?: CatConnectionBadge;
-    /** When false, badge and Disconnect live in RadioTabHeader (bound card). */
+    /** When false, Disconnect lives in RadioTabHeader (card with a radio id). */
     showDisconnect?: boolean;
   }>(),
   {
@@ -53,37 +45,16 @@ const disabled = computed(() => props.radio.busy);
           · {{ portLabel }}
         </p>
       </div>
-      <div
-        v-if="connectionBadge || showDisconnect"
-        class="flex shrink-0 flex-wrap items-center gap-2"
-      >
-        <UTooltip v-if="connectionBadge?.tooltip" :text="connectionBadge.tooltip">
-          <UBadge
-            v-if="connectionBadge"
-            :label="connectionBadge.label"
-            :color="connectionBadge.color"
-            variant="subtle"
-            :icon="connectionBadge.icon"
-          />
-        </UTooltip>
-        <UBadge
-          v-else-if="connectionBadge"
-          :label="connectionBadge.label"
-          :color="connectionBadge.color"
-          variant="subtle"
-          :icon="connectionBadge.icon"
-        />
-        <UButton
-          v-if="showDisconnect"
-          color="neutral"
-          variant="outline"
-          size="sm"
-          icon="i-lucide-plug"
-          label="Disconnect"
-          :disabled="disabled"
-          @click="emit('disconnect')"
-        />
-      </div>
+      <UButton
+        v-if="showDisconnect"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        icon="i-lucide-plug"
+        label="Disconnect"
+        :disabled="disabled"
+        @click="emit('disconnect')"
+      />
     </div>
 
     <UAlert

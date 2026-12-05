@@ -72,15 +72,16 @@ describe('debug sub-tabs wiring', () => {
     expect(source).not.toMatch(/showDebugTabs[\s\S]{0,200}setDebugLogging/);
   });
 
-  it('renders the CAT connection badge beside Disconnect for guest sessions', () => {
+  it('keeps panel Disconnect only when the card has no radio id', () => {
     const panel = readFileSync('app/components/CatSessionPanel.vue', 'utf8');
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
 
-    expect(panel).toContain('connectionBadge?:');
-    expect(radioCat).toContain(':connection-badge="savedRadioId ? undefined : sessionConnectionBadge"');
-    expect(panel).toMatch(/UBadge[\s\S]*Disconnect/);
+    expect(panel).not.toContain('connectionBadge');
+    expect(panel).toContain('showDisconnect');
+    expect(panel).toContain('card with a radio id');
+    expect(radioCat).toContain(':show-disconnect="!cardHasRadioId"');
     expect(radioCat).toContain(':badge="connectionBadge"');
-    expect(radioCat).not.toContain('connectionBadge.label');
+    expect(radioCat).not.toContain('controlSubTabWhenDebugHidden');
   });
 
   it('gates the Driver editor Debug tab from showDebugTabs', () => {

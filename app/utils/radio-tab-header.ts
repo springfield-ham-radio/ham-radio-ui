@@ -20,12 +20,13 @@ export const radioSubTabsProps = {
 };
 
 export const radioSubTabsUi = {
+  root: 'items-start',
   list: 'w-auto bg-transparent p-0 gap-1',
   trigger: 'px-3 data-[state=inactive]:text-muted hover:text-highlighted data-[state=active]:text-primary',
   indicator: 'bg-primary/15 ring-1 ring-primary/40 shadow-none rounded-md',
 };
 
-export function radioTabValues(tabs: TabsItem[] | undefined): string[] {
+function radioTabValues(tabs: TabsItem[] | undefined): string[] {
   if (!tabs) {
     return [];
   }

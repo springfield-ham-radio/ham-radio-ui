@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
-import { catSubTabs, controlSubTabWhenDebugHidden } from '~/utils/debug-sub-tabs';
+import { catSubTabs } from '~/utils/debug-sub-tabs';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { contactAntennaLabel } from '~/utils/antenna-station';
 import { stationLogDraftFromCatVfo } from '~/utils/cat-log-draft';
@@ -16,6 +16,7 @@ import {
   type StationLogQsoInput,
 } from '~/utils/station-log-db';
 import { myCoordinatesFromSavedStation } from '~/utils/station-log-qso-location';
+import { savedRadioModelLabel } from '~/utils/saved-radios';
 
 const props = defineProps<{
   savedRadioId?: string;
@@ -56,7 +57,9 @@ const activeTab = ref('control');
 const savingSerialLog = ref(false);
 const debugPort = ref<string | undefined>();
 const contentPane = useTemplateRef<HTMLElement>('contentPane');
-const { scrolled, onScroll, reset: resetContentScroll } = useScrolledShadow(contentPane);
+const { scrolled, onScroll } = useScrolledShadow(contentPane);
+
+const cardHasRadioId = computed(() => Boolean(props.savedRadioId));
 
 const savedRadio = computed(() => {
   const saved = radioById(props.savedRadioId);
@@ -103,21 +106,6 @@ const headerSubTabs = computed<TabsItem[]>(() =>
 );
 const showControlContent = computed(() => !showDebugTabs.value || activeTab.value === 'control');
 const showDebugContent = computed(() => showDebugTabs.value && activeTab.value === 'debug');
-
-const sessionConnectionBadge = {
-  label: 'Connected',
-  color: 'success' as const,
-  icon: 'i-lucide-cable',
-  tooltip: 'Live CAT session on this serial port.',
-};
-
-watch(showDebugTabs, (show) => {
-  const next = controlSubTabWhenDebugHidden(activeTab.value, show, 'control');
-
-  if (next) {
-    activeTab.value = next;
-  }
-});
 
 const debugPortItems = computed(() => {
   const liveItems = visibleLiveRadios.value.map((radio) => ({
@@ -178,15 +166,15 @@ const cardConnected = computed(() => visibleLiveRadios.value.length > 0);
 const headerStatus = computed(() => {
   const radio = savedRadio.value;
 
-  if (radio) {
+  if (props.savedRadioId && radio) {
     const portPath = boundPort.value ?? visibleLiveRadios.value[0]?.port ?? radio.serialPort;
-    const name = radio.name?.trim() || radio.model;
+    const model = savedRadioModelLabel(radio, configurations.value);
 
     if (portPath) {
-      return `${name} · ${serialPortLabel(portPath, readSerialPortSettings().portAliases)}`;
+      return `${model} · ${serialPortLabel(portPath, readSerialPortSettings().portAliases)}`;
     }
 
-    return name;
+    return model;
   }
 
   if (visibleLiveRadios.value.length === 1) {
@@ -204,6 +192,8 @@ const headerStatus = computed(() => {
 const catHelp =
   'Live control for this radio. Connect uses its saved serial port unless you choose another.';
 
+const connectedBadgeTooltip = 'Live CAT session on this serial port.';
+
 const connectionBadge = computed(() => {
   const count = visibleLiveRadios.value.length;
 
@@ -211,12 +201,12 @@ const connectionBadge = computed(() => {
     return { label: 'Disconnected', color: 'neutral' as const, icon: 'i-lucide-plug' };
   }
 
-  if (count === 1) {
+  if (cardHasRadioId.value) {
     return {
       label: 'Connected',
       color: 'success' as const,
       icon: 'i-lucide-cable',
-      tooltip: sessionConnectionBadge.tooltip,
+      tooltip: connectedBadgeTooltip,
     };
   }
 
@@ -224,10 +214,10 @@ const connectionBadge = computed(() => {
 });
 
 const showHeaderConnect = computed(() =>
-  props.savedRadioId ? boundSupportsCat.value && !cardConnected.value : catConfigs.value.length > 0,
+  cardHasRadioId.value ? boundSupportsCat.value && !cardConnected.value : catConfigs.value.length > 0,
 );
 
-const showHeaderDisconnect = computed(() => Boolean(props.savedRadioId && cardConnected.value));
+const showHeaderDisconnect = computed(() => Boolean(cardHasRadioId.value && cardConnected.value));
 
 function disconnectFromHeader(): void {
   const port = visibleLiveRadios.value[0]?.port;
@@ -238,7 +228,7 @@ function disconnectFromHeader(): void {
 }
 
 watch(activeTab, () => {
-  resetContentScroll();
+  void nextTick(onScroll);
 });
 
 watch(
@@ -379,22 +369,23 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4">
+  <!-- -mx-4 and -mt-2 cancel the workspace tab content padding and UTabs gap. -->
+  <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
     <RadioTabHeader
       v-model:tab="activeTab"
       :status="headerStatus"
       :help="catHelp"
       :badge="connectionBadge"
       :tabs="headerSubTabs"
-      :scrolled="scrolled"
+      :scrolled="showControlContent && scrolled"
     >
       <template #actions="{ compact }">
         <UTooltip
+          v-if="showHeaderConnect"
           :text="savedRadioId || !connected ? 'Connect' : 'Connect another'"
           :disabled="!compact"
         >
           <UButton
-            v-if="showHeaderConnect"
             :color="connected && !savedRadioId ? 'neutral' : 'primary'"
             :variant="connected && !savedRadioId ? 'outline' : 'solid'"
             size="sm"
@@ -405,9 +396,8 @@ onBeforeUnmount(() => {
             @click="requestConnect"
           />
         </UTooltip>
-        <UTooltip text="Disconnect" :disabled="!compact">
+        <UTooltip v-if="showHeaderDisconnect" text="Disconnect" :disabled="!compact">
           <UButton
-            v-if="showHeaderDisconnect"
             color="neutral"
             variant="outline"
             size="sm"
@@ -503,8 +493,7 @@ onBeforeUnmount(() => {
             v-for="radio in visibleLiveRadios"
             :key="radio.port"
             :radio="radio"
-            :connection-badge="savedRadioId ? undefined : sessionConnectionBadge"
-            :show-disconnect="!savedRadioId"
+            :show-disconnect="!cardHasRadioId"
             :privilege="choiceForRadio(savedRadio)"
             @disconnect="disconnectSavedRadio(radio.port)"
             @frequency="(vfo, frequencyHz) => onFrequency(radio.port, vfo, frequencyHz)"

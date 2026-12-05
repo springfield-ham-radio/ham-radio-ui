@@ -66,12 +66,31 @@ const badgeAriaLabel = computed(() => {
 
   return source.tooltip ? `${source.label}. ${source.tooltip}` : source.label;
 });
+
+const badgeTooltipText = computed(() => {
+  const source = props.badge;
+
+  if (!source) {
+    return '';
+  }
+
+  if (source.tooltip) {
+    return source.tooltip;
+  }
+
+  if (compactBadge.value) {
+    return source.label;
+  }
+
+  return '';
+});
+
+const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0);
 </script>
 
 <template>
   <div
     ref="root"
-    class="@container"
     :class="[radioTabHeaderBandClass, scrolled ? radioTabHeaderShadowClass : '']"
   >
     <div class="flex min-h-12 items-center gap-2 py-2">
@@ -88,23 +107,24 @@ const badgeAriaLabel = computed(() => {
             </p>
           </UTooltip>
         </slot>
-        <slot name="help">
-          <HelpTooltip v-if="help" v-bind="typeof help === 'string' ? { text: help } : help" />
-        </slot>
+        <HelpTooltip v-if="help" v-bind="typeof help === 'string' ? { text: help } : help" />
       </div>
 
       <div class="flex shrink-0 items-center gap-2">
         <slot name="badge" :compact="compactBadge">
-          <UTooltip v-if="badge" :text="badge.tooltip ?? ''" :disabled="!badge.tooltip">
-            <UBadge
-              :label="compactBadge ? undefined : badge.label"
-              :color="badge.color"
-              variant="subtle"
-              size="sm"
-              :icon="badge.icon"
-              :aria-label="badgeAriaLabel"
-            />
-          </UTooltip>
+          <span v-if="badge" class="inline-flex items-center">
+            <span class="sr-only" aria-live="polite">{{ badge.label }}</span>
+            <UTooltip :text="badgeTooltipText" :disabled="badgeTooltipDisabled">
+              <UBadge
+                :label="compactBadge ? undefined : badge.label"
+                :color="badge.color"
+                variant="subtle"
+                size="sm"
+                :icon="badge.icon"
+                :aria-label="badgeAriaLabel"
+              />
+            </UTooltip>
+          </span>
         </slot>
         <slot name="actions" :compact="compactActions" />
       </div>

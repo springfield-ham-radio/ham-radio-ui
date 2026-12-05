@@ -28,11 +28,11 @@ Each connected radio has its own panel with VFO cards. Edit the MHz field and pr
 
 ## Disconnect
 
-On a saved radio card, use **Disconnect** in the tab header. When several unbound sessions are open, each panel still has its own **Disconnect**. The other CAT sessions stay up. Disconnect a port before Read, Write, or Sniffer on **that** serial port. The Read and Write dialogs label CAT-busy ports and will not use them; pick another adapter for a second radio.
+On a card with a radio id (saved or guest), use **Disconnect** in the tab header. When the card has no radio id and several sessions are open, each panel has its own **Disconnect** and the header shows only a count badge. The other CAT sessions stay up. Disconnect a port before Read, Write, or Sniffer on **that** serial port. The Read and Write dialogs label CAT-busy ports and will not use them; pick another adapter for a second radio.
 
 ## Debug
 
-Turn on **Show debug tabs** in Preferences → Developer to reveal **Control** and **Debug** pills under the tab header. When it is off, only **Control** is shown and capture keeps running in the background.
+Turn on **Show debug tabs** in Preferences → Developer to reveal **Control** and **Debug** pills in the band’s bottom row. When it is off, only **Control** is shown and capture keeps running in the background.
 
 The **Debug** sub-tab shows SEND/RECV bytes. Capture is off by default so a long CAT session does not fill memory. Connect still records the handshake (wake CR, `ID`, VFO reads), including failed connects. Turn **Capture** on to record live poll and command traffic; turning it off stops recording but keeps what is already on screen. **Clear** drops the current buffer without disconnecting.
 

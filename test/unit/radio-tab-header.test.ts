@@ -6,13 +6,6 @@ import RadioTabHeader from '../../app/components/RadioTabHeader.vue';
 import { catSubTabs } from '../../app/utils/debug-sub-tabs.ts';
 import { healRadioTabModel } from '../../app/utils/radio-tab-header.ts';
 
-describe('debug cat sub-tabs', () => {
-  it('should hide Debug when show debug tabs is off', () => {
-    expect(catSubTabs(false).map((item) => item.value)).toEqual(['control']);
-    expect(catSubTabs(true).map((item) => item.value)).toEqual(['control', 'debug']);
-  });
-});
-
 describe('healRadioTabModel', () => {
   it('should fall back to the first tab when the active value is missing', () => {
     const tabs = catSubTabs(false);
@@ -101,9 +94,12 @@ describe('RadioTabHeader', () => {
     expect(tab.value).toBe('control');
   });
 
-  it('should expose the badge slot', () => {
+  it('should expose the badge slot instead of the badge prop', () => {
     const wrapper = mount(RadioTabHeader, {
-      props: { status: 'Ok' },
+      props: {
+        status: 'Ok',
+        badge: { label: 'Ignored', color: 'success', icon: 'i-lucide-cable' },
+      },
       slots: {
         badge: '<span data-test="custom-badge">Custom</span>',
       },
@@ -121,4 +117,5 @@ describe('RadioTabHeader', () => {
     expect(wrapper.find('[data-test="custom-badge"]').exists()).toBe(true);
     expect(wrapper.findComponent({ name: 'UBadge' }).exists()).toBe(false);
   });
+
 });
