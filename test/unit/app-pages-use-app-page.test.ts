@@ -24,9 +24,6 @@ const PENDING_APP_PAGE: readonly AppSectionId[] = [
   'channels',
   'log',
   'map',
-  'propagation',
-  'wavebench',
-  'reference',
   'driver',
   'sniffer',
 ];
@@ -106,7 +103,12 @@ describe('main pages use AppPage', () => {
 
       const section = PAGE_FILE_SECTION[stem];
       expect(section, stem).toBeDefined();
-      expect(PENDING_APP_PAGE.includes(section) || section === 'radio', stem).toBe(true);
+
+      if (PENDING_APP_PAGE.includes(section)) {
+        continue;
+      }
+
+      expect(readHost(section), stem).toMatch(new RegExp(`<AppPage[^>]*page="${section}"`));
     }
   });
 
