@@ -28,9 +28,9 @@ permissions:
   contents: write
 
 # One queue for workflow_call (CI) and workflow_dispatch (manual rebuild).
-# There is no release: published trigger: semantic-release already publishes
-# the GitHub Release, and CI calls this workflow with that tag. A release
-# event would start a second build of the same tag.
+# There is no release: published trigger: release-please creates a draft
+# GitHub Release when the release PR merges, and CI calls this workflow
+# with that tag. A release event would start a second build of the same tag.
 #
 # The group stays a fixed name. On workflow_call, github.workflow is the
 # caller ("CI") and github.ref is the branch, so ${{ github.workflow }}-${{ github.ref }}
@@ -42,6 +42,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.lookup.outputs.id }}
+    steps:
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - id: lookup
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          ID=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
   sniffer-linux-arm64:
     runs-on: ubuntu-22.04-arm
     steps:
@@ -78,7 +97,7 @@ jobs:
           path: dist/ham-radio-sniffer-linux-aarch64
 
   publish-tauri:
-    needs: sniffer-linux-arm64
+    needs: [sniffer-linux-arm64, release]
     strategy:
       fail-fast: false
       matrix:
@@ -231,11 +250,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ steps.updater_signing.outputs.private_key }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ steps.updater_signing.outputs.private_key_password }}
         with:
-          tagName: ${{ inputs.tag }}
-          releaseName: HamBench ${{ inputs.tag }}
+          releaseId: ${{ needs.release.outputs.id }}
           releaseBody: See the assets to download this version and install.
-          releaseDraft: false
-          prerelease: ${{ contains(inputs.tag, '-') }}
           args: ${{ matrix.args }}
 
   rename-downloads:
@@ -273,6 +289,20 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: node scripts/repair-updater-manifest.ts
+
+      # Draft releases do not move releases/latest until published. Publish only
+      # after every platform uploaded, renames ran, and latest.json was repaired.
+      - name: Publish GitHub release
+        if: needs.publish-tauri.result == 'success' && steps.app-token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          gh release edit "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft=false \
+            --title "HamBench $RELEASE_TAG"
 
       # tauri-action updates the release without make_latest, and the API
       # default marks that release as latest. Point releases/latest at the

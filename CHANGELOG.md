@@ -1,3 +1,5 @@
+# Changelog
+
 ## [3.33.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.32.2...v3.33.0) (2026-12-05)
 
 ### Features

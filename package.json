@@ -29,8 +29,7 @@
     "pretauri:dev": "yarn bundle:sniffer",
     "tauri:dev": "tauri dev",
     "pretauri:build": "yarn bundle:sniffer",
-    "tauri:build": "tauri build",
-    "release": "semantic-release"
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "@nuxt/ui": "4.13.1",
@@ -60,21 +59,14 @@
   },
   "devDependencies": {
     "@iconify-json/lucide": "^1.2.160",
-    "@semantic-release/changelog": "7.0.0",
-    "@semantic-release/exec": "7.1.0",
-    "@semantic-release/git": "11.0.1",
-    "@semantic-release/github": "12.0.11",
-    "@semantic-release/npm": "13.2.0",
     "@springfield/radio-module-baofeng": "^3.1.0",
     "@tauri-apps/cli": "^2.12.6",
     "@types/node": "26.6.11",
     "@types/sortablejs": "^1",
     "@vitejs/plugin-vue": "^6.0.1",
     "@vue/test-utils": "^2.4.6",
-    "conventional-changelog-conventionalcommits": "10.4.1",
     "happy-dom": "^21.0.4",
     "oxlint": "1.95.0",
-    "semantic-release": "26.0.1",
     "tailwindcss": "^4.3.5",
     "typescript": "7.0.2",
     "vitest": "^5.1.2",
@@ -82,61 +74,10 @@
   },
   "resolutions": {
     "@springfield/ham-radio-api": "18.7.0",
-    "conventional-changelog-conventionalcommits": "10.4.1",
     "esbuild@npm:^0.27.0": "0.28.2",
     "glob": "14.0.3",
     "minimatch": "11.0.3",
     "vite": "^8.2.4"
-  },
-  "release": {
-    "branches": [
-      "main",
-      {
-        "name": "beta",
-        "prerelease": true
-      }
-    ],
-    "plugins": [
-      [
-        "@semantic-release/commit-analyzer",
-        {
-          "preset": "conventionalcommits"
-        }
-      ],
-      [
-        "@semantic-release/release-notes-generator",
-        {
-          "preset": "conventionalcommits"
-        }
-      ],
-      "@semantic-release/changelog",
-      [
-        "@semantic-release/npm",
-        {
-          "npmPublish": false
-        }
-      ],
-      [
-        "@semantic-release/exec",
-        {
-          "prepareCmd": "node scripts/set-cargo-version.mjs ${nextRelease.version}",
-          "successCmd": "echo \"v${nextRelease.version}\" > .released-tag"
-        }
-      ],
-      "@semantic-release/github",
-      [
-        "@semantic-release/git",
-        {
-          "assets": [
-            "CHANGELOG.md",
-            "package.json",
-            "src-tauri/Cargo.toml",
-            "src-tauri/Cargo.lock"
-          ],
-          "message": "chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"
-        }
-      ]
-    ]
   },
   "packageManager": "yarn@4.18.0"
 }
