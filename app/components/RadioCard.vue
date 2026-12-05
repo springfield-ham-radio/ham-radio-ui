@@ -46,10 +46,6 @@ const detail = computed(() => {
     serialPortLabel(props.radio.serialPort, readSerialPortSettings().portAliases),
   ];
 
-  if (props.radio.baudRate !== undefined) {
-    parts.splice(1, 0, `${props.radio.baudRate} baud`);
-  }
-
   const stationNickname = props.radio.stationId
     ? stations.value.find((entry) => entry.id === props.radio.stationId)?.nickname
     : undefined;
