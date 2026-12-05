@@ -767,12 +767,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@iconify-json/lucide@npm:^1.2.160":
-  version: 1.2.160
-  resolution: "@iconify-json/lucide@npm:1.2.160"
+"@iconify-json/lucide@npm:^1.2.163":
+  version: 1.2.163
+  resolution: "@iconify-json/lucide@npm:1.2.163"
   dependencies:
     "@iconify/types": "npm:*"
-  checksum: 10c0/20a1e13d939aa6b194dd9f5a84ea518e918ba93dd5ac86304c775d856d51a8ebadf36b7feeb2277c26412869623cc0a8da19b6eee2eb487386507e0660bd3976
+  checksum: 10c0/0aa3a41670f9d37956e89b0e3cb1cc7118395a01909facbb9484dc4ba3e2e9c70ff905ce1733a3707dc64923498b0cc0a67b4298a60a0bc339e9b183360d84e5
   languageName: node
   linkType: hard
 
@@ -1785,135 +1785,135 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@oxlint/binding-android-arm-eabi@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-android-arm-eabi@npm:1.95.0"
+"@oxlint/binding-android-arm-eabi@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-android-arm-eabi@npm:1.96.0"
   conditions: os=android & cpu=arm
   languageName: node
   linkType: hard
 
-"@oxlint/binding-android-arm64@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-android-arm64@npm:1.95.0"
+"@oxlint/binding-android-arm64@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-android-arm64@npm:1.96.0"
   conditions: os=android & cpu=arm64
   languageName: node
   linkType: hard
 
-"@oxlint/binding-darwin-arm64@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-darwin-arm64@npm:1.95.0"
+"@oxlint/binding-darwin-arm64@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-darwin-arm64@npm:1.96.0"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"@oxlint/binding-darwin-x64@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-darwin-x64@npm:1.95.0"
+"@oxlint/binding-darwin-x64@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-darwin-x64@npm:1.96.0"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"@oxlint/binding-freebsd-x64@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-freebsd-x64@npm:1.95.0"
+"@oxlint/binding-freebsd-x64@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-freebsd-x64@npm:1.96.0"
   conditions: os=freebsd & cpu=x64
   languageName: node
   linkType: hard
 
-"@oxlint/binding-linux-arm-gnueabihf@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-linux-arm-gnueabihf@npm:1.95.0"
+"@oxlint/binding-linux-arm-gnueabihf@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-linux-arm-gnueabihf@npm:1.96.0"
   conditions: os=linux & cpu=arm
   languageName: node
   linkType: hard
 
-"@oxlint/binding-linux-arm-musleabihf@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-linux-arm-musleabihf@npm:1.95.0"
+"@oxlint/binding-linux-arm-musleabihf@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-linux-arm-musleabihf@npm:1.96.0"
   conditions: os=linux & cpu=arm
   languageName: node
   linkType: hard
 
-"@oxlint/binding-linux-arm64-gnu@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-linux-arm64-gnu@npm:1.95.0"
+"@oxlint/binding-linux-arm64-gnu@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-linux-arm64-gnu@npm:1.96.0"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@oxlint/binding-linux-arm64-musl@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-linux-arm64-musl@npm:1.95.0"
+"@oxlint/binding-linux-arm64-musl@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-linux-arm64-musl@npm:1.96.0"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
-"@oxlint/binding-linux-ppc64-gnu@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-linux-ppc64-gnu@npm:1.95.0"
+"@oxlint/binding-linux-ppc64-gnu@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-linux-ppc64-gnu@npm:1.96.0"
   conditions: os=linux & cpu=ppc64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@oxlint/binding-linux-riscv64-gnu@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-linux-riscv64-gnu@npm:1.95.0"
+"@oxlint/binding-linux-riscv64-gnu@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-linux-riscv64-gnu@npm:1.96.0"
   conditions: os=linux & cpu=riscv64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@oxlint/binding-linux-riscv64-musl@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-linux-riscv64-musl@npm:1.95.0"
+"@oxlint/binding-linux-riscv64-musl@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-linux-riscv64-musl@npm:1.96.0"
   conditions: os=linux & cpu=riscv64 & libc=musl
   languageName: node
   linkType: hard
 
-"@oxlint/binding-linux-s390x-gnu@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-linux-s390x-gnu@npm:1.95.0"
+"@oxlint/binding-linux-s390x-gnu@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-linux-s390x-gnu@npm:1.96.0"
   conditions: os=linux & cpu=s390x & libc=glibc
   languageName: node
   linkType: hard
 
-"@oxlint/binding-linux-x64-gnu@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-linux-x64-gnu@npm:1.95.0"
+"@oxlint/binding-linux-x64-gnu@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-linux-x64-gnu@npm:1.96.0"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@oxlint/binding-linux-x64-musl@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-linux-x64-musl@npm:1.95.0"
+"@oxlint/binding-linux-x64-musl@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-linux-x64-musl@npm:1.96.0"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
-"@oxlint/binding-openharmony-arm64@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-openharmony-arm64@npm:1.95.0"
+"@oxlint/binding-openharmony-arm64@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-openharmony-arm64@npm:1.96.0"
   conditions: os=openharmony & cpu=arm64
   languageName: node
   linkType: hard
 
-"@oxlint/binding-win32-arm64-msvc@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-win32-arm64-msvc@npm:1.95.0"
+"@oxlint/binding-win32-arm64-msvc@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-win32-arm64-msvc@npm:1.96.0"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
 
-"@oxlint/binding-win32-ia32-msvc@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-win32-ia32-msvc@npm:1.95.0"
+"@oxlint/binding-win32-ia32-msvc@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-win32-ia32-msvc@npm:1.96.0"
   conditions: os=win32 & cpu=ia32
   languageName: node
   linkType: hard
 
-"@oxlint/binding-win32-x64-msvc@npm:1.95.0":
-  version: 1.95.0
-  resolution: "@oxlint/binding-win32-x64-msvc@npm:1.95.0"
+"@oxlint/binding-win32-x64-msvc@npm:1.96.0":
+  version: 1.96.0
+  resolution: "@oxlint/binding-win32-x64-msvc@npm:1.96.0"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
@@ -2181,6 +2181,13 @@ __metadata:
   version: 1.0.1
   resolution: "@rolldown/pluginutils@npm:1.0.1"
   checksum: 10c0/99d9b06d90196823e4d8c841f258db7a16e5dbba5824a2962b05d907b79f1ba929d56f22dd744fd530936e568c865ee56a719dc31e57e13bc0a8eb4764a8d8dd
+  languageName: node
+  linkType: hard
+
+"@rolldown/pluginutils@npm:^1.1.1":
+  version: 1.1.1
+  resolution: "@rolldown/pluginutils@npm:1.1.1"
+  checksum: 10c0/ee35ab757a5b6cc296a13abfd3b1f998ef141a6bf302f2d25eee53ab9cb1aea265bea0d55495664f02e91c38c3995c79773ea8e14213089d9c31c1821997b606
   languageName: node
   linkType: hard
 
@@ -2680,7 +2687,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@springfield/ham-radio-ui@workspace:."
   dependencies:
-    "@iconify-json/lucide": "npm:^1.2.160"
+    "@iconify-json/lucide": "npm:^1.2.163"
     "@nuxt/ui": "npm:4.13.1"
     "@springfield/ham-radio-api": "npm:18.7.0"
     "@springfield/ham-radio-driver": "npm:^3.8.2"
@@ -2689,7 +2696,7 @@ __metadata:
     "@springfield/radio-module-baofeng": "npm:^3.1.0"
     "@tanstack/vue-virtual": "npm:^3.13.54"
     "@tauri-apps/api": "npm:^2.13.0"
-    "@tauri-apps/cli": "npm:^2.12.6"
+    "@tauri-apps/cli": "npm:^2.13.0"
     "@tauri-apps/plugin-dialog": "npm:^2.9.0"
     "@tauri-apps/plugin-opener": "npm:^2.7.3"
     "@tauri-apps/plugin-os": "npm:^2.2.0"
@@ -2698,7 +2705,7 @@ __metadata:
     "@tauri-apps/plugin-updater": "npm:^2.14.1"
     "@types/node": "npm:26.6.11"
     "@types/sortablejs": "npm:^1"
-    "@vitejs/plugin-vue": "npm:^6.0.1"
+    "@vitejs/plugin-vue": "npm:^6.1.1"
     "@vue/test-utils": "npm:^2.4.6"
     buffer: "npm:^6.0.3"
     eventemitter3: "npm:^5.0.4"
@@ -2708,7 +2715,7 @@ __metadata:
     loglayer: "npm:^9.4.0"
     maplibre-gl: "npm:^6.19.0"
     nuxt: "npm:^4.7.0"
-    oxlint: "npm:1.95.0"
+    oxlint: "npm:1.96.0"
     sortablejs: "npm:^1.15.7"
     tailwindcss: "npm:^4.3.5"
     tauri-plugin-serialplugin-api: "npm:4.2.6"
@@ -3045,98 +3052,98 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli-darwin-arm64@npm:2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli-darwin-arm64@npm:2.12.6"
+"@tauri-apps/cli-darwin-arm64@npm:2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli-darwin-arm64@npm:2.13.0"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli-darwin-x64@npm:2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli-darwin-x64@npm:2.12.6"
+"@tauri-apps/cli-darwin-x64@npm:2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli-darwin-x64@npm:2.13.0"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli-linux-arm-gnueabihf@npm:2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli-linux-arm-gnueabihf@npm:2.12.6"
+"@tauri-apps/cli-linux-arm-gnueabihf@npm:2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli-linux-arm-gnueabihf@npm:2.13.0"
   conditions: os=linux & cpu=arm
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli-linux-arm64-gnu@npm:2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli-linux-arm64-gnu@npm:2.12.6"
+"@tauri-apps/cli-linux-arm64-gnu@npm:2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli-linux-arm64-gnu@npm:2.13.0"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli-linux-arm64-musl@npm:2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli-linux-arm64-musl@npm:2.12.6"
+"@tauri-apps/cli-linux-arm64-musl@npm:2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli-linux-arm64-musl@npm:2.13.0"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli-linux-riscv64-gnu@npm:2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli-linux-riscv64-gnu@npm:2.12.6"
+"@tauri-apps/cli-linux-riscv64-gnu@npm:2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli-linux-riscv64-gnu@npm:2.13.0"
   conditions: os=linux & cpu=riscv64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli-linux-x64-gnu@npm:2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli-linux-x64-gnu@npm:2.12.6"
+"@tauri-apps/cli-linux-x64-gnu@npm:2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli-linux-x64-gnu@npm:2.13.0"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli-linux-x64-musl@npm:2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli-linux-x64-musl@npm:2.12.6"
+"@tauri-apps/cli-linux-x64-musl@npm:2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli-linux-x64-musl@npm:2.13.0"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli-win32-arm64-msvc@npm:2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli-win32-arm64-msvc@npm:2.12.6"
+"@tauri-apps/cli-win32-arm64-msvc@npm:2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli-win32-arm64-msvc@npm:2.13.0"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli-win32-ia32-msvc@npm:2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli-win32-ia32-msvc@npm:2.12.6"
+"@tauri-apps/cli-win32-ia32-msvc@npm:2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli-win32-ia32-msvc@npm:2.13.0"
   conditions: os=win32 & cpu=ia32
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli-win32-x64-msvc@npm:2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli-win32-x64-msvc@npm:2.12.6"
+"@tauri-apps/cli-win32-x64-msvc@npm:2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli-win32-x64-msvc@npm:2.13.0"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
 
-"@tauri-apps/cli@npm:^2.12.6":
-  version: 2.12.6
-  resolution: "@tauri-apps/cli@npm:2.12.6"
+"@tauri-apps/cli@npm:^2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/cli@npm:2.13.0"
   dependencies:
-    "@tauri-apps/cli-darwin-arm64": "npm:2.12.6"
-    "@tauri-apps/cli-darwin-x64": "npm:2.12.6"
-    "@tauri-apps/cli-linux-arm-gnueabihf": "npm:2.12.6"
-    "@tauri-apps/cli-linux-arm64-gnu": "npm:2.12.6"
-    "@tauri-apps/cli-linux-arm64-musl": "npm:2.12.6"
-    "@tauri-apps/cli-linux-riscv64-gnu": "npm:2.12.6"
-    "@tauri-apps/cli-linux-x64-gnu": "npm:2.12.6"
-    "@tauri-apps/cli-linux-x64-musl": "npm:2.12.6"
-    "@tauri-apps/cli-win32-arm64-msvc": "npm:2.12.6"
-    "@tauri-apps/cli-win32-ia32-msvc": "npm:2.12.6"
-    "@tauri-apps/cli-win32-x64-msvc": "npm:2.12.6"
+    "@tauri-apps/cli-darwin-arm64": "npm:2.13.0"
+    "@tauri-apps/cli-darwin-x64": "npm:2.13.0"
+    "@tauri-apps/cli-linux-arm-gnueabihf": "npm:2.13.0"
+    "@tauri-apps/cli-linux-arm64-gnu": "npm:2.13.0"
+    "@tauri-apps/cli-linux-arm64-musl": "npm:2.13.0"
+    "@tauri-apps/cli-linux-riscv64-gnu": "npm:2.13.0"
+    "@tauri-apps/cli-linux-x64-gnu": "npm:2.13.0"
+    "@tauri-apps/cli-linux-x64-musl": "npm:2.13.0"
+    "@tauri-apps/cli-win32-arm64-msvc": "npm:2.13.0"
+    "@tauri-apps/cli-win32-ia32-msvc": "npm:2.13.0"
+    "@tauri-apps/cli-win32-x64-msvc": "npm:2.13.0"
   dependenciesMeta:
     "@tauri-apps/cli-darwin-arm64":
       optional: true
@@ -3162,7 +3169,7 @@ __metadata:
       optional: true
   bin:
     tauri: tauri.js
-  checksum: 10c0/7829eae7aef719e571042a8a74e463fe0f21e10a5293cd1bd04a7a96502cab4ff1191240115bfde952522d107cd7363d8df74699f50d8f577c1eb58ea5f5d72a
+  checksum: 10c0/13dc4154ce89728cd1ddbf3d2422cf1796633d803d6d3a674a0b3eb07a819633d4ca7902dfee5d0f0f8329c12455c3980e2a3ff58822abd8935d8ba225a0cbc0
   languageName: node
   linkType: hard
 
@@ -3978,7 +3985,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vitejs/plugin-vue@npm:^6.0.1, @vitejs/plugin-vue@npm:^6.0.11":
+"@vitejs/plugin-vue@npm:^6.0.11":
   version: 6.0.11
   resolution: "@vitejs/plugin-vue@npm:6.0.11"
   dependencies:
@@ -3987,6 +3994,18 @@ __metadata:
     vite: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
     vue: ^3.2.25 || ^3.6.0-rc.15
   checksum: 10c0/4d9ff0e2c56ebd8e20916feccc1f97f2973d46d02d98fdeb2d9511c2cf48932bd0dbdcbe8914359718347e1494a524f4d04af55e004d7be360de6e768a91d25b
+  languageName: node
+  linkType: hard
+
+"@vitejs/plugin-vue@npm:^6.1.1":
+  version: 6.1.1
+  resolution: "@vitejs/plugin-vue@npm:6.1.1"
+  dependencies:
+    "@rolldown/pluginutils": "npm:^1.1.1"
+  peerDependencies:
+    vite: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
+    vue: ^3.2.25 || ^3.6.0-rc.15
+  checksum: 10c0/8ddff528feb82ddbd1a219b42613495c883fa2baa11f2986246c7162b1829ec0a18c100bfa332c4e26ab8e8fa143ced92e075ad424c6d159ee92c56911f41444
   languageName: node
   linkType: hard
 
@@ -7859,29 +7878,29 @@ __metadata:
   languageName: node
   linkType: hard
 
-"oxlint@npm:1.95.0":
-  version: 1.95.0
-  resolution: "oxlint@npm:1.95.0"
+"oxlint@npm:1.96.0":
+  version: 1.96.0
+  resolution: "oxlint@npm:1.96.0"
   dependencies:
-    "@oxlint/binding-android-arm-eabi": "npm:1.95.0"
-    "@oxlint/binding-android-arm64": "npm:1.95.0"
-    "@oxlint/binding-darwin-arm64": "npm:1.95.0"
-    "@oxlint/binding-darwin-x64": "npm:1.95.0"
-    "@oxlint/binding-freebsd-x64": "npm:1.95.0"
-    "@oxlint/binding-linux-arm-gnueabihf": "npm:1.95.0"
-    "@oxlint/binding-linux-arm-musleabihf": "npm:1.95.0"
-    "@oxlint/binding-linux-arm64-gnu": "npm:1.95.0"
-    "@oxlint/binding-linux-arm64-musl": "npm:1.95.0"
-    "@oxlint/binding-linux-ppc64-gnu": "npm:1.95.0"
-    "@oxlint/binding-linux-riscv64-gnu": "npm:1.95.0"
-    "@oxlint/binding-linux-riscv64-musl": "npm:1.95.0"
-    "@oxlint/binding-linux-s390x-gnu": "npm:1.95.0"
-    "@oxlint/binding-linux-x64-gnu": "npm:1.95.0"
-    "@oxlint/binding-linux-x64-musl": "npm:1.95.0"
-    "@oxlint/binding-openharmony-arm64": "npm:1.95.0"
-    "@oxlint/binding-win32-arm64-msvc": "npm:1.95.0"
-    "@oxlint/binding-win32-ia32-msvc": "npm:1.95.0"
-    "@oxlint/binding-win32-x64-msvc": "npm:1.95.0"
+    "@oxlint/binding-android-arm-eabi": "npm:1.96.0"
+    "@oxlint/binding-android-arm64": "npm:1.96.0"
+    "@oxlint/binding-darwin-arm64": "npm:1.96.0"
+    "@oxlint/binding-darwin-x64": "npm:1.96.0"
+    "@oxlint/binding-freebsd-x64": "npm:1.96.0"
+    "@oxlint/binding-linux-arm-gnueabihf": "npm:1.96.0"
+    "@oxlint/binding-linux-arm-musleabihf": "npm:1.96.0"
+    "@oxlint/binding-linux-arm64-gnu": "npm:1.96.0"
+    "@oxlint/binding-linux-arm64-musl": "npm:1.96.0"
+    "@oxlint/binding-linux-ppc64-gnu": "npm:1.96.0"
+    "@oxlint/binding-linux-riscv64-gnu": "npm:1.96.0"
+    "@oxlint/binding-linux-riscv64-musl": "npm:1.96.0"
+    "@oxlint/binding-linux-s390x-gnu": "npm:1.96.0"
+    "@oxlint/binding-linux-x64-gnu": "npm:1.96.0"
+    "@oxlint/binding-linux-x64-musl": "npm:1.96.0"
+    "@oxlint/binding-openharmony-arm64": "npm:1.96.0"
+    "@oxlint/binding-win32-arm64-msvc": "npm:1.96.0"
+    "@oxlint/binding-win32-ia32-msvc": "npm:1.96.0"
+    "@oxlint/binding-win32-x64-msvc": "npm:1.96.0"
   peerDependencies:
     oxlint-tsgolint: ">=7.0.2008"
     vite-plus: "*"
@@ -7931,7 +7950,7 @@ __metadata:
       optional: true
   bin:
     oxlint: bin/oxlint
-  checksum: 10c0/e559d68b77af448c89698ddd6966b9c409257a0189df0c756274d09a94abf4bd89028364b57190c59d6b254a835075d964c6086d561f3b0868fbb8666702db35
+  checksum: 10c0/6eee25a767c4165aa86d98f7a8efea55712b5daaa5f8723b6c8aeedbc39176cad612c86ecd28ab4a3b5437fa1d55f69b68918d166e277a93f2d457477cbcae4a
   languageName: node
   linkType: hard
 
