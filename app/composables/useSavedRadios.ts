@@ -88,7 +88,7 @@ export function useSavedRadios() {
     });
   }
 
-  function addRadio(draft: SavedRadioDraft, baudRates?: readonly number[]): SavedRadio | undefined {
+  function addRadio(draft: SavedRadioDraft, baudRates?: readonly number[], id: string = crypto.randomUUID()): SavedRadio | undefined {
     const issues = issuesFor(draft, { baudRates });
 
     if (savedRadioDraftHasIssues(issues)) {
@@ -96,7 +96,7 @@ export function useSavedRadios() {
     }
 
     const resolved = draftWithResolvedStation(draft);
-    const radio = createSavedRadio(resolved, Date.now(), crypto.randomUUID(), { knownStationIds: knownStationIds() });
+    const radio = createSavedRadio(resolved, Date.now(), id, { knownStationIds: knownStationIds() });
     persist(upsertSavedRadio(store.value, radio));
     return radio;
   }

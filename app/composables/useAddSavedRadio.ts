@@ -8,8 +8,12 @@ export function useAddSavedRadio() {
   const { addRadio } = useSavedRadios();
   const { syncRadioStationAntennas } = useStationAntennas();
 
-  function addSavedRadio(draft: SavedRadioDraft, stationAntennaIds: readonly string[]): SavedRadio | undefined {
-    const saved = addRadio(draft);
+  function addSavedRadio(
+    draft: SavedRadioDraft,
+    stationAntennaIds: readonly string[],
+    options: { id?: string } = {},
+  ): SavedRadio | undefined {
+    const saved = addRadio(draft, undefined, options.id);
 
     if (!saved) {
       return undefined;

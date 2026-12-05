@@ -126,4 +126,22 @@ describe('useAddSavedRadio', () => {
     expect(saved).toBeTruthy();
     expect(stationAntennaIdsUsedByRadio(stateStore.get('station-antenna-store')!.value, saved!.id)).toEqual([]);
   });
+
+  it('creates a radio with a caller-supplied id', () => {
+    const { addSavedRadio } = useAddSavedRadio();
+    const saved = addSavedRadio(baseDraft, [], { id: 'guest-1' });
+
+    expect(saved?.id).toBe('guest-1');
+    expect(readSavedRadioStore().radios[0]?.id).toBe('guest-1');
+  });
+
+  it('rejects a duplicate name with a fixed id without storing that id', () => {
+    const { addSavedRadio } = useAddSavedRadio();
+    expect(addSavedRadio(baseDraft, [])).toBeTruthy();
+
+    const second = addSavedRadio({ ...baseDraft, name: 'Mobile', serialPort: '/dev/ttyUSB1' }, [], { id: 'guest-1' });
+
+    expect(second).toBeUndefined();
+    expect(readSavedRadioStore().radios.some((radio) => radio.id === 'guest-1')).toBe(false);
+  });
 });

@@ -13,12 +13,18 @@ const props = defineProps<{
   radio: SavedRadio;
   focused: boolean;
   fill: boolean;
+  guest?: boolean;
 }>();
 
 const emit = defineEmits<{
   focus: [];
   close: [];
+  saveRadio: [];
 }>();
+
+const canSaveRadio = computed(
+  () => props.guest === true && !isDevFixtureSerialPort(props.radio.serialPort),
+);
 
 const cardId = computed(() => props.radio.id);
 provide(radioCardIdKey, cardId);
@@ -80,12 +86,24 @@ const cardClass = computed(() => ({
       <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-elevated">
         <UIcon name="i-lucide-radio" class="size-4 text-highlighted" />
       </div>
-      <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-medium text-highlighted">
-          {{ radio.name }}
-          <span v-if="memoryUnsaved" class="font-normal text-warning">· Unsaved</span>
-        </p>
-        <p class="truncate text-xs text-muted">{{ detail }}</p>
+      <div class="flex min-w-0 flex-1 items-center gap-3">
+        <div class="min-w-0">
+          <p class="truncate text-sm font-medium text-highlighted">
+            {{ radio.name }}
+            <span v-if="memoryUnsaved" class="font-normal text-warning">· Unsaved changes</span>
+          </p>
+          <p class="truncate text-xs text-muted">{{ detail }}</p>
+        </div>
+        <UButton
+          v-if="canSaveRadio"
+          icon="i-lucide-bookmark-plus"
+          label="Save radio"
+          color="primary"
+          variant="solid"
+          size="md"
+          class="shrink-0"
+          @click="emit('saveRadio')"
+        />
       </div>
       <DriverTrustBadges v-if="cardDriverBadges.length > 0" :badges="cardDriverBadges" />
       <UButton
