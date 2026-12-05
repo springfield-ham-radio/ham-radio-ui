@@ -82,6 +82,14 @@ describe('CAT memory transfer guard', () => {
         writeSupported: true,
       }),
     ).toBe('Write to Radio');
+
+    expect(
+      writeToRadioTooltip({
+        hasLoadedMemory: true,
+        writeSupported: false,
+        readOnly: true,
+      }),
+    ).toBe('This driver is read-only.');
   });
 
   it('should keep the CAT busy-port copy specific to that adapter', () => {

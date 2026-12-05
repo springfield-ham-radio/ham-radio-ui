@@ -157,6 +157,11 @@ export function applyCatalogTrustFields<T extends { modules: RadioModuleCatalogE
 }
 
 const BETA_BADGE: DriverTrustBadge = { kind: 'beta', label: 'Beta', color: 'info' };
+
+/** Radio card header: Beta only, never Official/Community beside it. */
+export function cardHeaderBetaBadges(record: Pick<RadioCatalogRecord, 'sourcePath'>): DriverTrustBadge[] {
+  return isBetaDriverRecord(record) ? [BETA_BADGE] : [];
+}
 const UNVERIFIED_BADGE: DriverTrustBadge = { kind: 'unverified', label: 'Unverified', color: 'warning' };
 const OFFICIAL_BADGE: DriverTrustBadge = { kind: 'official', label: 'Official', color: 'success' };
 const BUNDLED_BADGE: DriverTrustBadge = { kind: 'bundled', label: 'Bundled', color: 'success' };

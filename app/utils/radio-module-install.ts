@@ -27,6 +27,11 @@ import hamRadioApiPackage from '@springfield/ham-radio-api/package.json';
 export const OFFICIAL_MODULE_CATALOG_URL =
   'https://springfield-ham-radio.github.io/radio-module-catalog/catalog.json';
 
+export const BETA_MODULE_CATALOG_URL =
+  'https://springfield-ham-radio.github.io/radio-module-catalog/catalog-beta.json';
+
+export const BETA_CATALOG_FAILURE_TITLE = "Couldn't load the beta catalog";
+
 /** Installed @springfield/ham-radio-api version. Catalog minApiVersion is compared against this. */
 export const APP_HAM_RADIO_API_VERSION: string = hamRadioApiPackage.version;
 
@@ -67,10 +72,10 @@ export interface OfficialModuleCatalogFailure {
   guidance: string;
 }
 
-export const OFFICIAL_CATALOG_NETWORK_TITLE = 'Could not reach the official catalog';
+export const OFFICIAL_CATALOG_NETWORK_TITLE = 'Could not reach the stable catalog';
 
 export const OFFICIAL_CATALOG_INCOMPATIBLE_TITLE =
-  'Official catalog is not compatible with this version of HamBench';
+  'The stable catalog is not compatible with this version of HamBench';
 
 const OFFICIAL_CATALOG_NETWORK_GUIDANCE =
   'Connect to the internet and retry, or install a driver from a local file.';
@@ -116,7 +121,7 @@ export function officialCatalogFailureFromCause(cause: unknown): OfficialModuleC
     };
   }
 
-  const message = cause instanceof Error ? cause.message : 'Failed to load official catalog';
+  const message = cause instanceof Error ? cause.message : 'Failed to load the stable catalog';
 
   if (isCatalogParseFailureMessage(message)) {
     return {
@@ -135,11 +140,24 @@ export function officialCatalogFailureFromCause(cause: unknown): OfficialModuleC
   };
 }
 
+export function betaModuleCatalogUrl(): string {
+  if (import.meta.dev && import.meta.client) {
+    const override = localStorage.getItem('ham-radio-beta-catalog-url');
+
+    if (override) {
+      return override;
+    }
+  }
+
+  return BETA_MODULE_CATALOG_URL;
+}
+
 /**
- * Fetch and validate the official module catalog.
+ * Fetch and validate a module catalog document.
  */
-export async function fetchOfficialModuleCatalog(
-  catalogUrl: string = OFFICIAL_MODULE_CATALOG_URL,
+async function fetchModuleCatalog(
+  catalogUrl: string,
+  channel: 'stable' | 'beta',
 ): Promise<RadioModuleCatalog> {
   try {
     const response = await fetch(catalogUrl);
@@ -154,7 +172,7 @@ export async function fetchOfficialModuleCatalog(
     const text = await response.text();
 
     try {
-      const catalog = parseModuleCatalog(text);
+      const catalog = parseModuleCatalog(text, { channel });
 
       try {
         applyCatalogTrustFields(catalog, JSON.parse(text) as unknown);
@@ -175,6 +193,33 @@ export async function fetchOfficialModuleCatalog(
     const message = cause instanceof Error ? cause.message : 'Failed to fetch radio module catalog';
     throw new OfficialModuleCatalogError('network', message);
   }
+}
+
+/**
+ * Fetch and validate the official module catalog.
+ */
+export async function fetchOfficialModuleCatalog(
+  catalogUrl: string = OFFICIAL_MODULE_CATALOG_URL,
+): Promise<RadioModuleCatalog> {
+  return fetchModuleCatalog(catalogUrl, 'stable');
+}
+
+/**
+ * Fetch and validate the beta module catalog.
+ */
+export async function fetchBetaModuleCatalog(
+  catalogUrl: string = betaModuleCatalogUrl(),
+): Promise<RadioModuleCatalog> {
+  return fetchModuleCatalog(catalogUrl, 'beta');
+}
+
+export function betaCatalogFailureFromCause(cause: unknown): OfficialModuleCatalogFailure {
+  const failure = officialCatalogFailureFromCause(cause);
+
+  return {
+    ...failure,
+    title: BETA_CATALOG_FAILURE_TITLE,
+  };
 }
 
 function assertApiCompatible(entry: RadioModuleCatalogEntry): void {
@@ -445,13 +490,6 @@ export async function switchToVerifiedModule(entry: RadioModuleCatalogEntry): Pr
   return replaceUserModuleWithOfficial(entry, 'No unverified local driver is installed');
 }
 
-/**
- * Replace a beta or unverified local zip with the official catalog module (explicit downgrade when beta is newer).
- */
-export async function replaceWithOfficialModule(entry: RadioModuleCatalogEntry): Promise<InstallModuleRadiosResult> {
-  return replaceUserModuleWithOfficial(entry, 'No local driver is installed');
-}
-
 async function replaceUserModuleWithOfficial(
   entry: RadioModuleCatalogEntry,
   missingMessage: string,
@@ -502,7 +540,7 @@ export async function switchAllToVerifiedModules(
 /**
  * Install the official catalog zip over an installed, beta, or unverified row.
  * The previous module directory is removed only after the catalog row is `installed`.
- * Loose user `.json` paths are left on disk.
+ * Loose user `.json` paths are left on disk. Downgrades are allowed (each version is its own directory).
  */
 export async function updateInstalledModule(
   entry: RadioModuleCatalogEntry,
@@ -658,6 +696,25 @@ export async function pickLocalModuleFile(): Promise<
 /**
  * Install a picked local file after the caller has shown the at-your-own-risk warning.
  */
+/** Model id from a picked local zip or config JSON (reads JSON when needed). */
+export async function modelIdForPickedLocalFile(
+  picked: { path: string; kind: 'zip' | 'json' },
+): Promise<string | undefined> {
+  if (picked.kind === 'zip') {
+    return moduleIdFromZipName(basename(picked.path));
+  }
+
+  if (!isTauriRuntime()) {
+    return undefined;
+  }
+
+  const { invoke } = await import('@tauri-apps/api/core');
+  const text = await invoke<string>('load_text_file', { path: picked.path });
+  const radio = await loadRadioConfigFromFile(picked.path, text);
+
+  return String(radio.id.model);
+}
+
 export async function installPickedLocalModuleFile(
   picked: { path: string; kind: 'zip' | 'json' },
 ): Promise<InstallModuleRadiosResult> {

@@ -291,14 +291,14 @@ function onOpenChange(value: boolean): void {
         <div>
           <h2 class="text-lg font-semibold text-highlighted">Install radios</h2>
           <p class="mt-1 text-sm text-muted">
-            Choose official modules for the radios you own. The generic driver ships with the app; only radio
+            Choose stable catalog modules for the radios you own. The generic driver ships with the app; only radio
             configurations are downloaded.
           </p>
         </div>
 
         <div v-if="catalogLoading" class="flex items-center gap-2 text-sm text-muted">
           <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
-          Loading official catalog…
+          Loading stable catalog…
         </div>
 
         <div v-else-if="catalogFailure" class="rounded-lg bg-muted px-3 py-3 text-sm">
@@ -368,8 +368,8 @@ function onOpenChange(value: boolean): void {
             <DriverTrustBadges :badges="driverTrustBadges({ record: { source: 'user' }, beta: true })" />
           </div>
           <p class="mt-2 text-sm text-muted">
-            Compare the SHA-256 below with the value from the author before installing. Beta drivers are not published
-            on the official catalog.
+            Compare the SHA-256 below with the value from the author before installing. Beta drivers are listed in a
+            separate beta catalog. Turn on Show beta drivers to see them.
           </p>
           <p v-if="pendingLocalFile" class="mt-2 truncate text-xs text-muted">
             {{ pendingLocalFile.path }}
