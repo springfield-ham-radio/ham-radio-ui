@@ -31,6 +31,10 @@ function mountHelpTooltip(props: { menu?: string; text?: string; constraint?: st
   });
 }
 
+function helpContent(wrapper: ReturnType<typeof mountHelpTooltip>) {
+  return wrapper.find(`[data-testid="${HELP_TOOLTIP_CONTENT_TEST_ID}"]`);
+}
+
 describe('HelpTooltip', () => {
   it('should remove the help trigger from the tab order', () => {
     const wrapper = mountHelpTooltip();
@@ -41,21 +45,33 @@ describe('HelpTooltip', () => {
     expect(button.attributes('aria-label')).toContain('Beat Shift enables manual frequency adjustment');
   });
 
-  it('should open on click and close on a second click', async () => {
+  it('should open on click when closed', async () => {
     const wrapper = mountHelpTooltip();
     const button = wrapper.find('button');
 
-    expect(wrapper.find(`[data-testid="${HELP_TOOLTIP_CONTENT_TEST_ID}"]`).exists()).toBe(false);
+    expect(helpContent(wrapper).exists()).toBe(false);
 
     await button.trigger('click');
     await nextTick();
 
-    expect(wrapper.find(`[data-testid="${HELP_TOOLTIP_CONTENT_TEST_ID}"]`).exists()).toBe(true);
+    expect(helpContent(wrapper).exists()).toBe(true);
     expect(wrapper.text()).toContain('Beat Shift enables manual frequency adjustment');
+  });
+
+  it('should stay open when clicked after hover already opened it', async () => {
+    const wrapper = mountHelpTooltip();
+    const tooltipRoot = wrapper.find('.u-tooltip-stub');
+    const button = wrapper.find('button');
+
+    await tooltipRoot.trigger('pointerenter');
+    await nextTick();
+
+    expect(helpContent(wrapper).exists()).toBe(true);
 
     await button.trigger('click');
     await nextTick();
 
-    expect(wrapper.find(`[data-testid="${HELP_TOOLTIP_CONTENT_TEST_ID}"]`).exists()).toBe(false);
+    expect(helpContent(wrapper).exists()).toBe(true);
+    expect(wrapper.text()).toContain('Beat Shift enables manual frequency adjustment');
   });
 });

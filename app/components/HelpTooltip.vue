@@ -18,7 +18,7 @@ const open = ref(false);
 
 function onTriggerClick(event: MouseEvent): void {
   event.stopPropagation();
-  open.value = !open.value;
+  open.value = true;
 }
 </script>
 
