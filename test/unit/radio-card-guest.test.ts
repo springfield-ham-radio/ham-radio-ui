@@ -20,6 +20,7 @@ const baseRadio: SavedRadio = {
 const stubs = {
   RadioWorkspace: defineComponent({ template: '<div />' }),
   RadioProgressDialog: defineComponent({ template: '<div />' }),
+  DriverTrustBadges: defineComponent({ template: '<div />' }),
   UIcon: defineComponent({ template: '<span />' }),
   UAlert: defineComponent({ template: '<div />' }),
   UButton: defineComponent({
@@ -53,6 +54,7 @@ describe('RadioCard guest header', () => {
   beforeEach(() => {
     memoryUnsaved = ref(false);
     vi.stubGlobal('computed', computed);
+    vi.stubGlobal('useState', (key: string, init?: () => unknown) => ref(typeof init === 'function' ? init() : undefined));
     vi.stubGlobal('provide', () => {});
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([]),
