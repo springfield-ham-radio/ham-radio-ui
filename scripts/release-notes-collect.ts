@@ -7,7 +7,6 @@ import {
   type ReleaseNotesEntry,
   upsertVersionEntry,
   validatePullRequestReleaseNote,
-  validateReleaseNoteBulletForFile,
 } from '../app/utils/release-notes.ts';
 
 export interface ReleasePullRequestRef {
@@ -53,16 +52,6 @@ export function findReleasePullRequest(
   return matches[0];
 }
 
-function assertValidCollectedNote(
-  note: string,
-  pullRequestNumber: number,
-): void {
-  const pullRequestErrors = validatePullRequestReleaseNote(note);
-  if (pullRequestErrors.length > 0) {
-    throw new Error(`PR #${pullRequestNumber} release note: ${pullRequestErrors[0]}`);
-  }
-}
-
 export function releaseNoteItems(pullRequests: MergedPullRequest[]): string[] {
   const sorted = [...pullRequests]
     .filter((pullRequest) => !pullRequest.headRefName.startsWith('release-please--'))
@@ -78,24 +67,16 @@ export function releaseNoteItems(pullRequests: MergedPullRequest[]): string[] {
     }
     seen.add(pullRequest.number);
 
-    const note = collectNoteFromPullRequestBody(pullRequest.body ?? '');
-    if (!note) {
-      continue;
+    const body = pullRequest.body ?? '';
+    const errors = validatePullRequestReleaseNote(body);
+    if (errors.length > 0) {
+      throw new Error(`PR #${pullRequest.number} ${errors.join('; ')}`);
     }
 
-    assertValidCollectedNote(note, pullRequest.number);
-
-    let item = note;
-    if (!/\(#\d+\)$/.test(item)) {
-      item = `${item} (#${pullRequest.number})`;
+    const note = collectNoteFromPullRequestBody(body);
+    if (note) {
+      items.push(/\(#\d+\)$/.test(note) ? note : `${note} (#${pullRequest.number})`);
     }
-
-    const fileError = validateReleaseNoteBulletForFile(item);
-    if (fileError) {
-      throw new Error(`PR #${pullRequest.number} release note: ${fileError}`);
-    }
-
-    items.push(item);
   }
 
   return items;

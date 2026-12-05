@@ -21,7 +21,8 @@ User-facing changes in each HamBench release. Newest first.
 const VERSION_HEADING =
   /^## (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)\s*$/;
 const BULLET_LINE = /^- (.+)$/;
-const MAX_BULLET_LENGTH = 400;
+const PULL_REQUEST_REF = / \(#\d+\)$/;
+const MAX_NOTE_LENGTH = 400;
 
 interface SectionScan {
   version: string;
@@ -111,9 +112,8 @@ function scanReleaseNotes(markdown: string): ScanResult {
       if (text === '') {
         errors.push(`line ${index + 1}: bullet text must not be empty`);
       } else {
-        const bulletError = validateFileBulletText(text, index + 1);
-        if (bulletError) {
-          errors.push(bulletError);
+        for (const error of noteErrors([text.replace(PULL_REQUEST_REF, '')])) {
+          errors.push(`line ${index + 1}: bullet ${error}`);
         }
         items.push(text);
       }
@@ -158,24 +158,34 @@ function scanReleaseNotes(markdown: string): ScanResult {
   return { lines, preambleEnd, sections, errors };
 }
 
-export function validateReleaseNoteBulletForFile(text: string): string | undefined {
-  if (text.length > MAX_BULLET_LENGTH) {
-    return `bullet must be at most ${MAX_BULLET_LENGTH} characters`;
-  }
-
-  const banned = ['`', '*', '_', '[', ']', '<', '>'];
-  for (const character of banned) {
-    if (text.includes(character)) {
-      return `bullet must not contain "${character}"`;
-    }
-  }
-
-  return undefined;
+function joinNoteLines(lines: string[]): string {
+  return lines
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+    .join(' ');
 }
 
-function validateFileBulletText(text: string, lineNumber: number): string | undefined {
-  const message = validateReleaseNoteBulletForFile(text);
-  return message ? `line ${lineNumber}: ${message}` : undefined;
+function noteErrors(lines: string[]): string[] {
+  const errors: string[] = [];
+  if (lines.some((line) => /^([#>\-*+]|\d+[.)])/.test(line.trim()))) {
+    errors.push('must not start a line with #, >, -, *, + or a list number like "1." or "1)"');
+  }
+
+  const note = joinNoteLines(lines);
+  if (/<[a-zA-Z/]/.test(note)) {
+    errors.push('must not contain HTML tags');
+  }
+  if (note.includes('![') || note.includes('](')) {
+    errors.push('must not contain markdown images or links');
+  }
+  if (note.includes('```')) {
+    errors.push('must not contain ``` code fences');
+  }
+  if (note.length > MAX_NOTE_LENGTH) {
+    errors.push(`must be at most ${MAX_NOTE_LENGTH} characters`);
+  }
+
+  return errors;
 }
 
 export function compareReleaseVersions(left: string, right: string): number {
@@ -327,101 +337,34 @@ export function formatReleaseBody(entry: ReleaseNotesEntry): string {
   return entry.items.map((item) => `- ${item}`).join('\n');
 }
 
-export function stripHtmlComments(body: string): string {
-  return normalizeNewlines(body).replace(/<!--[\s\S]*?-->/g, '');
-}
-
-export function extractReleaseNoteSection(body: string): string | undefined {
-  const normalized = stripHtmlComments(body);
-  const lines = normalized.split('\n');
-  let start = -1;
-
-  for (let index = 0; index < lines.length; index += 1) {
-    if (/^##\s+release\s+note\s*$/i.test(lines[index].trim())) {
-      start = index + 1;
-      break;
-    }
-  }
-
-  if (start === -1) {
+function releaseNoteLines(body: string): string[] | undefined {
+  const lines = normalizeNewlines(body).replace(/<!--[\s\S]*?-->/g, '').split('\n');
+  const heading = lines.findIndex((line) => /^##\s+release\s+note\s*$/i.test(line.trim()));
+  if (heading === -1) {
     return undefined;
   }
 
-  const sectionLines: string[] = [];
-  for (let index = start; index < lines.length; index += 1) {
-    const line = lines[index];
+  const section: string[] = [];
+  for (const line of lines.slice(heading + 1)) {
+    // Tools such as the Cursor agent append an HTML footer after the last section.
     if (line.startsWith('## ') || line.trimStart().startsWith('<')) {
       break;
     }
-    sectionLines.push(line);
+    section.push(line);
   }
 
-  const joined = sectionLines
-    .map((line) => line.replace(/^[*-]\s+/, '').trim())
-    .filter((line) => line.length > 0)
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  return joined.length > 0 ? joined : undefined;
+  const note = joinNoteLines(section);
+  return note === '' || /^(none|n\/a)$/i.test(note) ? undefined : section;
 }
 
 export function collectNoteFromPullRequestBody(body: string): string | undefined {
-  const joined = extractReleaseNoteSection(body);
-  if (!joined) {
-    return undefined;
-  }
-
-  if (/^(none|n\/a)$/i.test(joined)) {
-    return undefined;
-  }
-
-  return joined;
+  const lines = releaseNoteLines(body);
+  return lines ? joinNoteLines(lines) : undefined;
 }
 
-export function validatePullRequestReleaseNote(text: string): string[] {
-  const normalized = text.replace(/\s+/g, ' ').trim();
-  if (normalized.length === 0) {
-    return [];
-  }
-
-  const errors: string[] = [];
-  const rawLines = normalizeNewlines(text).split('\n');
-
-  for (const line of rawLines) {
-    const trimmed = line.trim();
-    if (trimmed === '') {
-      continue;
-    }
-
-    if (/^[#>]/.test(trimmed)) {
-      errors.push('release note must not use markdown headings or block quotes');
-      break;
-    }
-    if (/^[-*+]/.test(trimmed)) {
-      errors.push('release note must not use markdown list markers');
-      break;
-    }
-    if (/^\d+[.)]/.test(trimmed)) {
-      errors.push('release note must not use numbered lists');
-      break;
-    }
-  }
-
-  if (/<[a-zA-Z/]/.test(normalized)) {
-    errors.push('release note must not contain HTML tags');
-  }
-  if (normalized.includes('![') || normalized.includes('](')) {
-    errors.push('release note must not contain markdown links or images');
-  }
-  if (normalized.includes('```')) {
-    errors.push('release note must not contain fenced code blocks');
-  }
-  if (normalized.length > MAX_BULLET_LENGTH) {
-    errors.push(`release note must be at most ${MAX_BULLET_LENGTH} characters`);
-  }
-
-  return errors;
+export function validatePullRequestReleaseNote(body: string): string[] {
+  const lines = releaseNoteLines(body);
+  return lines ? noteErrors(lines).map((error) => `release note ${error}`) : [];
 }
 
 export function releaseNoteItemsEqual(

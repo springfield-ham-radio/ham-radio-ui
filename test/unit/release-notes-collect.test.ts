@@ -105,6 +105,24 @@ describe('releaseNoteItems', () => {
       'Older note. (#10)',
     ]);
   });
+
+  const single = (body: string): MergedPullRequest[] => [
+    { number: 20, body, mergedAt: '2026-12-05T12:00:00Z', headRefName: 'feature' },
+  ];
+
+  it('collects any note the pull request lint accepts', () => {
+    expect(releaseNoteItems(single('## Release note\n\nUse the snake_case `name`.'))).toEqual([
+      'Use the snake_case `name`. (#20)',
+    ]);
+    const longest = 'x'.repeat(400);
+    expect(releaseNoteItems(single(`## Release note\n\n${longest}`))).toEqual([`${longest} (#20)`]);
+  });
+
+  it('fails and names the pull request for a bad note', () => {
+    expect(() => releaseNoteItems(single('## Release note\n\nIntro.\n- a list'))).toThrow(
+      /^PR #20 release note must not start a line/,
+    );
+  });
 });
 
 describe('releaseNotesEntry', () => {

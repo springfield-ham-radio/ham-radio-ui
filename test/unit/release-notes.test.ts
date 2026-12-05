@@ -130,36 +130,28 @@ describe('validateReleaseNotes', () => {
     );
   });
 
-  it('rejects banned markup and overlong bullets', () => {
-    for (const character of ['`', '*', '_', '[', ']', '<', '>'] as const) {
-      const markdown = `${SEED}
-## 3.33.1 (2026-12-05)
+  it('applies the note rule to bullets', () => {
+    const bullet = (text: string) =>
+      validateReleaseNotes(`${SEED}\n## 3.33.1 (2026-12-05)\n\n- ${text}\n`);
 
-- bad ${character} text
-`;
-      expect(validateReleaseNotes(markdown)).toEqual(
-        expect.arrayContaining([
-          expect.stringMatching(new RegExp(`must not contain "${character.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}"`)),
-        ]),
-      );
+    for (const text of ['# heading', '> quote', '+ item', '* item', '1. step', '2) step']) {
+      expect(bullet(text)).toEqual([expect.stringMatching(/^line 7: bullet must not start a line/)]);
     }
-
-    const long = 'x'.repeat(401);
-    expect(
-      validateReleaseNotes(`${SEED}\n## 3.33.1 (2026-12-05)\n\n- ${long}`),
-    ).toEqual(
-      expect.arrayContaining([expect.stringMatching(/at most 400 characters/)]),
-    );
-    expect(
-      validateReleaseNotes(`${SEED}\n## 3.33.1 (2026-12-05)\n\n- ${'x'.repeat(400)}`),
-    ).toEqual([]);
+    expect(bullet('Press <kbd>Enter</kbd>.')).toEqual([expect.stringMatching(/HTML tags/)]);
+    expect(bullet('See ![logo](x.png).')).toEqual([expect.stringMatching(/images or links/)]);
+    expect(bullet('See [docs](https://example.com).')).toEqual([expect.stringMatching(/images or links/)]);
+    expect(bullet('Run ```yarn``` now.')).toEqual([expect.stringMatching(/code fences/)]);
+    expect(bullet('x'.repeat(401))).toEqual([expect.stringMatching(/at most 400 characters/)]);
+    expect(bullet('x'.repeat(400))).toEqual([]);
+    expect(bullet(`${'x'.repeat(400)} (#306)`)).toEqual([]);
   });
 
-  it('allows parentheses in bullets', () => {
+  it('allows plain text the note rule does not reject', () => {
     const markdown = `${SEED}
 ## 3.33.1 (2026-12-05)
 
-- A note (#284) with (parentheses).
+- Use the snake_case name, *star* text and \`cmd\` (with parentheses). (#284)
+- Signal is 3 > 2 and 1 < 2, see [brackets].
 `;
     expect(validateReleaseNotes(markdown)).toEqual([]);
   });
@@ -292,16 +284,19 @@ describe('collectNoteFromPullRequestBody', () => {
     expect(collectNoteFromPullRequestBody('## Release note\n\nN/A')).toBeUndefined();
   });
 
-  it('joins multi-line notes and strips list markers', () => {
+  it('joins lines with single spaces and strips HTML comments', () => {
     const body = `## Release note
 
-First sentence.
-- Second sentence.
+<!-- template
+comment -->
+  First sentence.
+Second   sentence.
 
 ## Testing
 `;
-    expect(collectNoteFromPullRequestBody(body)).toBe(
-      'First sentence. Second sentence.',
+    expect(collectNoteFromPullRequestBody(body)).toBe('First sentence. Second   sentence.');
+    expect(collectNoteFromPullRequestBody(body.replace(/\n/g, '\r\n'))).toBe(
+      'First sentence. Second   sentence.',
     );
   });
 
@@ -330,26 +325,40 @@ More text.
 });
 
 describe('validatePullRequestReleaseNote', () => {
-  it('allows plain text with underscores, stars, and backticks', () => {
-    expect(validatePullRequestReleaseNote('Use _test_ and *star* with `cmd`.')).toEqual([]);
+  const lint = (note: string) => validatePullRequestReleaseNote(`## Release note\n\n${note}\n`);
+
+  it('allows plain text with underscores, stars, parentheses, and single backticks', () => {
+    expect(lint('Use _test_ and *star* (really) with `cmd`.')).toEqual([]);
   });
 
-  it('rejects markdown structures called out in the validator', () => {
-    expect(validatePullRequestReleaseNote('# heading')).toEqual(
-      expect.arrayContaining([expect.stringMatching(/headings/)]),
-    );
-    expect(validatePullRequestReleaseNote('- list item')).toEqual(
-      expect.arrayContaining([expect.stringMatching(/list markers/)]),
-    );
-    expect(validatePullRequestReleaseNote('<b>html</b>')).toEqual(
-      expect.arrayContaining([expect.stringMatching(/HTML tags/)]),
-    );
-    expect(validatePullRequestReleaseNote('see [link](https://example.com)')).toEqual(
-      expect.arrayContaining([expect.stringMatching(/markdown links/)]),
-    );
-    expect(validatePullRequestReleaseNote('```code```')).toEqual(
-      expect.arrayContaining([expect.stringMatching(/fenced code/)]),
-    );
+  it('ignores bodies with no note', () => {
+    expect(validatePullRequestReleaseNote('')).toEqual([]);
+    expect(lint('none')).toEqual([]);
+    expect(lint('N/A')).toEqual([]);
+    expect(lint('<!-- untouched -->')).toEqual([]);
+  });
+
+  it('rejects markdown block markers at the start of any line', () => {
+    for (const marker of ['#', '>', '-', '*', '+', '1.', '1)']) {
+      expect(lint(`First sentence.\n${marker} second line`)).toEqual([
+        expect.stringMatching(/^release note must not start a line/),
+      ]);
+    }
+  });
+
+  it('rejects HTML tags, images, links, and code fences', () => {
+    expect(lint('A <b>bold</b> change.')).toEqual([expect.stringMatching(/HTML tags/)]);
+    expect(lint('A change</b>.')).toEqual([expect.stringMatching(/HTML tags/)]);
+    expect(lint('See ![logo](x.png).')).toEqual([expect.stringMatching(/images or links/)]);
+    expect(lint('See [link](https://example.com).')).toEqual([expect.stringMatching(/images or links/)]);
+    expect(lint('Run ```yarn``` now.')).toEqual([expect.stringMatching(/code fences/)]);
+  });
+
+  it('counts the 400-character limit after joining lines', () => {
+    expect(lint(`${'x'.repeat(200)}\n${'y'.repeat(199)}`)).toEqual([]);
+    expect(lint(`${'x'.repeat(200)}\n${'y'.repeat(200)}`)).toEqual([
+      expect.stringMatching(/at most 400 characters/),
+    ]);
   });
 });
 
