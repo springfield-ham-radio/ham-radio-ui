@@ -4,7 +4,6 @@ import {
   APRS_MONITOR_SILENCE_MS,
   aprsConnectAction,
   aprsConnectDisabledReason,
-  aprsConnectLabel,
   effectiveAprsSerialPort,
   isKissOnlyAprsProfile,
   APRS_KISS_STILL_ON_HINT,
@@ -125,9 +124,7 @@ describe('APRS COM connection', () => {
 });
 
 describe('shared TNC connection bar', () => {
-  it('names the connect face for the selected mode and does not connect from the caret', () => {
-    expect(aprsConnectLabel('host')).toBe('Connect (Host)');
-    expect(aprsConnectLabel('passive')).toBe('Connect (Monitor only)');
+  it('opens the port for the selected mode without changing mode on connect', () => {
     expect(aprsConnectAction({ mode: 'host', passiveOpen: false, hostOpen: false })).toEqual({ kind: 'open-host' });
     expect(aprsConnectAction({ mode: 'passive', passiveOpen: false, hostOpen: false })).toEqual({ kind: 'open-passive' });
   });
@@ -650,7 +647,7 @@ describe('effective APRS serial port', () => {
 });
 
 describe('kiss-only APRS helpers', () => {
-  it('hides the monitor caret and retry for manual entry', () => {
+  it('hides the Monitor only switch and retry for manual entry', () => {
     expect(aprsConnectionModeMenuVisible(true)).toBe(true);
     expect(aprsConnectionModeMenuVisible(false)).toBe(false);
     expect(aprsConnectionModeMenuVisible(undefined)).toBe(true);

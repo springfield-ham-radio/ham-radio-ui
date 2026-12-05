@@ -88,10 +88,14 @@ describe('TNC flow control from the radio module', () => {
     expect(session).toContain('KISS exit.');
     expect(session).toContain('aprsHostShouldExitKiss');
     expect(bar).toContain('nextAprsMonitorQuiet');
-    expect(bar).toContain('class="group inline-flex"');
-    expect(bar).toMatch(/rounded-e-none/);
-    expect(bar).toContain('class="rounded-s-none"');
-    expect(bar).toContain("border-s border-white/25");
+    expect(bar).toContain('label="Connect"');
+    expect(bar).toContain('label="Monitor only"');
+    expect(bar).toContain('v-if="modeMenuVisible"');
+    expect(bar).toContain('@update:model-value="onMonitorOnly"');
+    expect(bar).toContain('v-if="!connection.open"');
+    expect(bar).not.toContain('UDropdownMenu');
+    expect(bar).not.toContain('i-lucide-chevron-down');
+    expect(bar).not.toContain('aprsConnectLabel');
     expect(bar).not.toContain('i-lucide-cable');
     expect(bar).not.toContain('write_binary');
   });

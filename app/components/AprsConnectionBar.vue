@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import type { DropdownMenuItem, TabsItem } from '@nuxt/ui';
+import type { TabsItem } from '@nuxt/ui';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import { aprsPortMissingMessage, d710AprsFamily } from '~/utils/aprs-d710';
 import {
   aprsConnectAction,
   aprsConnectDisabledReason,
-  aprsConnectLabel,
   aprsConnectionHeaderHelp,
   aprsConnectionModeMenuVisible,
   aprsConnectionStatusHelp,
@@ -205,20 +204,6 @@ const connectTooltip = computed(() => {
     mode: selectedMode.value,
   });
 });
-const connectLabel = computed(() => aprsConnectLabel(selectedMode.value));
-const modeMenu = computed<DropdownMenuItem[][]>(() => [[
-  {
-    label: 'Host',
-    icon: selectedMode.value === 'host' ? 'i-lucide-check' : undefined,
-    onSelect: () => chooseMode('host'),
-  },
-  {
-    label: 'Monitor only',
-    icon: selectedMode.value === 'passive' ? 'i-lucide-check' : undefined,
-    onSelect: () => chooseMode('passive'),
-  },
-]]);
-
 const savedFlowStorage = browserAprsHostFlowStorage();
 
 if (savedFlowStorage) {
@@ -379,12 +364,12 @@ watch(passiveMonitorOpen, (open) => {
 
 onUnmounted(stopSilenceTimer);
 
-function chooseMode(mode: AprsConnectionMode): void {
+function onMonitorOnly(enabled: boolean): void {
   if (!props.cardId || connection.value.open || connecting.value || !modeMenuVisible.value) {
     return;
   }
 
-  setSelectedMode(props.cardId, mode);
+  setSelectedMode(props.cardId, enabled ? 'passive' : 'host');
 }
 
 async function onConnect(): Promise<void> {
@@ -484,37 +469,29 @@ const retryDetectionDisabled = computed(() =>
       </p>
     </template>
     <template #actions="{ compact }">
-      <UFieldGroup v-if="!connection.open" size="sm">
-        <UTooltip :text="connectTooltip ?? connectLabel" :disabled="!connectTooltip && !compact">
-          <span class="group inline-flex">
+      <template v-if="!connection.open">
+        <USwitch
+          v-if="modeMenuVisible"
+          :model-value="selectedMode === 'passive'"
+          label="Monitor only"
+          :disabled="connecting"
+          @update:model-value="onMonitorOnly"
+        />
+        <UTooltip :text="connectTooltip ?? 'Connect'" :disabled="!connectTooltip && !compact">
+          <span class="inline-flex">
             <UButton
               color="primary"
               size="sm"
-              :label="compact ? undefined : connectLabel"
-              :aria-label="connectLabel"
+              :label="compact ? undefined : 'Connect'"
+              aria-label="Connect"
               icon="i-lucide-plug-zap"
-              :class="modeMenuVisible ? 'rounded-e-none' : undefined"
               :loading="connecting"
               :disabled="Boolean(connectTooltip)"
               @click="onConnect"
             />
           </span>
         </UTooltip>
-        <UDropdownMenu v-if="modeMenuVisible" :items="modeMenu" :content="{ align: 'end' }" :disabled="connecting">
-          <span class="group inline-flex">
-            <UButton
-              color="primary"
-              size="sm"
-              square
-              icon="i-lucide-chevron-down"
-              aria-label="Choose connection mode"
-              class="rounded-s-none"
-              :disabled="connecting"
-              :ui="{ base: 'border-s border-white/25' }"
-            />
-          </span>
-        </UDropdownMenu>
-      </UFieldGroup>
+      </template>
       <template v-else>
         <UTooltip v-if="showRetryDetection" text="Retry detection" :disabled="!compact">
           <UButton

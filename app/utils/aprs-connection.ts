@@ -191,14 +191,9 @@ export function aprsConnectionHeaderHelp(input: AprsConnectionHeaderHelpInput): 
   ].filter(Boolean).join(' ') || undefined;
 }
 
-/** Face of the shared split button. The caret does not use this label. */
-export function aprsConnectLabel(mode: AprsConnectionMode): string {
-  return mode === 'host' ? 'Connect (Host)' : 'Connect (Monitor only)';
-}
-
 /**
- * Why the shared Connect face is disabled. Undefined when the click can open
- * the port. The caret can still change the mode.
+ * Why Connect is disabled. Undefined when the click can open the port.
+ * The Monitor only switch can still change the mode.
  */
 export function aprsConnectDisabledReason(input: {
   hasRadio: boolean;
