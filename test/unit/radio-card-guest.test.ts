@@ -60,6 +60,7 @@ describe('RadioCard guest header', () => {
   beforeEach(() => {
     memoryUnsaved = ref(false);
     vi.stubGlobal('computed', computed);
+    vi.stubGlobal('ref', ref);
     vi.stubGlobal('useState', (key: string, init?: () => unknown) => ref(typeof init === 'function' ? init() : undefined));
     vi.stubGlobal('provide', () => {});
     vi.stubGlobal('useTemplateRef', () => ref(null));
@@ -79,6 +80,30 @@ describe('RadioCard guest header', () => {
       stations: ref([]),
       store: ref(defaultStationAntennaStore()),
     }));
+    vi.stubGlobal('useAprs', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
+      cardPorts: ref({}),
+      lockedPorts: ref([]),
+      watchCard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    }));
+    vi.stubGlobal('useAprsHost', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
+      cardPorts: ref({}),
+      watchCard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    }));
+    vi.stubGlobal('useAprsTncMode', () => ({
+      requestedModes: ref({}),
+      setSelectedMode: vi.fn(),
+    }));
+    vi.stubGlobal('useRoute', () => ({ query: {} }));
+    vi.stubGlobal('onUnmounted', vi.fn());
+    vi.stubGlobal('useSavedRadios', () => ({ radioById: () => undefined }));
   });
 
   afterEach(() => {

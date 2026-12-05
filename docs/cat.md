@@ -10,7 +10,7 @@ Memory protocol is separate: TH-F6 programs memories with live CAT (`catRead` / 
 
 On the Radio page, the page header band above the cards shows how many radios are open and how many have a live CAT session. Open the **CAT** tab on a card (after Channels and Settings). The card name row shows `Connected · CAT` (or **Connect** / **Disconnect**) beside the radio title; the subtitle still shows **model · serial port**. Hover the session **?** in the name row for how Connect picks the saved port. The page **?** explains opening radios.
 
-When **Radio Debug tab** is on in Preferences → Developer, the card **Debug** tab shows **Serial**, **CAT** (on radios that support CAT), and **Hex Dump** pills. The CAT tab itself has no sub-tabs. With **Radio Debug tab** off, the Debug tab and hex view are hidden on the card.
+When **Radio Debug tab** is on in Preferences → Developer, the card **Debug** tab shows **Serial**, **CAT** (on radios that support CAT), **APRS** (on radios that support APRS), and **Hex Dump** pills. The CAT tab itself has no sub-tabs. With **Radio Debug tab** off, the Debug tab and hex view are hidden on the card.
 
 ## Connect
 
@@ -54,7 +54,7 @@ The TH-D74 shares one micro-USB CDC port for CAT, clone programming, and packet.
 
 Disconnect CAT before **Read** or **Write** on the same port. HamBench locks the port while CAT is connected and while an APRS host session holds it.
 
-If **Connect** times out waiting for `ID`, or **Read** / **Write** hang after the clone handshake, the radio may still be in KISS mode (PC commands are ignored). Turn KISS off on the radio, or open the APRS tab, **Connect (Host)**, then **Disconnect** so HamBench sends the module KISS exit once.
+If **Connect** times out waiting for `ID`, or **Read** / **Write** hang after the clone handshake, the radio may still be in KISS mode (PC commands are ignored). Turn KISS off on the radio, or open the APRS tab, turn **Monitor only** off, **Connect**, then **Disconnect** so HamBench sends the module KISS exit once.
 
 On **Connect**, HamBench sends `ID` (no wake CR on the D74), then polls each band with `BC`, `FQ n`, `MD n`, `PC n`, and `VM n`. A good **Debug** trace looks like:
 

@@ -391,15 +391,21 @@ export function useAprsCardConnection(
     setSelectedMode(id.value, enabled ? 'passive' : 'host');
   }
 
-  async function connectAprs(): Promise<void> {
-    if (tncPreview.value || connectTooltip.value) {
+  async function connectAprs(modeOverride?: AprsConnectionMode): Promise<void> {
+    const mode = modeOverride ?? selectedMode.value;
+
+    if (tncPreview.value) {
+      return;
+    }
+
+    if (mode === selectedMode.value && connectTooltip.value) {
       return;
     }
 
     const currentId = id.value;
     const path = aprsPort.value;
     const action = aprsConnectAction({
-      mode: selectedMode.value,
+      mode,
       passiveOpen: isConnected.value,
       hostOpen: kissListening.value,
     });
@@ -424,7 +430,7 @@ export function useAprsCardConnection(
       // The port list is unavailable outside the desktop shell. Open reports that failure.
     }
 
-    const flow = tncFlow(selectedMode.value);
+    const flow = tncFlow(mode);
 
     if (action.kind === 'open-host') {
       await host.connect(currentId, path, aprsBaud.value, flow, hostSerialLines.value);

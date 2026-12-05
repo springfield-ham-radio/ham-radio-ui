@@ -1766,8 +1766,6 @@ async function onSaveSerialLog(): Promise<void> {
           <AprsDebugRawLogPanel
             v-show="supportsAprs && cardDebugPill === 'aprs'"
             :card-id="injectedCardId"
-            :model="cardRadio?.model"
-            :radio-name="cardRadio?.name"
           />
           <div
             v-show="cardDebugPill === 'hex'"

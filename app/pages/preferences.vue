@@ -297,7 +297,7 @@
             <div class="flex items-center justify-between gap-4 px-4 py-3">
               <div class="min-w-0">
                 <p class="text-sm font-medium text-highlighted">Radio Debug tab</p>
-                <p class="text-xs text-muted">Show the Debug tab with serial traffic, CAT debug, and the hex memory map on each radio card.</p>
+                <p class="text-xs text-muted">Show the Debug tab with serial traffic, CAT debug, the APRS serial and decoded-line log, and the hex memory map on each radio card.</p>
               </div>
               <ClientOnly>
                 <USwitch

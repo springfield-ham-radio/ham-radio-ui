@@ -68,8 +68,6 @@ watch(tab, healActiveTab);
     </div>
 
     <template #end>
-      <div class="flex min-w-0 shrink items-center gap-1.5 self-center">
-        <slot name="actions" />
       <div
         v-if="hasStatusCluster"
         class="flex min-w-0 shrink items-center gap-1.5 self-center"
@@ -87,7 +85,6 @@ watch(tab, healActiveTab);
           </UTooltip>
         </slot>
         <HelpTooltip v-if="help" v-bind="typeof help === 'string' ? { text: help } : help" />
-      </div>
       </div>
     </template>
   </ContentToolbar>

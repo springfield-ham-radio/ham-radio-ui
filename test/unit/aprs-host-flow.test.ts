@@ -61,7 +61,7 @@ describe('TNC flow control from the radio module', () => {
     expect(packet).not.toContain('label="Flow control"');
     expect(bar).not.toContain('label="Flow control"');
     expect(cardConnection).toContain('clearAprsHostFlowPreference');
-    expect(cardConnection).toContain('tncFlow(selectedMode.value)');
+    expect(cardConnection).toContain('tncFlow(mode)');
     expect(cardConnection).toContain('aprsFlowControlNote(effectiveFlow.value)');
     expect(bar).not.toContain('defaultFlow');
     expect(bar).not.toContain('readAprsHostFlow');

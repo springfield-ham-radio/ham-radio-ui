@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed, inject, ref } from 'vue';
+import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
-import { useAprsCardConnection } from '~/composables/useAprsCardConnection';
+import type { AprsConnectionMode } from '~/utils/aprs-connection';
 import { useCardCatConnectScope } from '~/composables/useCardCatConnect';
 import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
 import { resolveProgrammingBaudRate } from '~/utils/radio-baud-rate';
@@ -11,13 +13,10 @@ import {
   cardConnectActionLabel,
   cardConnectModesForRadio,
   cardConnectUsesModeMenu,
-  isCardSessionWorkspaceTab,
-} from '~/utils/card-connect-modes';
-import {
   cardDesiredSessionMode,
   cardLiveSessionMode,
   cardSessionSwitchLabel,
-} from '~/utils/card-session-action';
+} from '~/utils/card-connect-modes';
 import { CAT_SESSION_HELP, catCardConnectionStatus } from '~/utils/radio-card-cat-status';
 import { requestMenuCaptureStopSession, useMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
 
@@ -84,15 +83,14 @@ const visibleLiveRadios = computed(() => {
   return liveRadios.value.filter((radio) => radio.port === port);
 });
 
-const aprs = useAprsCardConnection(
-  () => props.radioId,
-  () => savedRadio.value?.model ?? props.radioModel,
-  () => savedRadio.value?.name,
-);
+const aprs = inject(aprsCardConnectionKey);
+if (!aprs) {
+  throw new Error('RadioCardSessionControl requires aprsCardConnection from RadioCard');
+}
 
 const menuCaptureOnCard = computed(() => menuCaptureActive(props.radioId));
 const catLive = computed(() => visibleLiveRadios.value.length > 0);
-const aprsLive = computed(() => aprs.sessionOpen.value);
+const aprsLive = computed(() => aprs.sessionOpen);
 const liveSessionMode = computed(() => cardLiveSessionMode({ catLive: catLive.value, aprsLive: aprsLive.value }));
 
 const catConnectionStatus = computed(() =>
@@ -115,15 +113,15 @@ const connectionStatus = computed(() => {
   }
 
   if (liveSessionMode.value === 'aprs') {
-    return aprs.connectionStatus.value.state === 'disconnected' ? undefined : aprs.connectionStatus.value;
+    return aprs.connectionStatus.state === 'disconnected' ? undefined : aprs.connectionStatus;
   }
 
   if (connectingForCard.value || connectFailedForCard.value) {
     return catConnectionStatus.value;
   }
 
-  if (aprs.connecting.value) {
-    return aprs.connectionStatus.value;
+  if (aprs.connecting) {
+    return aprs.connectionStatus;
   }
 
   return undefined;
@@ -140,7 +138,11 @@ const connectModes = computed(() =>
 );
 
 const switchLabel = computed(() =>
-  cardSessionSwitchLabel({ liveMode: liveSessionMode.value, workspaceTab: workspaceTab.value }),
+  cardSessionSwitchLabel({
+    liveMode: liveSessionMode.value,
+    workspaceTab: workspaceTab.value,
+    monitorOnlySelected: aprs.selectedMode === 'passive',
+  }),
 );
 
 const showMonitorOnly = computed(() => {
@@ -152,7 +154,7 @@ const showMonitorOnly = computed(() => {
     return false;
   }
 
-  return aprs.modeMenuVisible.value;
+  return aprs.modeMenuVisible;
 });
 
 const showConnect = computed(() => {
@@ -168,14 +170,30 @@ const showConnect = computed(() => {
     return false;
   }
 
-  if (isCardSessionWorkspaceTab(workspaceTab.value)) {
-    const desired = workspaceTab.value === 'cat' ? 'cat' : 'aprs';
+  const desired = cardDesiredSessionMode(workspaceTab.value);
 
+  if (desired) {
     return connectModes.value.includes(desired);
   }
 
   return true;
 });
+
+const connectOpensCatPort = computed(() => {
+  if (!showConnect.value || connectModeMenuVisible.value) {
+    return false;
+  }
+
+  const desired = cardDesiredSessionMode(workspaceTab.value);
+
+  if (desired === 'cat') {
+    return true;
+  }
+
+  return desired === undefined && connectModes.value.length === 1 && connectModes.value[0] === 'cat';
+});
+
+const connectUsesAprs = computed(() => showConnect.value && !connectModeMenuVisible.value && !connectOpensCatPort.value);
 
 const connectActionLabel = computed(() =>
   cardConnectActionLabel({ workspaceTab: workspaceTab.value, modes: connectModes.value }),
@@ -270,7 +288,7 @@ async function disconnectSavedRadio(): Promise<void> {
 }
 
 function requestConnect(): void {
-  if (workspaceTab.value === 'cat' || (!isCardSessionWorkspaceTab(workspaceTab.value) && connectModes.value.length === 1 && connectModes.value[0] === 'cat')) {
+  if (connectOpensCatPort.value) {
     portOpen.value = true;
     return;
   }
@@ -278,8 +296,8 @@ function requestConnect(): void {
   void connectAprsSession();
 }
 
-async function connectAprsSession(): Promise<void> {
-  await aprs.connectAprs();
+async function connectAprsSession(mode?: AprsConnectionMode): Promise<void> {
+  await aprs.connectAprs(mode);
 }
 
 async function disconnectLiveSession(): Promise<void> {
@@ -297,7 +315,7 @@ function onPickConnectMode(mode: CardConnectMode): void {
     return;
   }
 
-  void connectAprsSession();
+  void connectAprsSession('host');
 }
 
 function requestSwitchSession(): void {
@@ -309,7 +327,9 @@ async function confirmSwitchSession(): Promise<void> {
 
   if (liveSessionMode.value === 'cat') {
     await disconnectSavedRadio();
-    await connectAprsSession();
+    const mode: AprsConnectionMode =
+      workspaceTab.value === 'aprs' && aprs.selectedMode === 'passive' ? 'passive' : 'host';
+    await connectAprsSession(mode);
     return;
   }
 
@@ -413,8 +433,8 @@ function onStopSession(): void {
         icon="i-lucide-cable"
         :label="compactAction === true ? undefined : connectActionLabel"
         :aria-label="connectActionLabel"
-        :loading="connectingForCard || aprs.connecting.value"
-        :disabled="Boolean(aprs.connectTooltip)"
+        :loading="connectUsesAprs ? aprs.connecting : connectingForCard"
+        :disabled="connectUsesAprs && Boolean(aprs.connectTooltip)"
         @click="requestConnect"
       />
     </UTooltip>
@@ -449,7 +469,7 @@ function onStopSession(): void {
           <h2 class="text-lg font-semibold text-highlighted">Switch session mode?</h2>
           <p class="text-sm text-muted">
             This ends the current session on this port, then starts
-            {{ CARD_CONNECT_MODE_LABEL[cardDesiredSessionMode(workspaceTab) ?? 'cat'] }}.
+            {{ switchLabel?.replace(/^Switch to /, '') ?? 'the new mode' }}.
           </p>
           <div class="flex justify-end gap-2">
             <UButton color="neutral" variant="outline" label="Cancel" @click="switchDialogOpen = false" />

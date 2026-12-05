@@ -3,6 +3,7 @@ import {
   cardConnectActionLabel,
   cardConnectModesForRadio,
   cardConnectUsesModeMenu,
+  cardSessionSwitchLabel,
 } from '../../app/utils/card-connect-modes.ts';
 
 describe('cardConnectModesForRadio', () => {
@@ -27,5 +28,22 @@ describe('cardConnectUsesModeMenu', () => {
     expect(cardConnectUsesModeMenu(['cat'], 'channels')).toBe(false);
     expect(cardConnectUsesModeMenu(['cat', 'aprs'], 'channels')).toBe(true);
     expect(cardConnectUsesModeMenu(['cat', 'aprs'], 'cat')).toBe(false);
+  });
+});
+
+describe('cardSessionSwitchLabel', () => {
+  it('should name Monitor when switching from CAT with Monitor only selected on APRS', () => {
+    expect(
+      cardSessionSwitchLabel({ liveMode: 'cat', workspaceTab: 'aprs', monitorOnlySelected: true }),
+    ).toBe('Switch to Monitor');
+  });
+
+  it('should name APRS when switching from CAT on APRS or Packet', () => {
+    expect(cardSessionSwitchLabel({ liveMode: 'cat', workspaceTab: 'aprs' })).toBe('Switch to APRS');
+    expect(cardSessionSwitchLabel({ liveMode: 'cat', workspaceTab: 'packet' })).toBe('Switch to APRS');
+  });
+
+  it('should name CAT when switching from an APRS hold on the CAT tab', () => {
+    expect(cardSessionSwitchLabel({ liveMode: 'aprs', workspaceTab: 'cat' })).toBe('Switch to CAT');
   });
 });

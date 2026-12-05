@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { computed, provide, reactive } from 'vue';
 import { useElementSize } from '@vueuse/core';
+import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
+import { useAprsCardConnection } from '~/composables/useAprsCardConnection';
 import { radioCardIdKey } from '~/composables/radio-card-context';
 import {
   CONNECTION_BADGE_COMPACT_BELOW_PX,
@@ -35,6 +38,13 @@ const canSaveRadio = computed(
 
 const cardId = computed(() => props.radio.id);
 provide(radioCardIdKey, cardId);
+
+const aprsCardConnection = reactive(useAprsCardConnection(
+  () => cardId.value,
+  () => props.radio.model,
+  () => props.radio.name,
+));
+provide(aprsCardConnectionKey, aprsCardConnection);
 
 const { configurations, memoryUnsaved } = useRadio();
 const catalogRecords = useState<RadioCatalogRecord[]>(RADIO_MODULE_CATALOG_RECORDS_KEY, () => []);

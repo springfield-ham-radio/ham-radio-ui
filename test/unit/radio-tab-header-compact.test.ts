@@ -44,6 +44,30 @@ describe('Radio card header compact badge', () => {
     vi.stubGlobal('useMenuCaptureStopSessionState', () => ({
       dialogOpen: ref(false),
     }));
+    vi.stubGlobal('useAprs', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
+      cardPorts: ref({}),
+      lockedPorts: ref([]),
+      watchCard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    }));
+    vi.stubGlobal('useAprsHost', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
+      cardPorts: ref({}),
+      watchCard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    }));
+    vi.stubGlobal('useAprsTncMode', () => ({
+      requestedModes: ref({}),
+      setSelectedMode: vi.fn(),
+    }));
+    vi.stubGlobal('useRoute', () => ({ query: {} }));
+    vi.stubGlobal('onUnmounted', vi.fn());
+    vi.stubGlobal('useSavedRadios', () => ({ radioById: () => undefined }));
   });
 
   afterEach(() => {

@@ -42,7 +42,7 @@ describe('developer panels wiring', () => {
     const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
     const messages = readFileSync('app/components/AprsMessages.vue', 'utf8');
 
-    expect(aprs).toContain('aprsPanelTabs()');
+    expect(aprs).toContain('APRS_PANEL_TABS');
     expect(aprs).not.toContain('aprsRawLog');
     expect(workspace).toContain('AprsDebugRawLogPanel');
     expect(workspace).toContain("cardDebugPill === 'aprs'");

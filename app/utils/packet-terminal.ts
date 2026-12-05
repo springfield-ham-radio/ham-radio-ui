@@ -25,21 +25,11 @@ export interface PacketTerminalInput {
 }
 
 export interface PacketTerminalView {
-  linkLabel: string;
   canConnect: boolean;
   canSend: boolean;
   canDisconnect: boolean;
   connectBlocked?: string;
 }
-
-const LABELS: Record<PacketLinkPhase | 'none', string> = {
-  none: 'Disconnected',
-  disconnected: 'Disconnected',
-  connecting: 'Connecting',
-  connected: 'Connected',
-  'timer-recovery': 'Retrying',
-  disconnecting: 'Disconnecting',
-};
 
 export function packetLinkStatus(input: {
   phase: PacketLinkPhase | 'none';
@@ -101,28 +91,6 @@ export function packetToolbarStatusLine(input: {
   }
 
   return parts.join(' · ');
-}
-
-export function packetLinkBadgeLabel(input: {
-  phase: PacketLinkPhase | 'none';
-  peer?: string;
-  connectAttempt?: number;
-  n2?: number;
-  noAnswer?: string;
-}): string {
-  if (input.noAnswer && input.phase === 'disconnected') {
-    return input.noAnswer;
-  }
-
-  if (input.phase === 'connecting' && input.peer && input.connectAttempt && input.n2) {
-    return `Calling ${input.peer}, attempt ${input.connectAttempt} of ${input.n2}`;
-  }
-
-  if (input.phase === 'connected' && input.peer) {
-    return `Connected to ${input.peer}`;
-  }
-
-  return LABELS[input.phase];
 }
 
 export function packetCallTransmitNote(t1Ms: number, n2: number): string {
@@ -224,13 +192,6 @@ export function packetTerminalView(input: PacketTerminalInput): PacketTerminalVi
   const call = input.myCall ? undefined : 'Set a callsign in Preferences. Nothing will be sent.';
 
   return {
-    linkLabel: packetLinkBadgeLabel({
-      phase,
-      peer: input.peer,
-      connectAttempt: input.connectAttempt,
-      n2: input.n2,
-      noAnswer: input.noAnswer,
-    }),
     canConnect: !open && !block && !call,
     canSend: phase === 'connected' && !block,
     canDisconnect: open,

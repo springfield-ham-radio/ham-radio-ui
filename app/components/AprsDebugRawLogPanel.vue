@@ -1,21 +1,19 @@
 <script setup lang="ts">
+import { aprsDecodedStationsResetKey } from '~/composables/aprs-decoded-clear-context';
 import { useFixedVirtualRows } from '~/composables/useFixedVirtualRows';
 import { formatAprsHeardAt } from '~/utils/aprs-display';
 import { APRS_HOST_TRACE_FIXTURE, formatTrace, serialTranscript } from '~/utils/aprs-serial-trace';
 
 const props = defineProps<{
   cardId?: string;
-  model?: string;
-  radioName?: string;
 }>();
 
 const monitor = useAprs();
 const host = useAprsHost();
-const { radioById } = useSavedRadios();
+const resetDecodedStationSelection = inject(aprsDecodedStationsResetKey, undefined);
 const route = useRoute();
 
 const traceFixture = computed(() => import.meta.dev && route.query.fixture === 'aprs-host-trace');
-const savedRadio = computed(() => (props.cardId ? radioById(props.cardId) : undefined));
 const snapshot = computed(() => (props.cardId ? monitor.snapshots.value[props.cardId] : undefined));
 const hostSnapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
 const traceLines = computed(() => (traceFixture.value ? APRS_HOST_TRACE_FIXTURE : (hostSnapshot.value?.trace ?? [])));
@@ -71,6 +69,7 @@ function onClear(): void {
   }
 
   monitor.clear(props.cardId);
+  resetDecodedStationSelection?.();
 }
 </script>
 

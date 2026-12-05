@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
 import { useFixedVirtualRows } from '~/composables/useFixedVirtualRows';
-import { aprsPanelTabs } from '~/utils/aprs-panels';
+import { APRS_PANEL_TABS } from '~/utils/aprs-panels';
+import { aprsDecodedStationsResetKey } from '~/composables/aprs-decoded-clear-context';
 import { canonicalAx25Call, encodeAx25Ui, formatAx25Call } from '~/utils/aprs-ax25';
 import { APRS_MAP_EXAMPLE_TEXT } from '~/utils/aprs-map-example';
 import {
@@ -198,7 +199,12 @@ const { virtualRows: stationRows, paddingTop: stationPadTop, paddingBottom: stat
   stationScroller,
   56,
 );
-const tabs = computed<TabsItem[]>(() => aprsPanelTabs().map((tab) => ({ ...tab })));
+const tabs = computed<TabsItem[]>(() => APRS_PANEL_TABS.map((tab) => ({ ...tab })));
+
+provide(aprsDecodedStationsResetKey, () => {
+  selectedCall.value = undefined;
+  detailsCall.value = undefined;
+});
 
 watch(activeTab, () => {
   void nextTick(onScroll);

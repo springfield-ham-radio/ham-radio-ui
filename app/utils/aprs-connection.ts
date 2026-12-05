@@ -541,9 +541,7 @@ export function aprsStatusBadge(input: {
     ? 'KISS waiting'
     : mode.label === 'Detecting…'
       ? 'Detecting'
-      : mode.label === 'Command'
-        ? 'Command'
-        : mode.label;
+      : mode.label;
 
   if (modeLabel === 'KISS confirmed') {
     return { state: 'connected', detail: 'KISS', tooltip };

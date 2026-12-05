@@ -32,7 +32,6 @@ import {
   packetCallStationTooltip,
   packetCallTransmitNote,
   packetLinePayload,
-  packetLinkBadgeLabel,
   packetLinkStatus,
   packetToolbarStatusLine,
   packetScrollText,
@@ -200,7 +199,10 @@ describe('Packet monitor and terminal', () => {
     });
     expect(up.canSend).toBe(true);
     expect(up.canDisconnect).toBe(true);
-    expect(up.linkLabel).toBe('Connected to W1AW');
+    expect(packetLinkStatus({
+      phase: 'connected',
+      peer: 'W1AW',
+    }).detail).toBe('W1AW');
     expect(packetTerminalView({ ...up, myCall: undefined, phase: 'none' }).connectBlocked).toMatch(/Preferences/);
   });
 
@@ -262,17 +264,17 @@ describe('Packet monitor and terminal', () => {
   });
 
   it('shows calling progress, no-answer, and the transmit note', () => {
-    expect(packetLinkBadgeLabel({
+    expect(packetLinkStatus({
       phase: 'connecting',
       peer: 'KF5UFJ-8',
       connectAttempt: 2,
       n2: 10,
-    })).toBe('Calling KF5UFJ-8, attempt 2 of 10');
+    })).toMatchObject({ state: 'connecting', label: 'Calling', detail: 'KF5UFJ-8' });
 
-    expect(packetLinkBadgeLabel({
+    expect(packetLinkStatus({
       phase: 'disconnected',
       noAnswer: 'No answer from KF5UFJ-8.',
-    })).toBe('No answer from KF5UFJ-8.');
+    })).toMatchObject({ state: 'error', label: 'No answer' });
 
     expect(packetCallTransmitNote(3000, 10)).toMatch(/every 3 s.*10 times/u);
   });
