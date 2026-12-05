@@ -131,6 +131,54 @@ describe('followSnifferBaud', () => {
     await expect(followSnifferBaud('/install/ports/vendor', 57600)).rejects.toThrow(/ioctl failed/);
   });
 
+  it('should time out when the baud request does not complete', async () => {
+    vi.useFakeTimers();
+
+    registerSnifferBaudFollow({
+      baseUrl: 'http://127.0.0.1:3010',
+      vendorPath: '/install/ports/vendor',
+      startBaudRate: 9600,
+      snifferVersion: '0.2.0',
+    });
+
+    fetchMock.mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        }),
+    );
+
+    const pending = followSnifferBaud('/install/ports/vendor', 57600, { reason: 'open' });
+    const rejection = expect(pending).rejects.toThrow(/before open within 3s/);
+    await vi.advanceTimersByTimeAsync(3001);
+    await rejection;
+    vi.useRealTimers();
+  });
+
+  it('should treat Windows COM paths as case-insensitive without lowercasing Unix paths', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ radioBaudRate: 57600 }), { status: 200 }));
+
+    registerSnifferBaudFollow({
+      baseUrl: 'http://127.0.0.1:3010',
+      vendorPath: '/dev/ttyS000',
+      startBaudRate: 9600,
+    });
+
+    await followSnifferBaud('/dev/ttys000', 57600);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    registerSnifferBaudFollow({
+      baseUrl: 'http://127.0.0.1:3010',
+      vendorPath: 'COM20',
+      startBaudRate: 9600,
+    });
+
+    await followSnifferBaud('\\\\.\\com20', 57600);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('should clear active registration', () => {
     registerSnifferBaudFollow({
       baseUrl: 'http://127.0.0.1:3010',

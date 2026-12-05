@@ -229,6 +229,10 @@ export function snifferBaudMarkerLabel(marker: SnifferBaudMarker): string {
  * Merge coalesced packets with baud markers for the traffic panel (sorted by elapsedMs).
  */
 export function snifferTrafficRows(packets: SnifferPacket[], markers: SnifferBaudMarker[]): SnifferTrafficRow[] {
+  if (markers.length === 0) {
+    return packets.map((packet) => ({ kind: 'packet' as const, key: `p-${packet.id}`, packet }));
+  }
+
   const rows: SnifferTrafficRow[] = [
     ...packets.map((packet) => ({ kind: 'packet' as const, key: `p-${packet.id}`, packet })),
     ...markers.map((marker) => ({ kind: 'baud' as const, key: `b-${marker.id}`, marker })),

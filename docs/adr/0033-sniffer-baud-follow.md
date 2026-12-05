@@ -24,4 +24,3 @@ On macOS and Linux the app port is a PTY: `TauriNodeSerialPort` treats it as vir
 
 - Remote SSH sniffer mode is unchanged (no local vendor port).
 - Full page reload on Windows drops JS registration until capture is restarted or the tab re-attaches.
-- CI unit tests mock HTTP; no desktop capture demo required in the agent PR.

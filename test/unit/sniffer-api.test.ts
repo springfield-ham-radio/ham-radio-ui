@@ -98,6 +98,16 @@ describe('sniffer API helpers', () => {
     expect(rows.map((row) => row.kind)).toEqual(['baud', 'packet', 'baud']);
   });
 
+  it('should keep packet order when there are no baud markers', () => {
+    const packets = [
+      packet(2, [0x02]),
+      packet(1, [0x01]),
+    ];
+
+    const rows = snifferTrafficRows(packets, []);
+    expect(rows.map((row) => (row.kind === 'packet' ? row.packet.id : 0))).toEqual([2, 1]);
+  });
+
   it('should ignore EventSource errors from a replaced or reconnecting stream', () => {
     const current = {};
     const stale = {};

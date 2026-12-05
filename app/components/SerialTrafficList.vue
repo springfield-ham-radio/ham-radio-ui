@@ -31,6 +31,8 @@ const { virtualRows, paddingTop, paddingBottom } = useFixedVirtualRows(rowCount,
 const contentMinWidth = computed(() => {
   let maxBytes = 0;
 
+  // Timestamp, direction, and `XX ` per byte. Keeps the horizontal range stable
+  // while only the visible rows are mounted.
   for (const packet of props.packets) {
     if (packet.data.length > maxBytes) {
       maxBytes = packet.data.length;

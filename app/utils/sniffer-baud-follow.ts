@@ -38,14 +38,19 @@ export function snifferBaudFollowActive(): boolean {
   return active !== undefined;
 }
 
-function normalizeSerialPath(path: string): string {
-  const trimmed = path.trim();
-  const withoutPrefix = trimmed.replace(/^\\\\\.\\/, '');
-  return withoutPrefix.toLowerCase();
+function stripWindowsComPrefix(path: string): string {
+  return path.trim().replace(/^\\\\\.\\/, '');
 }
 
 function pathsMatch(left: string, right: string): boolean {
-  return normalizeSerialPath(left) === normalizeSerialPath(right);
+  const a = stripWindowsComPrefix(left);
+  const b = stripWindowsComPrefix(right);
+
+  if (/^com\d+$/i.test(a) && /^com\d+$/i.test(b)) {
+    return a.toLowerCase() === b.toLowerCase();
+  }
+
+  return a === b;
 }
 
 function pathMatchesRegistration(path: string, state: SnifferBaudFollowState): boolean {
@@ -97,8 +102,9 @@ async function parseBaudResponse(response: Response): Promise<{ radioBaudRate?: 
   }
 }
 
-function unreachableMessage(baseUrl: string): string {
-  return `The local sniffer at ${baseUrl} did not answer the baud change.`;
+function unreachableMessage(baseUrl: string, reason?: 'open' | 'update'): string {
+  const when = reason === 'open' ? 'before open' : 'before the baud switch';
+  return `The local sniffer at ${baseUrl} did not answer the baud change ${when} within ${BAUD_REQUEST_TIMEOUT_MS / 1000}s.`;
 }
 
 /**
@@ -107,7 +113,7 @@ function unreachableMessage(baseUrl: string): string {
 export async function followSnifferBaud(
   path: string,
   baudRate: number,
-  _options?: { reason?: 'open' | 'update' },
+  options?: { reason?: 'open' | 'update' },
 ): Promise<void> {
   const state = active;
 
@@ -119,12 +125,8 @@ export async function followSnifferBaud(
 
   try {
     response = await postSnifferBaud(state.baseUrl, baudRate);
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error(unreachableMessage(state.baseUrl));
-    }
-
-    throw new Error(unreachableMessage(state.baseUrl));
+  } catch {
+    throw new Error(unreachableMessage(state.baseUrl, options?.reason));
   }
 
   if (response.status === 404) {
