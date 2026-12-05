@@ -271,7 +271,7 @@ export function useSniffer(options: UseSnifferOptions = {}) {
   }
 
   function connectEvents(): void {
-    if (!import.meta.client) {
+    if (!import.meta.client || sharedHealthReconnectSuspended > 0) {
       return;
     }
 

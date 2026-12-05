@@ -41,7 +41,7 @@ fn default_ssh_port() -> u16 {
 const REMOTE_STOP_TIMEOUT_TENTHS: u32 = 50;
 const REMOTE_PID_STOP_TIMEOUT_SECS: u32 = REMOTE_STOP_TIMEOUT_TENTHS / 10;
 /// Maximum remote capture JSON size HamBench will read over SSH (50 MiB).
-const MAX_REMOTE_CAPTURE_BYTES: usize = 50 * 1024 * 1024;
+pub(crate) const MAX_REMOTE_CAPTURE_BYTES: usize = 50 * 1024 * 1024;
 const MAX_CAPTURE_FILE_NAME_LEN: usize = 255;
 
 #[derive(Debug, Clone, Serialize)]
@@ -253,10 +253,85 @@ fn installed_binary_name(ssh_enabled: bool) -> &'static str {
     }
 }
 
-/// Bash that stops a managed sniffer: optional HTTP bridge stop, SIGTERM with poll, SIGKILL, then fuser.
+/// Shared bash helpers for remote sniffer start/stop (Linux `/proc`, `fuser`).
+fn remote_sniffer_bash_helpers() -> &'static str {
+    r#"port_listener_pids() {
+  command -v fuser >/dev/null 2>&1 || return 0
+  fuser "${PORT}/tcp" 2>&1 | sed -n 's/.*: *//p' | tr ' ' '\n' | grep -E '^[0-9]+$' || true
+}
+install_dir_resolved() {
+  readlink -f "$DIR" 2>/dev/null || (cd "$DIR" && pwd -P)
+}
+pid_managed_by_sniffer_dir() {
+  local pid="$1" dir exe cwd
+  dir=$(install_dir_resolved)
+  [ -n "$dir" ] || return 1
+  exe=$(readlink -f "/proc/$pid/exe" 2>/dev/null || true)
+  case "$exe" in
+    "$dir"/*) return 0 ;;
+  esac
+  cwd=$(readlink -f "/proc/$pid/cwd" 2>/dev/null || true)
+  case "$cwd" in
+    "$dir"|"$dir"/*) return 0 ;;
+  esac
+  return 1
+}
+cleanup_sniffer_port_listeners() {
+  local pid has_foreign=0 has_managed=0 prior="$STOP_RESULT"
+  for pid in $(port_listener_pids); do
+    case "$pid" in
+      ''|0|0*|*[!0-9]*) continue ;;
+    esac
+    if pid_managed_by_sniffer_dir "$pid"; then
+      has_managed=1
+    else
+      has_foreign=1
+    fi
+  done
+  if [ "$has_foreign" = 1 ]; then
+    STOP_RESULT=port-busy
+    return 0
+  fi
+  if [ "$has_managed" != 1 ]; then
+    return 0
+  fi
+  for pid in $(port_listener_pids); do
+    pid_managed_by_sniffer_dir "$pid" && kill -TERM "$pid" 2>/dev/null || true
+  done
+  sleep 0.5
+  has_managed=0
+  for pid in $(port_listener_pids); do
+    if pid_managed_by_sniffer_dir "$pid"; then
+      has_managed=1
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
+  done
+  sleep 0.1
+  if fuser "${PORT}/tcp" >/dev/null 2>&1; then
+    for pid in $(port_listener_pids); do
+      if ! pid_managed_by_sniffer_dir "$pid"; then
+        STOP_RESULT=port-busy
+        return 0
+      fi
+    done
+    STOP_RESULT=forced-port
+    return 0
+  fi
+  if [ "$has_managed" = 1 ]; then
+    STOP_RESULT=forced-port
+  elif [ "$prior" = "forced" ]; then
+    STOP_RESULT=forced
+  fi
+}
+"#
+}
+
+/// Stop a managed sniffer: HTTP bridge stop, SIGTERM poll, SIGKILL, then install-dir port cleanup.
 ///
-/// Expects `DIR`, `PORT`, and optionally prints `STOP=graceful|forced|not-running` when `print_stop` is true.
+/// Sets `STOP_RESULT` to `graceful`, `forced`, `forced-port`, `port-busy`, or `not-running`.
+/// Prints `STOP=…` when `print_stop` is true.
 fn remote_sniffer_shutdown_shell(timeout_tenths: u32, print_stop: bool) -> String {
+    let helpers = remote_sniffer_bash_helpers();
     let stop_printf = if print_stop {
         r#"printf 'STOP=%s\n' "$STOP_RESULT""#
     } else {
@@ -264,14 +339,16 @@ fn remote_sniffer_shutdown_shell(timeout_tenths: u32, print_stop: bool) -> Strin
     };
 
     format!(
-        r#"STOP_RESULT=not-running
+        r#"{helpers}
+STOP_RESULT=not-running
 if command -v curl >/dev/null 2>&1; then
-  curl -fsS -X POST --max-time 5 "http://127.0.0.1:${{PORT}}/api/sniffer/stop" >/dev/null 2>&1 || true
+  curl -fsS -X POST --max-time 5 \
+    "http://127.0.0.1:${{PORT}}/api/sniffer/stop" >/dev/null 2>&1 || true
 fi
 if test -f "$DIR/sniffer.pid"; then
   OLD_PID=$(cat "$DIR/sniffer.pid" 2>/dev/null || true)
   case "$OLD_PID" in
-    ''|*[!0-9]*) OLD_PID= ;;
+    ''|0|0*|*[!0-9]*) OLD_PID= ;;
   esac
   if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
     kill -TERM "$OLD_PID" 2>/dev/null || true
@@ -287,21 +364,15 @@ if test -f "$DIR/sniffer.pid"; then
     if [ "$STOP_RESULT" != "graceful" ] && kill -0 "$OLD_PID" 2>/dev/null; then
       kill -KILL "$OLD_PID" 2>/dev/null || true
       STOP_RESULT=forced
+      if fuser "${{PORT}}/tcp" >/dev/null 2>&1; then
+        cleanup_sniffer_port_listeners
+      fi
     fi
   fi
   rm -f "$DIR/sniffer.pid"
 fi
-if command -v fuser >/dev/null 2>&1; then
-  if fuser "${{PORT}}/tcp" >/dev/null 2>&1; then
-    fuser -k -TERM "${{PORT}}/tcp" >/dev/null 2>&1 || true
-    sleep 0.5
-    if fuser "${{PORT}}/tcp" >/dev/null 2>&1; then
-      fuser -k "${{PORT}}/tcp" >/dev/null 2>&1 || true
-      STOP_RESULT=forced-port
-    elif [ "$STOP_RESULT" = "not-running" ]; then
-      STOP_RESULT=graceful
-    fi
-  fi
+if fuser "${{PORT}}/tcp" >/dev/null 2>&1; then
+  cleanup_sniffer_port_listeners
 fi
 {stop_printf}"#
     )
@@ -337,6 +408,10 @@ cd "$DIR"
 export HOST={host} PORT={port}
 export SNIFFER_HEALTH_URL=http://127.0.0.1:{port}/api/health
 {shutdown_before_start}
+if [ "$STOP_RESULT" = "port-busy" ]; then
+  echo "Another process holds port $PORT." >&2
+  exit 1
+fi
 sleep 0.4
 : >"$DIR/sniffer.log"
 nohup {start_command} >>"$DIR/sniffer.log" 2>&1 &
@@ -414,26 +489,37 @@ fn remote_stop_script(config: &RemoteSnifferConfig) -> String {
     remote_stop_script_with_timeout(config, REMOTE_STOP_TIMEOUT_TENTHS)
 }
 
-pub(crate) fn remote_stop_message_from_stdout(was_running: bool, stdout: &str) -> String {
-    let outcome = stdout
+pub(crate) fn parse_remote_stop_outcome(stdout: &str) -> Option<&str> {
+    stdout
         .lines()
         .find_map(|line| line.strip_prefix("STOP="))
-        .map(str::trim);
+        .map(str::trim)
+}
 
-    match outcome {
+pub(crate) fn remote_stop_message_from_stdout(was_running: bool, stdout: &str) -> String {
+    match parse_remote_stop_outcome(stdout) {
         Some("graceful") => "Stopped sniffer.".into(),
         Some("forced") => format!(
             "Stopped sniffer (forced after it did not exit within {} s).",
             REMOTE_PID_STOP_TIMEOUT_SECS
         ),
         Some("forced-port") => {
-            "Stopped sniffer (cleared a process still listening on the port).".into()
+            "Stopped sniffer (cleared a sniffer process still listening on the port).".into()
+        }
+        Some("port-busy") => {
+            "Another process holds the sniffer HTTP port; free it or change the port in \
+             Preferences."
+                .into()
         }
         Some("not-running") if was_running => "Stopped sniffer.".into(),
         Some("not-running") => "Sniffer is not running.".into(),
         _ if was_running => "Stopped sniffer.".into(),
         _ => "Sniffer is not running.".into(),
     }
+}
+
+pub(crate) fn remote_stop_command_ok(stdout: &str) -> bool {
+    parse_remote_stop_outcome(stdout) != Some("port-busy")
 }
 
 fn remote_status_script(config: &RemoteSnifferConfig) -> String {
@@ -443,8 +529,14 @@ fn remote_status_script(config: &RemoteSnifferConfig) -> String {
         quote_remote_shell_arg(&format!(
             r#"DIR={directory_rhs}
 RUNNING=0
-if test -f "$DIR/sniffer.pid" && kill -0 "$(cat "$DIR/sniffer.pid")" 2>/dev/null; then
-  RUNNING=1
+if test -f "$DIR/sniffer.pid"; then
+  PID=$(cat "$DIR/sniffer.pid" 2>/dev/null || true)
+  case "$PID" in
+    ''|0|0*|*[!0-9]*) PID= ;;
+  esac
+  if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+    RUNNING=1
+  fi
 fi
 printf 'RUNNING=%s\n' "$RUNNING""#
         ))
@@ -1204,10 +1296,7 @@ fn stop_remote_sniffer_inner(
 
     let output = run_host_command(&config, &remote_stop_script(&config))?;
     let stdout = output_stderr_or_stdout(&output);
-    let stop_outcome = stdout
-        .lines()
-        .find_map(|line| line.strip_prefix("STOP="))
-        .map(str::trim);
+    let stop_outcome = parse_remote_stop_outcome(&stdout);
 
     if !output.status.success() && stop_outcome.is_none() {
         let message = if stdout.trim().is_empty() {
@@ -1219,8 +1308,9 @@ fn stop_remote_sniffer_inner(
     }
 
     let message = remote_stop_message_from_stdout(was_running, &stdout);
+    let ok = remote_stop_command_ok(&stdout);
 
-    Ok(RemoteSnifferCommandResult { ok: true, message })
+    Ok(RemoteSnifferCommandResult { ok, message })
 }
 
 pub(crate) fn remote_capture_file_name(log_file: &str) -> Result<String, String> {
@@ -1293,10 +1383,16 @@ DIR={directory_rhs}
 FILE={safe_name}
 cd "$DIR"
 if ! test -f "./$FILE"; then
-  echo "Capture file ./$FILE was not found; turn Bridge ports off first so the sniffer writes it." >&2
+  echo "Capture file ./$FILE was not found; turn Bridge ports off first." >&2
   exit 3
 fi
-cat "./$FILE""#
+BYTES=$(wc -c < "./$FILE" | tr -d ' ')
+if [ "$BYTES" -gt {max_bytes} ]; then
+  echo "capture too large" >&2
+  exit 4
+fi
+cat "./$FILE""#,
+            max_bytes = MAX_REMOTE_CAPTURE_BYTES
         ))
     )
 }
@@ -1332,6 +1428,10 @@ fn fetch_remote_sniffer_capture_inner(
     let output = run_host_command(config, &remote_capture_read_script(config, &file_name))?;
 
     if !output.status.success() {
+        if output.status.code() == Some(4) {
+            return Err("Capture is too large.".into());
+        }
+
         let detail = output_stderr_or_stdout(&output);
 
         return Err(if detail.is_empty() {
@@ -1339,13 +1439,6 @@ fn fetch_remote_sniffer_capture_inner(
         } else {
             detail
         });
-    }
-
-    if output.stdout.len() > MAX_REMOTE_CAPTURE_BYTES {
-        return Err(format!(
-            "Remote capture file exceeds the {} MiB limit.",
-            MAX_REMOTE_CAPTURE_BYTES / (1024 * 1024)
-        ));
     }
 
     serde_json::from_slice::<serde_json::Value>(&output.stdout)
@@ -1445,10 +1538,11 @@ mod tests {
         build_local_check_result, local_host_uses_shell, quote_remote_shell_arg, read_version_file,
         remote_capture_file_name, remote_capture_read_script, remote_directory_assignment_rhs,
         remote_launch_command, remote_start_script, remote_status_script,
-        remote_stop_message_from_stdout, remote_stop_script, remote_stop_script_body, run_host_command,
-        scp_upload_args, should_replace_local_sniffer, sniffer_version_matches, ssh_base_args,
-        ssh_hostname_cache_segment, started_sniffer_message, suggested_sniffer_url,
-        validate_config, RemoteSnifferConfig,
+        parse_remote_stop_outcome, remote_stop_command_ok, remote_stop_message_from_stdout,
+        remote_stop_script, remote_stop_script_body, run_host_command, scp_upload_args,
+        should_replace_local_sniffer, sniffer_version_matches, ssh_base_args,
+        ssh_hostname_cache_segment, started_sniffer_message, suggested_sniffer_url, validate_config,
+        RemoteSnifferConfig, MAX_REMOTE_CAPTURE_BYTES,
     };
     use std::path::{Path, PathBuf};
 
@@ -1530,10 +1624,12 @@ mod tests {
         assert!(body.contains("/api/sniffer/stop"));
         assert!(body.contains("STOP_RESULT"));
         assert!(body.contains("printf"));
-        assert!(body.contains("fuser -k"));
+        assert!(body.contains("cleanup_sniffer_port_listeners"));
+        assert!(body.contains("pid_managed_by_sniffer_dir"));
         assert!(body.contains("sniffer.pid"));
-        assert!(body.contains("forced-port"));
-        assert!(body.contains("*[!0-9]*"));
+        assert!(body.contains("port-busy"));
+        assert!(body.contains("0|0*"));
+        assert!(!body.contains("fuser -k"));
 
         let wrapped = remote_stop_script(&sample_config());
         assert!(wrapped.contains("3010"));
@@ -1552,12 +1648,25 @@ mod tests {
         );
         assert_eq!(
             remote_stop_message_from_stdout(true, "STOP=forced-port\n"),
-            "Stopped sniffer (cleared a process still listening on the port)."
+            "Stopped sniffer (cleared a sniffer process still listening on the port)."
+        );
+        assert_eq!(
+            remote_stop_message_from_stdout(true, "STOP=port-busy\n"),
+            "Another process holds the sniffer HTTP port; free it or change the port in Preferences."
         );
         assert_eq!(
             remote_stop_message_from_stdout(false, "STOP=not-running\n"),
             "Sniffer is not running."
         );
+    }
+
+    #[test]
+    fn remote_stop_command_ok_rejects_port_busy() {
+        assert!(!remote_stop_command_ok("STOP=port-busy\n"));
+        assert!(remote_stop_command_ok("STOP=graceful\n"));
+        assert!(remote_stop_command_ok("STOP=forced\n"));
+        assert!(remote_stop_command_ok("STOP=forced-port\n"));
+        assert!(parse_remote_stop_outcome("noise\nSTOP=forced\n").is_some());
     }
 
     #[test]
@@ -1640,6 +1749,10 @@ mod tests {
         assert!(script.contains("radio-sniffer-test.json"));
         assert!(script.contains("$HOME"));
         assert!(script.contains("exit 3"));
+        assert!(script.contains("wc -c"));
+        assert!(script.contains("capture too large"));
+        assert!(script.contains("exit 4"));
+        assert!(script.contains(&MAX_REMOTE_CAPTURE_BYTES.to_string()));
     }
 
     #[cfg(unix)]
@@ -1754,11 +1867,167 @@ mod tests {
         let _ = std::fs::remove_dir_all(&temp);
     }
 
+    #[cfg(unix)]
+    fn fuser_available() -> bool {
+        std::process::Command::new("fuser")
+            .arg("-V")
+            .output()
+            .map(|output| output.status.success())
+            .unwrap_or(false)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn remote_stop_leaves_unrelated_port_listener_running() {
+        if !fuser_available() {
+            return;
+        }
+
+        use std::process::{Command, Stdio};
+        use std::time::Duration;
+
+        let temp = std::env::temp_dir().join(format!(
+            "hambench-remote-stop-port-busy-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).expect("temp dir");
+
+        let port = 39250 + (std::process::id() % 100) as u16;
+        let listener = Command::new("python3")
+            .arg("-c")
+            .arg(format!(
+                "import socket,time;s=socket.socket();\
+s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',{port}));\
+s.listen();time.sleep(120)"
+            ))
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("listener");
+
+        std::thread::sleep(Duration::from_millis(400));
+
+        let mut config = sample_config();
+        config.remote_directory = temp.to_string_lossy().into_owned();
+        config.port = port;
+
+        let stop_output = Command::new("bash")
+            .arg("-c")
+            .arg(remote_stop_script_body(&config, 10))
+            .output()
+            .expect("run remote stop");
+
+        let stdout = String::from_utf8_lossy(&stop_output.stdout);
+        assert!(stdout.contains("STOP=port-busy"), "stdout={stdout:?}");
+        assert_eq!(listener.try_wait().unwrap(), None);
+
+        let _ = listener.kill();
+        let _ = listener.wait();
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn remote_stop_clears_managed_port_listener_in_install_dir() {
+        if !fuser_available() {
+            return;
+        }
+
+        use std::process::{Command, Stdio};
+        use std::time::Duration;
+
+        let temp = std::env::temp_dir().join(format!(
+            "hambench-remote-stop-forced-port-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).expect("temp dir");
+
+        let port = 39350 + (std::process::id() % 100) as u16;
+        let listener = Command::new("bash")
+            .arg("-c")
+            .arg(format!(
+                "cd '{}' && exec python3 -c \"import socket,time;s=socket.socket();\
+s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',{port}));\
+s.listen();time.sleep(120)\"",
+                temp.display()
+            ))
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("listener");
+
+        std::thread::sleep(Duration::from_millis(400));
+
+        let mut config = sample_config();
+        config.remote_directory = temp.to_string_lossy().into_owned();
+        config.port = port;
+
+        let stop_output = Command::new("bash")
+            .arg("-c")
+            .arg(remote_stop_script_body(&config, 10))
+            .output()
+            .expect("run remote stop");
+
+        let stdout = String::from_utf8_lossy(&stop_output.stdout);
+        assert!(stdout.contains("STOP=forced-port"), "stdout={stdout:?}");
+        assert!(
+            listener.try_wait().unwrap().is_some(),
+            "managed listener should exit"
+        );
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn capture_size_check_runs_before_cat() {
+        use std::process::Command;
+
+        let temp = std::env::temp_dir().join(format!(
+            "hambench-capture-size-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).expect("temp dir");
+        std::fs::write(temp.join("radio-sniffer-test.json"), vec![b' '; 64]).expect("write");
+
+        let script = format!(
+            r#"set -euo pipefail
+DIR='{}'
+FILE='radio-sniffer-test.json'
+cd "$DIR"
+BYTES=$(wc -c < "./$FILE" | tr -d ' ')
+if [ "$BYTES" -gt 16 ]; then
+  echo "capture too large" >&2
+  exit 4
+fi
+cat "./$FILE""#,
+            temp.display()
+        );
+        let output = Command::new("bash")
+            .arg("-c")
+            .arg(script)
+            .output()
+            .expect("run size check");
+        assert_eq!(output.status.code(), Some(4));
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("capture too large"),
+            "stderr={:?}",
+            output.stderr
+        );
+        assert!(output.stdout.is_empty());
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
     #[test]
     fn status_script_uses_the_pidfile() {
         let script = remote_status_script(&sample_config());
         assert!(script.contains("sniffer.pid"));
         assert!(script.contains("RUNNING="));
+        assert!(script.contains("0|0*"));
         assert!(!script.contains("pgrep"));
         assert!(!script.contains("pkill"));
     }
