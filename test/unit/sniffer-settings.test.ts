@@ -6,6 +6,8 @@ import {
   DEFAULT_SNIFFER_PORT,
   DEFAULT_SNIFFER_START_COMMAND,
   DEFAULT_SNIFFER_SSH_PORT,
+  readSnifferSshPort,
+  snifferSshPortError,
   applySnifferRunsOn,
   captureModeFromSettings,
   isSnifferSshConfigured,
@@ -30,6 +32,7 @@ describe('sniffer settings', () => {
       installDirectory: DEFAULT_SNIFFER_INSTALL_DIRECTORY,
       startCommand: DEFAULT_SNIFFER_START_COMMAND,
       sshEnabled: false,
+      sshPort: DEFAULT_SNIFFER_SSH_PORT,
       captureMode: 'local',
       comAppPort: '',
       comSnifferPort: '',
@@ -62,6 +65,7 @@ describe('sniffer settings', () => {
       installDirectory: '/opt/sniffer',
       startCommand: 'SNIFFER_LOG_LEVEL=debug ./ham-radio-sniffer',
       sshEnabled: true,
+      sshPort: DEFAULT_SNIFFER_SSH_PORT,
       captureMode: 'remote',
       comAppPort: '',
       comSnifferPort: '',
@@ -82,6 +86,7 @@ describe('sniffer settings', () => {
       installDirectory: DEFAULT_SNIFFER_INSTALL_DIRECTORY,
       startCommand: DEFAULT_SNIFFER_START_COMMAND,
       sshEnabled: true,
+      sshPort: DEFAULT_SNIFFER_SSH_PORT,
       captureMode: 'remote',
       comAppPort: '',
       comSnifferPort: '',
@@ -115,6 +120,7 @@ describe('sniffer settings', () => {
       installDirectory: '~/ham-radio-sniffer',
       startCommand: DEFAULT_SNIFFER_START_COMMAND,
       sshEnabled: true,
+      sshPort: DEFAULT_SNIFFER_SSH_PORT,
       captureMode: 'remote',
       comAppPort: '',
       comSnifferPort: '',
@@ -135,6 +141,7 @@ describe('sniffer settings', () => {
       installDirectory: DEFAULT_SNIFFER_INSTALL_DIRECTORY,
       startCommand: DEFAULT_SNIFFER_START_COMMAND,
       sshEnabled: true,
+      sshPort: DEFAULT_SNIFFER_SSH_PORT,
       captureMode: 'remote',
       comAppPort: '',
       comSnifferPort: '',
@@ -222,6 +229,37 @@ describe('sniffer settings', () => {
     expect(snifferApiUrl('http://127.0.0.1:3010/', '/api/health')).toBe('http://127.0.0.1:3010/api/health');
   });
 
+  it('should default SSH port when storage omits the field', () => {
+    const parsed = parseSnifferSettings(
+      JSON.stringify({
+        host: 'pi@192.168.1.10',
+        port: 3010,
+        sshEnabled: true,
+      }),
+    );
+
+    expect(parsed.sshPort).toBe(DEFAULT_SNIFFER_SSH_PORT);
+  });
+
+  it('should validate and round-trip a custom SSH port', () => {
+    expect(readSnifferSshPort(2222)).toBe(2222);
+    expect(readSnifferSshPort(0)).toBe(DEFAULT_SNIFFER_SSH_PORT);
+    expect(readSnifferSshPort(70_000)).toBe(DEFAULT_SNIFFER_SSH_PORT);
+    expect(snifferSshPortError(2222)).toBeUndefined();
+    expect(snifferSshPortError(0)).toBeDefined();
+
+    const roundTrip = parseSnifferSettings(
+      JSON.stringify({
+        host: '192.168.1.10',
+        port: 3010,
+        sshEnabled: true,
+        sshPort: 2222,
+      }),
+    );
+    expect(roundTrip.sshPort).toBe(2222);
+    expect(JSON.parse(serializeSnifferSettings(roundTrip)).sshPort).toBe(2222);
+  });
+
   it('should map local install/start onto bind-localhost without an SSH host', () => {
     expect(
       snifferSettingsToRemoteConfig({
@@ -230,6 +268,7 @@ describe('sniffer settings', () => {
         installDirectory: '~/ham-radio-sniffer',
         startCommand: DEFAULT_SNIFFER_START_COMMAND,
         sshEnabled: false,
+        sshPort: DEFAULT_SNIFFER_SSH_PORT,
       }),
     ).toEqual({
       sshEnabled: false,
@@ -250,11 +289,12 @@ describe('sniffer settings', () => {
         installDirectory: '/opt/sniffer',
         startCommand: 'SNIFFER_LOG_LEVEL=debug ./ham-radio-sniffer',
         sshEnabled: true,
+        sshPort: 2222,
       }),
     ).toEqual({
       sshEnabled: true,
       sshHost: 'pi@192.168.1.10',
-      sshPort: DEFAULT_SNIFFER_SSH_PORT,
+      sshPort: 2222,
       remoteDirectory: '/opt/sniffer',
       remoteStartCommand: 'SNIFFER_LOG_LEVEL=debug ./ham-radio-sniffer',
       port: 4010,
@@ -282,6 +322,7 @@ describe('sniffer settings', () => {
       installDirectory: '~/ham-radio-sniffer',
       startCommand: DEFAULT_SNIFFER_START_COMMAND,
       sshEnabled: true,
+      sshPort: DEFAULT_SNIFFER_SSH_PORT,
     };
 
     expect(parseSnifferSettings(serializeSnifferSettings(settings))).toEqual(settings);

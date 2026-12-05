@@ -7,6 +7,7 @@ import {
   DEFAULT_SNIFFER_PORT,
   DEFAULT_SNIFFER_START_COMMAND,
   DEFAULT_SNIFFER_SSH_PORT,
+  readSnifferSshPort,
   snifferBindHost,
   snifferSshTarget,
 } from './sniffer-settings';
@@ -95,13 +96,14 @@ export function snifferSettingsToRemoteConfig(settings: {
   installDirectory: string;
   startCommand: string;
   sshEnabled: boolean;
+  sshPort: number;
 }): RemoteSnifferConfig {
   const target = snifferSshTarget(settings);
 
   return {
     sshEnabled: settings.sshEnabled,
     sshHost: settings.sshEnabled ? (target?.sshHost ?? '') : '',
-    sshPort: DEFAULT_SNIFFER_SSH_PORT,
+    sshPort: readSnifferSshPort(settings.sshPort, DEFAULT_SNIFFER_SSH_PORT),
     remoteDirectory: settings.installDirectory.trim() || DEFAULT_SNIFFER_INSTALL_DIRECTORY,
     remoteStartCommand: settings.startCommand.trim() || DEFAULT_SNIFFER_START_COMMAND,
     port: target?.port ?? DEFAULT_SNIFFER_PORT,

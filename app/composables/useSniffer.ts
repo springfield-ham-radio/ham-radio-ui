@@ -36,6 +36,24 @@ let sharedHealthTimer: ReturnType<typeof setInterval> | undefined;
 let sharedPacketSync: Promise<void> | undefined;
 
 /**
+ * Close the shared sniffer SSE stream so a remote sniffer process can exit on SIGTERM.
+ *
+ * Call this before SSH stop when HamBench may still be subscribed to `/api/sniffer/events`.
+ */
+export function disconnectSharedSnifferEventSource(): void {
+  const source = sharedEventSource;
+  sharedEventSource = undefined;
+
+  if (!source) {
+    return;
+  }
+
+  source.onerror = null;
+  source.onmessage = null;
+  source.close();
+}
+
+/**
  * Talks to the headless ham-radio-sniffer HTTP API.
  *
  * Reachability is polled so the page can recover when the sidecar starts after
@@ -167,16 +185,7 @@ export function useSniffer(options: UseSnifferOptions = {}) {
   }
 
   function disconnectEvents(): void {
-    const source = sharedEventSource;
-    sharedEventSource = undefined;
-
-    if (!source) {
-      return;
-    }
-
-    source.onerror = null;
-    source.onmessage = null;
-    source.close();
+    disconnectSharedSnifferEventSource();
   }
 
   function markUnreachable(): void {

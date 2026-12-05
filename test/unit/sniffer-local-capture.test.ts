@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildSnifferBridgeStartBody, isCapturingBridge } from '../../app/utils/sniffer-local.ts';
 import {
+  captureFileOpenState,
   canStartLocalCapture,
   localCaptureStartDisabledReason,
+  requireWindowsComPair,
+  WINDOWS_COM_APP_PORT_PLACEHOLDER,
+  WINDOWS_COM_PAIR_REQUIRED_MESSAGE,
+  WINDOWS_COM_SNIFFER_PORT_PLACEHOLDER,
   localCaptureStatusLine,
   localSnifferConnectionBadge,
   pickDefaultSnifferRadioPort,
@@ -96,6 +101,50 @@ describe('sniffer local capture', () => {
         isWindows: true,
       }),
     ).toBe(true);
+  });
+
+  it('should use driver-neutral Windows COM placeholders and errors', () => {
+    expect(WINDOWS_COM_APP_PORT_PLACEHOLDER).toBe('COM10');
+    expect(WINDOWS_COM_SNIFFER_PORT_PLACEHOLDER).toBe('COM11');
+    expect(WINDOWS_COM_PAIR_REQUIRED_MESSAGE).toContain('VSPD');
+    expect(WINDOWS_COM_PAIR_REQUIRED_MESSAGE).not.toContain('com0com pair');
+
+    expect(() => requireWindowsComPair({ comAppPort: 'COM10', comSnifferPort: '' })).toThrow(
+      WINDOWS_COM_PAIR_REQUIRED_MESSAGE,
+    );
+    expect(requireWindowsComPair({ comAppPort: ' COM10 ', comSnifferPort: ' COM11 ' })).toEqual({
+      comAppPort: 'COM10',
+      comSnifferPort: 'COM11',
+    });
+
+    expect(
+      localCaptureStartDisabledReason({
+        bridgeRunning: false,
+        busy: false,
+        radioPort: '/dev/cu.usb',
+        comAppPort: '',
+        comSnifferPort: '',
+        isWindows: true,
+      }),
+    ).toBe(WINDOWS_COM_PAIR_REQUIRED_MESSAGE);
+  });
+
+  it('should disable remote open capture while the bridge is running', () => {
+    expect(
+      captureFileOpenState({
+        mode: 'remote',
+        running: true,
+        logFile: 'radio-sniffer-test.json',
+      }).disabled,
+    ).toBe(true);
+
+    expect(
+      captureFileOpenState({
+        mode: 'remote',
+        running: false,
+        logFile: 'radio-sniffer-test.json',
+      }).disabled,
+    ).toBe(false);
   });
 
   it('should explain why local start is disabled', () => {
