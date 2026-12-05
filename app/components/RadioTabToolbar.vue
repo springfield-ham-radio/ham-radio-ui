@@ -6,7 +6,6 @@ import {
   healRadioTabModel,
   radioSubTabsProps,
   radioSubTabsUi,
-  radioTabToolbarClass,
 } from '~/utils/radio-tab-header';
 
 const props = defineProps<{
@@ -59,18 +58,16 @@ watch(tab, healActiveTab);
 </script>
 
 <template>
-  <div
+  <ContentToolbar
     v-if="showToolbar"
     ref="root"
-    :class="[radioTabToolbarClass, scrolled ? headerShadowClass : '']"
+    :class="scrolled ? headerShadowClass : ''"
   >
-    <div class="flex min-h-10 items-center gap-2 py-2">
-      <div v-if="showSubTabs" class="min-w-0 overflow-x-auto">
-        <UTabs v-model="tab" v-bind="radioSubTabsProps" :items="tabs" :ui="radioSubTabsUi" />
-      </div>
+    <div v-if="showSubTabs" class="min-w-0 overflow-x-auto">
+      <UTabs v-model="tab" v-bind="radioSubTabsProps" :items="tabs" :ui="radioSubTabsUi" />
+    </div>
 
-      <div class="flex-1" />
-
+    <template #end>
       <div
         v-if="hasStatusCluster"
         class="flex min-w-0 shrink items-center gap-1.5 self-center"
@@ -89,6 +86,6 @@ watch(tab, healActiveTab);
         </slot>
         <HelpTooltip v-if="help" v-bind="typeof help === 'string' ? { text: help } : help" />
       </div>
-    </div>
-  </div>
+    </template>
+  </ContentToolbar>
 </template>

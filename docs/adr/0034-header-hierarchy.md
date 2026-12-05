@@ -16,7 +16,9 @@ Introduce two stacked header components in `ham-radio-ui`:
 
 1. **`AppPageHeader`** — full-bleed under the app nav on each main page. Title matches the nav label; subtitle is live status; help holds instructions; at most one primary and a few secondary actions; optional neutral pill nav row for page-level scope (open radios, channel groups, map layers). Pages render it through **`AppPage`** (see Page frame).
 
-2. **`RadioTabToolbar`** (rewrite of `RadioTabHeader`) — not a header band. A slim content row at the top of a radio-card tab that has sub-tabs or leftover status: soft-primary pill sub-tabs on the left, an optional one-line status and `HelpTooltip` on the right. No elevated background, no border, no connection badge, no Connect or Stop. Those live in the **radio card name row**. The toolbar does not render when a tab has neither pills nor leftover status (CAT with Show debug tabs off). `AppPageHeader` is unchanged.
+2. **`ContentToolbar`** — the shared plain first content row: no elevated background, no border, `bg-default` (same as the pane or canvas), `shrink-0`, horizontal scroll, no wrap. The default slot holds pills, chips, or groups on the left; the `#end` slot holds optional actions, leftover status, or help on the right.
+
+3. **`RadioTabToolbar`** (rewrite of `RadioTabHeader`) — not a header band. A thin wrapper around `ContentToolbar` for radio-card tabs that have sub-tabs or leftover status: soft-primary pill sub-tabs on the left, an optional one-line status and `HelpTooltip` on the right. No connection badge, no Connect or Stop (those live in the **radio card name row**). The toolbar does not render when a tab has neither pills nor leftover status (CAT with Show debug tabs off). `AppPageHeader` keeps its title row only; page-level sub-nav is intended to live in a `ContentToolbar` at the top of the page body (the `#nav` slot on `AppPageHeader` remains until a follow-up PR removes it).
 
 ### Ranking (page header above the card)
 
@@ -28,8 +30,8 @@ The in-card tinted tab header is gone. Hierarchy inside an open card is: page he
 | Background | `bg-default` with a very faint primary tint on the page header band | Card surface `bg-default`; name row is the card header; no `bg-elevated` tab band |
 | Title | `text-xl font-semibold` with 42px icon tile | Radio name in the card header (`text-sm font-medium`); top-level tabs are underline |
 | Session | Optional `ConnectionStatusBadge` (`md`) for page-level links (Sniffer) | `ConnectionStatusBadge` (`sm`) plus Connect, Disconnect, Switch, or Stop session in the name row |
-| Sub-nav | Optional neutral `md` pills in the page header nav row | Soft-primary `sm` pills in the content toolbar, only when a tab has two or more sub-tabs |
-| Height | 72px top row (+ nav row when present) | Name row is the existing card header; the content toolbar is one slim row when present |
+| Sub-nav | Neutral `md` pills in a `ContentToolbar` at the top of the page body (not in `AppPageHeader`; Bryan, 2026-12-05, option A) | Soft-primary `sm` pills in `RadioTabToolbar` / `ContentToolbar`, only when a tab has two or more sub-tabs |
+| Height | 72px title row (+ page-body `ContentToolbar` when sub-nav is present) | Name row is the existing card header; the content toolbar is one slim row when present |
 
 Structural markers:
 
@@ -57,7 +59,7 @@ One component, `ConnectionStatusBadge`, with five states (connected, connecting,
 Shared mechanics:
 
 - `useScrolledShadow` composable for pinned headers above `overflow-y-auto` bodies (`shadow-sm` when `scrollTop > 0`).
-- `app/utils/header-ui.ts` holds what both headers share: the badge type (`HeaderBadge`), border and shadow classes, the neutral and amber pill presets. `app/utils/radio-tab-header.ts` keeps only the tab-toolbar pieces (sub-tab props and `healRadioTabModel`).
+- `ContentToolbar` is the shared plain first content row for pages and radio tabs. `app/utils/header-ui.ts` holds what page and card chrome share: the badge type (`HeaderBadge`), border and shadow classes, the neutral and amber pill presets. `app/utils/radio-tab-header.ts` keeps only the tab-toolbar pieces (sub-tab props and `healRadioTabModel`).
 - Layout pinning via `shrink-0` header + `flex-1 min-h-0` body; `AppPage` owns the frame (see below), not `position: sticky`.
 - `ConnectionStatusBadge` is shared by the card name row, `AppPageHeader`, and later the open-radio pills.
 
@@ -82,7 +84,8 @@ Shared mechanics:
 
 - There is no tinted tab header inside the card. Tabs with sub-tabs gain only a slim content toolbar; CAT with Show debug tabs off gains none.
 - Sub-tabs unify on pills so they do not compete with underline-style top-level card tabs. Those pills live in content, not in a header band.
-- `AppPageHeader` and the card name row share `ConnectionStatusBadge` and tokens via `header-ui.ts`. `RadioTabToolbar` shares only the pill presets and `healRadioTabModel`.
+- `AppPageHeader` and the card name row share `ConnectionStatusBadge` and tokens via `header-ui.ts`. `RadioTabToolbar` wraps `ContentToolbar` and shares only the pill presets and `healRadioTabModel`.
 - A new main page adds a row to `app-sections.ts` and wraps itself in `AppPage`; the unit test fails if it does not.
 - Header content is ordinary Vue slots on the page's own state, so it needs no cleanup on navigation, and a page can be tested without a router or store.
 - CAT Debug/Control pills honor **Show debug tabs** ([0023](./0023-developer-panels.md)); hiding them does not stop serial capture.
+

@@ -1,8 +1,6 @@
 import type { TabsItem } from '@nuxt/ui';
 import { tabHeaderPillsUi } from '~/utils/header-ui';
 
-export const radioTabToolbarClass = 'relative z-10 shrink-0 bg-default px-4';
-
 export { tabHeaderPillsUi as radioSubTabsUi };
 
 export const radioSubTabsProps = {
@@ -36,3 +34,4 @@ export function healRadioTabModel(active: string | undefined, tabs: TabsItem[] |
 
   return values[0];
 }
+
