@@ -1945,7 +1945,7 @@ s.listen();time.sleep(120)"
         std::fs::create_dir_all(&temp).expect("temp dir");
 
         let port = 39350 + (std::process::id() % 100) as u16;
-        let listener = Command::new("bash")
+        let mut listener = Command::new("bash")
             .arg("-c")
             .arg(format!(
                 "cd '{}' && exec python3 -c \"import socket,time;s=socket.socket();\
