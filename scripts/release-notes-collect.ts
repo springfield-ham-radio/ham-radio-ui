@@ -19,7 +19,8 @@ export interface ReleasePullRequestRef {
 export interface MergedPullRequest {
   number: number;
   body: string | null;
-  mergedAt: string;
+  mergedAt: string | null;
+  baseRefName: string;
   headRefName: string;
 }
 
@@ -53,12 +54,16 @@ export function findReleasePullRequest(
 }
 
 export function releaseNoteItems(pullRequests: MergedPullRequest[]): string[] {
-  const sorted = [...pullRequests]
-    .filter((pullRequest) => !pullRequest.headRefName.startsWith('release-please--'))
-    .sort((left, right) => right.mergedAt.localeCompare(left.mergedAt));
+  const sorted = pullRequests
+    .filter(
+      (pullRequest) =>
+        pullRequest.mergedAt !== null &&
+        pullRequest.baseRefName === 'main' &&
+        !pullRequest.headRefName.startsWith('release-please--'),
+    )
+    .sort((left, right) => (right.mergedAt ?? '').localeCompare(left.mergedAt ?? ''));
 
   const seen = new Set<number>();
-
   const items: string[] = [];
 
   for (const pullRequest of sorted) {
@@ -118,6 +123,12 @@ export function applyReleaseNotesEntry(
     ) {
       result = removeVersionEntry(result, versionEntry.version);
     }
+  }
+
+  // The heading date only moves when the bullets change.
+  const current = existing.find((versionEntry) => versionEntry.version === entry.version);
+  if (current && current.items.join('\n') === entry.items.join('\n')) {
+    return result;
   }
 
   return upsertVersionEntry(result, entry);

@@ -366,20 +366,3 @@ export function validatePullRequestReleaseNote(body: string): string[] {
   const lines = releaseNoteLines(body);
   return lines ? noteErrors(lines).map((error) => `release note ${error}`) : [];
 }
-
-export function releaseNoteItemsEqual(
-  left: string[],
-  right: string[],
-): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-
-  for (let index = 0; index < left.length; index += 1) {
-    if (left[index] !== right[index]) {
-      return false;
-    }
-  }
-
-  return true;
-}

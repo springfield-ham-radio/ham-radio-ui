@@ -1,10 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {
-  parseReleaseNotes,
-  releaseNoteItemsEqual,
-} from '../app/utils/release-notes.ts';
-import {
   applyReleaseNotesEntry,
   chicagoDate,
   findReleasePullRequest,
@@ -122,14 +118,11 @@ function mergedPullRequestsSinceTag(lastTag: string): MergedPullRequest[] {
     }>;
 
     for (const pull of pulls) {
-      if (!pull.merged_at || pull.base.ref !== 'main') {
-        continue;
-      }
-
       results.push({
         number: pull.number,
         body: pull.body,
         mergedAt: pull.merged_at,
+        baseRefName: pull.base.ref,
         headRefName: pull.head.ref,
       });
     }
@@ -158,7 +151,8 @@ if (packageVersion !== version) {
 }
 
 if (!existsSync('RELEASE_NOTES.md')) {
-  throw new Error(MISSING_FILE_MESSAGE);
+  console.error(MISSING_FILE_MESSAGE);
+  process.exit(1);
 }
 
 let lastTag: string;
@@ -184,16 +178,7 @@ const items = releaseNoteItems(pullRequests);
 const entry = releaseNotesEntry(version, chicagoDate(new Date()), items);
 
 const current = readFileSync('RELEASE_NOTES.md', 'utf8');
-const existingEntries = parseReleaseNotes(current);
-const existing = existingEntries.find((candidate) => candidate.version === version);
-const contentUnchanged =
-  existing !== undefined && releaseNoteItemsEqual(existing.items, entry.items);
-
-let next = current;
-
-if (!contentUnchanged) {
-  next = applyReleaseNotesEntry(current, entry, lastReleasedVersion);
-}
+const next = applyReleaseNotesEntry(current, entry, lastReleasedVersion);
 
 writeOutput('version', version);
 writeOutput('branch', releasePullRequest.headRefName);

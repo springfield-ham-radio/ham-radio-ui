@@ -58,45 +58,62 @@ describe('releaseNoteItems', () => {
       number: 10,
       body: '## Release note\n\nOlder note.',
       mergedAt: '2026-12-04T12:00:00Z',
+      baseRefName: 'main',
       headRefName: 'feature-a',
     },
     {
       number: 11,
       body: '## Release note\n\nNewer note.',
       mergedAt: '2026-12-05T12:00:00Z',
+      baseRefName: 'main',
       headRefName: 'feature-b',
     },
     {
       number: 12,
       body: '## Release note\n\nAlready tagged (#12)',
       mergedAt: '2026-12-06T12:00:00Z',
+      baseRefName: 'main',
       headRefName: 'feature-c',
     },
     {
       number: 13,
       body: '## Release note\n\nnone',
       mergedAt: '2026-12-07T12:00:00Z',
+      baseRefName: 'main',
       headRefName: 'feature-d',
     },
     {
       number: 14,
       body: null,
       mergedAt: '2026-12-08T12:00:00Z',
+      baseRefName: 'main',
       headRefName: 'feature-e',
     },
     {
       number: 11,
       body: '## Release note\n\nDuplicate.',
       mergedAt: '2026-12-04T08:00:00Z',
+      baseRefName: 'main',
       headRefName: 'feature-f',
     },
     {
       number: 298,
       body: '## Release note\n\nSkip release branch.',
       mergedAt: '2026-12-10T12:00:00Z',
+      baseRefName: 'main',
       headRefName: 'release-please--branches--main--components--ham-radio-ui',
     },
   ];
+
+  it('keeps only pull requests merged into main', () => {
+    const note = '## Release note\n\nA change.';
+    expect(
+      releaseNoteItems([
+        { number: 30, body: note, mergedAt: null, baseRefName: 'main', headRefName: 'open' },
+        { number: 31, body: note, mergedAt: '2026-12-05T12:00:00Z', baseRefName: 'next', headRefName: 'x' },
+      ]),
+    ).toEqual([]);
+  });
 
   it('sorts newest merged first and appends pull request refs', () => {
     expect(releaseNoteItems(pullRequests)).toEqual([
@@ -107,7 +124,7 @@ describe('releaseNoteItems', () => {
   });
 
   const single = (body: string): MergedPullRequest[] => [
-    { number: 20, body, mergedAt: '2026-12-05T12:00:00Z', headRefName: 'feature' },
+    { number: 20, body, mergedAt: '2026-12-05T12:00:00Z', baseRefName: 'main', headRefName: 'feature' },
   ];
 
   it('collects any note the pull request lint accepts', () => {
@@ -149,6 +166,20 @@ describe('applyReleaseNotesEntry', () => {
     const first = applyReleaseNotesEntry(SEED, entry, '3.33.0');
     const second = applyReleaseNotesEntry(first, entry, '3.33.0');
     expect(second).toBe(first);
+  });
+
+  it('keeps the old date when the bullets are unchanged', () => {
+    const first = applyReleaseNotesEntry(SEED, releaseNotesEntry('3.33.1', '2026-12-05', []), '3.33.0');
+    expect(applyReleaseNotesEntry(first, releaseNotesEntry('3.33.1', '2026-12-06', []), '3.33.0')).toBe(
+      first,
+    );
+    const changed = applyReleaseNotesEntry(
+      first,
+      releaseNotesEntry('3.33.1', '2026-12-06', ['A change. (#5)']),
+      '3.33.0',
+    );
+    expect(changed).toContain('## 3.33.1 (2026-12-06)\n\n- A change. (#5)\n');
+    expect(changed).not.toContain('2026-12-05');
   });
 
   it('drops a bumped pending version', () => {
