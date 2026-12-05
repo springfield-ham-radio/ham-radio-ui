@@ -128,6 +128,7 @@ describe('developer panels preference', () => {
         radioDebug: false,
         snifferTab: false,
         aprsRawLog: false,
+        showDebugTabs: false,
       });
       expect(localStorage.getItem(DEVELOPER_PANELS_STORAGE_KEY)).not.toBeNull();
 
@@ -148,6 +149,7 @@ describe('developer panels preference', () => {
         radioDebug: false,
         snifferTab: false,
         aprsRawLog: false,
+        showDebugTabs: false,
       });
     });
   });
@@ -164,6 +166,7 @@ describe('developer panels preference', () => {
         radioDebug: false,
         snifferTab: false,
         aprsRawLog: false,
+        showDebugTabs: false,
       });
     });
   });
@@ -184,7 +187,7 @@ describe('developer panels preference', () => {
     }
   });
 
-  it('wires six Developer section switches in preferences', () => {
+  it('wires seven Developer section switches in preferences', () => {
     const preferences = readFileSync('app/pages/preferences.vue', 'utf8');
 
     expect(preferences).toContain('aria-label="Driver development"');
@@ -193,7 +196,9 @@ describe('developer panels preference', () => {
     expect(preferences).toContain('aria-label="Radio Debug tab"');
     expect(preferences).toContain('aria-label="Sniffer tab"');
     expect(preferences).toContain('aria-label="Raw log"');
+    expect(preferences).toContain('aria-label="Show debug tabs"');
     expect(preferences).toContain("setDeveloperPanel('aprsRawLog'");
+    expect(preferences).toContain("setDeveloperPanel('showDebugTabs'");
     expect(preferences).toContain('setDeveloperPanel');
     expect(preferences).toContain('useDeveloperPanels');
   });

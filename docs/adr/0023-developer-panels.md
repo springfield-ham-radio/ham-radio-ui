@@ -10,13 +10,14 @@ Radio cards exposed Driver, Hex Dump, Debug, and Sniffer tabs to every operator.
 
 ## Decision
 
-- **Preferences → Developer** has six independent switches, all **off by default** for new installs:
+- **Preferences → Developer** has seven independent switches, all **off by default** for new installs:
   1. **Driver development** — main header **Driver** tab and `/driver` module editor (replaces View-menu developer mode).
   2. **Radio Driver tab** — radio-card **Driver** tab (protocol inspector; **Menu capture** pill whenever this tab is on).
   3. **Radio Hex Dump tab**
   4. **Radio Debug tab**
   5. **Radio Sniffer tab**
   6. **Raw log** — APRS sub-tab only (serial reply, byte counters, and decoded lines). Not a radio-card tab. Capture in the host session and the decoded-line fold keeps running while the sub-tab is hidden. The Packet **Monitor** and **Terminal** panes are not this switch.
+  7. **Show debug tabs** — CAT **Control** / **Debug** pill row on the radio card only. Hiding the row does not stop serial logging or capture already in progress.
 - Persist as JSON in `ham-radio-developer-panels`. Only explicit `true` turns a field on.
 - **One-time migration** when the JSON key is absent: `ham-radio-developer-mode === "1"` → `driverDevelopment`; `ham-radio-developer-tools === "1"` → `radioDriver`; other fields stay off. Write JSON immediately (including all-false). Legacy keys remain in localStorage but are not read after JSON exists.
 - Remove **View → Developer Mode** from the Tauri menu and drop `set_developer_mode` / `developer-mode-changed`.

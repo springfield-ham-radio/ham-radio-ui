@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { TabsItem } from '@nuxt/ui';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
+import { catSubTabs, controlSubTabWhenDebugHidden } from '~/utils/debug-sub-tabs';
 import { contactAntennaLabel } from '~/utils/antenna-station';
 import { stationLogDraftFromCatVfo } from '~/utils/cat-log-draft';
 import type { CatVfo } from '~/utils/kenwood-cat-session';
@@ -50,9 +50,13 @@ const portOpen = ref(false);
 const editorOpen = ref(false);
 const transmitMicWarningOpen = ref(true);
 const logDefaults = ref<Partial<StationLogQsoInput>>({});
-const activeTab = ref('control');
+const activeTab = ref(controlSubTabWhenDebugHidden);
 const savingSerialLog = ref(false);
 const debugPort = ref<string | undefined>();
+const contentPane = useTemplateRef<HTMLElement>('contentPane');
+const { scrolled, onScroll, reset: resetContentScroll } = useScrolledShadow(contentPane);
+
+const { panels: developerPanels } = useDeveloperPanels();
 
 const savedRadio = computed(() => {
   const saved = radioById(props.savedRadioId);
@@ -93,10 +97,7 @@ const visibleLiveRadios = computed(() => {
   return liveRadios.value.filter((radio) => radio.port === port);
 });
 
-const items = computed<TabsItem[]>(() => [
-  { label: 'Control', icon: 'i-lucide-sliders-horizontal', slot: 'control' as const, value: 'control' },
-  { label: 'Debug', icon: 'i-lucide-bug', slot: 'debug' as const, value: 'debug' },
-]);
+const headerSubTabs = computed(() => catSubTabs(developerPanels.value.showDebugTabs));
 
 const debugPortItems = computed(() => {
   const liveItems = visibleLiveRadios.value.map((radio) => ({
@@ -153,6 +154,53 @@ const debugSummary = computed(() => {
 });
 
 const cardConnected = computed(() => visibleLiveRadios.value.length > 0);
+
+const headerStatus = computed(() => {
+  const radio = savedRadio.value;
+
+  if (radio) {
+    const portPath = boundPort.value ?? visibleLiveRadios.value[0]?.port ?? radio.serialPort;
+    const name = radio.name?.trim() || radio.model;
+
+    if (portPath) {
+      return `${name} · ${serialPortLabel(portPath, readSerialPortSettings().portAliases)}`;
+    }
+
+    return name;
+  }
+
+  if (visibleLiveRadios.value.length === 1) {
+    const live = visibleLiveRadios.value[0]!;
+    return `${live.radio.name} · ${serialPortLabel(live.port, readSerialPortSettings().portAliases)}`;
+  }
+
+  if (visibleLiveRadios.value.length > 1) {
+    return `${visibleLiveRadios.value.length} radios connected`;
+  }
+
+  return 'No CAT session';
+});
+
+const catHelp =
+  'Live control for this radio. Connect uses its saved serial port unless you choose another.';
+
+const showHeaderConnect = computed(() =>
+  props.savedRadioId ? boundSupportsCat.value && !cardConnected.value : catConfigs.value.length > 0,
+);
+
+const showHeaderDisconnect = computed(() => Boolean(props.savedRadioId && cardConnected.value));
+
+function disconnectFromHeader(): void {
+  const port = visibleLiveRadios.value[0]?.port;
+
+  if (port) {
+    void disconnectSavedRadio(port);
+  }
+}
+
+watch(activeTab, () => {
+  resetContentScroll();
+});
 
 const connectionBadge = computed(() => {
   const count = visibleLiveRadios.value.length;
@@ -306,49 +354,54 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
-    <div class="mb-2 flex shrink-0 items-center justify-between gap-3">
-      <p class="min-w-0 text-xs text-muted">
-        Live control for this radio. Connect uses its saved serial port unless you choose another.
-      </p>
-      <div class="flex shrink-0 items-center gap-1.5">
-        <UBadge
-          :label="connectionBadge.label"
-          :color="connectionBadge.color"
-          variant="subtle"
-          :icon="connectionBadge.icon"
-        />
-        <UButton
-          v-if="savedRadioId ? boundSupportsCat && !cardConnected : catConfigs.length > 0"
-          :color="connected && !savedRadioId ? 'neutral' : 'primary'"
-          :variant="connected && !savedRadioId ? 'outline' : 'solid'"
-          size="sm"
-          icon="i-lucide-cable"
-          :label="savedRadioId || !connected ? 'Connect' : 'Connect another'"
-          :loading="connecting"
-          @click="requestConnect"
-        />
-      </div>
-    </div>
-
-    <UTabs
-      v-model="activeTab"
-      color="primary"
-      variant="link"
-      :items="items"
-      class="flex min-h-0 flex-1 flex-col overflow-hidden"
-      :unmount-on-hide="false"
-      :ui="{
-        list: 'w-full shrink-0 items-center gap-0.5 border-b border-default',
-        trigger: 'grow-0 px-3 data-[state=inactive]:text-muted data-[state=active]:text-primary',
-        leadingIcon: 'text-current',
-        indicator: 'bg-primary h-0.5 rounded-full',
-        content: 'flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none',
-      }"
+  <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4">
+    <RadioTabHeader
+      v-model:tab="activeTab"
+      :status="headerStatus"
+      :help="catHelp"
+      :badge="connectionBadge"
+      :tabs="headerSubTabs"
+      :scrolled="scrolled"
     >
-      <template #control>
-        <div class="min-h-0 flex-1 overflow-y-auto">
-          <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 py-4">
+      <template #actions="{ compact }">
+        <UTooltip
+          :text="savedRadioId || !connected ? 'Connect' : 'Connect another'"
+          :disabled="!compact"
+        >
+          <UButton
+            v-if="showHeaderConnect"
+            :color="connected && !savedRadioId ? 'neutral' : 'primary'"
+            :variant="connected && !savedRadioId ? 'outline' : 'solid'"
+            size="sm"
+            icon="i-lucide-cable"
+            :label="compact ? undefined : savedRadioId || !connected ? 'Connect' : 'Connect another'"
+            :aria-label="savedRadioId || !connected ? 'Connect' : 'Connect another'"
+            :loading="connecting"
+            @click="requestConnect"
+          />
+        </UTooltip>
+        <UTooltip text="Disconnect" :disabled="!compact">
+          <UButton
+            v-if="showHeaderDisconnect"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            icon="i-lucide-unplug"
+            :label="compact ? undefined : 'Disconnect'"
+            aria-label="Disconnect"
+            @click="disconnectFromHeader"
+          />
+        </UTooltip>
+      </template>
+    </RadioTabHeader>
+
+    <div
+      v-show="activeTab === 'control'"
+      ref="contentPane"
+      class="min-h-0 flex-1 overflow-y-auto px-4 pt-3"
+      @scroll.passive="onScroll"
+    >
+      <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-4">
             <div
               v-if="savedRadioId && !boundConfig"
               class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
@@ -426,6 +479,7 @@ onBeforeUnmount(() => {
                 :key="radio.port"
                 :radio="radio"
                 :privilege="choiceForRadio(savedRadio)"
+                :show-disconnect="!savedRadioId"
                 @disconnect="disconnectSavedRadio(radio.port)"
                 @frequency="(vfo, frequencyHz) => onFrequency(radio.port, vfo, frequencyHz)"
                 @mode="(vfo, mode) => onMode(radio.port, vfo, mode)"
@@ -434,62 +488,61 @@ onBeforeUnmount(() => {
                 @log="openLog"
               />
             </template>
-          </div>
-        </div>
-      </template>
+      </div>
+    </div>
 
-      <template #debug>
-        <div class="flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
-          <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
-            <p class="min-w-0 text-xs text-muted">{{ debugSummary }}</p>
-            <div class="flex flex-wrap items-center gap-2">
-              <USelectMenu
-                v-if="debugPortItems.length > 1"
-                v-model="debugPort"
-                :items="debugPortItems"
-                value-key="value"
-                class="w-56"
-              />
-              <USwitch
-                :model-value="debugLogging"
-                size="sm"
-                label="Capture"
-                @update:model-value="setDebugLogging"
-              />
-              <UButton
-                icon="i-lucide-eraser"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                label="Clear"
-                :disabled="debugPackets.length === 0"
-                @click="onClearSerialLog"
-              />
-              <UButton
-                icon="i-lucide-file-text"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                label="Save serial log"
-                :disabled="debugPackets.length === 0 || savingSerialLog"
-                :loading="savingSerialLog"
-                @click="onSaveSerialLog"
-              />
-            </div>
-          </div>
-          <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
-            <SerialTrafficList
-              :packets="debugPackets"
-              :empty="
-                debugLogging
-                  ? 'Connect CAT to capture serial traffic. Failed connects stay here so you can see the wake CR and ID exchange.'
-                  : 'Capture is off, so live CAT traffic is not recorded. Connect still logs the handshake, including failed connects.'
-              "
-            />
-          </div>
+    <div
+      v-show="activeTab === 'debug'"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-3"
+    >
+      <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <p class="min-w-0 text-xs text-muted">{{ debugSummary }}</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <USelectMenu
+            v-if="debugPortItems.length > 1"
+            v-model="debugPort"
+            :items="debugPortItems"
+            value-key="value"
+            class="w-56"
+          />
+          <USwitch
+            :model-value="debugLogging"
+            size="sm"
+            label="Capture"
+            @update:model-value="setDebugLogging"
+          />
+          <UButton
+            icon="i-lucide-eraser"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            label="Clear"
+            :disabled="debugPackets.length === 0"
+            @click="onClearSerialLog"
+          />
+          <UButton
+            icon="i-lucide-file-text"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            label="Save serial log"
+            :disabled="debugPackets.length === 0 || savingSerialLog"
+            :loading="savingSerialLog"
+            @click="onSaveSerialLog"
+          />
         </div>
-      </template>
-    </UTabs>
+      </div>
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
+        <SerialTrafficList
+          :packets="debugPackets"
+          :empty="
+            debugLogging
+              ? 'Connect CAT to capture serial traffic. Failed connects stay here so you can see the wake CR and ID exchange.'
+              : 'Capture is off, so live CAT traffic is not recorded. Connect still logs the handshake, including failed connects.'
+          "
+        />
+      </div>
+    </div>
 
     <RadioPortDialog
       v-if="savedRadioId"

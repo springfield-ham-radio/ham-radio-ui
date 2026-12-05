@@ -45,15 +45,11 @@ watch(
   { immediate: true },
 );
 
-const contentScrolled = ref(false);
-
-function onContentScroll(): void {
-  contentScrolled.value = (contentPane.value?.scrollTop ?? 0) > 0;
-}
+const { scrolled: contentScrolled, onScroll: onContentScroll, reset: resetContentScroll } =
+  useScrolledShadow(contentPane);
 
 watch(selectedGroup, () => {
-  contentPane.value?.scrollTo({ top: 0 });
-  contentScrolled.value = false;
+  resetContentScroll();
 });
 
 const selectedEntry = computed(() => {

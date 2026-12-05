@@ -5,10 +5,17 @@ import type { RadioPrivilegeChoice } from '~/utils/license-people';
 import { serialPortLabel } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 
-const props = defineProps<{
-  radio: CatLiveRadio;
-  privilege?: RadioPrivilegeChoice;
-}>();
+const props = withDefaults(
+  defineProps<{
+    radio: CatLiveRadio;
+    privilege?: RadioPrivilegeChoice;
+    /** When false, Disconnect lives in RadioTabHeader (bound card). */
+    showDisconnect?: boolean;
+  }>(),
+  {
+    showDisconnect: true,
+  },
+);
 
 const emit = defineEmits<{
   disconnect: [];
@@ -39,10 +46,11 @@ const disabled = computed(() => props.radio.busy);
         </p>
       </div>
       <UButton
+        v-if="showDisconnect"
         color="neutral"
         variant="outline"
         size="sm"
-        icon="i-lucide-plug"
+        icon="i-lucide-unplug"
         label="Disconnect"
         :disabled="disabled"
         @click="emit('disconnect')"

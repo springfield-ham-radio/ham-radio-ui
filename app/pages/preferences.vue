@@ -370,6 +370,27 @@
               </ClientOnly>
             </div>
           </div>
+
+          <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
+            <div class="flex items-center justify-between gap-4 px-4 py-3">
+              <div class="min-w-0">
+                <p class="text-sm font-medium text-highlighted">Show debug tabs</p>
+                <p class="text-xs text-muted">
+                  Show Control and Debug pills on the CAT tab. Serial capture keeps running when this is off.
+                </p>
+              </div>
+              <ClientOnly>
+                <USwitch
+                  :model-value="developerPanels.showDebugTabs"
+                  aria-label="Show debug tabs"
+                  @update:model-value="(on) => setDeveloperPanel('showDebugTabs', on)"
+                />
+                <template #fallback>
+                  <div class="h-5 w-9 rounded-full bg-elevated" />
+                </template>
+              </ClientOnly>
+            </div>
+          </div>
         </section>
 
         <section v-else-if="currentSection === 'sniffer'" class="flex flex-col gap-4">

@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RadioMemoryMap } from '@springfield/ham-radio-api';
 import RadioSettingsForm from '../../app/components/RadioSettingsForm.vue';
+import { useScrolledShadow } from '../../app/composables/useScrolledShadow.ts';
 import thD74MemoryMap from '../fixtures/kenwood/th-d74-menu-sections.json' with { type: 'json' };
 import {
   thD74SettingsFixtureConfig,
@@ -25,6 +26,7 @@ describe('RadioSettingsForm sticky headers', () => {
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('watch', watch);
     vi.stubGlobal('useTemplateRef', useTemplateRef);
+    vi.stubGlobal('useScrolledShadow', useScrolledShadow);
   });
 
   afterEach(() => {

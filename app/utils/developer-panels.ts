@@ -19,6 +19,8 @@ export interface DeveloperPanels {
   snifferTab: boolean;
   /** APRS sub-tab: serial reply, counters, and decoded lines. */
   aprsRawLog: boolean;
+  /** CAT Control/Debug sub-tabs on the radio card (serial logging UI only; capture keeps running when off). */
+  showDebugTabs: boolean;
 }
 
 export type DeveloperPanelKey = keyof DeveloperPanels;
@@ -32,6 +34,7 @@ export function defaultDeveloperPanels(): DeveloperPanels {
     radioDebug: false,
     snifferTab: false,
     aprsRawLog: false,
+    showDebugTabs: false,
   };
 }
 
@@ -64,6 +67,7 @@ export function parseDeveloperPanels(raw: string | null): DeveloperPanels {
       snifferTab:
         parseDeveloperPanelFlag(record.snifferTab) || parseDeveloperPanelFlag(record.radioSniffer),
       aprsRawLog: parseDeveloperPanelFlag(record.aprsRawLog),
+      showDebugTabs: parseDeveloperPanelFlag(record.showDebugTabs),
     };
   } catch {
     return defaults;
@@ -80,6 +84,7 @@ export function serializeDeveloperPanels(panels: DeveloperPanels): string {
     /** @deprecated Kept in storage so older builds still see the flag. */
     radioSniffer: panels.snifferTab === true,
     aprsRawLog: panels.aprsRawLog === true,
+    showDebugTabs: panels.showDebugTabs === true,
   });
 }
 
@@ -99,6 +104,7 @@ function migrateDeveloperPanelsFromLegacy(): DeveloperPanels {
     radioDebug: false,
     snifferTab: false,
     aprsRawLog: false,
+    showDebugTabs: false,
   };
 }
 
