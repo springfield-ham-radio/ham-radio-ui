@@ -13,12 +13,12 @@ import {
   aprsStationPassesDirectOnlyFilter,
 } from '~/utils/aprs-heard';
 import {
-  APRS_MAP_HEARD_LEGEND_FOOTNOTE,
   APRS_OWN_BEACON_MARKER_COLOR,
   APRS_OWN_BEACON_RING_COLOR,
   APRS_STATION_SELECTED_COLOR,
   APRS_STATION_SENT_MARKER_COLOR,
   aprsMapCaption,
+  aprsMapHelpText,
   aprsMapDetailsCall,
   aprsMapDismissSelection,
   aprsMapSelectedCallAfterListChange,
@@ -242,14 +242,16 @@ const heardPlottedCount = computed(() => aprsMapFeatures(filteredStations.value,
 const hasOwnMapBeacon = computed(() => aprsMapOwnBeaconFeature(ownMapBeacon.value) !== undefined);
 const plottedCount = computed(() => heardPlottedCount.value + (hasOwnMapBeacon.value ? 1 : 0));
 const unlocatedCount = computed(() => aprsMapUnlocatedCount(filteredStations.value));
-const mapCaption = computed(() =>
-  aprsMapCaption({
-    plottedCount: plottedCount.value,
-    heardPlottedCount: heardPlottedCount.value,
-    hasOwnBeacon: hasOwnMapBeacon.value,
-    unlocatedCount: unlocatedCount.value,
-  }),
-);
+const mapCaptionInput = computed(() => ({
+  plottedCount: plottedCount.value,
+  heardPlottedCount: heardPlottedCount.value,
+  hasOwnBeacon: hasOwnMapBeacon.value,
+  unlocatedCount: unlocatedCount.value,
+}));
+
+const mapCaption = computed(() => aprsMapCaption(mapCaptionInput.value));
+
+const mapHelp = computed(() => aprsMapHelpText(mapCaptionInput.value));
 
 const landingAprsMessagesReady = useState('landing-aprs-messages-ready', () => false);
 const landingAprsMapIdle = useState('landing-aprs-map-idle', () => false);
@@ -635,8 +637,9 @@ function onClear(): void {
       <template #map>
         <div class="flex min-h-0 flex-1 flex-col gap-2 py-2">
           <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
-            <p class="min-w-0 text-xs text-muted">
-              {{ mapCaption }}
+            <p class="flex min-w-0 items-center gap-1 text-xs text-muted">
+              <span>{{ mapCaption }}</span>
+              <HelpTooltip :text="mapHelp" />
             </p>
             <UButton
               icon="i-lucide-locate"
@@ -674,9 +677,6 @@ function onClear(): void {
               My beacon
             </span>
           </div>
-          <p class="text-xs text-muted">
-            {{ APRS_MAP_HEARD_LEGEND_FOOTNOTE }}
-          </p>
           <AprsMap
             v-if="activeTab === 'map'"
             ref="aprsMap"

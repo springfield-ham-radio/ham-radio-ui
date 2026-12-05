@@ -7,6 +7,8 @@ import {
   aprsConnectDisabledReason,
   aprsConnectLabel,
   aprsConnectionModeMenuVisible,
+  aprsConnectionStatusHelp,
+  aprsConnectionStatusLine,
   aprsConnectionView,
   effectiveAprsSerialPort,
   aprsDisconnectAction,
@@ -228,29 +230,41 @@ const effectiveFlow = computed(() => {
   return tncFlow(activeMode.value);
 });
 
-const statusLine = computed(() => {
-  if (kissFixture.value && !kissListening.value && !isConnected.value) {
-    return 'Fixture AX.25 UI frame. Not a radio, and no port was opened. This is not the CAT connection.';
-  }
-
+const openPortLabel = computed(() => {
   const openPath = kissListening.value ? hostSnapshot.value?.path : isConnected.value ? snapshot.value?.path : undefined;
-  const where = openPath ? serialPortLabel(openPath, readSerialPortSettings().portAliases) : portLabel.value;
 
-  if (!savedRadio.value) {
-    return `${connection.value.detail} Save this radio under Preferences to choose an APRS port. The memory port is not used.`;
-  }
-
-  if (!where) {
-    return `${connection.value.detail} Choose an APRS serial port under Preferences. The memory port is not used.`;
-  }
-
-  const flow = ` ${aprsFlowControlNote(effectiveFlow.value)}`;
-  const detection = kissListening.value && hostSnapshot.value?.detectDetail
-    ? ` ${serialEventHeadline(hostSnapshot.value.detectDetail)}`
-    : '';
-
-  return `${connection.value.detail} ${where} at ${aprsBaud.value} baud.${aprsPortDefaultNote.value}${flow}${detection}`;
+  return openPath ? serialPortLabel(openPath, readSerialPortSettings().portAliases) : undefined;
 });
+
+const statusLine = computed(() =>
+  aprsConnectionStatusLine({
+    fixtureLine: kissFixture.value && !kissListening.value && !isConnected.value
+      ? 'Fixture AX.25 UI frame. Not a radio, and no port was opened.'
+      : undefined,
+    hasSavedRadio: Boolean(savedRadio.value),
+    configuredPortLabel: portLabel.value,
+    openPortLabel: openPortLabel.value,
+    connecting: connecting.value,
+    open: connection.value.open,
+    selectedMode: selectedMode.value,
+  }),
+);
+
+const statusHelp = computed(() =>
+  aprsConnectionStatusHelp({
+    connection: connection.value,
+    configuredPortLabel: portLabel.value,
+    baud: aprsBaud.value,
+    flowNote: aprsFlowControlNote(effectiveFlow.value),
+    portDefaultNote: aprsPortDefaultNote.value,
+    monitorNote: profile.value?.monitorNote ?? '',
+    detectionHeadline: kissListening.value && hostSnapshot.value?.detectDetail
+      ? serialEventHeadline(hostSnapshot.value.detectDetail)
+      : undefined,
+  }),
+);
+
+const hasReceivedAprsText = computed(() => (snapshot.value?.log.length ?? 0) > 0);
 
 if (props.cardId) {
   monitor.watchCard(props.cardId);
@@ -298,6 +312,7 @@ const silenceHint = computed(() => aprsMonitorSilenceHint({
   passiveOpen: passiveMonitorOpen.value,
   nowMs: nowMs.value,
   quietSinceMs: props.cardId ? quietClocks.value[props.cardId]?.quietSinceMs : undefined,
+  hasReceivedText: hasReceivedAprsText.value,
 }));
 const modeHint = computed(() => {
   const hostProfile = profile.value?.host;
@@ -424,9 +439,12 @@ function onRetryDetection(): void {
 <template>
   <div class="mb-2 shrink-0">
     <div class="flex flex-wrap items-end justify-between gap-2">
-    <p class="min-w-0 flex-1 pb-1.5 text-xs text-muted">
-      {{ statusLine }}
-      <NuxtLink v-if="!connection.open" to="/preferences?section=radios" class="text-primary underline">Edit in Preferences</NuxtLink>
+    <p class="flex min-w-0 flex-1 items-center gap-1 pb-1.5 text-xs text-muted">
+      <span class="min-w-0">
+        {{ statusLine }}
+        <NuxtLink v-if="!connection.open" to="/preferences?section=radios" class="text-primary underline">Edit in Preferences</NuxtLink>
+      </span>
+      <HelpTooltip v-if="statusHelp" :text="statusHelp" />
     </p>
     <div class="flex flex-wrap items-center gap-1.5">
       <UTooltip :text="statusBadge.tooltip ?? ''" :disabled="!statusBadge.tooltip">
