@@ -368,8 +368,8 @@ function onOpenChange(value: boolean): void {
             <DriverTrustBadges :badges="driverTrustBadges({ record: { source: 'user' }, beta: true })" />
           </div>
           <p class="mt-2 text-sm text-muted">
-            Compare the SHA-256 below with the value from the author before installing. Beta drivers are not published
-            on the official catalog.
+            Compare the SHA-256 below with the value from the author before installing. Beta drivers are listed in a
+            separate beta catalog. Turn on Show beta drivers to see them.
           </p>
           <p v-if="pendingLocalFile" class="mt-2 truncate text-xs text-muted">
             {{ pendingLocalFile.path }}

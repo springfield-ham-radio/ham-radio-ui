@@ -6,6 +6,7 @@ import {
   APP_HAM_RADIO_API_VERSION,
   catalogConfigMatchesPath,
   catalogInstallMismatch,
+  fetchBetaModuleCatalog,
   fetchOfficialModuleCatalog,
   isLegacyManufacturerModulePath,
   isModuleInstallPath,
@@ -185,6 +186,68 @@ describe('radio module install helpers', () => {
         '3.7.0',
       ),
     ).toEqual({ moduleId: 'baofeng-uv5r', version: '3.0.0' });
+    expect(
+      previousModuleDirectoryToRemove(
+        '/tmp/radio-modules/baofeng-uv5r/1.0.0-beta.1',
+        'baofeng-uv5r',
+        '1.0.0',
+      ),
+    ).toEqual({ moduleId: 'baofeng-uv5r', version: '1.0.0-beta.1' });
+    expect(
+      previousModuleDirectoryToRemove(
+        '/tmp/radio-modules/baofeng-uv5r/1.0.0',
+        'baofeng-uv5r',
+        '1.0.0-beta.2',
+      ),
+    ).toEqual({ moduleId: 'baofeng-uv5r', version: '1.0.0' });
+  });
+
+  it('should load a beta catalog with trust fields and reject strict versions', async () => {
+    const betaBody = JSON.stringify({
+      schemaVersion: 3,
+      modules: [
+        {
+          id: 'quansheng-uvk5',
+          package: '@springfield/radio-module-quansheng-uvk5',
+          manufacturer: 'Quansheng',
+          name: 'UV-K5',
+          version: '1.0.0-beta.1',
+          config: 'configs/quansheng-uvk5.json',
+          minApiVersion: '18.0.1',
+          downloadUrl: 'https://github.com/example/radio-module-quansheng-uvk5-1.0.0-beta.1.zip',
+          integrity: 'sha256:a7d4006eea12b6a25b74dc47e26999ad6ca4ed41f5c91c4d36411028094acac1',
+          tier: 'official',
+          publisher: 'Should drop',
+          deprecated: { reason: 'No maintainer response', date: '2026-10-26' },
+        },
+      ],
+    });
+    const strictBody = JSON.stringify({
+      schemaVersion: 3,
+      modules: [{ ...JSON.parse(betaBody).modules[0], version: '1.0.0' }],
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => ({
+        ok: true,
+        text: async () => (String(url).includes('bad') ? strictBody : betaBody),
+      })),
+    );
+
+    try {
+      const catalog = await fetchBetaModuleCatalog('https://example.test/catalog-beta.json');
+      expect(catalog.modules[0]).toMatchObject({
+        id: 'quansheng-uvk5',
+        version: '1.0.0-beta.1',
+        tier: 'official',
+      });
+      expect(catalog.modules[0]).toHaveProperty('deprecated');
+      await expect(fetchBetaModuleCatalog('https://example.test/bad')).rejects.toBeInstanceOf(
+        OfficialModuleCatalogError,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('should validate packed config minApiVersion as strict semver', () => {

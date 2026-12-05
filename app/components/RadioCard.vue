@@ -5,6 +5,8 @@ import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import { savedRadioAntennaDetailNames } from '~/utils/antenna-station';
 import { savedRadioModelLabel, type SavedRadio } from '~/utils/saved-radios';
 import { isDevFixtureSerialPort } from '~/utils/add-to-radio-dev-fixture';
+import { driverTrustBadges } from '~/utils/driver-trust-badge';
+import { isBetaDriverRecord } from '~/utils/radio-module-semver';
 
 const props = defineProps<{
   radio: SavedRadio;
@@ -21,6 +23,17 @@ const cardId = computed(() => props.radio.id);
 provide(radioCardIdKey, cardId);
 
 const { configurations, memoryUnsaved } = useRadio();
+const { catalogRecords } = useRadioModuleCatalog();
+
+const cardDriverBadges = computed(() => {
+  const record = catalogRecords.value.find((row) => row.modelId === props.radio.model);
+
+  if (!record || !isBetaDriverRecord(record)) {
+    return [];
+  }
+
+  return driverTrustBadges({ record });
+});
 const { stations, store: stationAntennaStore } = useStationAntennas();
 const driverInstalled = computed(() => {
   if (import.meta.dev && isDevFixtureSerialPort(props.radio.serialPort)) {
@@ -81,6 +94,7 @@ const cardClass = computed(() => ({
         </p>
         <p class="truncate text-xs text-muted">{{ detail }}</p>
       </div>
+      <DriverTrustBadges v-if="cardDriverBadges.length > 0" :badges="cardDriverBadges" />
       <UButton
         icon="i-lucide-x"
         color="neutral"

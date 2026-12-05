@@ -1,6 +1,7 @@
 import type { RadioId, RadioMemoryMap } from '@springfield/ham-radio-api';
 import type { LoadedRadioConfig } from '~/utils/radio-catalog-db';
 import { memoryMapFromConfig } from '~/utils/radio-catalog-db';
+import { driverWriteSupport } from '~/utils/driver-write-capability';
 
 /** Same lookup as `RadioReadDialog` when resolving the driver for a saved radio. */
 export function loadedRadioConfigForCardModel(
@@ -43,11 +44,11 @@ export function canStartMenuCaptureSession(input: {
   serialPort: string | undefined;
   config: LoadedRadioConfig | undefined;
 }): boolean {
-  if (!input.savedRadioId || !input.serialPort || !input.config?.writeMemory) {
+  if (!input.savedRadioId || !input.serialPort || !input.config) {
     return false;
   }
 
-  return true;
+  return driverWriteSupport(input.config).supported;
 }
 
 /**

@@ -166,6 +166,35 @@ describe('driver trust badges', () => {
     ).toEqual(['Official']);
   });
 
+  it('should show Official and Beta for an installed catalog beta', () => {
+    expect(
+      driverTrustBadges({
+        record: { source: 'installed', sourcePath: BETA_INSTALL_PATH },
+        catalogEntry: { tier: 'official', version: '1.11.1-beta.1' },
+      }).map((badge) => badge.label),
+    ).toEqual(['Official', 'Beta']);
+  });
+
+  it('should show Community and Beta for a community beta install', () => {
+    expect(
+      driverTrustBadges({
+        record: { source: 'installed', sourcePath: BETA_INSTALL_PATH },
+        catalogEntry: { tier: 'community', publisher: 'Ada Lovelace', version: '1.11.1-beta.1' },
+      }).map((badge) => badge.label),
+    ).toEqual(['Community, by Ada Lovelace', 'Beta']);
+  });
+
+  it('should keep a -beta.0 directory on Unverified', () => {
+    expect(
+      driverTrustBadges({
+        record: {
+          source: 'user',
+          sourcePath: '/radio-modules/kenwood-th-d74/1.0.0-beta.0',
+        },
+      }).map((badge) => badge.label),
+    ).toEqual(['Unverified']);
+  });
+
   it('should keep Bundled for a bundled driver that is not a community listing', () => {
     expect(driverTrustBadges({ record: { source: 'bundled' } }).map((badge) => badge.label)).toEqual(['Bundled']);
   });
@@ -246,7 +275,8 @@ describe('driver trust badges', () => {
 
     expect(preference).toContain('function sourceBadge');
     expect(preference).toContain('DriverTrustBadges :badges="sourceBadge(item.record, item.catalogEntry)"');
-    expect(preference).toContain('driverTrustBadges({ catalogEntry: radio.entry })');
+    expect(preference).toContain('driverTrustBadges({ catalogEntry: radio.entry');
+    expect(preference).toContain('beta: true');
     expect(dialog).toContain('driverTrustBadges({ catalogEntry: item.entry })');
     expect(badges).toContain('<UBadge');
     expect(badges).toContain('<UTooltip');

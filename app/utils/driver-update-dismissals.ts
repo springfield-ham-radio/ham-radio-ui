@@ -1,4 +1,4 @@
-import { compareSemver } from '@springfield/ham-radio-registry';
+import { compareDriverVersionsSafe } from '~/utils/radio-module-semver';
 
 export const DRIVER_UPDATE_DISMISSALS_STORAGE_KEY = 'ham-radio-driver-update-dismissals';
 
@@ -74,5 +74,11 @@ export function isDriverUpdateDismissed(
     return false;
   }
 
-  return compareSemver(catalogVersion, dismissedVersion) <= 0;
+  const compare = compareDriverVersionsSafe(catalogVersion, dismissedVersion);
+
+  if (compare === undefined) {
+    return catalogVersion === dismissedVersion;
+  }
+
+  return compare <= 0;
 }

@@ -2,12 +2,20 @@ import type { RadioModuleCatalogEntry } from '@springfield/ham-radio-registry';
 import type { RadioCatalogRecord } from '~/utils/radio-catalog-db';
 import { listRadioCatalogRecords } from '~/utils/radio-catalog-db';
 import {
+  betaCatalogFailureFromCause,
+  fetchBetaModuleCatalog,
   fetchOfficialModuleCatalog,
   officialCatalogFailureFromCause,
   reconcileInstalledRadioModules,
   type OfficialModuleCatalogFailure,
 } from '~/utils/radio-module-install';
+import {
+  type BetaDriverSettings,
+  readBetaDriverSettings,
+  writeBetaDriverSettings,
+} from '~/utils/beta-driver-settings';
 import { buildInstalledRadioListItems } from '~/utils/radio-module-listing';
+import { isBetaDriverRecord } from '~/utils/radio-module-semver';
 
 let reloadPromise: Promise<void> | undefined;
 
@@ -24,10 +32,26 @@ export function useRadioModuleCatalog() {
   );
   const catalogLoading = useState('radio-module-catalog-loading', () => false);
 
+  const betaSettings = useState<BetaDriverSettings>('radio-beta-driver-settings', () =>
+    readBetaDriverSettings(),
+  );
+  const betaCatalogEntries = useState<RadioModuleCatalogEntry[]>('radio-module-beta-catalog-entries', () => []);
+  const betaCatalogFailure = useState<OfficialModuleCatalogFailure | null>(
+    'radio-module-beta-catalog-failure',
+    () => null,
+  );
+  const betaCatalogLoading = useState('radio-module-beta-catalog-loading', () => false);
+
   const { configurations } = useRadio();
 
+  const shouldFetchBeta = computed(
+    () => betaSettings.value.enabled || catalogRecords.value.some(isBetaDriverRecord),
+  );
+
   const installedListItems = computed(() =>
-    buildInstalledRadioListItems(catalogRecords.value, catalogEntries.value),
+    buildInstalledRadioListItems(catalogRecords.value, catalogEntries.value, betaCatalogEntries.value, {
+      showBeta: betaSettings.value.enabled,
+    }),
   );
 
   async function refreshInstalledRadios(): Promise<void> {
@@ -54,15 +78,52 @@ export function useRadioModuleCatalog() {
     }
   }
 
+  async function loadBetaCatalog(): Promise<void> {
+    betaCatalogLoading.value = true;
+    betaCatalogFailure.value = null;
+
+    try {
+      const catalog = await fetchBetaModuleCatalog();
+      betaCatalogEntries.value = catalog.modules;
+    } catch (cause) {
+      betaCatalogEntries.value = [];
+      betaCatalogFailure.value = betaCatalogFailureFromCause(cause);
+    } finally {
+      betaCatalogLoading.value = false;
+    }
+  }
+
   async function reload(): Promise<void> {
     if (reloadPromise) {
       await reloadPromise;
       return;
     }
 
-    reloadPromise = Promise.all([refreshInstalledRadios(), loadOfficialCatalog()]).then(() => undefined);
+    reloadPromise = (async () => {
+      await refreshInstalledRadios();
+      await loadOfficialCatalog();
+
+      if (shouldFetchBeta.value) {
+        await loadBetaCatalog();
+      }
+    })();
     await reloadPromise;
     reloadPromise = undefined;
+  }
+
+  watch(shouldFetchBeta, (enabled, wasEnabled) => {
+    if (enabled && !wasEnabled) {
+      void loadBetaCatalog();
+    }
+  });
+
+  function setBetaDriversEnabled(enabled: boolean, acknowledgedAt?: string): void {
+    const next: BetaDriverSettings = {
+      enabled,
+      acknowledgedAt: acknowledgedAt ?? betaSettings.value.acknowledgedAt,
+    };
+    betaSettings.value = next;
+    writeBetaDriverSettings(next);
   }
 
   watch(configurations, () => {
@@ -74,9 +135,16 @@ export function useRadioModuleCatalog() {
     catalogEntries,
     catalogFailure,
     catalogLoading,
+    betaSettings,
+    betaCatalogEntries,
+    betaCatalogFailure,
+    betaCatalogLoading,
+    shouldFetchBeta,
     installedListItems,
     refreshInstalledRadios,
     loadOfficialCatalog,
+    loadBetaCatalog,
     reload,
+    setBetaDriversEnabled,
   };
 }

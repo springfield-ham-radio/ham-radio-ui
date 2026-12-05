@@ -61,6 +61,7 @@ export function aprsConnectBlocked(
 export function writeToRadioTooltip(options: {
   hasLoadedMemory: boolean;
   writeSupported: boolean;
+  readOnly?: boolean;
   radioName?: string;
 }): string {
   if (!options.hasLoadedMemory) {
@@ -68,6 +69,10 @@ export function writeToRadioTooltip(options: {
   }
 
   if (!options.writeSupported) {
+    if (options.readOnly) {
+      return 'This driver is read only.';
+    }
+
     return `${options.radioName ?? 'This radio'} does not support writing memory`;
   }
 
