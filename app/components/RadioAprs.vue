@@ -36,6 +36,7 @@ import { aprsMyCallField } from '~/utils/aprs-my-call';
 import { landingDevFixture } from '~/utils/landing-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
+import { useScrolledShadow } from '~/composables/useScrolledShadow';
 
 const props = defineProps<{
   cardId?: string;
@@ -70,6 +71,8 @@ const selectedCall = ref<string | undefined>();
 const detailsCall = ref<string | undefined>();
 const stationScroller = useTemplateRef<HTMLElement>('stationScroller');
 const logScroller = useTemplateRef<HTMLElement>('logScroller');
+const contentPane = useTemplateRef<HTMLElement>('contentPane');
+const { scrolled, onScroll } = useScrolledShadow();
 
 if (props.cardId) {
   watchCard(props.cardId);
@@ -427,8 +430,20 @@ function onClear(): void {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
-    <AprsConnectionBar :card-id="cardId" :model="model" :radio-name="radioName" />
+  <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
+    <AprsConnectionBar
+      v-model:tab="activeTab"
+      :card-id="cardId"
+      :model="model"
+      :radio-name="radioName"
+      :tabs="tabs"
+      :scrolled="scrolled"
+    />
+    <div
+      ref="contentPane"
+      class="min-h-0 flex-1 overflow-y-auto px-4 pt-3"
+      @scroll.passive="onScroll"
+    >
     <div v-if="activeMode === 'host'" class="mb-2 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
       <UFormField label="My callsign" :error="mineError" class="w-40">
         <UInput ref="mineInput" :model-value="mine" class="w-full" placeholder="N0CALL" autocapitalize="characters" @update:model-value="onMine" />
@@ -490,24 +505,14 @@ function onClear(): void {
       class="mb-2 shrink-0"
     />
 
-    <UTabs
-      v-model="activeTab"
-      color="primary"
-      variant="link"
-      :items="tabs"
-      class="flex min-h-0 flex-1 flex-col overflow-hidden"
-      :ui="{
-        list: 'w-full shrink-0 items-center gap-0.5 border-b border-default',
-        trigger: 'grow-0 px-3 data-[state=inactive]:text-muted data-[state=active]:text-primary',
-        leadingIcon: 'text-current',
-        indicator: 'bg-primary h-0.5 rounded-full',
-        content: 'flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none',
-      }"
-    >
-      <template #stations>
-        <div class="@container flex min-h-0 flex-1 flex-col overflow-hidden py-2">
+    <div v-show="activeTab === 'stations'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div class="@container flex min-h-0 flex-1 flex-col overflow-hidden pb-2">
           <div class="flex min-h-0 flex-1 flex-col @min-[42rem]:flex-row">
-            <div ref="stationScroller" class="max-h-72 min-h-0 shrink-0 overflow-auto border-b border-default @min-[42rem]:max-h-none @min-[42rem]:w-80 @min-[42rem]:self-stretch @min-[42rem]:border-r @min-[42rem]:border-b-0">
+            <div
+              ref="stationScroller"
+              class="max-h-72 min-h-0 shrink-0 overflow-auto border-b border-default @min-[42rem]:max-h-none @min-[42rem]:w-80 @min-[42rem]:self-stretch @min-[42rem]:border-r @min-[42rem]:border-b-0"
+              @scroll.passive="onScroll"
+            >
               <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2">
                 <UCheckbox v-model="directOnlyFilter" label="Direct only" />
               </div>
@@ -632,10 +637,9 @@ function onClear(): void {
             </div>
           </div>
         </div>
-      </template>
+    </div>
 
-      <template #map>
-        <div class="flex min-h-0 flex-1 flex-col gap-2 py-2">
+    <div v-show="activeTab === 'map'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden pb-2">
           <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
             <p class="flex min-w-0 items-center gap-1 text-xs text-muted">
               <span>{{ mapCaption }}</span>
@@ -678,7 +682,6 @@ function onClear(): void {
             </span>
           </div>
           <AprsMap
-            v-if="activeTab === 'map'"
             ref="aprsMap"
             class="min-h-64 flex-1"
             :stations="filteredStations"
@@ -692,15 +695,13 @@ function onClear(): void {
           <p v-if="plottedCount === 0" class="shrink-0 text-sm text-muted">
             No decoded positions yet. Stations without a position stay in the list.
           </p>
-        </div>
-      </template>
+    </div>
 
-      <template #messages>
+    <div v-show="activeTab === 'messages'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <AprsMessages :card-id="cardId" :mine="mine" @focus-mine="focusMineCallsign" />
-      </template>
+    </div>
 
-      <template #log>
-        <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden py-2">
+    <div v-show="activeTab === 'log'" class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden pb-2">
         <section class="flex min-h-48 min-w-0 flex-1 flex-col gap-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-medium text-highlighted">Serial reply</h3>
@@ -760,9 +761,8 @@ function onClear(): void {
             </div>
           </div>
         </div>
-        </div>
-      </template>
-    </UTabs>
+    </div>
+    </div>
   </div>
 </template>
 

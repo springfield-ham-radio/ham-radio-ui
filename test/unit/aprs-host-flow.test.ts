@@ -73,9 +73,12 @@ describe('TNC flow control from the radio module', () => {
     expect(bar).toContain('aprsConnectionStatusLine');
     expect(bar).toContain('aprsConnectionStatusHelp');
     expect(bar).toContain('hasReceivedAprsText');
-    expect(bar).toContain('<HelpTooltip v-if="statusHelp" :text="statusHelp" />');
+    expect(bar).toContain('RadioTabHeader');
+    expect(bar).toContain('aprsConnectionHeaderHelp');
     expect(bar).toContain('aprsHostAprsModeHint');
-    expect(bar).toContain('v-else-if="modeHint"');
+    expect(bar).toContain('aprsRadioTabHeaderBadge');
+    expect(aprs).toContain('v-model:tab="activeTab"');
+    expect(packet).toContain('v-model:tab="pane"');
     const session = readFileSync(new URL('../../app/utils/aprs-host-session.ts', import.meta.url), 'utf8');
     expect(session).toContain('KISS exit.');
     expect(session).toContain('aprsHostShouldExitKiss');

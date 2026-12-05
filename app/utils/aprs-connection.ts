@@ -171,6 +171,29 @@ export function aprsConnectionStatusHelp(input: AprsConnectionStatusHelpInput): 
   return body.length > 0 ? body : undefined;
 }
 
+export interface AprsConnectionHeaderHelpInput {
+  statusHelp?: string;
+  entryGuidance?: string;
+  silenceHint?: string;
+  modeHint?: string;
+  hostNotice?: string;
+}
+
+/** Help body for {@link RadioTabHeader} on the APRS and Packet tabs. */
+export function aprsConnectionHeaderHelp(input: AprsConnectionHeaderHelpInput): string | undefined {
+  const parts = [
+    input.statusHelp?.trim(),
+    input.entryGuidance?.trim(),
+    input.silenceHint?.trim(),
+    input.modeHint?.trim(),
+    input.hostNotice?.trim(),
+  ].filter((line): line is string => Boolean(line && line.length > 0));
+
+  const body = parts.join(' ');
+
+  return body.length > 0 ? body : undefined;
+}
+
 /** Face of the shared split button. The caret does not use this label. */
 export function aprsConnectLabel(mode: AprsConnectionMode): string {
   return mode === 'host' ? 'Connect (Host)' : 'Connect (Monitor only)';
@@ -505,7 +528,45 @@ export function aprsHostShouldExitKiss(input: AprsTncModeInput): boolean {
 export interface AprsStatusBadge {
   label: string;
   color: 'neutral' | 'success' | 'info' | 'secondary' | 'warning' | 'primary' | 'error';
+  icon?: string;
   tooltip?: string;
+}
+
+export type RadioTabHeaderBadgeColor = 'success' | 'neutral' | 'warning' | 'error';
+
+function aprsStatusBadgeIcon(connection: AprsConnectionView['badge']): string {
+  return connection === 'Connected' ? 'i-lucide-plug-zap' : 'i-lucide-plug';
+}
+
+function aprsStatusBadgeHeaderColor(color: AprsStatusBadge['color']): RadioTabHeaderBadgeColor {
+  if (color === 'success') {
+    return 'success';
+  }
+
+  if (color === 'error') {
+    return 'error';
+  }
+
+  if (color === 'warning' || color === 'primary' || color === 'secondary') {
+    return 'warning';
+  }
+
+  return 'neutral';
+}
+
+/** Maps {@link aprsStatusBadge} onto {@link RadioTabHeader}'s badge prop. */
+export function aprsRadioTabHeaderBadge(source: AprsStatusBadge): {
+  label: string;
+  color: RadioTabHeaderBadgeColor;
+  icon?: string;
+  tooltip?: string;
+} {
+  return {
+    label: source.label,
+    color: aprsStatusBadgeHeaderColor(source.color),
+    icon: source.icon,
+    tooltip: source.tooltip,
+  };
 }
 
 /** One pill for the port and the TNC mode. It does not write. */
@@ -514,18 +575,23 @@ export function aprsStatusBadge(input: {
   tnc: AprsTncModeInput;
 }): AprsStatusBadge {
   if (input.connection === 'Disconnected') {
-    return { label: 'Disconnected', color: 'neutral' };
+    return { label: 'Disconnected', color: 'neutral', icon: aprsStatusBadgeIcon('Disconnected') };
   }
 
   if (input.connection === 'Connecting') {
-    return { label: 'Connecting', color: 'info' };
+    return { label: 'Connecting', color: 'info', icon: aprsStatusBadgeIcon('Connecting') };
   }
 
   const mode = aprsTncModeBadge(input.tnc);
   const tooltip = mode.visible && mode.tooltip ? mode.tooltip : undefined;
 
   if (input.tnc.open === 'passive') {
-    return { label: 'Connected · Monitor', color: 'success', tooltip };
+    return {
+      label: 'Connected · Monitor',
+      color: 'success',
+      icon: aprsStatusBadgeIcon('Connected'),
+      tooltip,
+    };
   }
 
   const modeLabel = mode.label === 'KISS · waiting'
@@ -540,7 +606,7 @@ export function aprsStatusBadge(input: {
       ? 'error'
       : 'warning';
 
-  return { label, color, tooltip };
+  return { label, color, icon: aprsStatusBadgeIcon('Connected'), tooltip };
 }
 
 /** Appended to CAT or clone handshake failures on kiss-only radios. */

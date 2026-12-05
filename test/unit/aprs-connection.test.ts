@@ -17,9 +17,11 @@ import {
   aprsHostShouldExitKiss,
   appendAprsKissHandshakeSupplement,
   aprsKissOnHandshakeSupplement,
+  aprsConnectionHeaderHelp,
   aprsConnectionStatusHelp,
   aprsConnectionStatusLine,
   aprsMonitorSilenceHint,
+  aprsRadioTabHeaderBadge,
   aprsStatusBadge,
   aprsTncModeBadge,
   nextAprsMonitorQuiet,
@@ -242,6 +244,21 @@ describe('shared TNC connection bar', () => {
     })).toBeUndefined();
   });
 
+  it('builds header help from status and inline hints', () => {
+    expect(aprsConnectionHeaderHelp({
+      statusHelp: 'Detail one.',
+      silenceHint: 'Quiet hint.',
+    })).toContain('Detail one.');
+    expect(aprsConnectionHeaderHelp({
+      statusHelp: 'Detail one.',
+      silenceHint: 'Quiet hint.',
+    })).toContain('Quiet hint.');
+    expect(aprsConnectionHeaderHelp({
+      hostNotice: 'Packet needs Host mode.',
+    })).toBe('Packet needs Host mode.');
+    expect(aprsConnectionHeaderHelp({})).toBeUndefined();
+  });
+
   it('keeps the connection status on one line and moves details into help', () => {
     expect(aprsConnectionStatusLine({
       hasSavedRadio: true,
@@ -282,7 +299,7 @@ describe('shared TNC connection bar', () => {
       connection: 'Disconnected',
       tnc: { open: undefined, kissConfirmed: false, detectPhase: 'idle', commandPhase: 'idle' },
     });
-    expect(closed).toEqual({ label: 'Disconnected', color: 'neutral' });
+    expect(closed).toEqual({ label: 'Disconnected', color: 'neutral', icon: 'i-lucide-plug' });
 
     const monitor = aprsStatusBadge({
       connection: 'Connected',
@@ -290,7 +307,13 @@ describe('shared TNC connection bar', () => {
     });
     expect(monitor.label).toBe('Connected · Monitor');
     expect(monitor.color).toBe('success');
+    expect(monitor.icon).toBe('i-lucide-plug-zap');
     expect(monitor.tooltip).toContain('Nothing is written');
+    expect(aprsRadioTabHeaderBadge(monitor)).toMatchObject({
+      label: 'Connected · Monitor',
+      color: 'success',
+      icon: 'i-lucide-plug-zap',
+    });
 
     const confirmed = aprsStatusBadge({
       connection: 'Connected',

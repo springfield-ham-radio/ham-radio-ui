@@ -6,6 +6,7 @@ import { formatPacketTime, packetFixturePayloads } from '~/utils/packet-monitor'
 import type { PacketTypeFilter } from '~/utils/packet-monitor';
 import { packetMyCallLabel } from '~/utils/packet-settings';
 import { packetCallStationTooltip, packetCallTransmitNote, packetTerminalView } from '~/utils/packet-terminal';
+import { useScrolledShadow } from '~/composables/useScrolledShadow';
 
 const props = defineProps<{
   cardId?: string;
@@ -220,6 +221,9 @@ async function onCopy(): Promise<void> {
 }
 
 const peerReady = computed(() => canonicalAx25Call(peer.value) !== undefined);
+const contentPane = useTemplateRef<HTMLElement>('contentPane');
+const { scrolled, onScroll } = useScrolledShadow();
+
 const callStationTooltip = computed(() => packetCallStationTooltip({
   portOpen: portOpen.value,
   phase: state.value?.phase ?? 'none',
@@ -233,9 +237,21 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
-    <AprsConnectionBar :card-id="cardId" :model="model" :radio-name="radioName" />
-    <p v-if="hostNotice" class="mb-2 text-xs text-muted">{{ hostNotice }}</p>
+  <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
+    <AprsConnectionBar
+      v-model:tab="pane"
+      :card-id="cardId"
+      :model="model"
+      :radio-name="radioName"
+      :tabs="packetPanes"
+      :host-notice="hostNotice"
+      :scrolled="scrolled"
+    />
+    <div
+      ref="contentPane"
+      class="min-h-0 flex-1 overflow-y-auto px-4 pt-3"
+      @scroll.passive="onScroll"
+    >
     <div class="mb-2 flex shrink-0 flex-wrap items-end gap-2">
       <p class="pb-1.5 font-mono text-sm text-highlighted">{{ myCall ?? 'No callsign' }}</p>
       <UFormField v-if="!ssidLocked" label="SSID" class="w-20">
@@ -249,21 +265,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
       </UFormField>
     </div>
 
-    <UTabs
-      v-model="pane"
-      color="primary"
-      variant="link"
-      :items="packetPanes"
-      class="flex min-h-0 flex-1 flex-col overflow-hidden"
-      :ui="{
-        list: 'w-full shrink-0 items-center gap-0.5 border-b border-default',
-        trigger: 'grow-0 px-3 data-[state=inactive]:text-muted data-[state=active]:text-primary',
-        indicator: 'bg-primary h-0.5 rounded-full',
-        content: 'flex min-h-0 flex-1 flex-col overflow-hidden pt-2 focus-visible:outline-none',
-      }"
-    >
-      <template #monitor>
-    <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+    <div v-show="pane === 'monitor'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       <div class="flex shrink-0 flex-wrap items-end gap-2">
         <UFormField label="Callsign" class="w-40">
           <UInput
@@ -328,10 +330,8 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
         </table>
       </div>
     </div>
-      </template>
 
-      <template #terminal>
-    <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+    <div v-show="pane === 'terminal'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       <div class="flex shrink-0 flex-wrap items-end gap-2">
         <UBadge
           :label="terminal.linkLabel"
@@ -394,7 +394,6 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
         <UButton color="neutral" variant="ghost" label="Clear" @click="props.cardId && packet.clearScrollback(props.cardId)" />
       </form>
     </div>
-      </template>
-    </UTabs>
+    </div>
   </div>
 </template>

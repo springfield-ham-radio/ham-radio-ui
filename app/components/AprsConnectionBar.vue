@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { DropdownMenuItem } from '@nuxt/ui';
+import type { DropdownMenuItem, TabsItem } from '@nuxt/ui';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import { aprsPortMissingMessage, d710AprsFamily } from '~/utils/aprs-d710';
 import {
   aprsConnectAction,
   aprsConnectDisabledReason,
   aprsConnectLabel,
+  aprsConnectionHeaderHelp,
   aprsConnectionModeMenuVisible,
   aprsConnectionStatusHelp,
   aprsConnectionStatusLine,
@@ -17,6 +18,7 @@ import {
   aprsHostModeHintText,
   aprsHostRetryDetectionVisible,
   aprsMonitorSilenceHint,
+  aprsRadioTabHeaderBadge,
   aprsStatusBadge,
   nextAprsMonitorQuiet,
   type AprsMonitorQuiet,
@@ -40,7 +42,12 @@ const props = defineProps<{
   cardId?: string;
   model?: string;
   radioName?: string;
+  tabs?: TabsItem[];
+  scrolled?: boolean;
+  hostNotice?: string;
 }>();
+
+const tab = defineModel<string>('tab');
 
 const monitor = useAprs();
 const host = useAprsHost();
@@ -156,6 +163,7 @@ const statusBadge = computed(() => aprsStatusBadge({
   connection: connection.value.badge,
   tnc: tncInput.value,
 }));
+const headerBadge = computed(() => aprsRadioTabHeaderBadge(statusBadge.value));
 
 const aprsSerialPort = computed(() => effectiveAprsSerialPort({
   profile: profile.value,
@@ -335,6 +343,14 @@ const modeHint = computed(() => {
   });
 });
 
+const headerHelp = computed(() => aprsConnectionHeaderHelp({
+  statusHelp: statusHelp.value,
+  entryGuidance: showEntryGuidance.value ? entryGuidance.value : undefined,
+  silenceHint: silenceHint.value,
+  modeHint: modeHint.value,
+  hostNotice: props.hostNotice,
+}));
+
 let silenceTimer: ReturnType<typeof setInterval> | undefined;
 
 function stopSilenceTimer(): void {
@@ -434,35 +450,36 @@ function onRetryDetection(): void {
 
   host.retryDetection(props.cardId);
 }
+
+const showRetryDetection = computed(() =>
+  kissListening.value && aprsHostRetryDetectionVisible(profile.value?.host?.link.entry),
+);
+const retryDetectionDisabled = computed(() =>
+  hostSnapshot.value?.detectPhase === 'listening'
+  || hostSnapshot.value?.detectPhase === 'awaiting-prompt'
+  || hostSnapshot.value?.detectPhase === 'entering',
+);
 </script>
 
 <template>
-  <div class="mb-2 shrink-0">
-    <div class="flex flex-wrap items-end justify-between gap-2">
-    <p class="flex min-w-0 flex-1 items-center gap-1 pb-1.5 text-xs text-muted">
-      <span class="min-w-0">
-        {{ statusLine }}
-        <NuxtLink v-if="!connection.open" to="/preferences?section=radios" class="text-primary underline">Edit in Preferences</NuxtLink>
-      </span>
-      <HelpTooltip v-if="statusHelp" :text="statusHelp" />
-    </p>
-    <div class="flex flex-wrap items-center gap-1.5">
-      <UTooltip :text="statusBadge.tooltip ?? ''" :disabled="!statusBadge.tooltip">
-        <UBadge
-          :label="statusBadge.label"
-          :color="statusBadge.color"
-          variant="subtle"
-          :icon="connection.badge === 'Connected' ? 'i-lucide-plug-zap' : 'i-lucide-plug'"
-          :aria-label="statusBadge.tooltip ? `${statusBadge.label}. ${statusBadge.tooltip}` : statusBadge.label"
-        />
-      </UTooltip>
+  <RadioTabHeader
+    v-model:tab="tab"
+    :status="statusLine"
+    :help="headerHelp"
+    :badge="headerBadge"
+    :tabs="tabs"
+    :scrolled="scrolled"
+  >
+    <template #actions="{ compact }">
       <UFieldGroup v-if="!connection.open" size="sm">
-        <UTooltip :text="connectTooltip ?? ''" :disabled="!connectTooltip">
+        <UTooltip :text="connectTooltip ?? connectLabel" :disabled="!connectTooltip && !compact">
           <span class="group inline-flex">
             <UButton
               color="primary"
               size="sm"
-              :label="connectLabel"
+              :label="compact ? undefined : connectLabel"
+              :aria-label="connectLabel"
+              icon="i-lucide-plug-zap"
               :class="modeMenuVisible ? 'rounded-e-none' : undefined"
               :loading="connecting"
               :disabled="Boolean(connectTooltip)"
@@ -486,29 +503,30 @@ function onRetryDetection(): void {
         </UDropdownMenu>
       </UFieldGroup>
       <template v-else>
-        <UButton
-          v-if="kissListening && aprsHostRetryDetectionVisible(profile?.host?.link.entry)"
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          icon="i-lucide-refresh-cw"
-          label="Retry detection"
-          :disabled="hostSnapshot?.detectPhase === 'listening' || hostSnapshot?.detectPhase === 'awaiting-prompt' || hostSnapshot?.detectPhase === 'entering'"
-          @click="onRetryDetection"
-        />
-        <UButton
-          color="neutral"
-          variant="outline"
-          size="sm"
-          icon="i-lucide-unplug"
-          label="Disconnect"
-          @click="onDisconnect"
-        />
+        <UTooltip v-if="showRetryDetection" text="Retry detection" :disabled="!compact">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            icon="i-lucide-refresh-cw"
+            :label="compact ? undefined : 'Retry detection'"
+            aria-label="Retry detection"
+            :disabled="retryDetectionDisabled"
+            @click="onRetryDetection"
+          />
+        </UTooltip>
+        <UTooltip text="Disconnect" :disabled="!compact">
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            icon="i-lucide-unplug"
+            :label="compact ? undefined : 'Disconnect'"
+            aria-label="Disconnect"
+            @click="onDisconnect"
+          />
+        </UTooltip>
       </template>
-    </div>
-    </div>
-    <p v-if="showEntryGuidance" class="mt-1 max-w-3xl text-xs text-muted">{{ entryGuidance }}</p>
-    <p v-else-if="silenceHint" class="mt-1 max-w-3xl text-xs text-muted">{{ silenceHint }}</p>
-    <p v-else-if="modeHint" class="mt-1 max-w-3xl text-xs text-muted">{{ modeHint }}</p>
-  </div>
+    </template>
+  </RadioTabHeader>
 </template>
