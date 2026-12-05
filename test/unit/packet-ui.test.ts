@@ -32,7 +32,8 @@ import {
   packetCallStationTooltip,
   packetCallTransmitNote,
   packetLinePayload,
-  packetLinkBadgeLabel,
+  packetLinkStatus,
+  packetToolbarStatusLine,
   packetScrollText,
   packetTerminalView,
 } from '~/utils/packet-terminal';
@@ -113,6 +114,27 @@ describe('Packet monitor and terminal', () => {
     expect(clearPacketMonitor(monitor).rows).toEqual([]);
   });
 
+  it('maps AX.25 link phases to ConnectionStatus and builds the packet toolbar line', () => {
+    expect(packetLinkStatus({ phase: 'disconnected' })).toEqual({ state: 'disconnected' });
+    expect(packetLinkStatus({
+      phase: 'connecting',
+      peer: 'W1AW-1',
+      connectAttempt: 2,
+      n2: 10,
+    })).toMatchObject({ state: 'connecting', label: 'Calling', detail: 'W1AW-1', tooltip: 'Attempt 2 of 10' });
+    expect(packetLinkStatus({ phase: 'connected', peer: 'W1AW-1' })).toMatchObject({
+      state: 'connected',
+      detail: 'W1AW-1',
+    });
+    expect(packetLinkStatus({ phase: 'disconnected', noAnswer: 'No reply after 10 tries' })).toMatchObject({
+      state: 'error',
+      label: 'No answer',
+    });
+    expect(packetToolbarStatusLine({ portOpen: true, myCall: 'N0CALL-7', frameCount: 12 })).toBe(
+      'KISS · N0CALL-7 · 12 frames',
+    );
+  });
+
   it('sends a terminal line with CR and keeps connect disabled until KISS is ready', () => {
     expect(packetLinePayload('Hello')).toEqual(Uint8Array.from([...'Hello\r'].map((character) => character.charCodeAt(0))));
     expect(packetLinePayload('Hello\n')?.[5]).toBe(0x0d);
@@ -177,11 +199,14 @@ describe('Packet monitor and terminal', () => {
     });
     expect(up.canSend).toBe(true);
     expect(up.canDisconnect).toBe(true);
-    expect(up.linkLabel).toBe('Connected to W1AW');
+    expect(packetLinkStatus({
+      phase: 'connected',
+      peer: 'W1AW',
+    }).detail).toBe('W1AW');
     expect(packetTerminalView({ ...up, myCall: undefined, phase: 'none' }).connectBlocked).toMatch(/Preferences/);
   });
 
-  it('names the station button Call station and uses link tabs', () => {
+  it('names the station button Call station and uses the radio tab header', () => {
     const source = readFileSync(new URL('../../app/components/RadioPacket.vue', import.meta.url), 'utf8');
     expect(source).toContain('label="Call station"');
     expect(source).toContain(':text="callStationTooltip ?? \'\'"');
@@ -190,8 +215,11 @@ describe('Packet monitor and terminal', () => {
     expect(source).toContain(":variant=\"portOpen && terminal.canConnect ? 'solid' : 'outline'\"");
     expect(source).toContain('label="Disconnect"');
     expect(source).not.toContain('Hang up');
-    expect(source).toContain('variant="link"');
-    expect(source).not.toContain("pane === 'monitor'");
+    expect(source).toContain('<AprsConnectionBar');
+    expect(source).toContain('v-model:tab="pane"');
+    expect(source).toContain("v-show=\"pane === 'monitor'\"");
+    expect(source).toContain('class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3"');
+    expect(source).toContain('useScrolledShadow(contentPane)');
   });
 
   it('explains every disabled Call station state and stays quiet when enabled', () => {
@@ -236,17 +264,17 @@ describe('Packet monitor and terminal', () => {
   });
 
   it('shows calling progress, no-answer, and the transmit note', () => {
-    expect(packetLinkBadgeLabel({
+    expect(packetLinkStatus({
       phase: 'connecting',
       peer: 'KF5UFJ-8',
       connectAttempt: 2,
       n2: 10,
-    })).toBe('Calling KF5UFJ-8, attempt 2 of 10');
+    })).toMatchObject({ state: 'connecting', label: 'Calling', detail: 'KF5UFJ-8' });
 
-    expect(packetLinkBadgeLabel({
+    expect(packetLinkStatus({
       phase: 'disconnected',
       noAnswer: 'No answer from KF5UFJ-8.',
-    })).toBe('No answer from KF5UFJ-8.');
+    })).toMatchObject({ state: 'error', label: 'No answer' });
 
     expect(packetCallTransmitNote(3000, 10)).toMatch(/every 3 s.*10 times/u);
   });

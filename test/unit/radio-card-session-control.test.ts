@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import { computed, defineComponent, nextTick, ref, toValue, type Ref } from 'vue';
-import { mount } from '@vue/test-utils';
+import { computed, defineComponent, nextTick, reactive, ref, toValue, type Ref } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aprsCardConnectionKey } from '../../app/composables/aprs-card-connection-context';
+import { useAprsCardConnection } from '../../app/composables/useAprsCardConnection';
 import { catCardConnectionStatus } from '../../app/utils/radio-card-cat-status.ts';
 
 const useStateStore = vi.hoisted(() => new Map<string, Ref<unknown>>());
@@ -29,13 +31,27 @@ const liveRadios = ref<Array<{ port: string }>>([]);
 const connecting = ref(false);
 const error = ref<string | null>(null);
 
+const monitorConnect = vi.fn();
+const hostConnect = vi.fn();
+
 describe('RadioCardSessionControl', () => {
   const catPorts = ref<Record<string, string>>({});
   let setCatPort = vi.fn();
   let connect = vi.fn();
+  let setSelectedMode = vi.fn();
+
+  const d710Config = {
+    id: { model: 'tm-d710a', manufacturer: 'Kenwood', name: 'TM-D710A' },
+    serialConfig: {},
+    capabilities: { liveControl: true },
+    cat: { protocol: 'kenwood' },
+    aprs: { passive: {}, host: { link: { entry: 'manual' } } },
+  };
 
   beforeEach(() => {
     useStateStore.clear();
+    monitorConnect.mockReset();
+    hostConnect.mockReset();
     vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
       if (!useStateStore.has(key)) {
         useStateStore.set(key, ref(typeof init === 'function' ? init() : undefined));
@@ -62,20 +78,15 @@ describe('RadioCardSessionControl', () => {
       liveRadios.value = [{ port } as never];
     });
 
+    setSelectedMode = vi.fn();
+
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('toValue', toValue);
     vi.stubGlobal('watch', vi.fn());
-
+    vi.stubGlobal('onUnmounted', vi.fn());
     vi.stubGlobal('useRadio', () => ({
-      configurations: ref([
-        {
-          id: { model: 'tm-d710a', manufacturer: 'Kenwood', name: 'TM-D710A' },
-          serialConfig: {},
-          capabilities: { liveControl: true },
-          cat: { protocol: 'kenwood' },
-        },
-      ]),
+      configurations: ref([d710Config]),
       menuCaptureActive: (id: string) => id === 'capture-card',
       cancelTransfer: vi.fn(),
       progressOpen: ref(false),
@@ -90,10 +101,23 @@ describe('RadioCardSessionControl', () => {
 
     vi.stubGlobal('useSavedRadios', () => ({
       radioById: (id: string) =>
-        id === 'radio-a'
-          ? { id, name: 'A', model: 'tm-d710a', serialPort: '/dev/ttyUSB0', baudRate: 19200 }
-          : id === 'radio-b'
-            ? { id, name: 'B', model: 'tm-d710a', serialPort: '/dev/ttyUSB0', baudRate: 19200 }
+        id === 'radio-a' || id === 'radio-b'
+          ? {
+              id,
+              name: id === 'radio-a' ? 'A' : 'B',
+              model: 'tm-d710a',
+              serialPort: '/dev/ttyUSB0',
+              aprsSerialPort: '/dev/ttyUSB1',
+              baudRate: 19200,
+            }
+          : id === 'cat-only'
+            ? {
+                id,
+                name: 'CAT',
+                model: 'th-d74',
+                serialPort: '/dev/ttyUSB0',
+                baudRate: 19200,
+              }
             : undefined,
       rememberSavedRadioPort: vi.fn(),
     }));
@@ -106,26 +130,101 @@ describe('RadioCardSessionControl', () => {
       disconnect: vi.fn(),
       lockedPorts: ref([]),
     }));
+
+    vi.stubGlobal('useAprs', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
+      cardPorts: ref({}),
+      lockedPorts: ref([]),
+      watchCard: vi.fn(),
+      connect: monitorConnect,
+      disconnect: vi.fn(),
+    }));
+    vi.stubGlobal('useAprsHost', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
+      cardPorts: ref({}),
+      watchCard: vi.fn(),
+      connect: hostConnect,
+      disconnect: vi.fn(),
+    }));
+    vi.stubGlobal('useAprsTncMode', () => ({
+      requestedModes: ref({ 'radio-a': 'passive' }),
+      setSelectedMode,
+    }));
+    vi.stubGlobal('useRoute', () => ({ query: {} }));
   });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const buttonStub = defineComponent({
+    props: ['label', 'ariaLabel', 'disabled', 'loading'],
+    template:
+      '<button data-test="action" :data-disabled="String(disabled)" :data-loading="String(loading)" :data-label="label || ariaLabel" @click="$emit(\'click\')" />',
+  });
+
+  const switchStub = defineComponent({
+    props: ['modelValue', 'disabled', 'label'],
+    emits: ['update:modelValue'],
+    methods: {
+      onInput(event: Event) {
+        const target = event.target;
+
+        if (target instanceof HTMLInputElement) {
+          this.$emit('update:modelValue', target.checked);
+        }
+      },
+    },
+    template:
+      '<input type="checkbox" data-test="monitor-only" :checked="modelValue" :disabled="disabled" @change="onInput" />',
+  });
+
+  function radioModelFor(radioId: string): string {
+    if (radioId === 'cat-only') {
+      return 'th-d74';
+    }
+
+    if (radioId === 'passive-only') {
+      return 'monitor-only';
+    }
+
+    return 'tm-d710a';
+  }
 
   function mountControl(radioId: string, tab = 'cat') {
     const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
     setRadioWorkspaceTab(radioId, tab);
+    const model = radioModelFor(radioId);
+
+    const aprs = reactive(useAprsCardConnection(
+      () => radioId,
+      () => model,
+      () => undefined,
+    ));
 
     return mount(RadioCardSessionControl, {
-      props: { radioId, radioModel: 'tm-d710a' },
+      props: { radioId, radioModel: model },
       global: {
+        provide: {
+          [aprsCardConnectionKey]: aprs,
+        },
         stubs: {
           ConnectionStatusBadge: defineComponent({
             props: ['status'],
-            template: '<span data-test="badge">{{ status?.detail }}</span>',
+            template: '<span data-test="badge">{{ status?.detail ?? status?.label }}</span>',
           }),
           HelpTooltip: true,
-          UButton: {
-            props: ['label', 'ariaLabel'],
-            template: '<button data-test="action" :data-label="label || ariaLabel" @click="$emit(\'click\')" />',
-          },
+          UButton: buttonStub,
           UTooltip: { template: '<span><slot /></span>' },
+          USwitch: switchStub,
+          UDropdownMenu: defineComponent({
+            name: 'UDropdownMenu',
+            props: ['disabled', 'items'],
+            template: '<div data-test="connect-menu" :data-disabled="String(disabled)"><slot /></div>',
+          }),
+          UModal: true,
           RadioPortDialog: defineComponent({
             props: ['open'],
             emits: ['confirm', 'update:open'],
@@ -137,13 +236,179 @@ describe('RadioCardSessionControl', () => {
     });
   }
 
-  it('should hide Connect on aprs and packet but show on cat and channels', () => {
-    expect(mountControl('radio-a', 'aprs').find('[data-test="action"]').exists()).toBe(false);
-    expect(mountControl('radio-a', 'packet').find('[data-test="action"]').exists()).toBe(false);
+  it('should show Connect on session tabs and Connect · CAT on channels when only CAT is supported', () => {
+    vi.stubGlobal('useRadio', () => ({
+      configurations: ref([
+        {
+          id: { model: 'th-d74', manufacturer: 'Kenwood', name: 'TH-D74' },
+          serialConfig: {},
+          capabilities: { liveControl: true },
+          cat: { protocol: 'kenwood' },
+        },
+      ]),
+      menuCaptureActive: () => false,
+      cancelTransfer: vi.fn(),
+      progressOpen: ref(false),
+      progressKind: ref(undefined),
+      transferInFlight: ref(false),
+    }));
+
+    expect(mountControl('cat-only', 'channels').find('[data-test="action"]').attributes('data-label')).toBe('Connect · CAT');
+  });
+
+  it('should show Connect on session tabs and a mode menu on channels for multi-mode radios', () => {
+    expect(mountControl('radio-a', 'aprs').find('[data-test="action"]').attributes('data-label')).toBe('Connect');
+    expect(mountControl('radio-a', 'packet').find('[data-test="action"]').attributes('data-label')).toBe('Connect');
     expect(mountControl('radio-a', 'cat').find('[data-test="action"]').attributes('data-label')).toBe('Connect');
-    expect(mountControl('radio-a', 'channels').find('[data-test="action"]').attributes('data-label')).toBe(
-      'Connect · CAT',
+
+    const channels = mountControl('radio-a', 'channels');
+    expect(channels.find('[data-test="action"]').attributes('data-label')).toBe('Connect');
+    expect(channels.find('[data-test="connect-menu"]').attributes('data-disabled')).toBe('false');
+  });
+
+  it('should enable CAT Connect without APRS disable reasons on the CAT tab', () => {
+    const wrapper = mountControl('radio-a', 'cat');
+    const button = wrapper.find('[data-test="action"]');
+
+    expect(button.attributes('data-disabled')).toBe('false');
+    expect(button.attributes('data-loading')).toBe('false');
+  });
+
+  it('should toggle Monitor only from the passive checkbox', async () => {
+    const wrapper = mountControl('radio-a', 'aprs');
+    const toggle = wrapper.find('[data-test="monitor-only"]');
+
+    expect(toggle.exists()).toBe(true);
+    expect((toggle.element as HTMLInputElement).checked).toBe(true);
+
+    await toggle.setValue(false);
+    expect(setSelectedMode).toHaveBeenCalledWith('radio-a', 'host');
+  });
+
+  it('should start the host path when picking APRS from the connect menu', async () => {
+    const wrapper = mountControl('radio-a', 'channels');
+    const menu = wrapper.findComponent({ name: 'UDropdownMenu' });
+    const menuItems = menu.props('items') as Array<Array<{ label: string; onSelect: () => void }>>;
+    const aprsItem = menuItems[0].find((entry) => entry.label === 'APRS');
+
+    aprsItem?.onSelect();
+    await flushPromises();
+
+    expect(hostConnect).toHaveBeenCalled();
+    expect(monitorConnect).not.toHaveBeenCalled();
+  });
+
+  function stubPassiveOnlyProfile(input: { withCat: boolean }): void {
+    vi.stubGlobal('useRadio', () => ({
+      configurations: ref([
+        {
+          id: { model: 'monitor-only', manufacturer: 'Test', name: 'Monitor TNC' },
+          serialConfig: {},
+          capabilities: input.withCat
+            ? { liveControl: true, aprsReceive: true }
+            : { aprsReceive: true },
+          ...(input.withCat ? { cat: { protocol: 'kenwood' } } : {}),
+          aprs: { mode: 'monitor', baudRate: 9600, baudRates: [9600] },
+        },
+      ]),
+      menuCaptureActive: () => false,
+      cancelTransfer: vi.fn(),
+      progressOpen: ref(false),
+      progressKind: ref(undefined),
+      transferInFlight: ref(false),
+    }));
+    vi.stubGlobal('useSavedRadios', () => ({
+      radioById: () => ({
+        id: 'passive-only',
+        name: 'Monitor',
+        model: 'monitor-only',
+        ...(input.withCat ? { serialPort: '/dev/ttyUSB0' } : {}),
+        aprsSerialPort: '/dev/ttyUSB1',
+        baudRate: 19200,
+      }),
+      rememberSavedRadioPort: vi.fn(),
+    }));
+  }
+
+  it('should list CAT and Monitor only on Channels for passive-only APRS with CAT', () => {
+    stubPassiveOnlyProfile({ withCat: true });
+    const wrapper = mountControl('passive-only', 'channels');
+
+    expect(wrapper.find('[data-test="connect-menu"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="action"]').attributes('data-label')).toBe('Connect');
+
+    const menu = wrapper.findComponent({ name: 'UDropdownMenu' });
+    const labels = (menu.props('items') as Array<Array<{ label: string }>>)[0].map((entry) => entry.label);
+    expect(labels).toEqual(['CAT', 'Monitor only']);
+  });
+
+  it('should start passive monitor from a Monitor only menu pick without changing tabs', async () => {
+    stubPassiveOnlyProfile({ withCat: true });
+    const { radioWorkspaceTabFor } = useRadioWorkspaceTab();
+    const wrapper = mountControl('passive-only', 'channels');
+    const menu = wrapper.findComponent({ name: 'UDropdownMenu' });
+    const monitorItem = (menu.props('items') as Array<Array<{ label: string; onSelect: () => void }>>)[0].find(
+      (entry) => entry.label === 'Monitor only',
     );
+
+    monitorItem?.onSelect();
+    await flushPromises();
+
+    expect(monitorConnect).toHaveBeenCalled();
+    expect(hostConnect).not.toHaveBeenCalled();
+    expect(radioWorkspaceTabFor('passive-only')).toBe('channels');
+  });
+
+  it('should show Connect · Monitor only on Channels for passive-only APRS without CAT', () => {
+    stubPassiveOnlyProfile({ withCat: false });
+    const wrapper = mountControl('passive-only', 'channels');
+
+    expect(wrapper.find('[data-test="connect-menu"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="action"]').attributes('data-label')).toBe('Connect · Monitor only');
+  });
+
+  it('should list CAT, APRS, Packet and Monitor only for a host-capable APRS radio', () => {
+    const wrapper = mountControl('radio-a', 'channels');
+    const menu = wrapper.findComponent({ name: 'UDropdownMenu' });
+    const labels = (menu.props('items') as Array<Array<{ label: string }>>)[0].map((entry) => entry.label);
+    expect(labels).toEqual(['CAT', 'APRS', 'Packet', 'Monitor only']);
+  });
+
+  it('should start passive monitor from Connect on the APRS tab for passive-only profiles', async () => {
+    vi.stubGlobal('useRadio', () => ({
+      configurations: ref([
+        {
+          id: { model: 'monitor-only', manufacturer: 'Test', name: 'Monitor TNC' },
+          serialConfig: {},
+          capabilities: { liveControl: true, aprsReceive: true },
+          cat: { protocol: 'kenwood' },
+          aprs: { mode: 'monitor', baudRate: 9600, baudRates: [9600] },
+        },
+      ]),
+      menuCaptureActive: () => false,
+      cancelTransfer: vi.fn(),
+      progressOpen: ref(false),
+      progressKind: ref(undefined),
+      transferInFlight: ref(false),
+    }));
+    vi.stubGlobal('useSavedRadios', () => ({
+      radioById: () => ({
+        id: 'passive-only',
+        name: 'Monitor',
+        model: 'monitor-only',
+        serialPort: '/dev/ttyUSB0',
+        aprsSerialPort: '/dev/ttyUSB1',
+        baudRate: 19200,
+      }),
+      rememberSavedRadioPort: vi.fn(),
+    }));
+
+    const wrapper = mountControl('passive-only', 'aprs');
+    await wrapper.find('[data-test="action"]').trigger('click');
+    await flushPromises();
+
+    expect(monitorConnect).toHaveBeenCalled();
+    expect(hostConnect).not.toHaveBeenCalled();
   });
 
   it('should hide Connect on clone-only radios', () => {
@@ -221,19 +486,19 @@ describe('RadioCardSessionControl', () => {
     const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
     setRadioWorkspaceTab('radio-a', 'cat');
 
+    const aprs = reactive(useAprsCardConnection(() => 'radio-a', () => 'tm-d710a', () => undefined));
+
     const wrapper = mount(RadioCardSessionControl, {
       props: { radioId: 'radio-a', radioModel: 'tm-d710a' },
       global: {
+        provide: { [aprsCardConnectionKey]: aprs },
         components: { HelpTooltip },
         stubs: {
           ConnectionStatusBadge: defineComponent({
             props: ['status'],
             template: '<span data-test="badge">{{ status?.detail }}</span>',
           }),
-          UButton: {
-            props: ['label', 'ariaLabel'],
-            template: '<button data-test="action" :data-label="label || ariaLabel" @click="$emit(\'click\')" />',
-          },
+          UButton: buttonStub,
           UIcon: true,
           UDropdownMenu: true,
           UTooltip: createHelpTooltipUTooltipStub(),
@@ -267,4 +532,3 @@ describe('catCardConnectionStatus helpers', () => {
     ).toBe('2 connected');
   });
 });
-

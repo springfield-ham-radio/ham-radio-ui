@@ -174,6 +174,7 @@ const { panels: developerPanels } = useDeveloperPanels();
 const cardDebugToolbarTabs = computed(() =>
   cardDebugSubTabs({
     supportsCat: supportsCat.value,
+    supportsAprs: supportsAprs.value,
   }),
 );
 
@@ -1761,6 +1762,10 @@ async function onSaveSerialLog(): Promise<void> {
           <RadioCatDebugPanel
             v-show="supportsCat && cardDebugPill === 'cat'"
             :saved-radio-id="cardRadio?.id"
+          />
+          <AprsDebugRawLogPanel
+            v-show="supportsAprs && cardDebugPill === 'aprs'"
+            :card-id="injectedCardId"
           />
           <div
             v-show="cardDebugPill === 'hex'"

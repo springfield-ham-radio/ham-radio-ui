@@ -1,4 +1,5 @@
 import { aprsReceiveProfile, type AprsReceiveProfile } from '~/utils/aprs-capability';
+import type { ConnectionStatus } from '~/utils/connection-status';
 import { D710_APRS_MODE_HINT, D710_APRS_MODE_LIKELY_HINT } from '~/utils/aprs-d710-host';
 import type { AprsHostEntry } from '~/utils/aprs-host-profile';
 
@@ -171,14 +172,28 @@ export function aprsConnectionStatusHelp(input: AprsConnectionStatusHelpInput): 
   return body.length > 0 ? body : undefined;
 }
 
-/** Face of the shared split button. The caret does not use this label. */
-export function aprsConnectLabel(mode: AprsConnectionMode): string {
-  return mode === 'host' ? 'Connect (Host)' : 'Connect (Monitor only)';
+export interface AprsConnectionHeaderHelpInput {
+  statusHelp?: string;
+  entryGuidance?: string;
+  silenceHint?: string;
+  modeHint?: string;
+  hostNotice?: string;
+}
+
+/** Help body for the APRS and Packet content toolbars. */
+export function aprsConnectionHeaderHelp(input: AprsConnectionHeaderHelpInput): string | undefined {
+  return [
+    input.statusHelp?.trim(),
+    input.entryGuidance?.trim(),
+    input.silenceHint?.trim(),
+    input.modeHint?.trim(),
+    input.hostNotice?.trim(),
+  ].filter(Boolean).join(' ') || undefined;
 }
 
 /**
- * Why the shared Connect face is disabled. Undefined when the click can open
- * the port. The caret can still change the mode.
+ * Why Connect is disabled. Undefined when the click can open the port.
+ * The Monitor only switch can still change the mode.
  */
 export function aprsConnectDisabledReason(input: {
   hasRadio: boolean;
@@ -502,30 +517,24 @@ export function aprsHostShouldExitKiss(input: AprsTncModeInput): boolean {
   return label === 'KISS confirmed' || label === 'KISS · waiting';
 }
 
-export interface AprsStatusBadge {
-  label: string;
-  color: 'neutral' | 'success' | 'info' | 'secondary' | 'warning' | 'primary' | 'error';
-  tooltip?: string;
-}
-
-/** One pill for the port and the TNC mode. It does not write. */
+/** Card and toolbar connection badge for the APRS COM hold. It does not write. */
 export function aprsStatusBadge(input: {
   connection: AprsConnectionView['badge'];
   tnc: AprsTncModeInput;
-}): AprsStatusBadge {
+}): ConnectionStatus {
   if (input.connection === 'Disconnected') {
-    return { label: 'Disconnected', color: 'neutral' };
+    return { state: 'disconnected' };
   }
 
   if (input.connection === 'Connecting') {
-    return { label: 'Connecting', color: 'info' };
+    return { state: 'connecting' };
   }
 
   const mode = aprsTncModeBadge(input.tnc);
   const tooltip = mode.visible && mode.tooltip ? mode.tooltip : undefined;
 
   if (input.tnc.open === 'passive') {
-    return { label: 'Connected · Monitor', color: 'success', tooltip };
+    return { state: 'connected', detail: 'Monitor', tooltip };
   }
 
   const modeLabel = mode.label === 'KISS · waiting'
@@ -533,14 +542,24 @@ export function aprsStatusBadge(input: {
     : mode.label === 'Detecting…'
       ? 'Detecting'
       : mode.label;
-  const label = mode.visible && modeLabel ? `Connected · Host · ${modeLabel}` : 'Connected';
-  const color = modeLabel === 'KISS confirmed' || !mode.visible
-    ? 'success'
-    : modeLabel === 'No reply'
-      ? 'error'
-      : 'warning';
 
-  return { label, color, tooltip };
+  if (modeLabel === 'KISS confirmed') {
+    return { state: 'connected', detail: 'KISS', tooltip };
+  }
+
+  if (modeLabel === 'No reply') {
+    return { state: 'error', label: 'No reply', tooltip };
+  }
+
+  if (modeLabel === 'KISS waiting') {
+    return { state: 'degraded', label: 'KISS waiting', tooltip };
+  }
+
+  if (mode.visible && modeLabel) {
+    return { state: 'connecting', label: modeLabel, tooltip };
+  }
+
+  return { state: 'connected', detail: 'KISS', tooltip };
 }
 
 /** Appended to CAT or clone handshake failures on kiss-only radios. */
