@@ -37,7 +37,9 @@ User-facing release notes are gathered from pull requests, written into [`RELEAS
 
 ### Writing a release note
 
-Every pull request uses the template's `## Release note` section. Write one or two plain sentences a radio operator can understand: what they can do now, or what changed on screen. Leave the section empty or write `none` for chore, CI, test, refactor, and dependency work. Keep it plain text of at most 400 characters: no line may start with `#`, `>`, `-`, `*`, `+` or a list number such as `1.`, and the note must not contain HTML tags, images or links (`![`, `](`), or ```` ``` ```` code fences. Underscores, asterisks, parentheses and single backticks are fine. Coder agents draft the note; Bryan can edit it before merge.
+Every pull request uses the template's `## Release note` section. Write one or two plain sentences a radio operator can understand: what they can do now, or what changed on screen. Leave the section empty or write `none` for chore, CI, test, refactor, and dependency work. Keep it plain text of at most 400 characters: no line may start with `#`, `>`, `-`, `*`, `+` or a list number followed by a space (`1. `, `10. `, `1) `), and the note must not contain HTML tags, images or links (`![`, `](`), or ```` ``` ```` code fences. Underscores, asterisks, parentheses, single backticks and values such as `3.5 kHz` are fine. Coder agents draft the note; Bryan can edit it before merge.
+
+The heading matches in any case. HTML comments are removed first, so the template's comment is ignored. The section ends at the next markdown heading, a line that is only `---`, a line starting with `<!--` (an unclosed comment), or a line starting with `<div` or `<details` (such as the footer a Cursor agent appends). Any other HTML inside the section fails the check, so a note is never dropped without an error.
 
 ### `RELEASE_NOTES.md`
 
