@@ -105,6 +105,20 @@ export function useRadioBoard() {
     return id;
   }
 
+  /** Turn a guest card into a saved-radio card. The id stays the same, so its session and transfers carry over. */
+  function promoteGuestCard(id: string): void {
+    cards.value = cards.value.map((card) => {
+      if (card.id !== id || !card.guest) {
+        return card;
+      }
+
+      const rest = { ...card };
+      delete rest.guest;
+      return { ...rest, savedRadioId: id };
+    });
+    persist();
+  }
+
   function closeCard(id: string): void {
     cards.value = cards.value.filter((card) => card.id !== id);
 
@@ -159,6 +173,7 @@ export function useRadioBoard() {
     focusCard,
     openCard,
     openGuestCard,
+    promoteGuestCard,
     closeCard,
     setLayout,
     setCatPort,
