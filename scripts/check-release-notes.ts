@@ -56,14 +56,11 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-if (requireVersion) {
-  const entries = parseReleaseNotes(markdown);
-  const hasVersion = entries.some((entry) => entry.version === requireVersion);
-  if (!hasVersion) {
-    console.error(`RELEASE_NOTES.md has no entry for ${requireVersion}`);
-    process.exit(1);
-  }
+const entries = parseReleaseNotes(markdown);
+
+if (requireVersion && !entries.some((entry) => entry.version === requireVersion)) {
+  console.error(`RELEASE_NOTES.md has no entry for ${requireVersion}`);
+  process.exit(1);
 }
 
-const versionCount = parseReleaseNotes(markdown).length;
-console.log(`RELEASE_NOTES.md is valid (${versionCount} versions)`);
+console.log(`RELEASE_NOTES.md is valid (${entries.length} versions)`);

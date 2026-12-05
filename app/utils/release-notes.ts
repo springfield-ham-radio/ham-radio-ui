@@ -13,13 +13,9 @@ export class ReleaseNotesFormatError extends Error {
 
 export const NO_USER_VISIBLE_CHANGES = 'No user-visible changes in this release.';
 
-const SEED_HEADER = `# Release notes
+const SEED_HEADER = '# Release notes\n\nUser-facing changes in each HamBench release. Newest first.';
 
-User-facing changes in each HamBench release. Newest first.
-`;
-
-const VERSION_HEADING =
-  /^## (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)\s*$/;
+const VERSION_HEADING = /^## (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)$/;
 const BULLET_LINE = /^- (.+)$/;
 const PULL_REQUEST_REF = / \(#\d+\)$/;
 const MAX_NOTE_LENGTH = 400;
@@ -28,7 +24,6 @@ interface SectionScan {
   version: string;
   date: string;
   items: string[];
-  headingLine: number;
   startLine: number;
   endLine: number;
 }
@@ -49,14 +44,7 @@ function scanReleaseNotes(markdown: string): ScanResult {
   const errors: string[] = [];
   const sections: SectionScan[] = [];
 
-  let firstHeading = -1;
-  for (let index = 0; index < lines.length; index += 1) {
-    if (lines[index].startsWith('## ')) {
-      firstHeading = index;
-      break;
-    }
-  }
-
+  const firstHeading = lines.findIndex((line) => line.startsWith('## '));
   const preambleEnd = firstHeading === -1 ? lines.length : firstHeading;
   let index = preambleEnd;
 
@@ -77,9 +65,7 @@ function scanReleaseNotes(markdown: string): ScanResult {
       continue;
     }
 
-    const version = headingMatch[1];
-    const date = headingMatch[2];
-    const headingLine = index + 1;
+    const [, version, date] = headingMatch;
     const startLine = index;
     index += 1;
 
@@ -122,24 +108,17 @@ function scanReleaseNotes(markdown: string): ScanResult {
     }
 
     if (items.length === 0) {
-      errors.push(`line ${headingLine}: version must have at least one bullet`);
+      errors.push(`line ${startLine + 1}: version must have at least one bullet`);
     }
 
-    sections.push({
-      version,
-      date,
-      items,
-      headingLine,
-      startLine,
-      endLine: index,
-    });
+    sections.push({ version, date, items, startLine, endLine: index });
   }
 
   const seen = new Set<string>();
   for (const section of sections) {
     if (seen.has(section.version)) {
       errors.push(
-        `line ${section.headingLine}: duplicate version ${section.version}`,
+        `line ${section.startLine + 1}: duplicate version ${section.version}`,
       );
     }
     seen.add(section.version);
@@ -150,7 +129,7 @@ function scanReleaseNotes(markdown: string): ScanResult {
     const next = sections[sectionIndex + 1];
     if (compareReleaseVersions(current.version, next.version) <= 0) {
       errors.push(
-        `line ${next.headingLine}: versions must be newest first (${current.version} before ${next.version})`,
+        `line ${next.startLine + 1}: versions must be newest first (${current.version} before ${next.version})`,
       );
     }
   }
@@ -215,29 +194,15 @@ export function parseReleaseNotes(markdown: string): ReleaseNotesEntry[] {
     throw new ReleaseNotesFormatError(result.errors[0]);
   }
 
-  return result.sections.map((section) => ({
-    version: section.version,
-    date: section.date,
-    items: [...section.items],
-  }));
+  return result.sections.map(({ version, date, items }) => ({ version, date, items }));
 }
 
 export function validateReleaseNotes(markdown: string): string[] {
-  return scanReleaseNotes(markdown).errors.map((message) => message);
+  return scanReleaseNotes(markdown).errors;
 }
 
 export function formatReleaseNotes(entries: ReleaseNotesEntry[]): string {
-  const parts = [SEED_HEADER.trimEnd(), ''];
-
-  for (const entry of entries) {
-    parts.push(`## ${entry.version} (${entry.date})`, '');
-    for (const item of entry.items) {
-      parts.push(`- ${item}`);
-    }
-    parts.push('');
-  }
-
-  return `${parts.join('\n').trimEnd()}\n`;
+  return `${[SEED_HEADER, '', ...entries.flatMap(formatEntrySection)].join('\n').trimEnd()}\n`;
 }
 
 function formatEntrySection(entry: ReleaseNotesEntry): string[] {
@@ -259,18 +224,15 @@ export function upsertVersionEntry(
   }
 
   const entryLines = formatEntrySection(entry);
-  const existingIndex = scanned.sections.findIndex(
-    (section) => section.version === entry.version,
-  );
+  const existing = scanned.sections.find((section) => section.version === entry.version);
 
   let outputLines: string[];
 
-  if (existingIndex >= 0) {
-    const section = scanned.sections[existingIndex];
+  if (existing) {
     outputLines = [
-      ...scanned.lines.slice(0, section.startLine),
+      ...scanned.lines.slice(0, existing.startLine),
       ...entryLines,
-      ...scanned.lines.slice(section.endLine),
+      ...scanned.lines.slice(existing.endLine),
     ];
   } else if (scanned.sections.length > 0) {
     const first = scanned.sections[0];
@@ -327,7 +289,7 @@ export function removeVersionEntry(markdown: string, version: string): string {
   }
 
   if (outputLines.length === 0) {
-    return `${SEED_HEADER.trimEnd()}\n`;
+    return `${SEED_HEADER}\n`;
   }
 
   return `${outputLines.join('\n')}\n`;
