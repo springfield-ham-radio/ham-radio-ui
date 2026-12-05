@@ -37,9 +37,13 @@ import {
   writeSnifferCaptureSerialPrefs,
 } from '~/utils/sniffer-local-capture';
 import {
+  SNIFFER_MIN_BAUD_FOLLOW_VERSION,
   SNIFFER_MIN_CAPTURE_VERSION,
+  snifferMeetsMinimumVersion,
   snifferVersionTooOldForLocalCapture,
 } from '~/utils/sniffer-version';
+import { registerSnifferBaudFollow } from '~/utils/sniffer-baud-follow';
+import { classifySerialPath } from '~/utils/sniffer-local';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import {
   applyOptionalCardSerialPrefill,
@@ -110,6 +114,7 @@ const {
   ports,
   portsPending,
   packets,
+  baudMarkers,
   errorMessage,
   starting,
   stopping,
@@ -184,6 +189,17 @@ const bridgeDiagnostics = computed(() => {
 
   if (status.value.warnings && status.value.warnings.length > 0) {
     parts.push(`${status.value.warnings.length} modem warnings`);
+  }
+
+  const radioBaud = status.value.radioBaudRate ?? status.value.baudRate;
+  const computerBaud = status.value.computerBaudRate ?? status.value.baudRate;
+
+  if (radioBaud !== undefined) {
+    parts.push(`radio ${radioBaud}`);
+  }
+
+  if (computerBaud !== undefined && computerBaud !== radioBaud) {
+    parts.push(`computer ${computerBaud}`);
   }
 
   return parts.join(' · ');
@@ -295,6 +311,14 @@ const canToggleBridge = computed(() => {
 });
 
 const localCaptureBusy = ref(false);
+
+const baudFollowUnsupported = computed(() => {
+  if (!isLocalCapture.value || !status.value.running || !snifferVersion.value) {
+    return false;
+  }
+
+  return !snifferMeetsMinimumVersion(snifferVersion.value, SNIFFER_MIN_BAUD_FOLLOW_VERSION);
+});
 
 const versionTooOldForLocal = computed(() => {
   if (!isLocalCapture.value) {
@@ -451,6 +475,29 @@ function persistComPorts(): void {
   snifferSettings.value = next;
 }
 
+async function registerLocalBaudFollow(vendorPath: string, startBaudRate: number): Promise<void> {
+  let canonicalPath: string | undefined;
+
+  if (isDesktop.value) {
+    try {
+      const classified = await classifySerialPath(vendorPath);
+      if (classified.canonical && classified.canonical !== vendorPath) {
+        canonicalPath = classified.canonical;
+      }
+    } catch {
+      canonicalPath = undefined;
+    }
+  }
+
+  registerSnifferBaudFollow({
+    baseUrl: `http://127.0.0.1:${snifferSettings.value.port}`,
+    vendorPath,
+    canonicalPath,
+    startBaudRate,
+    snifferVersion: snifferVersion.value,
+  });
+}
+
 async function prepareLocalPaths(): Promise<void> {
   if (!isDesktop.value) {
     throw new Error('Local capture requires the desktop app.');
@@ -516,6 +563,7 @@ async function onStartCapture(): Promise<void> {
       }
 
       lastCaptureLogFile.value = logFile;
+      await registerLocalBaudFollow(appPortPath.value, body.baudRate);
       markCaptureActive(true);
       localCapturing.value = true;
       const { invoke } = await import('@tauri-apps/api/core');
@@ -641,6 +689,9 @@ onMounted(async () => {
       vendorPort.value = pairStatus.vendorPath;
       appPortPath.value = pairStatus.vendorPath;
       snifferComputerPath.value = pairStatus.snifferPath ?? '';
+      const startBaud =
+        status.value.radioBaudRate ?? status.value.baudRate ?? baudRate.value;
+      await registerLocalBaudFollow(pairStatus.vendorPath, startBaud);
       markCaptureActive(true);
       localCapturing.value = true;
     }
@@ -710,6 +761,15 @@ onBeforeUnmount(() => {
             `The local sniffer on ${snifferSettings.port ? `127.0.0.1:${snifferSettings.port}` : '127.0.0.1'} is not responding. Try Start capture again or open the process log.`
           : offlineDescription
       "
+    />
+
+    <UAlert
+      v-if="isLocalCapture && status.running && reachable && baudFollowUnsupported"
+      color="info"
+      variant="subtle"
+      icon="i-lucide-gauge"
+      title="Sniffer baud follow unavailable"
+      :description="`Installed sniffer ${snifferVersion ?? 'unknown'} does not support live baud changes (needs ${SNIFFER_MIN_BAUD_FOLLOW_VERSION}). Read/Write clone at a higher baud may fail until you Install a newer sniffer.`"
     />
 
     <UAlert
@@ -1017,7 +1077,7 @@ onBeforeUnmount(() => {
           </div>
           <p v-if="status.running" class="text-xs text-muted">{{ bridgeDiagnostics }}</p>
         </div>
-        <SerialTrafficList :packets="packets" :empty="emptyTrafficHint" />
+        <SerialTrafficList :packets="packets" :markers="baudMarkers" :empty="emptyTrafficHint" />
       </div>
     </div>
   </div>

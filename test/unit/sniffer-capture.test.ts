@@ -66,6 +66,16 @@ describe('serializeSnifferCaptureFile', () => {
     expect(parsed.packets).toEqual(packets);
     expect(parsed.log).toEqual(log);
   });
+
+  it('should preserve optional baud events on the SerialLogger log payload', () => {
+    const logWithEvents = {
+      ...log,
+      events: [{ type: 'baud', elapsedMs: 1, port: 'radio', baudRate: 57600 }],
+    };
+    const json = serializeSnifferCaptureFile({ status, packets, log: logWithEvents });
+    const parsed = JSON.parse(json) as { log?: { events?: unknown[] } };
+    expect(parsed.log?.events).toHaveLength(1);
+  });
 });
 
 describe('snifferCaptureEntryCount', () => {

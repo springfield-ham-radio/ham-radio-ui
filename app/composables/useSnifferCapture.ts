@@ -4,6 +4,7 @@
 
 import { isCapturingBridge } from '~/utils/sniffer-local';
 import type { SnifferStatus } from '~/utils/sniffer-api';
+import { clearSnifferBaudFollow } from '~/utils/sniffer-baud-follow';
 import {
   setSnifferCapturePinned,
   useSnifferCaptureSession,
@@ -28,6 +29,7 @@ export function useSnifferCapture() {
   }
 
   function clearCaptureSession(): void {
+    clearSnifferBaudFollow();
     setSnifferCapturePinned(false);
     capturing.value = false;
     vendorPort.value = undefined;

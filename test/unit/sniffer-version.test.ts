@@ -3,6 +3,7 @@ import {
   compareSnifferVersions,
   snifferMeetsMinimumVersion,
   snifferVersionTooOldForLocalCapture,
+  SNIFFER_MIN_BAUD_FOLLOW_VERSION,
   SNIFFER_MIN_CAPTURE_VERSION,
 } from '../../app/utils/sniffer-version.ts';
 
@@ -19,6 +20,11 @@ describe('sniffer version gate', () => {
     expect(snifferMeetsMinimumVersion(undefined, SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
     expect(snifferMeetsMinimumVersion('dev', SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
     expect(snifferMeetsMinimumVersion('0.1', SNIFFER_MIN_CAPTURE_VERSION)).toBe(false);
+  });
+
+  it('should gate baud follow on 0.2.0', () => {
+    expect(snifferMeetsMinimumVersion('0.1.1', SNIFFER_MIN_BAUD_FOLLOW_VERSION)).toBe(false);
+    expect(snifferMeetsMinimumVersion('0.2.0', SNIFFER_MIN_BAUD_FOLLOW_VERSION)).toBe(true);
   });
 
   it('should treat missing version as not-too-old for alerts only after health', () => {

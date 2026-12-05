@@ -23,6 +23,7 @@ export interface SnifferSerialLog {
     data: number[];
     description?: string;
   }>;
+  events?: unknown[];
 }
 
 export interface SnifferCaptureDocument {
