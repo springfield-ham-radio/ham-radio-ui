@@ -16,8 +16,14 @@ vi.hoisted(() => {
   });
 });
 
+import HelpTooltip from '../../app/components/HelpTooltip.vue';
 import RadioCardSessionControl from '../../app/components/RadioCardSessionControl.vue';
 import { useRadioWorkspaceTab } from '../../app/composables/useRadioWorkspaceTab';
+import {
+  HELP_TOOLTIP_CONTENT_TEST_ID,
+  createHelpTooltipUTooltipStub,
+} from '../helpers/help-tooltip-utooltip-stub';
+import { CAT_SESSION_HELP } from '../../app/utils/radio-card-cat-status.ts';
 
 const liveRadios = ref<Array<{ port: string }>>([]);
 const connecting = ref(false);
@@ -206,6 +212,45 @@ describe('RadioCardSessionControl', () => {
     expect(connect).toHaveBeenCalled();
     expect(setCatPort).toHaveBeenCalledWith('radio-a', '/dev/ttyUSB0');
     expect(wrapper.find('[data-test="badge"]').text()).toBe('CAT');
+  });
+
+  it('should open the card name row session help on click when CAT is connected', async () => {
+    catPorts.value = { 'radio-a': '/dev/ttyUSB0' };
+    liveRadios.value = [{ port: '/dev/ttyUSB0' } as never];
+
+    const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
+    setRadioWorkspaceTab('radio-a', 'cat');
+
+    const wrapper = mount(RadioCardSessionControl, {
+      props: { radioId: 'radio-a', radioModel: 'tm-d710a' },
+      global: {
+        components: { HelpTooltip },
+        stubs: {
+          ConnectionStatusBadge: defineComponent({
+            props: ['status'],
+            template: '<span data-test="badge">{{ status?.detail }}</span>',
+          }),
+          UButton: {
+            props: ['label', 'ariaLabel'],
+            template: '<button data-test="action" :data-label="label || ariaLabel" @click="$emit(\'click\')" />',
+          },
+          UIcon: true,
+          UDropdownMenu: true,
+          UTooltip: createHelpTooltipUTooltipStub(),
+          RadioPortDialog: true,
+        },
+      },
+    });
+
+    const helpButton = wrapper.find('button[aria-label*="Live control for this radio"]');
+    expect(helpButton.exists()).toBe(true);
+    expect(wrapper.find(`[data-testid="${HELP_TOOLTIP_CONTENT_TEST_ID}"]`).exists()).toBe(false);
+
+    await helpButton.trigger('click');
+    await nextTick();
+
+    expect(wrapper.find(`[data-testid="${HELP_TOOLTIP_CONTENT_TEST_ID}"]`).exists()).toBe(true);
+    expect(wrapper.text()).toContain(CAT_SESSION_HELP);
   });
 });
 
