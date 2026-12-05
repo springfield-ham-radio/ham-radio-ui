@@ -15,4 +15,13 @@ describe('ContentToolbar', () => {
     expect(wrapper.find('[data-test="left"]').text()).toBe('Pills');
     expect(wrapper.find('[data-test="right"]').text()).toBe('Status');
   });
+
+  it('should use the canvas background when requested', () => {
+    const wrapper = mount(ContentToolbar, {
+      props: { background: 'canvas' },
+      slots: { default: '<span>Pills</span>' },
+    });
+
+    expect(wrapper.classes()).toContain('bg-muted');
+  });
 });

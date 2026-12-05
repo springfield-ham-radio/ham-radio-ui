@@ -10,15 +10,17 @@ Main pages and radio-card tabs each place status, help, actions, and sub-navigat
 
 On 2026-12-05 Bryan approved moving session control onto the radio card and dropping the in-card tab header band.
 
+Later that day Bryan picked option A for page sub-navigation: `AppPageHeader` has no tab or pill row on any page. Page tabs, groups, the open-radio pills and the Map layer chips go in a plain first row of the page content, the same rule as the radio cards.
+
 ## Decision
 
 Introduce two stacked header components in `ham-radio-ui`:
 
-1. **`AppPageHeader`** — full-bleed under the app nav on each main page. Title matches the nav label; subtitle is live status; help holds instructions; at most one primary and a few secondary actions; optional neutral pill nav row for page-level scope (open radios, channel groups, map layers). Pages render it through **`AppPage`** (see Page frame).
+1. **`AppPageHeader`** — full-bleed under the app nav on each main page. The header is one row: icon, title, status, help, and actions. It has no nav row and no `#nav` slot. Title matches the nav label; subtitle is live status; help holds instructions; at most one primary and a few secondary actions. Pages render it through **`AppPage`** (see Page frame).
 
 2. **`ContentToolbar`** — the shared plain first content row: no elevated background, no border, `bg-default` (same as the pane or canvas), `shrink-0`, horizontal scroll, no wrap. The default slot holds pills, chips, or groups on the left; the `#end` slot holds optional actions, leftover status, or help on the right.
 
-3. **`RadioTabToolbar`** (rewrite of `RadioTabHeader`) — not a header band. A thin wrapper around `ContentToolbar` for radio-card tabs that have sub-tabs or leftover status: soft-primary pill sub-tabs on the left, an optional one-line status and `HelpTooltip` on the right. No connection badge, no Connect or Stop (those live in the **radio card name row**). The toolbar does not render when a tab has neither pills nor leftover status (for example Debug with only one pill visible). `AppPageHeader` keeps its title row only; page-level sub-nav is intended to live in a `ContentToolbar` at the top of the page body (the `#nav` slot on `AppPageHeader` remains until a follow-up PR removes it).
+3. **`RadioTabToolbar`** — not a header band. A thin wrapper around `ContentToolbar` for radio-card tabs that have sub-tabs or leftover status: soft-primary pill sub-tabs on the left, an optional one-line status and `HelpTooltip` on the right. No connection badge, no Connect or Stop (those live in the **radio card name row**). The toolbar does not render when a tab has neither pills nor leftover status (for example Debug with only one pill visible).
 
 ### Ranking (page header above the card)
 
@@ -42,7 +44,14 @@ The content toolbar uses `bg-default`, the same as the pane, so it does not read
 
 **Amber budget:** Amber marks focus and active position inside the page (focused card border, active top-level card tab underline, content-toolbar sub-tabs, primary buttons). Page-level pills stay neutral so an open card does not stack three rows of amber pills. The page header band uses a very faint primary tint instead of an accent rule or pill-level amber. App nav keeps `bg-primary/35` on the active pill as the global level.
 
-**Map** is the one full-bleed page exception (canvas edge to edge under the header); covered in a later issue.
+**Map** layer chips and the trips select sit in a `ContentToolbar` above the canvas; the canvas fills the rest, edge to edge; the legend stays an overlay; Fit stays in the header.
+
+### What goes where (page header)
+
+- **Title, status, help, actions** — in `AppPageHeader`. One row. Title equals the nav label. Status is a live line, not an instruction. Instructions go in `HelpTooltip`. Actions: secondary first, one primary last.
+- **Page sub-nav** — not in the header. A `ContentToolbar` at the top of the page body holds open-radio pills (Tabs layout only), channel groups, Map layer chips, Reference and WaveBench and Driver section pills. Neutral pills (`pageNavPillsUi`). Optional right-side actions (WaveBench's RC / LC switch, Channels' Check updates / Rename / Remove) sit on that same row. Filters, search and table toolbars stay below it in content.
+- **Map** — the toolbar is a plain first row; the canvas fills the remaining body, edge to edge, no inset and no rounded corners. The legend is a collapsible overlay. Fit and the "not plotted" badge stay in the header.
+- **No toolbar** — when the page has no sub-nav (Log, Propagation, Sniffer, Radio in Tile layout or with no open radios). The body starts with the page content.
 
 ### What goes where (radio card)
 
@@ -59,7 +68,7 @@ One component, `ConnectionStatusBadge`, with five states (connected, connecting,
 Shared mechanics:
 
 - `useScrolledShadow` composable for pinned headers above `overflow-y-auto` bodies (`shadow-sm` when `scrollTop > 0`).
-- `ContentToolbar` is the shared plain first content row for pages and radio tabs. `app/utils/header-ui.ts` holds what page and card chrome share: the badge type (`HeaderBadge`), border and shadow classes, the neutral and amber pill presets. `app/utils/radio-tab-header.ts` keeps only the tab-toolbar pieces (sub-tab props and `healRadioTabModel`).
+- `ContentToolbar` is the shared plain first content row (no elevated background, no border). `RadioTabToolbar` is a thin wrapper around it (soft-primary pills, leftover status, help). Page call sites pass neutral `pageNavPillsUi` pills, group strips, or layer chips, and optional right-side actions. `app/utils/header-ui.ts` holds what page and card chrome share: the badge type (`HeaderBadge`), border and shadow classes, the neutral and amber pill presets. `app/utils/radio-tab-header.ts` keeps only the tab-toolbar pieces (sub-tab props and `healRadioTabModel`).
 - Layout pinning via `shrink-0` header + `flex-1 min-h-0` body; `AppPage` owns the frame (see below), not `position: sticky`.
 - `ConnectionStatusBadge` is shared by the card name row, `AppPageHeader`, and later the open-radio pills.
 
@@ -69,7 +78,7 @@ Shared mechanics:
 
 **Context.** Every main page needs the same frame: a full-bleed header under the app nav, a pinned position, and a body. We asked whether a Nuxt layout (`app/layouts/default.vue`) should own it. Today there is no `layouts/` folder, `app/app.vue` renders `AppHeader`, two banners and `<NuxtPage/>` directly, and the global dialogs are siblings of that tree.
 
-**Decision.** Use a component, `AppPage`, not a layout. `AppPage` takes `page` (a section id), derives the title and icon from `app/utils/app-sections.ts`, renders `AppPageHeader`, and owns the frame: a `flex h-full min-h-0 flex-col` root, a `shrink-0` header, and a body in one of two modes. `body="scroll"` scrolls inside `AppPage` and wires the scroll shadow. `body="fill"` is a `relative` area the page lays out itself (Map's full-bleed canvas, pages with an inner scrolling pane). Pages pass status, badge, help, actions and the page-nav row as props and slots.
+**Decision.** Use a component, `AppPage`, not a layout. `AppPage` takes `page` (a section id), derives the title and icon from `app/utils/app-sections.ts`, renders `AppPageHeader`, and owns the frame: a `flex h-full min-h-0 flex-col` root, a `shrink-0` header, and a body in one of two modes. `body="scroll"` scrolls inside `AppPage` and wires the scroll shadow. `body="fill"` is a `relative` area the page lays out itself (Map's full-bleed canvas, pages with an inner scrolling pane). Pages pass status, badge, help, and actions as props and slots.
 
 - **One nav table.** `app-sections.ts` (id, label, icon, path) feeds both `AppHeader` and `AppPage`, so a page title always equals its nav label.
 - **Only `AppPage` renders `AppPageHeader`.**
@@ -88,4 +97,6 @@ Shared mechanics:
 - A new main page adds a row to `app-sections.ts` and wraps itself in `AppPage`; the unit test fails if it does not.
 - Header content is ordinary Vue slots on the page's own state, so it needs no cleanup on navigation, and a page can be tested without a router or store.
 - The card Debug tab and its pills honor **Radio Debug tab** ([0023](./0023-developer-panels.md)); hiding it does not stop serial capture.
+- `AppPageHeader` has no nav row on any page. Page sub-nav uses the same plain content-toolbar pattern as the radio cards.
+- `ContentToolbar` is shared. `RadioTabToolbar` wraps it. A new page that needs sub-nav adds a toolbar in the body, not a slot on the header.
 

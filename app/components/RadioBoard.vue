@@ -467,7 +467,7 @@ async function closeRadio(id: string): Promise<void> {
         />
       </UDropdownMenu>
     </template>
-    <template v-if="tabbed" #nav>
+    <ContentToolbar v-if="tabbed" background="canvas" data-test="radio-open-pills-toolbar">
       <div ref="radioPillsNav" class="min-w-0">
         <UTabs
           v-model="activeTabId"
@@ -476,7 +476,7 @@ async function closeRadio(id: string): Promise<void> {
           :ui="pageNavPillsUi"
         />
       </div>
-    </template>
+    </ContentToolbar>
 
     <div
       v-if="openRadios.length === 0 && radios.length === 0"

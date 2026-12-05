@@ -147,14 +147,6 @@ watch(width, () => refreshSubtitleTruncation());
             </div>
           </div>
         </div>
-
-        <div
-          v-if="$slots.nav"
-          data-test="page-nav-row"
-          class="mt-1 overflow-x-auto pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          <slot name="nav" />
-        </div>
       </div>
 
       <div class="flex shrink-0 items-center gap-2 self-center py-2.5">
