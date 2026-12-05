@@ -32,7 +32,9 @@ Use **Disconnect** on that radio’s panel. The other CAT sessions stay up. Disc
 
 ## Debug
 
-The **Debug** tab shows SEND/RECV bytes. Capture is off by default so a long CAT session does not fill memory. Connect still records the handshake (wake CR, `ID`, VFO reads), including failed connects. Turn **Capture** on to record live poll and command traffic; turning it off stops recording but keeps what is already on screen. **Clear** drops the current buffer without disconnecting.
+Turn on **Show debug tabs** in Preferences → Developer to switch between **Control** and **Debug** on this tab. When it is off, Control fills the tab and capture keeps running in the background.
+
+The **Debug** sub-tab shows SEND/RECV bytes. Capture is off by default so a long CAT session does not fill memory. Connect still records the handshake (wake CR, `ID`, VFO reads), including failed connects. Turn **Capture** on to record live poll and command traffic; turning it off stops recording but keeps what is already on screen. **Clear** drops the current buffer without disconnecting.
 
 When more than one session is open, choose the radio (or **Last failed connect**) in the menu. Each frame is hex plus an ASCII preview (`ID\r`, `?\r`). **Save serial log** writes the same JSON shape as Radio read/write logs for the selected session.
 

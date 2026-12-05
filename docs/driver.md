@@ -4,6 +4,8 @@ Enable **Radio Driver tab** in Preferences → Developer to open the **Radio →
 
 Enable **Driver development** in the same preferences section for the main **Driver** tab in the app header and the module editor at `/driver`.
 
+**Show debug tabs** (off by default) adds a **Debug** section tab to the module editor. When it is off, the other editor tabs stay visible.
+
 ## Read and write
 
 The diagram is a serial sequence: Computer on the left, Radio on the right. Yellow arrows are bytes the computer sends; green arrows are replies. Clone protocols wrap the memory transfer in a **loop** (one exchange per chunk). Live CAT protocols loop per channel and show the commands the packer issues (`MR` / `MNA` on read, `MW` / `MNA` on write for Kenwood TH-F6). Write loops also note skipped address ranges and per-block delays when the configuration specifies them.
