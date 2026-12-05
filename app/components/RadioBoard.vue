@@ -2,7 +2,7 @@
 import type { DropdownMenuItem, TabsItem, ToggleGroupItem } from '@nuxt/ui';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { useImportExportRunner } from '~/importExport/runner';
-import { addRadioMenuItems, type RadioBoardLayout } from '~/utils/radio-board';
+import { addRadioMenuItems, persistedBoardOpenIds, type RadioBoardLayout } from '~/utils/radio-board';
 import { savedRadioModelLabel, type SavedRadio, type SavedRadioDraft } from '~/utils/saved-radios';
 import { DEV_FIXTURE_SERIAL_PORT } from '~/utils/add-to-radio-dev-fixture';
 import { LANDING_TM_D710_FIXTURE_MODEL } from '~/utils/landing-tm-d710-dev-fixture';
@@ -296,7 +296,7 @@ function onNewRadioSave(draft: SavedRadioDraft, stationAntennaIds: string[]): vo
 const addRadioItems = computed<DropdownMenuItem[][]>(() =>
   addRadioMenuItems({
     radios: radios.value,
-    openSavedRadioIds: cards.value.flatMap((card) => (card.savedRadioId ? [card.savedRadioId] : [])),
+    openSavedRadioIds: persistedBoardOpenIds(cards.value),
     modelLabel: (radio) => savedRadioModelLabel(radio, configurations.value),
     onOpen: openCard,
     onNew: openNewRadio,

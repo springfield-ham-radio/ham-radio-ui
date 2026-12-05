@@ -130,6 +130,7 @@ describe('radio board', () => {
     expect(board).toContain('<SavedRadioEditor');
     expect(board).toContain('useAddSavedRadio');
     expect(board).toContain('label="New radio"');
+    expect(board).toContain('openSavedRadioIds: persistedBoardOpenIds(cards.value)');
     expect(board).not.toContain('addRadio(');
     expect(prefs).toContain('useAddSavedRadio');
     expect(prefs).not.toContain('addRadio(');
@@ -205,7 +206,9 @@ describe('addRadioMenuItems', () => {
     const onOpen = vi.fn();
     const groups = addRadioMenuItems({
       radios: [sample('saved-1', 'HT')],
-      openSavedRadioIds: [],
+      openSavedRadioIds: persistedBoardOpenIds([
+        { guest: { name: 'HT', manufacturer: 'Baofeng', model: 'baofeng-uv5r', serialPort: '/dev/ttyUSB0' } },
+      ]),
       modelLabel: () => 'UV-5R',
       onOpen,
       onNew: vi.fn(),
