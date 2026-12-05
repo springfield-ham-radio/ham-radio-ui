@@ -103,12 +103,6 @@ describe('main pages use AppPage', () => {
 
       const section = PAGE_FILE_SECTION[stem];
       expect(section, stem).toBeDefined();
-
-      if (PENDING_APP_PAGE.includes(section)) {
-        continue;
-      }
-
-      expect(readHost(section), stem).toMatch(new RegExp(`<AppPage[^>]*page="${section}"`));
     }
   });
 

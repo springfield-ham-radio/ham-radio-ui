@@ -25,19 +25,17 @@ const pageHelp = computed(() => waveBenchPageHelp(experiment.value));
       />
     </template>
 
-    <div class="absolute inset-0 overflow-hidden">
-      <KeepAlive>
-        <WaveBenchFilterLab
-          v-if="experiment === 'filters'"
-          :key="'filters'"
-          class="absolute inset-0"
-        />
-        <WaveBenchModulationLab
-          v-else
-          :key="'modulation'"
-          class="absolute inset-0"
-        />
-      </KeepAlive>
-    </div>
+    <KeepAlive>
+      <WaveBenchFilterLab
+        v-if="experiment === 'filters'"
+        :key="'filters'"
+        class="absolute inset-0"
+      />
+      <WaveBenchModulationLab
+        v-else
+        :key="'modulation'"
+        class="absolute inset-0"
+      />
+    </KeepAlive>
   </AppPage>
 </template>

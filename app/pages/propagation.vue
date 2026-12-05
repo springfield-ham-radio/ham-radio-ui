@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import { openExternalUrl } from '~/utils/open-external-url';
-import {
-  PROPAGATION_PAGE_HELP,
-  propagationPageStatusLine,
-} from '~/utils/propagation-page-status';
+import { propagationPageStatusLine } from '~/utils/propagation-page-status';
 import { getSolarConditions, type SolarConditions } from '~/utils/propagation-solar';
 
 useHead({ title: 'Propagation' });
@@ -44,14 +41,20 @@ onMounted(() => {
 </script>
 
 <template>
-  <AppPage page="propagation" body="scroll" :subtitle="pageSubtitle" :help="PROPAGATION_PAGE_HELP">
-    <template #secondary>
+  <AppPage
+    page="propagation"
+    body="scroll"
+    :subtitle="pageSubtitle"
+    help="Live NOAA solar indices and a WWV-style estimate of which HF bands look open."
+  >
+    <template #secondary="{ compact }">
       <UButton
         icon="i-lucide-refresh-cw"
         color="neutral"
         variant="outline"
         size="md"
-        label="Refresh"
+        :label="compact ? undefined : 'Refresh'"
+        aria-label="Refresh"
         :loading="loading"
         @click="refresh(true)"
       />
@@ -73,7 +76,7 @@ onMounted(() => {
 
       <PropagationBandChart :solar-flux="conditions?.solarFlux" :k-index="conditions?.kIndex" />
 
-      <p class="shrink-0 pb-2 text-[11px] text-muted">
+      <p class="pb-2 text-[11px] text-muted">
         Solar indices from
         <button
           type="button"

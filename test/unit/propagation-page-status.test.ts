@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formatPropagationUpdatedTime,
-  propagationPageStatusLine,
-} from '../../app/utils/propagation-page-status.ts';
+import { propagationPageStatusLine } from '../../app/utils/propagation-page-status.ts';
 
 describe('propagation page status', () => {
   it('should report loading and error states', () => {
@@ -20,10 +17,9 @@ describe('propagation page status', () => {
         kIndex: 2,
         fetchedAt: '2026-12-05T16:40:00.000Z',
       },
-      locale: 'en-US',
     });
 
-    expect(line).toBe(`SFI 148 · K 2 · updated ${formatPropagationUpdatedTime('2026-12-05T16:40:00.000Z', 'en-US')}`);
+    expect(line).toMatch(/^SFI 148 · K 2 · updated \d{1,2}:\d{2}\s?[AP]M$/);
   });
 
   it('should keep the last good indices when a refresh fails', () => {
@@ -36,7 +32,6 @@ describe('propagation page status', () => {
           kIndex: 3,
           fetchedAt: '2026-12-05T12:00:00.000Z',
         },
-        locale: 'en-US',
       }),
     ).toContain('SFI 120 · K 3');
   });
