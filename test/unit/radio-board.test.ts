@@ -188,6 +188,8 @@ describe('RadioBoard Save radio wiring', () => {
     expect(card).toContain('size="md"');
     expect(card).toContain('color="primary"');
     expect(card).toContain('variant="solid"');
+    expect(card).toContain('class="flex min-w-0 flex-1 items-center gap-3"');
+    expect(card).toMatch(/<div class="min-w-0">\s*\n\s*<p class="truncate text-sm font-medium/);
 
     const guestSave = sliceFunction(board, 'function onGuestRadioSave');
     expect(guestSave).toContain('promoteGuestCard(id)');

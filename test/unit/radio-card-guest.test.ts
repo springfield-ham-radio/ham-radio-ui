@@ -100,6 +100,16 @@ describe('RadioCard guest header', () => {
     expect(saveRadioButton(wrapper)).toBeUndefined();
   });
 
+  it('keeps truncate on a long name with Save radio still visible', () => {
+    const wrapper = mountCard({
+      guest: true,
+      radio: { ...baseRadio, name: 'A'.repeat(200) },
+    });
+
+    expect(wrapper.find('p.truncate.text-sm').exists()).toBe(true);
+    expect(saveRadioButton(wrapper)).toBeTruthy();
+  });
+
   it('shows Unsaved changes instead of Unsaved alone', () => {
     memoryUnsaved.value = true;
 

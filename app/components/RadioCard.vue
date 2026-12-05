@@ -81,7 +81,7 @@ const cardClass = computed(() => ({
         <UIcon name="i-lucide-radio" class="size-4 text-highlighted" />
       </div>
       <div class="flex min-w-0 flex-1 items-center gap-3">
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0">
           <p class="truncate text-sm font-medium text-highlighted">
             {{ radio.name }}
             <span v-if="memoryUnsaved" class="font-normal text-warning">· Unsaved changes</span>
