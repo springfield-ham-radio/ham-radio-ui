@@ -114,6 +114,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
 
       - name: Require sniffer ref
+        shell: bash
         run: |
           if [ -z "${{ inputs.sniffer_ref }}" ]; then
             echo "::error::inputs.sniffer_ref must not be empty"
