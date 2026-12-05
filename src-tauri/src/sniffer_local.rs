@@ -1053,19 +1053,11 @@ fn spawn_copy_thread(from: i32, to: i32, stop: Arc<AtomicBool>) -> JoinHandle<()
     })
 }
 
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
 /// Creation flags for spawning the sniffer child on Windows (hide console).
+#[cfg(windows)]
 pub fn sniffer_spawn_creation_flags() -> u32 {
-    #[cfg(windows)]
-    {
-        CREATE_NO_WINDOW
-    }
-    #[cfg(not(windows))]
-    {
-        0
-    }
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    CREATE_NO_WINDOW
 }
 
 /// Resolve the user's profile directory from explicit inputs (for unit tests).
@@ -1248,11 +1240,9 @@ mod tests {
     }
 
     #[test]
-    fn sniffer_spawn_creation_flags_nonzero_only_on_windows() {
-        #[cfg(windows)]
+    #[cfg(windows)]
+    fn sniffer_spawn_creation_flags_hides_console_window() {
         assert_eq!(sniffer_spawn_creation_flags(), 0x0800_0000);
-        #[cfg(not(windows))]
-        assert_eq!(sniffer_spawn_creation_flags(), 0);
     }
 
     #[test]
