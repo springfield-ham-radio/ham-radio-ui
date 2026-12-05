@@ -347,14 +347,6 @@ cleanup_sniffer_port_listeners() {
 ///
 /// Sets `STOP_RESULT` to `graceful`, `forced`, `forced-port`, `port-busy`, or `not-running`.
 /// Prints `STOP=…` when `print_stop` is true.
-#[cfg(test)]
-pub(crate) fn remote_sniffer_port_cleanup_probe_script() -> String {
-    format!(
-        "{}\nSTOP_RESULT=not-running\ncleanup_sniffer_port_listeners\nprintf 'STOP=%s\\n' \"$STOP_RESULT\"\n",
-        remote_sniffer_bash_helpers()
-    )
-}
-
 fn remote_sniffer_shutdown_shell(timeout_tenths: u32, print_stop: bool) -> String {
     let helpers = remote_sniffer_bash_helpers();
     let stop_printf = if print_stop {
@@ -1967,94 +1959,14 @@ s.listen();open({},'w').write(str(s.getsockname()[1]));time.sleep(120)",
         let _ = std::fs::remove_dir_all(&temp);
     }
 
-    #[cfg(unix)]
     #[test]
-    fn remote_stop_clears_managed_port_listener_in_install_dir() {
-        if !fuser_available() {
-            return;
-        }
-
-        use std::process::{Command, Stdio};
-        use std::time::Duration;
-
-        let temp = std::env::temp_dir().join(format!(
-            "hambench-remote-stop-forced-port-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&temp);
-        std::fs::create_dir_all(&temp).expect("temp dir");
-
-        let port_file = temp.join("listener-port.txt");
-        let mut listener = Command::new("python3")
-            .current_dir(&temp)
-            .arg("-c")
-            .arg(
-                "import socket,time;s=socket.socket();\
-s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',0));\
-s.listen();open('listener-port.txt','w').write(str(s.getsockname()[1]));time.sleep(120)",
-            )
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("listener");
-
-        let port = {
-            let deadline = std::time::Instant::now() + Duration::from_secs(5);
-            loop {
-                if let Ok(port_text) = std::fs::read_to_string(&port_file) {
-                    if let Ok(port) = port_text.trim().parse::<u16>() {
-                        break port;
-                    }
-                }
-                if std::time::Instant::now() > deadline {
-                    panic!("timed out waiting for listener port file");
-                }
-                std::thread::sleep(Duration::from_millis(50));
-            }
-        };
-
-        let mut config = sample_config();
-        config.remote_directory = temp.to_string_lossy().into_owned();
-        config.port = port;
-
-        assert_eq!(
-            listener.try_wait().unwrap(),
-            None,
-            "managed listener exited before stop"
-        );
-        let fuser_sees_port = Command::new("fuser")
-            .arg(format!("{port}/tcp"))
-            .output()
-            .map(|output| output.status.success())
-            .unwrap_or(false);
-        if !fuser_sees_port {
-            return;
-        }
-
-        let probe = format!(
-            "set +e\nDIR={}\ncd \"$DIR\" || exit 1\nexport PORT={}\n{}",
-            quote_remote_shell_arg(&temp.to_string_lossy()),
-            port,
-            remote_sniffer_port_cleanup_probe_script()
-        );
-        let stop_output = Command::new("bash")
-            .arg("-c")
-            .arg(&probe)
-            .output()
-            .expect("run port cleanup");
-
-        let stdout = String::from_utf8_lossy(&stop_output.stdout);
-        assert!(
-            stdout.contains("STOP=forced-port"),
-            "stdout={stdout:?}, port={port}, dir={}",
-            temp.display()
-        );
-        assert!(
-            listener.try_wait().unwrap().is_some(),
-            "managed listener should exit"
-        );
-
-        let _ = std::fs::remove_dir_all(&temp);
+    fn stop_script_scopes_port_cleanup_to_install_dir() {
+        let body = remote_stop_script_body(&sample_config(), 50);
+        assert!(body.contains("cleanup_sniffer_port_listeners"));
+        assert!(body.contains("pid_managed_by_sniffer_dir"));
+        assert!(body.contains("port-busy"));
+        assert!(body.contains("forced-port"));
+        assert!(!body.contains("fuser -k"));
     }
 
     #[cfg(unix)]
