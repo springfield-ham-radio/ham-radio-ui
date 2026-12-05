@@ -2,6 +2,8 @@
  * Shared state while the Sniffer tab runs local capture (virtual vendor port for Read/Write).
  */
 
+import type { SnifferCaptureMode } from '~/utils/sniffer-settings';
+
 export const WINDOWS_COM_APP_PORT_PLACEHOLDER = 'COM10';
 export const WINDOWS_COM_SNIFFER_PORT_PLACEHOLDER = 'COM11';
 
@@ -89,16 +91,38 @@ export function shouldKeepSnifferTransportAlive(pinned: boolean, watchRefCount: 
   return pinned || watchRefCount > 0;
 }
 
+export function capturePathForMode(
+  mode: SnifferCaptureMode,
+  path: string | undefined,
+  pathMode: SnifferCaptureMode | undefined,
+): string | undefined {
+  const trimmed = path?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  if (pathMode === undefined || pathMode === mode) {
+    return trimmed;
+  }
+
+  return undefined;
+}
+
 export function useSnifferCaptureSession() {
   const appPortPath = useState('sniffer-capture-app-port', () => '');
   const snifferComputerPath = useState('sniffer-capture-sniffer-port', () => '');
   const lastCaptureLogFile = useState<string | undefined>('sniffer-capture-last-log', () => undefined);
+  const lastCaptureLogFileMode = useState<SnifferCaptureMode | undefined>(
+    'sniffer-capture-last-log-mode',
+    () => undefined,
+  );
   const lastSnifferProcessLog = useState<string | undefined>('sniffer-capture-process-log', () => undefined);
 
   return {
     appPortPath,
     snifferComputerPath,
     lastCaptureLogFile,
+    lastCaptureLogFileMode,
     lastSnifferProcessLog,
   };
 }
@@ -179,9 +203,14 @@ export function captureFileOpenState(input: {
   running: boolean;
   logFile?: string;
   localCachedPath?: string;
+  localCachedPathMode?: SnifferCaptureMode;
 }): { disabled: boolean; hint?: string } {
   const logFile = input.logFile?.trim();
-  const localCachedPath = input.localCachedPath?.trim();
+  const localCachedPath = capturePathForMode(
+    input.mode,
+    input.localCachedPath,
+    input.localCachedPathMode,
+  );
 
   if (input.mode === 'local') {
     if (!logFile && !localCachedPath) {
@@ -198,7 +227,7 @@ export function captureFileOpenState(input: {
     };
   }
 
-  if (!logFile && !localCachedPath) {
+  if (!logFile) {
     return { disabled: true };
   }
 

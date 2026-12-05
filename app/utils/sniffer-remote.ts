@@ -3,7 +3,11 @@
  */
 
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
-import { disconnectSharedSnifferEventSource } from '~/composables/useSniffer';
+import {
+  disconnectSharedSnifferEventSource,
+  resumeSnifferHealthReconnect,
+  suspendSnifferHealthReconnect,
+} from '~/composables/useSniffer';
 import type { SnifferSettings } from '~/utils/sniffer-settings';
 import { isSnifferSshConfigured } from '~/utils/sniffer-settings';
 import type {
@@ -42,9 +46,14 @@ export async function startRemoteSniffer(settings: SnifferSettings): Promise<Rem
 
 export async function stopRemoteSniffer(settings: SnifferSettings): Promise<RemoteSnifferCommandResult> {
   disconnectSharedSnifferEventSource();
-  return invokeRemote<RemoteSnifferCommandResult>('stop_remote_sniffer', {
-    config: snifferSettingsToRemoteConfig(settings),
-  });
+  suspendSnifferHealthReconnect();
+  try {
+    return await invokeRemote<RemoteSnifferCommandResult>('stop_remote_sniffer', {
+      config: snifferSettingsToRemoteConfig(settings),
+    });
+  } finally {
+    resumeSnifferHealthReconnect();
+  }
 }
 
 export async function fetchRemoteSnifferCapture(

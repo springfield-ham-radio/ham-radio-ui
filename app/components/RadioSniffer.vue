@@ -71,6 +71,7 @@ const {
   appPortPath,
   snifferComputerPath,
   lastCaptureLogFile,
+  lastCaptureLogFileMode,
   lastSnifferProcessLog,
 } = useSnifferCaptureSession();
 
@@ -324,6 +325,7 @@ const captureFileButtonState = computed(() =>
     running: status.value.running,
     logFile: status.value.logFile,
     localCachedPath: lastCaptureLogFile.value,
+    localCachedPathMode: lastCaptureLogFileMode.value,
   }),
 );
 
@@ -587,6 +589,7 @@ async function onStartCapture(): Promise<void> {
       }
 
       lastCaptureLogFile.value = logFile;
+      lastCaptureLogFileMode.value = 'local';
       await registerLocalBaudFollow(appPortPath.value, body.baudRate);
       markCaptureActive(true);
       localCapturing.value = true;
@@ -618,6 +621,9 @@ async function onStartCapture(): Promise<void> {
 async function onStopCapture(): Promise<void> {
   if (isLocalCapture.value) {
     lastCaptureLogFile.value = status.value.logFile ?? lastCaptureLogFile.value;
+    if (lastCaptureLogFile.value) {
+      lastCaptureLogFileMode.value = 'local';
+    }
   }
 
   await stop();
@@ -644,7 +650,11 @@ async function openCaptureFile(): Promise<void> {
   }
 
   if (isLocalCapture.value) {
-    const path = lastCaptureLogFile.value ?? status.value.logFile;
+    const cached =
+      lastCaptureLogFileMode.value === 'local' || lastCaptureLogFileMode.value === undefined
+        ? lastCaptureLogFile.value
+        : undefined;
+    const path = cached ?? status.value.logFile;
 
     if (!path) {
       return;
@@ -656,7 +666,7 @@ async function openCaptureFile(): Promise<void> {
 
   const remoteLogFile = status.value.logFile?.trim();
 
-  if (!remoteLogFile && !lastCaptureLogFile.value) {
+  if (!remoteLogFile) {
     return;
   }
 
@@ -664,16 +674,10 @@ async function openCaptureFile(): Promise<void> {
   errorMessage.value = '';
 
   try {
-    let localPath = lastCaptureLogFile.value;
-
-    if (remoteLogFile) {
-      localPath = await fetchRemoteSnifferCapture(readSnifferSettings(), remoteLogFile);
-      lastCaptureLogFile.value = localPath;
-    }
-
-    if (localPath) {
-      await openExternalPath(localPath);
-    }
+    const localPath = await fetchRemoteSnifferCapture(readSnifferSettings(), remoteLogFile);
+    lastCaptureLogFile.value = localPath;
+    lastCaptureLogFileMode.value = 'remote';
+    await openExternalPath(localPath);
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : String(error);
   } finally {

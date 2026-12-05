@@ -23,7 +23,7 @@ Choose this when HamBench and the USB programming cable are on the **same Window
 1. **Preferences → Sniffer:** leave **Sniffer runs on** as **This computer**. Set the install directory and HTTP port if needed. Run **Install** once (or let **Start capture** copy a newer bundled binary automatically).
 2. **Sniffer** tab: pick **Radio port**, set **Baud / RTS / DTR**, then **Start capture**.
 3. In **Read** or **Write**, choose the **Sniffer virtual port** while capture runs (not the raw radio COM port).
-4. **Stop capture** saves the JSON log; **Open capture file** reveals it in Finder or Explorer. In remote mode, **Open capture file** copies the log from the SSH host into the app data folder first, then reveals the local copy.
+4. **Stop capture** saves the JSON log; **Open capture file** reveals it in Finder or Explorer.
 
 Local capture needs sniffer **0.1.1** or newer. Preferences warns when the installed copy is older than the binary bundled in HamBench or below that minimum.
 
@@ -40,7 +40,7 @@ Choose this when the programming cable is attached to a **different machine** (f
 **Physical wiring:** the USB programming cable stays on the **remote host** (**Radio port**). A second **debug serial cable** runs from the computer where you run HamBench to a serial port on the remote host — that remote port is **Computer port** in the UI (“Debug cable between the computer and the sniffer”). HamBench does not open serial ports on your laptop for remote capture; it talks to the sniffer over HTTP/SSH while the sniffer bridges **Computer port** and **Radio port** on the remote machine.
 
 1. **Preferences → Sniffer:** set **Sniffer runs on** to **Another computer over SSH**. Fill in **Host**, **Port** (sniffer HTTP, default `3010`), **SSH port** (default `22`, used for every `ssh`/`scp` call), install directory, and the remote start command. Run **Install** and use **Start on remote host** to control the sniffer process. Authentication is SSH key or agent only (no password prompts).
-2. **Sniffer** tab: pick **Computer port** (debug cable on the remote host), **Radio port** (programming cable on that host), and baud. Turn **Bridge ports** **on** to start the remote serial bridge (same role as **Start capture** in local mode); turn it **off** to stop and save the capture log. The JSON capture file is written on the **remote host** at the sniffer's default log path (not on the computer running HamBench).
+2. **Sniffer** tab: pick **Computer port** (debug cable on the remote host), **Radio port** (programming cable on that host), and baud. Turn **Bridge ports** **on** to start the remote serial bridge (same role as **Start capture** in local mode); turn it **off** to stop and save the capture log. The JSON capture file is written on the **remote host** at the sniffer's default log path (not on the computer running HamBench). After the bridge stops, **Open capture file** copies that log over SSH into the app data folder and reveals the local copy.
 3. HTTP traffic for status, packets, and bridge control targets the host configured in Preferences.
 
 Switching back to **This computer** keeps your remote host settings saved for later.

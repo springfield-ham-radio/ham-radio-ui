@@ -34,6 +34,18 @@ const HEALTH_POLL_MS = 3000;
 let sharedEventSource: EventSource | undefined;
 let sharedHealthTimer: ReturnType<typeof setInterval> | undefined;
 let sharedPacketSync: Promise<void> | undefined;
+let sharedHealthReconnectSuspended = 0;
+
+/**
+ * Pause health-poll reconnects (SSE) while a remote sniffer stop runs over SSH.
+ */
+export function suspendSnifferHealthReconnect(): void {
+  sharedHealthReconnectSuspended += 1;
+}
+
+export function resumeSnifferHealthReconnect(): void {
+  sharedHealthReconnectSuspended = Math.max(0, sharedHealthReconnectSuspended - 1);
+}
 
 /**
  * Close the shared sniffer SSE stream so a remote sniffer process can exit on SIGTERM.
@@ -439,6 +451,10 @@ export function useSniffer(options: UseSnifferOptions = {}) {
     }
 
     sharedHealthTimer = setInterval(() => {
+      if (sharedHealthReconnectSuspended > 0) {
+        return;
+      }
+
       const storedUrl = resolveBaseUrl();
       const needsEvents = !sharedEventSource;
 

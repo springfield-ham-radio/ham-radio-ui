@@ -245,6 +245,8 @@ describe('sniffer settings', () => {
     expect(readSnifferSshPort(2222)).toBe(2222);
     expect(readSnifferSshPort(0)).toBe(DEFAULT_SNIFFER_SSH_PORT);
     expect(readSnifferSshPort(70_000)).toBe(DEFAULT_SNIFFER_SSH_PORT);
+    expect(readSnifferSshPort(22.5)).toBe(DEFAULT_SNIFFER_SSH_PORT);
+    expect(readSnifferSshPort('2222')).toBe(DEFAULT_SNIFFER_SSH_PORT);
     expect(snifferSshPortError(2222)).toBeUndefined();
     expect(snifferSshPortError(0)).toBeDefined();
 

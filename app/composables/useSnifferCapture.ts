@@ -36,6 +36,7 @@ export function useSnifferCapture() {
     session.appPortPath.value = '';
     session.snifferComputerPath.value = '';
     session.lastCaptureLogFile.value = undefined;
+    session.lastCaptureLogFileMode.value = undefined;
     session.lastSnifferProcessLog.value = undefined;
   }
 

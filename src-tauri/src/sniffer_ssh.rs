@@ -39,6 +39,10 @@ fn default_ssh_port() -> u16 {
 }
 
 const REMOTE_STOP_TIMEOUT_TENTHS: u32 = 50;
+const REMOTE_PID_STOP_TIMEOUT_SECS: u32 = REMOTE_STOP_TIMEOUT_TENTHS / 10;
+/// Maximum remote capture JSON size HamBench will read over SSH (50 MiB).
+const MAX_REMOTE_CAPTURE_BYTES: usize = 50 * 1024 * 1024;
+const MAX_CAPTURE_FILE_NAME_LEN: usize = 255;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -266,6 +270,9 @@ if command -v curl >/dev/null 2>&1; then
 fi
 if test -f "$DIR/sniffer.pid"; then
   OLD_PID=$(cat "$DIR/sniffer.pid" 2>/dev/null || true)
+  case "$OLD_PID" in
+    ''|*[!0-9]*) OLD_PID= ;;
+  esac
   if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
     kill -TERM "$OLD_PID" 2>/dev/null || true
     i=0
@@ -284,13 +291,15 @@ if test -f "$DIR/sniffer.pid"; then
   fi
   rm -f "$DIR/sniffer.pid"
 fi
-if [ "$STOP_RESULT" = "not-running" ] && command -v fuser >/dev/null 2>&1; then
+if command -v fuser >/dev/null 2>&1; then
   if fuser "${{PORT}}/tcp" >/dev/null 2>&1; then
     fuser -k -TERM "${{PORT}}/tcp" >/dev/null 2>&1 || true
     sleep 0.5
     if fuser "${{PORT}}/tcp" >/dev/null 2>&1; then
       fuser -k "${{PORT}}/tcp" >/dev/null 2>&1 || true
-      STOP_RESULT=forced
+      STOP_RESULT=forced-port
+    elif [ "$STOP_RESULT" = "not-running" ]; then
+      STOP_RESULT=graceful
     fi
   fi
 fi
@@ -413,8 +422,12 @@ pub(crate) fn remote_stop_message_from_stdout(was_running: bool, stdout: &str) -
 
     match outcome {
         Some("graceful") => "Stopped sniffer.".into(),
-        Some("forced") => {
-            "Stopped sniffer (forced after it did not exit within 5 s).".into()
+        Some("forced") => format!(
+            "Stopped sniffer (forced after it did not exit within {} s).",
+            REMOTE_PID_STOP_TIMEOUT_SECS
+        ),
+        Some("forced-port") => {
+            "Stopped sniffer (cleared a process still listening on the port).".into()
         }
         Some("not-running") if was_running => "Stopped sniffer.".into(),
         Some("not-running") => "Sniffer is not running.".into(),
@@ -1191,6 +1204,20 @@ fn stop_remote_sniffer_inner(
 
     let output = run_host_command(&config, &remote_stop_script(&config))?;
     let stdout = output_stderr_or_stdout(&output);
+    let stop_outcome = stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("STOP="))
+        .map(str::trim);
+
+    if !output.status.success() && stop_outcome.is_none() {
+        let message = if stdout.trim().is_empty() {
+            "Stop sniffer failed.".into()
+        } else {
+            stdout.trim().into()
+        };
+        return Ok(RemoteSnifferCommandResult { ok: false, message });
+    }
+
     let message = remote_stop_message_from_stdout(was_running, &stdout);
 
     Ok(RemoteSnifferCommandResult { ok: true, message })
@@ -1201,6 +1228,10 @@ pub(crate) fn remote_capture_file_name(log_file: &str) -> Result<String, String>
 
     if trimmed.is_empty() {
         return Err("Capture file name is required.".into());
+    }
+
+    if trimmed.len() > MAX_CAPTURE_FILE_NAME_LEN {
+        return Err("Capture file name is too long.".into());
     }
 
     if trimmed.contains('/') || trimmed.contains('\\') || trimmed.starts_with('.') {
@@ -1233,13 +1264,22 @@ fn sanitize_cache_dir_segment(value: &str) -> String {
         .collect()
 }
 
+pub(crate) fn ssh_hostname_cache_segment(hostname: &str) -> String {
+    let segment = sanitize_cache_dir_segment(hostname.trim());
+    if segment.is_empty() || segment == "." || segment == ".." {
+        "remote-host".into()
+    } else {
+        segment
+    }
+}
+
 fn ssh_hostname_for_cache(config: &RemoteSnifferConfig) -> String {
     let host = config.ssh_host.trim();
     let hostname = host
         .rsplit_once('@')
         .map(|(_, rest)| rest)
         .unwrap_or(host);
-    sanitize_cache_dir_segment(hostname)
+    ssh_hostname_cache_segment(hostname)
 }
 
 fn remote_capture_read_script(config: &RemoteSnifferConfig, file_name: &str) -> String {
@@ -1299,6 +1339,13 @@ fn fetch_remote_sniffer_capture_inner(
         } else {
             detail
         });
+    }
+
+    if output.stdout.len() > MAX_REMOTE_CAPTURE_BYTES {
+        return Err(format!(
+            "Remote capture file exceeds the {} MiB limit.",
+            MAX_REMOTE_CAPTURE_BYTES / (1024 * 1024)
+        ));
     }
 
     serde_json::from_slice::<serde_json::Value>(&output.stdout)
@@ -1397,10 +1444,11 @@ mod tests {
     use super::{
         build_local_check_result, local_host_uses_shell, quote_remote_shell_arg, read_version_file,
         remote_capture_file_name, remote_capture_read_script, remote_directory_assignment_rhs,
-        remote_launch_command, remote_start_script, remote_status_script, remote_stop_message_from_stdout,
-        remote_stop_script, remote_stop_script_body, run_host_command,
+        remote_launch_command, remote_start_script, remote_status_script,
+        remote_stop_message_from_stdout, remote_stop_script, remote_stop_script_body, run_host_command,
         scp_upload_args, should_replace_local_sniffer, sniffer_version_matches, ssh_base_args,
-        started_sniffer_message, suggested_sniffer_url, RemoteSnifferConfig,
+        ssh_hostname_cache_segment, started_sniffer_message, suggested_sniffer_url,
+        validate_config, RemoteSnifferConfig,
     };
     use std::path::{Path, PathBuf};
 
@@ -1484,6 +1532,8 @@ mod tests {
         assert!(body.contains("printf"));
         assert!(body.contains("fuser -k"));
         assert!(body.contains("sniffer.pid"));
+        assert!(body.contains("forced-port"));
+        assert!(body.contains("*[!0-9]*"));
 
         let wrapped = remote_stop_script(&sample_config());
         assert!(wrapped.contains("3010"));
@@ -1501,9 +1551,47 @@ mod tests {
             "Stopped sniffer (forced after it did not exit within 5 s)."
         );
         assert_eq!(
+            remote_stop_message_from_stdout(true, "STOP=forced-port\n"),
+            "Stopped sniffer (cleared a process still listening on the port)."
+        );
+        assert_eq!(
             remote_stop_message_from_stdout(false, "STOP=not-running\n"),
             "Sniffer is not running."
         );
+    }
+
+    #[test]
+    fn remote_config_defaults_ssh_port_when_missing() {
+        let config: RemoteSnifferConfig = serde_json::from_str(
+            r#"{
+              "ssh_enabled": true,
+              "ssh_host": "pi@host",
+              "remote_directory": "/opt/sniffer",
+              "remote_start_command": "./ham-radio-sniffer",
+              "port": 3010
+            }"#,
+        )
+        .expect("parse config");
+        assert_eq!(config.ssh_port, 22);
+    }
+
+    #[test]
+    fn validate_config_rejects_zero_ssh_port() {
+        let mut config = sample_config();
+        config.ssh_port = 0;
+        let message = validate_config(&config).expect_err("zero port");
+        assert!(message.contains("65535"));
+    }
+
+    #[test]
+    fn already_running_phrase_is_not_used_in_started_message() {
+        assert!(
+            "Sniffer is already running."
+                .to_lowercase()
+                .contains("already running")
+        );
+        let started = started_sniffer_message(&sample_config());
+        assert!(!started.to_lowercase().contains("already running"));
     }
 
     #[test]
@@ -1533,6 +1621,17 @@ mod tests {
         assert!(remote_capture_file_name("../evil.json").is_err());
         assert!(remote_capture_file_name("/abs.json").is_err());
         assert!(remote_capture_file_name("x.txt").is_err());
+        assert!(remote_capture_file_name("a;b.json").is_err());
+        assert!(remote_capture_file_name(".json").is_err());
+        assert!(remote_capture_file_name("").is_err());
+        assert!(remote_capture_file_name(&format!("{}.json", "a".repeat(300))).is_err());
+    }
+
+    #[test]
+    fn ssh_hostname_cache_segment_rejects_dot_entries() {
+        assert_eq!(ssh_hostname_cache_segment(".."), "remote-host");
+        assert_eq!(ssh_hostname_cache_segment("."), "remote-host");
+        assert_eq!(ssh_hostname_cache_segment("pi.local"), "pi.local");
     }
 
     #[test]
@@ -1547,7 +1646,7 @@ mod tests {
     #[test]
     fn remote_stop_script_gracefully_stops_trapping_child() {
         use std::process::{Command, Stdio};
-        use std::time::{Duration, Instant};
+        use std::time::Duration;
 
         let temp = std::env::temp_dir().join(format!(
             "hambench-remote-stop-grace-{}",
@@ -1569,6 +1668,11 @@ mod tests {
         let pid = child.id();
         std::fs::write(temp.join("sniffer.pid"), pid.to_string()).expect("write pid");
 
+        let (exit_tx, exit_rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = exit_tx.send(child.wait());
+        });
+
         let mut config = sample_config();
         config.remote_directory = temp.to_string_lossy().into_owned();
         config.port = 39010;
@@ -1582,25 +1686,70 @@ mod tests {
         let stdout = String::from_utf8_lossy(&stop_output.stdout);
         let stderr = String::from_utf8_lossy(&stop_output.stderr);
         assert!(
-            stdout.contains("STOP=graceful") || stdout.contains("STOP=forced"),
+            stdout.contains("STOP=graceful"),
             "unexpected stop output (stdout={stdout:?}, stderr={stderr:?}, status={:?})",
             stop_output.status
         );
 
-        let deadline = Instant::now() + Duration::from_secs(3);
-        loop {
-            if child.try_wait().expect("wait").is_some() {
-                break;
-            }
+        exit_rx
+            .recv_timeout(Duration::from_secs(3))
+            .expect("child did not exit after graceful stop")
+            .expect("wait status");
 
-            if Instant::now() > deadline {
-                let _ = child.kill();
-                let _ = child.wait();
-                panic!("child did not exit after graceful stop");
-            }
+        let _ = std::fs::remove_dir_all(&temp);
+    }
 
-            std::thread::sleep(Duration::from_millis(50));
-        }
+    #[cfg(unix)]
+    #[test]
+    fn remote_stop_script_force_kills_term_ignoring_child() {
+        use std::process::{Command, Stdio};
+        use std::time::{Duration, Instant};
+
+        let temp = std::env::temp_dir().join(format!(
+            "hambench-remote-stop-forced-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).expect("temp dir");
+
+        let mut child = Command::new("bash")
+            .arg("-c")
+            .arg("trap '' TERM; while true; do sleep 0.2; done")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn child");
+
+        std::thread::sleep(std::time::Duration::from_millis(100));
+
+        let pid = child.id();
+        std::fs::write(temp.join("sniffer.pid"), pid.to_string()).expect("write pid");
+
+        let (exit_tx, exit_rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = exit_tx.send(child.wait());
+        });
+
+        let mut config = sample_config();
+        config.remote_directory = temp.to_string_lossy().into_owned();
+        config.port = 39011;
+
+        let started = Instant::now();
+        let stop_output = Command::new("bash")
+            .arg("-c")
+            .arg(remote_stop_script_body(&config, 8))
+            .output()
+            .expect("run remote stop");
+        let elapsed = started.elapsed();
+
+        let stdout = String::from_utf8_lossy(&stop_output.stdout);
+        assert!(stdout.contains("STOP=forced"), "stdout={stdout:?}");
+        assert!(elapsed < Duration::from_secs(4));
+
+        exit_rx
+            .recv_timeout(Duration::from_secs(3))
+            .expect("child did not exit after forced stop")
+            .expect("wait status");
 
         let _ = std::fs::remove_dir_all(&temp);
     }

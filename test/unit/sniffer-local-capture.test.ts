@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildSnifferBridgeStartBody, isCapturingBridge } from '../../app/utils/sniffer-local.ts';
 import {
   captureFileOpenState,
+  capturePathForMode,
   canStartLocalCapture,
   localCaptureStartDisabledReason,
   requireWindowsComPair,
@@ -141,6 +142,40 @@ describe('sniffer local capture', () => {
     expect(
       captureFileOpenState({
         mode: 'remote',
+        running: false,
+        logFile: 'radio-sniffer-test.json',
+      }).disabled,
+    ).toBe(false);
+  });
+
+  it('should not use a local cached path when opening remote captures', () => {
+    expect(
+      captureFileOpenState({
+        mode: 'remote',
+        running: false,
+        localCachedPath: '/tmp/local.json',
+        localCachedPathMode: 'local',
+      }).disabled,
+    ).toBe(true);
+
+    expect(capturePathForMode('local', '/tmp/x.json', 'remote')).toBeUndefined();
+    expect(capturePathForMode('local', '/tmp/x.json', 'local')).toBe('/tmp/x.json');
+  });
+
+  it('should enable local open capture from status log or mode-matched cache', () => {
+    expect(
+      captureFileOpenState({
+        mode: 'local',
+        running: false,
+        localCachedPath: '/tmp/cache.json',
+        localCachedPathMode: 'remote',
+        logFile: undefined,
+      }).disabled,
+    ).toBe(true);
+
+    expect(
+      captureFileOpenState({
+        mode: 'local',
         running: false,
         logFile: 'radio-sniffer-test.json',
       }).disabled,
