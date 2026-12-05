@@ -1,42 +1,103 @@
 # Sniffer
 
-HamBench talks to a headless sniffer process over HTTP. **Preferences → Sniffer** chooses **where the sniffer program runs** (this computer or another host over SSH). The top-level **Sniffer** tab (app header) controls **capture only** (serial bridge). Enable **Sniffer tab** in Preferences → Developer; no open radio card is required.
+HamBench can record serial traffic between the app and your radio while you clone channels or run Read/Write. A small **sniffer** program owns the programming cable, mirrors bytes on a second port, and streams packets to HamBench over HTTP.
 
-## Preferences → Sniffer (program)
+For install paths, screenshots, and troubleshooting beyond this page, use the [HamBench user guide](https://springfield-ham-radio.github.io/ham-radio-docs/guide/).
 
-1. **Sniffer runs on**
-   - **This computer:** install directory, HTTP port, **Install**, status (installed version, running/not running), and **Open process log**. Install and status use native Rust checks (not a login shell). **Start capture** on the Sniffer tab copies the bundled binary into the install directory when it is missing or older than the copy shipped with HamBench, so you do not need a separate Install step before capture on a new machine. HamBench does **not** expose a Running switch here; the **Sniffer** tab starts and stops the local sniffer with capture. Quitting the app stops a sniffer HamBench spawned for capture (`POST /api/sniffer/stop`, then graceful termination).
-   - **Another computer over SSH:** host, port, install directory, start command, **Install**, and **Start on remote host** (start/stop over SSH). Status and version checks use the remote host. Switching back to **This computer** keeps the remote host/port/command in storage.
-2. Local capture needs sniffer **0.1.1** or newer. Preferences warns when the installed copy is below that or older than the binary bundled in HamBench.
-3. SSH uses key or agent authentication only (`BatchMode=yes`).
+Turn on the header **Sniffer** tab under **Preferences → Developer**. You do not need an open radio card to use it.
 
-## Sniffer tab (capture)
+## Local sniffer vs remote sniffer
 
-Open **Sniffer** in the app header. A read-only line shows the current choice, for example `Sniffer: this computer · v0.1.1 · Change in Preferences`. The tab keeps its own radio port, baud, RTS, and DTR (defaults 9600 with RTS/DTR asserted) and remembers the last values. An open radio card may prefill those fields as a convenience only.
+HamBench splits sniffer setup into two places:
 
-### This computer (local capture)
+| | **Preferences → Sniffer** (where the program runs) | **Sniffer** tab (capture) |
+| --- | --- | --- |
+| Purpose | Install the sniffer binary and choose **this computer** or **another computer over SSH** | Start/stop the serial bridge and view traffic |
+| Local | HTTP port, **Install**, status, **Open process log** | **Radio port**, baud, RTS/DTR, **Start capture** / **Stop capture** |
+| Remote | SSH host, port, install path, start command, **Install**, **Start on remote host** | **Computer port**, **Radio port**, baud, **Bridge ports** |
 
-1. Pick the **Radio port** (USB programming cable) and refresh the list beside the selector.
-2. Set **Baud / RTS / DTR** (defaults from the radio module).
-3. **Start capture** starts the local sniffer if needed, creates the virtual port pair, and opens the bridge. Capture keeps running while you use other tabs or open Read/Write dialogs (the header **Sniffer** tab shows a **●** badge while capture is active). Use **Sniffer virtual port** in Read/Write while capture runs; HamBench opens that PTY with the same programming baud you choose in the dialog (not baud `0`).
-3. **macOS / Linux:** PTY pair under `<install>/ports/vendor` (app / Read/Write) and `ports/sniffer` (sniffer computer port).
-4. **Windows:** virtual COM pair — com0com or Eltima VSPD (App port / Sniffer port in capture settings).
-5. **Stop capture** tears down the bridge and saves the capture log. **Open capture file** reveals the JSON in Finder or Explorer (or opens its folder). Leaving the Sniffer tab does not stop capture.
+### When to use local sniffer (**Sniffer runs on → This computer**)
 
-### Another computer (remote bridge)
+Choose this when HamBench and the USB programming cable are on the **same Windows, macOS, or Linux machine**.
 
-Same as before: **Computer port**, **Radio port**, baud, and the **Bridge ports** toggle. HTTP traffic uses the host configured in Preferences.
+1. **Preferences → Sniffer:** leave **Sniffer runs on** as **This computer**. Set the install directory and HTTP port if needed. Run **Install** once (or let **Start capture** copy a newer bundled binary automatically).
+2. **Sniffer** tab: pick **Radio port**, set **Baud / RTS / DTR**, then **Start capture**.
+3. In **Read** or **Write**, choose the **Sniffer virtual port** while capture runs (not the raw radio COM port).
+4. **Stop capture** saves the JSON log; **Open capture file** reveals it in Finder or Explorer.
 
-**Preferences → Serial ports** filters common macOS system devices from port lists (Computer/Radio on remote bridge, and programming ports on local capture).
+HamBench starts the local sniffer when you start capture and stops it when you quit the app (after `POST /api/sniffer/stop`). There is no separate **Running** switch under Preferences for local mode.
+
+**macOS / Linux:** HamBench creates a PTY pair under the install directory — **Sniffer virtual port** for Read/Write (`ports/vendor`) and a sniffer-side path (`ports/sniffer`). You normally only pick **Radio port** in the UI.
+
+**Windows:** HamBench does not create COM ports for you. Pair a virtual COM duo with third-party software, then enter the names in **App port (Windows COM)** and **Sniffer port (Windows COM)** (see below).
+
+### When to use remote sniffer (**Sniffer runs on → Another computer over SSH**)
+
+Choose this when the programming cable is attached to a **different machine** (for example a Linux box in the shack) but you run HamBench on your laptop.
+
+1. **Preferences → Sniffer:** set **Sniffer runs on** to **Another computer over SSH**. Fill in host, SSH port, install directory, and the remote start command. Run **Install** and use **Start on remote host** to control the process. Authentication is SSH key or agent only (no password prompts).
+2. **Sniffer** tab: pick **Computer port** (on the remote host), **Radio port** (cable on that host), baud, and use **Bridge ports** as needed.
+3. HTTP traffic targets the host and port configured in Preferences.
+
+Switching back to **This computer** keeps your remote host settings saved for later.
+
+Local capture needs sniffer **0.1.1** or newer. Preferences warns when the installed copy is older than the binary bundled in HamBench or below that minimum.
+
+**Preferences → Serial ports** hides common macOS system devices from port lists used on the Sniffer tab.
+
+## Windows virtual COM pairs
+
+On Windows you must install a virtual serial port driver and create a **pair** of COM ports:
+
+| Option | Cost | Secure Boot |
+| --- | --- | --- |
+| [com0com](https://sourceforge.net/projects/com0com/) | Free | Often **fails**: unsigned driver, Device Manager **Code 52** (“Windows cannot verify the digital signature”). |
+| [Eltima Virtual Serial Port Driver (VSPD)](https://www.eltima.com/products/vspdxp/) | Commercial (trial available) | **Works** with Secure Boot left **on**. |
+
+**Do not disable Secure Boot** to make com0com load. Use Eltima VSPD or another signed driver instead.
+
+After you create the pair:
+
+1. **App port (Windows COM)** — HamBench and Read/Write open this port (for example `COM10`).
+2. **Sniffer port (Windows COM)** — the sniffer opens the other end of the pair (for example `COM11`).
+3. **Radio port** — the real USB programming cable (for example `COM6`).
+
+### Tested example (Windows)
+
+These labels match a working lab setup:
+
+| Field in HamBench | Value |
+| --- | --- |
+| **App port (Windows COM)** | `COM10` |
+| **Sniffer port (Windows COM)** | `COM11` |
+| **Radio port** | `COM6` |
+
+VSPD pairs COM10 ↔ COM11; the sniffer bridges COM11 to the traffic on COM6 while HamBench uses COM10 in Read/Write.
+
+## While capture is running
+
+Capture keeps running while you use other tabs or open Read/Write dialogs. The header **Sniffer** tab shows a **●** badge while capture is active. Leaving the Sniffer tab does **not** stop capture.
+
+The read-only line at the top of the Sniffer tab shows your current choice, for example `Sniffer: this computer · v0.2.0 · Change in Preferences`. Radio port, baud, RTS, and DTR on the tab are remembered; an open radio card may prefill them as a convenience only.
 
 ## Capture files
 
-Saved captures use kind `springfield-ham-radio-sniffer-capture` and include port metadata, coalesced `packets`, and SerialLogger `log` entries. Prefer `log` when comparing against driver serial logs from Read/Write. When the sniffer supports live baud (0.2.0+), `log` may also include a top-level `events` array with `type: "baud"` markers (not mixed into `SEND`/`RECV` entries).
+Saved captures use kind `springfield-ham-radio-sniffer-capture`. They include port metadata, coalesced `packets`, and SerialLogger `log` entries. Prefer `log` when comparing against driver serial logs from Read/Write.
+
+When the sniffer supports live baud (**0.2.0** or newer), the file may also include a top-level `events` array with `type: "baud"` markers (not mixed into ordinary `SEND`/`RECV` lines).
 
 ## Baud changes during Read/Write (local capture)
 
-While **Start capture** runs on this computer, point Read/Write at the **Sniffer virtual port**. If the radio module switches baud during clone (for example Kenwood TH-D74 at 9600 then 57600), HamBench calls the sniffer `POST /api/sniffer/baud` on the app port **before** the driver changes rate, and once after open so the radio-side UART matches the programming baud you chose.
+Some radios switch baud during clone (for example Kenwood TH-D74 at 9600 then 57600). With local capture, point Read/Write at the **Sniffer virtual port**. HamBench asks the sniffer to match the radio-side UART **before** the driver changes rate on the app port, and once after open so the first programming baud is correct.
 
-- The request uses `port: "both"`. On POSIX virtual ports the sniffer may record `applied: false` for the PTY side while still updating the real radio port.
-- The Sniffer tab **Traffic** list shows **BAUD** rows when the sniffer emits SSE `baud` events or when markers are present in the capture log.
-- Sniffer **0.2.0** or newer is required for baud follow. An older installed copy returns 404 from the baud API; HamBench shows an Install prompt. If the rate already matches, open at the programming baud may still succeed.
+- Sniffer **0.2.0** or newer is required. Run **Install** under **Preferences → Sniffer** if HamBench warns that baud follow is unavailable.
+- If the installed sniffer is too old, the baud API returns **404**. HamBench shows an install prompt. If the rate already matches, opening at your chosen programming baud may still work.
+- The Sniffer tab **Traffic** list shows **BAUD** rows when the sniffer sends live baud events or when markers are present in the capture log.
+
+## How it works
+
+Implementation details for contributors:
+
+- **Local mode:** install directory, version checks, and process status use native Rust in the Tauri shell (not a login shell). **Start capture** may copy `ham-radio-sniffer` from the app bundle when the installed copy is missing or older. **Remote mode:** install/start/stop and health checks run over SSH with `BatchMode=yes`.
+- **Both modes** share the same HTTP API and SSE packet stream (`useSniffer` in the app).
+- **Baud follow** (`sniffer-baud-follow.ts`): during local capture, Read/Write registration supplies the app port path; `POST /api/sniffer/baud` with `port: "both"` runs before virtual PTY baud changes. Capture logs and SSE can include baud markers; **404** marks the baud API unsupported for that session. See [ADR 0033](./adr/0033-sniffer-baud-follow.md).
