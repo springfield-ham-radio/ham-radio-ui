@@ -8,6 +8,16 @@ import { DEV_FIXTURE_SERIAL_PORT } from '~/utils/add-to-radio-dev-fixture';
 import { LANDING_TM_D710_FIXTURE_MODEL } from '~/utils/landing-tm-d710-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
+import { appSectionMeta } from '~/utils/app-sections';
+import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
+import {
+  radioBoardConnectedCount,
+  radioCardCatConnected,
+  radioPageStatusLine,
+} from '~/utils/radio-page-status';
+
+const RADIO_PAGE_HELP =
+  'Open a saved radio to read, write, or control it. Each card keeps its own memory.';
 
 const { radios } = useSavedRadios();
 const {
@@ -37,7 +47,10 @@ const {
   setLayout,
   cardById,
 } = useRadioBoard();
-const { disconnect } = useCat();
+const { disconnect, liveRadios } = useCat();
+const pageBody = useTemplateRef<HTMLElement>('pageBody');
+const { scrolled, onScroll } = useScrolledShadow(pageBody);
+const radioPillsNav = useTemplateRef<HTMLElement>('radioPillsNav');
 const route = useRoute();
 const { close: closeOnboarding, settled: onboardingSettled } = useOnboarding();
 const packetFixtureOpened = ref(false);
@@ -334,12 +347,10 @@ const addRadioItems = computed<DropdownMenuItem[][]>(() =>
 
 const tabbed = computed(() => layout.value === 'tabs' && openRadios.value.length > 1);
 
-const tabItems = computed<TabsItem[]>(() =>
-  openRadios.value.map((radio) => ({
-    label: radio.name,
-    value: radio.id,
-    icon: 'i-lucide-radio',
-  })),
+const liveCatPorts = computed(() => liveRadios.value.map((radio) => radio.port));
+
+const pageSubtitle = computed(() =>
+  radioPageStatusLine(openRadios.value.length, radioBoardConnectedCount(cards.value, liveCatPorts.value)),
 );
 
 const activeTabId = computed({
@@ -356,6 +367,36 @@ const activeTabId = computed({
     focusCard(String(id));
   },
 });
+
+const pillItems = computed<TabsItem[]>(() =>
+  openRadios.value.map((radio) => {
+    const connected = radioCardCatConnected(cardById(radio.id), liveCatPorts.value);
+    const item: TabsItem = {
+      label: radio.name,
+      value: radio.id,
+    };
+
+    if (connected) {
+      item.badge = '●';
+    }
+
+    return item;
+  }),
+);
+
+function scrollActivePillIntoView(): void {
+  nextTick(() => {
+    const active = radioPillsNav.value?.querySelector('[data-state="active"]');
+
+    active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+}
+
+watch(activeTabId, scrollActivePillIntoView);
+watch(
+  () => openRadios.value.length,
+  () => scrollActivePillIntoView(),
+);
 
 const panelClass = computed(() => {
   if (tabbed.value || openRadios.value.length <= 1) {
@@ -399,31 +440,55 @@ async function closeRadio(id: string): Promise<void> {
 
 <template>
   <div class="flex h-full min-h-0 flex-col overflow-hidden">
-    <div class="flex shrink-0 items-center justify-between gap-2 px-4 pt-2">
-      <p class="min-w-0 text-xs text-muted">
-        Open a saved radio to read, write, or control it. Each card keeps its own memory.
-      </p>
-      <div class="flex shrink-0 items-center gap-1.5">
+    <AppPageHeader
+      title="Radio"
+      :icon="appSectionMeta('radio').icon"
+      :subtitle="pageSubtitle"
+      :help="RADIO_PAGE_HELP"
+      :scrolled="scrolled"
+    >
+      <template #secondary>
         <UToggleGroup
           v-model="layoutToggle"
           attached
-          size="sm"
+          size="md"
           color="neutral"
           variant="outline"
           active-variant="subtle"
           :items="layoutToggleItems"
         />
+      </template>
+      <template #primary="{ compact }">
         <UDropdownMenu :items="addRadioItems">
           <UButton
             icon="i-lucide-plus"
             color="primary"
-            size="sm"
-            label="Add radio"
+            size="md"
+            :label="compact ? undefined : 'Add radio'"
+            aria-label="Add radio"
           />
         </UDropdownMenu>
-      </div>
-    </div>
+      </template>
+      <template v-if="tabbed" #nav>
+        <div ref="radioPillsNav" class="min-w-0">
+          <UTabs
+            v-model="activeTabId"
+            v-bind="pageNavPillsProps"
+            :items="pillItems"
+            :ui="{
+              ...pageNavPillsUi,
+              list: `${pageNavPillsUi.list} w-full`,
+            }"
+          />
+        </div>
+      </template>
+    </AppPageHeader>
 
+    <div
+      ref="pageBody"
+      class="flex min-h-0 flex-1 flex-col overflow-auto"
+      @scroll.passive="onScroll"
+    >
     <div
       v-if="openRadios.length === 0 && radios.length === 0"
       class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
@@ -482,20 +547,6 @@ async function closeRadio(id: string): Promise<void> {
     </div>
 
     <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-4">
-      <UTabs
-        v-if="tabbed"
-        v-model="activeTabId"
-        :items="tabItems"
-        :content="false"
-        color="neutral"
-        variant="pill"
-        size="sm"
-        class="mb-3 w-full shrink-0"
-        :ui="{
-          list: 'w-full overflow-x-auto',
-          trigger: 'grow-0 shrink-0',
-        }"
-      />
       <div
         class="grid min-h-0 min-w-0 flex-1 gap-3"
         :class="panelClass"
@@ -513,6 +564,7 @@ async function closeRadio(id: string): Promise<void> {
           @save-radio="savingGuestCardId = radio.id"
         />
       </div>
+    </div>
     </div>
 
     <SavedRadioEditor v-model:open="newRadioOpen" @save="onNewRadioSave" />

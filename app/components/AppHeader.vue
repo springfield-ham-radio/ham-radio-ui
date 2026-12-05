@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { TabsItem } from '@nuxt/ui';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { importExportShortcut, runImportExport } from '~/importExport/registry';
+import { appSectionIdFromPath, appSectionNavItems } from '~/utils/app-sections';
 import { APP_NAME } from '~/utils/app-name';
 import { APP_VERSION } from '~/utils/app-version';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
@@ -23,69 +23,16 @@ const currentFileName = computed(() => {
   return memoryFilePath.value ? memoryFileDisplayName(memoryFilePath.value) : undefined;
 });
 
-const sectionItems = computed<TabsItem[]>(() => {
-  const items: TabsItem[] = [
-    { label: 'Radio', icon: 'i-lucide-radio', value: 'radio' },
-    { label: 'Channels', icon: 'i-lucide-library', value: 'channels' },
-    { label: 'Log', icon: 'i-lucide-notebook-pen', value: 'log' },
-    { label: 'Map', icon: 'i-lucide-map', value: 'map' },
-    { label: 'Propagation', icon: 'i-lucide-sun', value: 'propagation' },
-    { label: 'WaveBench', icon: 'i-lucide-audio-waveform', value: 'wavebench' },
-    { label: 'Reference', icon: 'i-lucide-book-open', value: 'reference' },
-  ];
-
-  if (developerPanels.value.driverDevelopment) {
-    items.push({ label: 'Driver', icon: 'i-lucide-cpu', value: 'driver' });
-  }
-
-  if (developerPanels.value.snifferTab) {
-    items.push({
-      label: 'Sniffer',
-      icon: 'i-lucide-audio-lines',
-      value: 'sniffer',
-      ...(snifferCapturing.value ? { badge: '●' } : {}),
-    });
-  }
-
-  return items;
-});
+const sectionItems = computed(() =>
+  appSectionNavItems({
+    driverDevelopment: developerPanels.value.driverDevelopment,
+    snifferTab: developerPanels.value.snifferTab,
+    snifferCapturing: snifferCapturing.value,
+  }),
+);
 
 const activeSection = computed({
-  get: () => {
-    if (route.path.startsWith('/channels')) {
-      return 'channels';
-    }
-
-    if (route.path.startsWith('/log')) {
-      return 'log';
-    }
-
-    if (route.path.startsWith('/map')) {
-      return 'map';
-    }
-
-    if (route.path.startsWith('/propagation')) {
-      return 'propagation';
-    }
-
-    if (route.path.startsWith('/wavebench')) {
-      return 'wavebench';
-    }
-
-    if (route.path.startsWith('/reference')) {
-      return 'reference';
-    }
-
-    if (route.path.startsWith('/driver')) {
-      return 'driver';
-    }
-
-    if (route.path.startsWith('/sniffer')) {
-      return 'sniffer';
-    }
-
-    return 'radio';
-  },
+  get: () => appSectionIdFromPath(route.path),
   set: (value: string | number) => {
     if (value === 'channels') {
       void router.push('/channels');
