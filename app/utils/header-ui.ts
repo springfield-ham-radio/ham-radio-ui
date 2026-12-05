@@ -35,4 +35,8 @@ export const pageNavPillsProps = {
   content: false as const,
 };
 
-export const pageHeaderBandClass = `relative z-10 shrink-0 bg-default ${headerBorderClass} @container`;
+/** Faint primary wash over the page header band only (not radio tab headers). */
+export const pageHeaderTintClass =
+  "before:pointer-events-none before:absolute before:inset-0 before:bg-primary/5 before:content-['']";
+
+export const pageHeaderBandClass = `relative isolate z-10 shrink-0 bg-default ${headerBorderClass} @container ${pageHeaderTintClass}`;

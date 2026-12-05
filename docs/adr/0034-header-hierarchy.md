@@ -23,7 +23,7 @@ Seven deliberate visual differences so the order reads on a dim screen or in lig
 | | AppPageHeader | RadioTabHeader |
 | --- | --- | --- |
 | Width | Full-bleed, edge to edge | Inside the card, inset by gutter and 2px border |
-| Background | `bg-default` (flat chrome, same as app nav) | `bg-elevated` (lighter band) |
+| Background | `bg-default` with a very faint primary tint on the page header band | `bg-elevated` (lighter band) |
 | Title | `text-xl font-semibold` with 42px icon tile | `text-sm font-medium` status line, no tile |
 | Subtitle | `text-sm text-muted` under the title | none (status is the single line) |
 | Controls | `md` buttons, `md` badge, `md` pills | `sm` buttons, `sm` badge, `sm` pills |
@@ -32,10 +32,10 @@ Seven deliberate visual differences so the order reads on a dim screen or in lig
 
 Structural markers:
 
-- **Accent rule** — 2px, 168px-wide primary gradient on the page header bottom edge, under the icon tile. Only page headers have it.
+- **Page header tint** — A very faint primary tint on the page header band (`bg-primary/5` over `bg-default`). Only page headers have it; tab headers stay `bg-elevated` without that wash.
 - **Card border** — The card keeps its 2px border (amber when focused) and canvas gutter. The page header never sits inside the card; the tab header never leaves it.
 
-**Amber budget:** Amber marks focus and active position inside the page (focused card border, active top-level card tab underline, tab-header sub-tabs, primary buttons). Page-level pills stay neutral so an open card does not stack three rows of amber pills. App nav keeps `bg-primary/35` on the active pill as the global level.
+**Amber budget:** Amber marks focus and active position inside the page (focused card border, active top-level card tab underline, tab-header sub-tabs, primary buttons). Page-level pills stay neutral so an open card does not stack three rows of amber pills. The page header band uses a very faint primary tint instead of an accent rule or pill-level amber. App nav keeps `bg-primary/35` on the active pill as the global level.
 
 **Map** is the one full-bleed page exception (canvas edge to edge under the header); covered in a later issue.
 

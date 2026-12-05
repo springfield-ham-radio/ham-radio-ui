@@ -17,6 +17,7 @@ vi.mock('@vueuse/core', async (importOriginal) => {
 });
 
 import AppPageHeader from '../../app/components/AppPageHeader.vue';
+import { pageHeaderBandClass, pageHeaderTintClass } from '../../app/utils/header-ui.ts';
 
 describe('AppPageHeader', () => {
   beforeEach(() => {
@@ -82,6 +83,17 @@ describe('AppPageHeader', () => {
 
     expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(true);
     expect(wrapper.find('[data-test="page-nav"]').exists()).toBe(true);
+  });
+
+  it('should use the faint page header tint and not the old accent rule', () => {
+    expect(pageHeaderBandClass).toContain(pageHeaderTintClass);
+
+    const wrapper = mountHeader();
+    const html = wrapper.html();
+
+    expect(html).not.toMatch(/w-\[168px\]/);
+    expect(html).not.toContain('bg-gradient-to-r from-primary');
+    expect(wrapper.find('header').classes().join(' ')).toContain('isolate');
   });
 
   it('should drop the nav row when the nav slot is removed after mount', async () => {

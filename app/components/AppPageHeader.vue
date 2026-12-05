@@ -75,7 +75,7 @@ const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0)
     ref="root"
     :class="[pageHeaderBandClass, scrolled ? headerShadowClass : '']"
   >
-    <div class="relative flex gap-3 px-4">
+    <div class="relative z-10 flex gap-3 px-4">
       <div class="min-w-0 flex-1">
         <div class="flex min-h-[72px] min-w-0 items-center gap-3 py-2.5">
           <div
@@ -143,10 +143,5 @@ const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0)
         <slot name="primary" :compact="compactPrimary" />
       </div>
     </div>
-
-    <div
-      class="pointer-events-none absolute bottom-0 left-4 h-0.5 w-[168px] bg-gradient-to-r from-primary via-primary/70 to-transparent"
-      aria-hidden="true"
-    />
   </header>
 </template>
