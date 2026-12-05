@@ -1564,10 +1564,10 @@ mod tests {
     fn remote_config_defaults_ssh_port_when_missing() {
         let config: RemoteSnifferConfig = serde_json::from_str(
             r#"{
-              "ssh_enabled": true,
-              "ssh_host": "pi@host",
-              "remote_directory": "/opt/sniffer",
-              "remote_start_command": "./ham-radio-sniffer",
+              "sshEnabled": true,
+              "sshHost": "pi@host",
+              "remoteDirectory": "/opt/sniffer",
+              "remoteStartCommand": "./ham-radio-sniffer",
               "port": 3010
             }"#,
         )
