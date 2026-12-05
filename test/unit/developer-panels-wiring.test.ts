@@ -10,8 +10,9 @@ describe('developer panels wiring', () => {
     expect(workspace).toContain('developerPanels.value');
     expect(workspace).toContain('radioWorkspaceTabs');
     expect(workspaceTabs).toContain('input.panels.radioDriver');
-    expect(workspaceTabs).toContain('input.panels.radioDebug');
-    expect(workspaceTabs).not.toContain('input.panels.radioHex');
+    expect(workspaceTabs).toContain('showDebugTab');
+    expect(workspaceTabs).not.toContain('input.panels.radioDebug');
+    expect(workspace).toContain('cardDebugTabVisible');
     expect(workspace).toContain('showCardDebugHexPill');
     expect(workspace).toContain('developerPanels.value.radioHex');
     expect(workspaceTabs).not.toContain('radioSniffer');

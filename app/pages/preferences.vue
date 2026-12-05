@@ -320,7 +320,7 @@
             <div class="flex items-center justify-between gap-4 px-4 py-3">
               <div class="min-w-0">
                 <p class="text-sm font-medium text-highlighted">Radio Hex Dump tab</p>
-                <p class="text-xs text-muted">Show the Hex Dump pill on each radio card’s Debug tab (requires Radio Debug tab).</p>
+                <p class="text-xs text-muted">Show the hex dump and memory map on each radio card.</p>
               </div>
               <ClientOnly>
                 <USwitch

@@ -11,6 +11,7 @@ describe('radio workspace tabs', () => {
     const tabs = radioWorkspaceTabs({
       supportsCat: false,
       supportsAprs: false,
+      showDebugTab: false,
       panels: defaultDeveloperPanels(),
     });
 
@@ -22,6 +23,7 @@ describe('radio workspace tabs', () => {
     const tabs = radioWorkspaceTabs({
       supportsCat: true,
       supportsAprs: false,
+      showDebugTab: false,
       panels: defaultDeveloperPanels(),
     });
 
@@ -32,6 +34,7 @@ describe('radio workspace tabs', () => {
     const tabs = radioWorkspaceTabs({
       supportsCat: false,
       supportsAprs: true,
+      showDebugTab: false,
       panels: defaultDeveloperPanels(),
     });
 
@@ -42,62 +45,61 @@ describe('radio workspace tabs', () => {
     const tabs = radioWorkspaceTabs({
       supportsCat: true,
       supportsAprs: true,
+      showDebugTab: false,
       panels: defaultDeveloperPanels(),
     });
 
     expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet']);
   });
 
-  it('appends developer tabs after APRS/Packet when all panels are on', () => {
+  it('appends Driver and Debug after APRS/Packet when those panels are on', () => {
     const tabs = radioWorkspaceTabs({
       supportsCat: true,
       supportsAprs: true,
+      showDebugTab: true,
       panels: {
         ...defaultDeveloperPanels(),
         radioDriver: true,
-        radioDebug: true,
       },
     });
 
     expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet', 'driver', 'debug']);
   });
 
-  it('appends developer tabs after Settings when CAT and APRS are absent', () => {
+  it('appends Driver and Debug after Settings when CAT and APRS are absent', () => {
     const tabs = radioWorkspaceTabs({
       supportsCat: false,
       supportsAprs: false,
+      showDebugTab: true,
       panels: {
         ...defaultDeveloperPanels(),
         radioDriver: true,
-        radioDebug: true,
       },
     });
 
     expect(tabValues(tabs)).toEqual(['channels', 'settings', 'driver', 'debug']);
   });
 
-  it('skips disabled developer tabs without changing the remaining sequence', () => {
-    const tabs = radioWorkspaceTabs({
-      supportsCat: true,
-      supportsAprs: true,
-      panels: defaultDeveloperPanels(),
-    });
-
-    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet']);
-  });
-
-  it('does not expose a top-level Hex Dump tab when radioHex is on', () => {
+  it('shows Debug when only the Hex Dump pill gate is on', () => {
     const tabs = radioWorkspaceTabs({
       supportsCat: false,
       supportsAprs: false,
-      panels: {
-        ...defaultDeveloperPanels(),
-        radioHex: true,
-        radioDebug: true,
-      },
+      showDebugTab: true,
+      panels: defaultDeveloperPanels(),
     });
 
+    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'debug']);
     expect(tabValues(tabs)).not.toContain('hex');
-    expect(tabValues(tabs)).toContain('debug');
+  });
+
+  it('hides Debug when no pill gate is on', () => {
+    const tabs = radioWorkspaceTabs({
+      supportsCat: false,
+      supportsAprs: false,
+      showDebugTab: false,
+      panels: defaultDeveloperPanels(),
+    });
+
+    expect(tabValues(tabs)).not.toContain('debug');
   });
 });

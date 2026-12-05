@@ -57,7 +57,7 @@ import {
 } from '~/utils/radio-workspace-tabs';
 import { openCardDebugCatKey } from '~/composables/radio-card-debug-view';
 import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
-import { cardDebugSubTabWhenHidden, cardDebugSubTabs } from '~/utils/debug-sub-tabs';
+import { cardDebugSubTabs, cardDebugTabVisible } from '~/utils/debug-sub-tabs';
 import { healRadioTabModel } from '~/utils/radio-tab-header';
 import {
   diffPendingRadioState,
@@ -171,11 +171,23 @@ const anyOpenCardSupportsCat = computed(() =>
 
 const { panels: developerPanels } = useDeveloperPanels();
 
+const showCardDebugSerialPill = computed(() => developerPanels.value.radioDebug);
+const showCardDebugCatPill = computed(() => developerPanels.value.showDebugTabs && supportsCat.value);
+const showCardDebugHexPill = computed(() => developerPanels.value.radioHex);
+const cardDebugPillGates = computed(() => ({
+  showSerial: showCardDebugSerialPill.value,
+  showCatDebug: showCardDebugCatPill.value,
+  showHexDump: showCardDebugHexPill.value,
+}));
+const showCardDebugTab = computed(() => cardDebugTabVisible(cardDebugPillGates.value));
+const cardDebugToolbarTabs = computed(() => cardDebugSubTabs(cardDebugPillGates.value));
+
 const items = computed<TabsItem[]>(() =>
   radioWorkspaceTabs({
     supportsCat: supportsCat.value,
     supportsAprs: supportsAprs.value,
-    panels: developerPanels.value,
+    showDebugTab: showCardDebugTab.value,
+    panels: { radioDriver: developerPanels.value.radioDriver },
   }),
 );
 
@@ -185,15 +197,20 @@ const router = useRouter();
 const activeTab = shallowRef('channels');
 const cardDebugPill = ref('serial');
 
+function legacyWorkspaceTabHealInput() {
+  return {
+    radioHex: developerPanels.value.radioHex,
+    showDebugTab: showCardDebugTab.value,
+  };
+}
+
 if (import.meta.dev && route.query.fixture === 'packet') {
   activeTab.value = 'packet';
 } else if (injectedCardId?.value) {
   const savedTab = radioWorkspaceTabFor(injectedCardId.value);
 
   if (savedTab) {
-    const healedTab = healLegacyWorkspaceActiveTab(savedTab, {
-      debugTabVisible: developerPanels.value.radioDebug,
-    });
+    const healedTab = healLegacyWorkspaceActiveTab(savedTab, legacyWorkspaceTabHealInput());
     activeTab.value = healedTab.tab;
 
     if (healedTab.debugPill) {
@@ -215,22 +232,6 @@ watch(
   },
   { immediate: true },
 );
-
-const showCardDebugCatPill = computed(() => developerPanels.value.showDebugTabs && supportsCat.value);
-const showCardDebugHexPill = computed(() => developerPanels.value.radioHex);
-const cardDebugPillGates = computed(() => ({
-  showCatDebug: showCardDebugCatPill.value,
-  showHexDump: showCardDebugHexPill.value,
-}));
-const cardDebugToolbarTabs = computed(() => cardDebugSubTabs(cardDebugPillGates.value));
-
-watch(cardDebugPillGates, (gates) => {
-  const next = cardDebugSubTabWhenHidden(cardDebugPill.value, gates);
-
-  if (next) {
-    cardDebugPill.value = next;
-  }
-});
 
 watch(
   cardDebugToolbarTabs,
@@ -1739,7 +1740,7 @@ async function onSaveSerialLog(): Promise<void> {
         <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
           <RadioTabToolbar v-model:tab="cardDebugPill" :tabs="cardDebugToolbarTabs" />
           <div
-            v-show="cardDebugPill === 'serial'"
+            v-show="showCardDebugSerialPill && cardDebugPill === 'serial'"
             class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-3"
           >
             <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">

@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
-import { computed, nextTick, ref, watch, type Ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { describe, expect, it } from 'vitest';
 import { createCatSerialLog } from '../../app/utils/cat-serial-log.ts';
 import {
-  cardDebugSubTabWhenCatHidden,
+  cardDebugSubTabWhenHidden,
   cardDebugSubTabs,
+  cardDebugTabVisible,
+  defaultCardDebugPill,
   driverEditorTabItems,
 } from '../../app/utils/debug-sub-tabs.ts';
 import { defaultDeveloperPanels } from '../../app/utils/developer-panels.ts';
@@ -15,34 +17,49 @@ describe('debug sub-tabs', () => {
     expect(defaultDeveloperPanels().showDebugTabs).toBe(false);
   });
 
-  it('lists Debug pills in order: Serial, optional CAT, optional Hex Dump', () => {
+  it('lists Debug pills in order: Serial, CAT, Hex Dump when each gate is on', () => {
     expect(
-      cardDebugSubTabs({ showCatDebug: false, showHexDump: false }).map((tab) => tab.label),
-    ).toEqual(['Serial']);
-    expect(cardDebugSubTabs({ showCatDebug: true, showHexDump: false }).map((tab) => tab.label)).toEqual([
+      cardDebugSubTabs({ showSerial: false, showCatDebug: false, showHexDump: false }).map((tab) => tab.label),
+    ).toEqual([]);
+    expect(cardDebugSubTabs({ showSerial: true, showCatDebug: false, showHexDump: false }).map((tab) => tab.label)).toEqual(
+      ['Serial'],
+    );
+    expect(cardDebugSubTabs({ showSerial: true, showCatDebug: true, showHexDump: false }).map((tab) => tab.label)).toEqual([
       'Serial',
       'CAT',
     ]);
-    expect(cardDebugSubTabs({ showCatDebug: false, showHexDump: true }).map((tab) => tab.label)).toEqual([
-      'Serial',
+    expect(cardDebugSubTabs({ showSerial: false, showCatDebug: false, showHexDump: true }).map((tab) => tab.label)).toEqual([
       'Hex Dump',
     ]);
-    expect(cardDebugSubTabs({ showCatDebug: true, showHexDump: true }).map((tab) => tab.label)).toEqual([
+    expect(cardDebugSubTabs({ showSerial: true, showCatDebug: true, showHexDump: true }).map((tab) => tab.label)).toEqual([
       'Serial',
       'CAT',
       'Hex Dump',
     ]);
+  });
+
+  it('shows the Debug card tab when any pill gate is on', () => {
+    expect(cardDebugTabVisible({ showSerial: false, showCatDebug: false, showHexDump: false })).toBe(false);
+    expect(cardDebugTabVisible({ showSerial: false, showCatDebug: false, showHexDump: true })).toBe(true);
+    expect(cardDebugTabVisible({ showSerial: true, showCatDebug: false, showHexDump: false })).toBe(true);
+  });
+
+  it('picks the first visible pill as the default and heal target', () => {
+    expect(defaultCardDebugPill({ showSerial: false, showCatDebug: false, showHexDump: true })).toBe('hex');
+    expect(cardDebugSubTabWhenHidden('serial', { showSerial: false, showCatDebug: false, showHexDump: true })).toBe(
+      'hex',
+    );
+    expect(cardDebugSubTabWhenHidden('cat', { showSerial: true, showCatDebug: false, showHexDump: false })).toBe(
+      'serial',
+    );
+    expect(
+      cardDebugSubTabWhenHidden('serial', { showSerial: true, showCatDebug: true, showHexDump: false }),
+    ).toBeUndefined();
   });
 
   it('omits Debug from Driver editor tabs when showDebugTabs is off', () => {
     expect(driverEditorTabItems(false).map((tab) => tab.label)).not.toContain('Debug');
     expect(driverEditorTabItems(true).map((tab) => tab.label)).toContain('Debug');
-  });
-
-  it('falls back to Serial when the CAT debug pill is hidden', () => {
-    expect(cardDebugSubTabWhenCatHidden('cat', false)).toBe('serial');
-    expect(cardDebugSubTabWhenCatHidden('cat', true)).toBeUndefined();
-    expect(cardDebugSubTabWhenCatHidden('serial', false)).toBeUndefined();
   });
 
   it('turning showDebugTabs off does not disable CAT serial capture', async () => {
@@ -51,18 +68,26 @@ describe('debug sub-tabs', () => {
     log.append('SEND', new Uint8Array([0x49]));
     expect(log.snapshot().entries.length).toBe(1);
 
-    const showCatDebug = ref(false);
+    const showCatDebug = ref(true);
+    const showSerial = ref(true);
+    const showHexDump = ref(false);
     const activeTab = ref('cat');
+    const gates = computed(() => ({
+      showSerial: showSerial.value,
+      showCatDebug: showCatDebug.value,
+      showHexDump: showHexDump.value,
+    }));
+
     watch(
-      showCatDebug,
-      (show) => {
-        const next = cardDebugSubTabWhenCatHidden(activeTab.value, show);
+      gates,
+      (options) => {
+        const next = cardDebugSubTabWhenHidden(activeTab.value, options);
 
         if (next) {
           activeTab.value = next;
         }
       },
-      { immediate: true },
+      { immediate: true, deep: true },
     );
 
     showCatDebug.value = false;
@@ -83,6 +108,8 @@ describe('debug sub-tabs wiring', () => {
     expect(radioCat).not.toContain('RadioTabToolbar');
     expect(radioCat).not.toContain('catSubTabs');
     expect(workspace).toContain('cardDebugSubTabs');
+    expect(workspace).toContain('cardDebugTabVisible');
+    expect(workspace).toContain('showCardDebugTab');
     expect(workspace).toContain('RadioCatDebugPanel');
     expect(workspace).toContain('RadioTabToolbar');
     expect(workspace).not.toContain('slot: \'hex\'');

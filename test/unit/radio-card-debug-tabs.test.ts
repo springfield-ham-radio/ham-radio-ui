@@ -22,9 +22,9 @@ describe('card Debug tab pills', () => {
     vi.unstubAllGlobals();
   });
 
-  function mountToolbar(tabs: ReturnType<typeof cardDebugSubTabs>) {
+  function mountToolbar(tabs: ReturnType<typeof cardDebugSubTabs>, tab = 'serial') {
     return mount(RadioTabToolbar, {
-      props: { tabs, tab: 'serial' },
+      props: { tabs, tab },
       global: {
         stubs: {
           UIcon: true,
@@ -43,44 +43,58 @@ describe('card Debug tab pills', () => {
     expect(radioCat).not.toContain('RadioTabToolbar');
   });
 
-  it('should show Serial and CAT pills on Debug when Show debug tabs is on', () => {
-    const wrapper = mountToolbar(cardDebugSubTabs({ showCatDebug: true, showHexDump: false }));
+  it('should show Serial and CAT pills on Debug when both gates are on', () => {
+    const wrapper = mountToolbar(cardDebugSubTabs({ showSerial: true, showCatDebug: true, showHexDump: false }));
     expect(wrapper.find('[data-test="sub-tabs"]').exists()).toBe(true);
   });
 
-  it('should show no pills on Debug when only Serial is available', () => {
-    const wrapper = mountToolbar(cardDebugSubTabs({ showCatDebug: false, showHexDump: false }));
+  it('should show no toolbar on Debug when only one pill is visible', () => {
+    const wrapper = mountToolbar(cardDebugSubTabs({ showSerial: true, showCatDebug: false, showHexDump: false }));
     expect(wrapper.html()).toBe('<!--v-if-->');
+
+    const hexOnly = mountToolbar(
+      cardDebugSubTabs({ showSerial: false, showCatDebug: false, showHexDump: true }),
+      'hex',
+    );
+    expect(hexOnly.html()).toBe('<!--v-if-->');
   });
 
-  it('should heal Debug → CAT to Serial when Show debug tabs turns off', async () => {
+  it('should heal Debug → CAT to the first visible pill when CAT is hidden', async () => {
     const pill = ref('cat');
     const showCatDebug = ref(true);
+    const toolbarTabs = computed(() =>
+      cardDebugSubTabs({
+        showSerial: true,
+        showCatDebug: showCatDebug.value,
+        showHexDump: false,
+      }),
+    );
 
-    watch(showCatDebug, (show) => {
-      const next = show
-        ? undefined
-        : healRadioTabModel(pill.value, cardDebugSubTabs({ showCatDebug: false, showHexDump: false }));
+    watch(
+      toolbarTabs,
+      (tabs) => {
+        const healed = healRadioTabModel(pill.value, tabs);
 
-      if (next) {
-        pill.value = next;
-      } else if (!show && pill.value === 'cat') {
-        pill.value = 'serial';
-      }
-    });
+        if (healed !== undefined && healed !== pill.value) {
+          pill.value = healed;
+        }
+      },
+      { immediate: true, deep: true },
+    );
 
     showCatDebug.value = false;
     await nextTick();
 
     expect(pill.value).toBe('serial');
   });
-  it('shows the Hex Dump pill when radioHex is enabled', () => {
-    const wrapper = mountToolbar(cardDebugSubTabs({ showCatDebug: false, showHexDump: true }));
+
+  it('shows the Hex Dump pill when radioHex is enabled alongside another gate', () => {
+    const wrapper = mountToolbar(cardDebugSubTabs({ showSerial: true, showCatDebug: false, showHexDump: true }));
     expect(wrapper.find('[data-test="sub-tabs"]').exists()).toBe(true);
   });
 
-  it('heals a persisted hex workspace tab to Debug with the Hex Dump pill', () => {
-    expect(healLegacyWorkspaceActiveTab(LEGACY_HEX_WORKSPACE_TAB, { debugTabVisible: true })).toEqual({
+  it('heals a persisted hex workspace tab to Debug with the Hex Dump pill when radioHex is on', () => {
+    expect(healLegacyWorkspaceActiveTab(LEGACY_HEX_WORKSPACE_TAB, { radioHex: true, showDebugTab: true })).toEqual({
       tab: 'debug',
       debugPill: 'hex',
     });
