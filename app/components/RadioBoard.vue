@@ -307,9 +307,8 @@ const saveRadioOpen = computed({
 
 function onGuestRadioSave(draft: SavedRadioDraft, stationAntennaIds: string[]): void {
   const id = savingGuestCardId.value;
-  const guest = savingGuest.value;
 
-  if (!id || !guest) {
+  if (!id || !savingGuest.value) {
     return;
   }
 

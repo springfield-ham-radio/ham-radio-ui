@@ -159,10 +159,22 @@ describe('SavedRadioEditor create prefill', () => {
       initialName: 'Other',
       initialManufacturer: 'Baofeng',
       initialModel: '42',
+      initialSerialPort: '/dev/ttyUSB9',
     });
 
     const nameField = wrapper.find('label[data-label="Name"]');
     expect(nameField.find('input').element.value).toBe('Mobile');
+
+    const save = wrapper.findAll('button').find((button) => button.text() === 'Save');
+    await save!.trigger('click');
+
+    const [draft] = wrapper.emitted('save')![0] as [{ name: string; manufacturer: string; model: string; serialPort: string }];
+    expect(draft).toMatchObject({
+      name: 'Mobile',
+      manufacturer: 'Kenwood',
+      model: 'kenwood-tm-d710a',
+      serialPort: '/dev/ttyUSB0',
+    });
   });
 
   it('disables manufacturer and model when lockModel is set', async () => {

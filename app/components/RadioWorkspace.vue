@@ -757,7 +757,6 @@ const writeMemoryTooltip = computed(() => {
 const saveMemoryTooltip = computed(() => {
   return hasLoadedMemory.value ? 'Save memory file' : 'Open a memory file or read from a radio first';
 });
-const saveMemoryAriaLabel = computed(() => (hasLoadedMemory.value ? 'Save memory file' : saveMemory.label));
 const addChannelTooltip = computed(() => {
   if (!program.value || !memory.value) {
     return 'Open a memory file or read from a radio first';
@@ -1302,7 +1301,7 @@ async function onSaveSerialLog(): Promise<void> {
                 variant="outline"
                 size="sm"
                 :disabled="!hasLoadedMemory"
-                :aria-label="saveMemoryAriaLabel"
+                aria-label="Save memory file"
                 @click="run(saveMemory.id)"
               />
             </span>

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { computed, shallowRef } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 import {
   addRadioMenuItems,
@@ -10,6 +11,31 @@ import {
   serializeRadioBoardSettings,
 } from '../../app/utils/radio-board.ts';
 import type { SavedRadio } from '../../app/utils/saved-radios.ts';
+
+function sliceFunction(source: string, signature: string): string {
+  const start = source.indexOf(signature);
+
+  if (start === -1) {
+    throw new Error(`Missing ${signature}`);
+  }
+
+  const brace = source.indexOf('{', start);
+  let depth = 0;
+
+  for (let index = brace; index < source.length; index++) {
+    if (source[index] === '{') {
+      depth++;
+    } else if (source[index] === '}') {
+      depth--;
+
+      if (depth === 0) {
+        return source.slice(start, index + 1);
+      }
+    }
+  }
+
+  throw new Error(`Unclosed block for ${signature}`);
+}
 
 describe('radio board', () => {
   it('should fall back to tabs when storage is empty, invalid, or the old stacked layout', () => {
@@ -141,6 +167,57 @@ describe('radio board', () => {
   });
 });
 
+describe('RadioBoard Save radio wiring', () => {
+  const boardPath = new URL('../../app/components/RadioBoard.vue', import.meta.url);
+  const workspacePath = new URL('../../app/components/RadioWorkspace.vue', import.meta.url);
+
+  it('wires Save radio on guest cards', () => {
+    const board = readFileSync(boardPath, 'utf8');
+    const workspace = readFileSync(workspacePath, 'utf8');
+
+    expect(workspace).toContain("'Save memory file'");
+    expect(workspace).toContain('aria-label="Save memory file"');
+    expect(board).toContain('promoteGuestCard(');
+    expect(board).toContain('addSavedRadio(draft, stationAntennaIds, { id })');
+    expect(board).toContain('@save-radio');
+    expect(board).toContain(':guest="cardById(radio.id)?.guest !== undefined"');
+    expect(board).toContain('lock-model');
+
+    const guestSave = sliceFunction(board, 'function onGuestRadioSave');
+    expect(guestSave).toContain('promoteGuestCard(id)');
+    expect(guestSave).not.toContain('clearCardSession');
+  });
+
+  it('clears savingGuestCardId when the Save radio editor closes', () => {
+    const board = readFileSync(boardPath, 'utf8');
+    const saveRadioOpen = board.slice(
+      board.indexOf('const saveRadioOpen = computed'),
+      board.indexOf('function onGuestRadioSave'),
+    );
+
+    expect(saveRadioOpen).toContain('if (!open)');
+    expect(saveRadioOpen).toContain('savingGuestCardId.value = undefined');
+  });
+
+  it('closes the editor on Cancel via saveRadioOpen', () => {
+    const savingGuestCardId = shallowRef<string | undefined>('guest-1');
+    const savingGuest = computed(() => (savingGuestCardId.value ? { name: 'HT' } : undefined));
+    const saveRadioOpen = computed({
+      get: () => savingGuest.value !== undefined,
+      set: (open: boolean) => {
+        if (!open) {
+          savingGuestCardId.value = undefined;
+        }
+      },
+    });
+
+    expect(saveRadioOpen.value).toBe(true);
+    saveRadioOpen.value = false;
+    expect(savingGuestCardId.value).toBeUndefined();
+    expect(saveRadioOpen.value).toBe(false);
+  });
+});
+
 describe('addRadioMenuItems', () => {
   const sample = (id: string, name: string): SavedRadio => ({
     id,
@@ -200,21 +277,6 @@ describe('addRadioMenuItems', () => {
 
     expect(groups[0][0]).toMatchObject({ label: 'Every saved radio is open', disabled: true });
     expect(groups[1][0]).toMatchObject({ label: 'New radio…' });
-  });
-
-  it('wires Save radio on guest cards', () => {
-    const board = readFileSync(new URL('../../app/components/RadioBoard.vue', import.meta.url), 'utf8');
-    const workspace = readFileSync(new URL('../../app/components/RadioWorkspace.vue', import.meta.url), 'utf8');
-
-    expect(workspace).toContain("'Save memory file'");
-    expect(board).toContain('promoteGuestCard(');
-    expect(board).toContain('addSavedRadio(draft, stationAntennaIds, { id })');
-    expect(board).toContain('@save-radio');
-
-    const guestSave = board.slice(board.indexOf('function onGuestRadioSave'), board.indexOf('function onGuestRadioSave') + 420);
-    expect(guestSave).toContain('promoteGuestCard(id)');
-    expect(guestSave).not.toContain('clearCardSession');
-    expect(board).toContain('lock-model');
   });
 
   it('does not treat a guest card as an open saved radio', () => {

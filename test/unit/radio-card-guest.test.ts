@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { computed, defineComponent, h, ref } from 'vue';
+import { computed, defineComponent, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RadioCard from '../../app/components/RadioCard.vue';
@@ -37,8 +37,9 @@ const stubs = {
   }),
 };
 
-function mountCard(props: { guest?: boolean; radio?: SavedRadio; memoryUnsaved?: boolean }) {
-  const memoryUnsaved = ref(props.memoryUnsaved ?? false);
+let memoryUnsaved = ref(false);
+
+function mountCard(props: { guest?: boolean; radio?: SavedRadio }) {
   return mount(RadioCard, {
     props: {
       radio: props.radio ?? baseRadio,
@@ -46,21 +47,19 @@ function mountCard(props: { guest?: boolean; radio?: SavedRadio; memoryUnsaved?:
       fill: false,
       guest: props.guest,
     },
-    global: {
-      stubs,
-      provide: {},
-    },
+    global: { stubs },
     attachTo: document.body,
   });
 }
 
 describe('RadioCard guest header', () => {
   beforeEach(() => {
+    memoryUnsaved = ref(false);
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('provide', () => {});
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([]),
-      memoryUnsaved: ref(false),
+      memoryUnsaved,
     }));
     vi.stubGlobal('useStationAntennas', () => ({
       stations: ref([]),
@@ -74,12 +73,6 @@ describe('RadioCard guest header', () => {
   });
 
   it('shows Not saved and Save radio for a guest with a real port', async () => {
-    const memoryUnsaved = ref(false);
-    vi.stubGlobal('useRadio', () => ({
-      configurations: ref([]),
-      memoryUnsaved,
-    }));
-
     const wrapper = mountCard({ guest: true });
 
     expect(wrapper.find('.u-badge').text()).toBe('Not saved');
@@ -109,11 +102,7 @@ describe('RadioCard guest header', () => {
   });
 
   it('shows Unsaved changes instead of Unsaved alone', () => {
-    const memoryUnsaved = ref(true);
-    vi.stubGlobal('useRadio', () => ({
-      configurations: ref([]),
-      memoryUnsaved,
-    }));
+    memoryUnsaved.value = true;
 
     const wrapper = mountCard({ guest: true });
     expect(wrapper.text()).toContain('· Unsaved changes');

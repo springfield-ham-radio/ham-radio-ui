@@ -1,8 +1,13 @@
 // @vitest-environment happy-dom
-import { computed, readonly, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRadioBoard } from '../../app/composables/useRadioBoard.ts';
-import type { GuestRadio } from '../../app/utils/radio-board.ts';
+import { writeRadioBoardSettings, type GuestRadio } from '../../app/utils/radio-board.ts';
+
+vi.mock('../../app/utils/radio-board.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/utils/radio-board.ts')>()),
+  writeRadioBoardSettings: vi.fn(),
+}));
 
 const stateStore = new Map<string, ReturnType<typeof ref>>();
 
@@ -16,9 +21,6 @@ function installTestState(): void {
     return stateStore.get(key)!;
   });
   vi.stubGlobal('computed', computed);
-  vi.stubGlobal('readonly', readonly);
-  vi.stubGlobal('watch', watch);
-  vi.stubGlobal('import.meta', { dev: false });
 }
 
 const guestRadio: GuestRadio = {
@@ -31,6 +33,7 @@ const guestRadio: GuestRadio = {
 describe('useRadioBoard promoteGuestCard', () => {
   beforeEach(() => {
     installTestState();
+    vi.mocked(writeRadioBoardSettings).mockClear();
   });
 
   afterEach(() => {
@@ -48,13 +51,14 @@ describe('useRadioBoard promoteGuestCard', () => {
     ]);
     expect(focusedCardId.value).toBe(id);
     expect(openIds.value).toContain(id);
+    expect(writeRadioBoardSettings).toHaveBeenLastCalledWith(expect.objectContaining({ openIds: [id] }));
   });
 
   it('leaves other cards unchanged', () => {
-    const { openGuestCard, promoteGuestCard, cards } = useRadioBoard();
+    const { promoteGuestCard, cards } = useRadioBoard();
     const savedId = 'saved-1';
-    const guestId = openGuestCard(guestRadio);
-    const guest2Id = openGuestCard({ ...guestRadio, name: 'HT-2' });
+    const guestId = 'guest-a';
+    const guest2Id = 'guest-b';
 
     cards.value = [
       { id: guestId, guest: guestRadio },
