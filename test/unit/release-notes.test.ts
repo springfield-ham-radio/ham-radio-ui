@@ -160,6 +160,7 @@ describe('validateReleaseNotes', () => {
 describe('formatReleaseNotes', () => {
   it('formats the seed when empty', () => {
     expect(formatReleaseNotes([])).toBe(SEED);
+    expect(readFileSync(resolve('RELEASE_NOTES.md'), 'utf8')).toBe(SEED);
   });
 
   it('round-trips canonical input', () => {
