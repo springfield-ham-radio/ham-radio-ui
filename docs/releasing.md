@@ -48,12 +48,12 @@ CI builds installers in the same workflow run after semantic-release (via `workf
 
 Release Tauri checks out [ham-radio-sniffer](https://github.com/springfield-ham-radio/ham-radio-sniffer) twice: once to build the Linux ARM64 binary used for SSH installs, and once under `vendor/ham-radio-sniffer` for `beforeBuildCommand` / `bundle-sniffer-resources.ts`. Both checkouts use the same git ref.
 
-The ref is **`SNIFFER_REF`** in [`.github/workflows/release-tauri.yml`](../.github/workflows/release-tauri.yml), defaulting to tag **`v0.2.0`**. The workflow input **`sniffer_ref`** overrides it for a manual **Release Tauri** rebuild without editing the file.
+The git ref is the workflow input **`sniffer_ref`** in [`.github/workflows/release-tauri.yml`](../.github/workflows/release-tauri.yml). Its default is tag **`v0.2.0`** on both `workflow_call` (CI after semantic-release) and `workflow_dispatch` (manual rebuild). There is no separate env fallback; edit that default in both input blocks when you bump the pin.
 
 **To bump the bundled sniffer for a HamBench release:**
 
 1. Tag ham-radio-sniffer with a matching Cargo version (for example `v0.2.1` after bumping `version` in its `Cargo.toml`).
-2. Change the default `sniffer_ref` / `SNIFFER_REF` fallback in `release-tauri.yml` to that tag.
+2. Update the default `sniffer_ref` value in both `workflow_call` and `workflow_dispatch` inputs in `release-tauri.yml`.
 3. If HamBench depends on new sniffer APIs, update the minimum version constants in [`app/utils/sniffer-version.ts`](../app/utils/sniffer-version.ts) and user-facing copy in [`docs/sniffer.md`](./sniffer.md).
 
 Local `yarn tauri:build` uses whichever `ham-radio-sniffer` checkout `bundle-sniffer-resources.ts` finds beside the UI repo (`../ham-radio-sniffer`, `vendor/ham-radio-sniffer`, or `../../utils/ham-radio-sniffer`). Check out the same tag there when testing against a pinned release sniffer.

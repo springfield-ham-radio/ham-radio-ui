@@ -27,9 +27,6 @@ on:
 permissions:
   contents: write
 
-env:
-  SNIFFER_REF: ${{ inputs.sniffer_ref || 'v0.2.0' }}
-
 # One queue for workflow_call (CI) and workflow_dispatch (manual rebuild).
 # There is no release: published trigger: semantic-release already publishes
 # the GitHub Release, and CI calls this workflow with that tag. A release
@@ -52,7 +49,7 @@ jobs:
         with:
           repository: springfield-ham-radio/ham-radio-sniffer
           path: ham-radio-sniffer
-          ref: ${{ env.SNIFFER_REF }}
+          ref: ${{ inputs.sniffer_ref }}
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -113,7 +110,7 @@ jobs:
         with:
           repository: springfield-ham-radio/ham-radio-sniffer
           path: vendor/ham-radio-sniffer
-          ref: ${{ env.SNIFFER_REF }}
+          ref: ${{ inputs.sniffer_ref }}
 
       - uses: actions/download-artifact@v8
         with:
