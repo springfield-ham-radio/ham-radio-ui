@@ -8,7 +8,6 @@ import { DEV_FIXTURE_SERIAL_PORT } from '~/utils/add-to-radio-dev-fixture';
 import { LANDING_TM_D710_FIXTURE_MODEL } from '~/utils/landing-tm-d710-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
-import { appSectionMeta } from '~/utils/app-sections';
 import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
 import {
   radioBoardConnectedCount,
@@ -439,14 +438,13 @@ async function closeRadio(id: string): Promise<void> {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col overflow-hidden">
-    <AppPageHeader
-      title="Radio"
-      :icon="appSectionMeta('radio').icon"
-      :subtitle="pageSubtitle"
-      :help="RADIO_PAGE_HELP"
-      :scrolled="scrolled"
-    >
+  <AppPage
+    page="radio"
+    body="fill"
+    :subtitle="pageSubtitle"
+    :help="RADIO_PAGE_HELP"
+    :scrolled="scrolled"
+  >
       <template #secondary>
         <UToggleGroup
           v-model="layoutToggle"
@@ -482,11 +480,9 @@ async function closeRadio(id: string): Promise<void> {
           />
         </div>
       </template>
-    </AppPageHeader>
-
     <div
       ref="pageBody"
-      class="flex min-h-0 flex-1 flex-col overflow-auto"
+      class="flex h-full min-h-0 flex-col overflow-auto"
       @scroll.passive="onScroll"
     >
     <div
@@ -566,8 +562,9 @@ async function closeRadio(id: string): Promise<void> {
       </div>
     </div>
     </div>
+  </AppPage>
 
-    <SavedRadioEditor v-model:open="newRadioOpen" @save="onNewRadioSave" />
+  <SavedRadioEditor v-model:open="newRadioOpen" @save="onNewRadioSave" />
     <SavedRadioEditor
       v-model:open="saveRadioOpen"
       lock-model
@@ -578,5 +575,4 @@ async function closeRadio(id: string): Promise<void> {
       :initial-serial-port="savingGuest?.serialPort"
       @save="onGuestRadioSave"
     />
-  </div>
 </template>

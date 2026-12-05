@@ -147,10 +147,12 @@ describe('radio board', () => {
     expect(fixtureBlock).not.toContain('writeToRadio');
   });
 
-  it('uses AppPageHeader for the Radio page band', () => {
+  it('uses AppPage for the Radio page frame', () => {
     const board = readFileSync(new URL('../../app/components/RadioBoard.vue', import.meta.url), 'utf8');
 
-    expect(board).toContain('<AppPageHeader');
+    expect(board).toMatch(/<AppPage[^>]*page="radio"/);
+    expect(board).toContain('body="fill"');
+    expect(board).not.toContain('<AppPageHeader');
     expect(board).toContain('radioPageStatusLine');
     expect(board).toContain('pageNavPillsUi');
     expect(board).toContain('RADIO_PAGE_HELP');

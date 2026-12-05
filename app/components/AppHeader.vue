@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { importExportShortcut, runImportExport } from '~/importExport/registry';
-import { appSectionIdFromPath, appSectionNavItems } from '~/utils/app-sections';
+import { appSectionNavItems, sectionDefinition, sectionForPath, type AppSectionId } from '~/utils/app-sections';
 import { APP_NAME } from '~/utils/app-name';
 import { APP_VERSION } from '~/utils/app-version';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
@@ -32,49 +32,9 @@ const sectionItems = computed(() =>
 );
 
 const activeSection = computed({
-  get: () => appSectionIdFromPath(route.path),
+  get: () => sectionForPath(route.path),
   set: (value: string | number) => {
-    if (value === 'channels') {
-      void router.push('/channels');
-      return;
-    }
-
-    if (value === 'log') {
-      void router.push('/log');
-      return;
-    }
-
-    if (value === 'map') {
-      void router.push('/map');
-      return;
-    }
-
-    if (value === 'propagation') {
-      void router.push('/propagation');
-      return;
-    }
-
-    if (value === 'wavebench') {
-      void router.push('/wavebench');
-      return;
-    }
-
-    if (value === 'reference') {
-      void router.push('/reference');
-      return;
-    }
-
-    if (value === 'driver') {
-      void router.push('/driver');
-      return;
-    }
-
-    if (value === 'sniffer') {
-      void router.push('/sniffer');
-      return;
-    }
-
-    void router.push('/');
+    void router.push(sectionDefinition(String(value) as AppSectionId).path);
   },
 });
 

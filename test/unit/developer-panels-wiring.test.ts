@@ -21,7 +21,7 @@ describe('developer panels wiring', () => {
     const snifferPage = readFileSync('app/pages/sniffer.vue', 'utf8');
 
     expect(header).toContain('snifferTab: developerPanels.value.snifferTab');
-    expect(sections).toContain("value: 'sniffer'");
+    expect(sections).toContain("id: 'sniffer'");
     expect(sections).toContain('options.snifferTab');
     expect(snifferPage).toContain('panels.value.snifferTab');
     expect(snifferPage).toContain('RadioSniffer');
