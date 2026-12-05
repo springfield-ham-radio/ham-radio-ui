@@ -1893,30 +1893,33 @@ mod tests {
         let _ = std::fs::remove_dir_all(&temp);
         std::fs::create_dir_all(&temp).expect("temp dir");
 
+        let port_file = temp.join("listener-port.txt");
         let mut listener = Command::new("python3")
             .arg("-c")
-            .arg(
-                "import socket,sys,time;s=socket.socket();\
+            .arg(format!(
+                "import socket,time;s=socket.socket();\
 s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',0));\
-s.listen();sys.stdout.write(str(s.getsockname()[1]));sys.stdout.flush();sys.stdout.close();time.sleep(120)",
-            )
-            .stdout(Stdio::piped())
+s.listen();open({},'w').write(str(s.getsockname()[1]));time.sleep(120)",
+                quote_remote_shell_arg(&port_file.to_string_lossy())
+            ))
+            .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
             .expect("listener");
 
         let port = {
-            use std::io::Read;
-            let mut handle = listener.stdout.take().expect("listener stdout");
-            let mut port_bytes = Vec::new();
-            handle.read_to_end(&mut port_bytes).expect("read port");
-            port_bytes
-                .iter()
-                .map(|byte| char::from(*byte))
-                .collect::<String>()
-                .trim()
-                .parse::<u16>()
-                .expect("parse port")
+            let deadline = std::time::Instant::now() + Duration::from_secs(5);
+            loop {
+                if let Ok(port_text) = std::fs::read_to_string(&port_file) {
+                    if let Ok(port) = port_text.trim().parse::<u16>() {
+                        break port;
+                    }
+                }
+                if std::time::Instant::now() > deadline {
+                    panic!("timed out waiting for listener port file");
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
         };
 
         let mut config = sample_config();
@@ -1955,31 +1958,33 @@ s.listen();sys.stdout.write(str(s.getsockname()[1]));sys.stdout.flush();sys.stdo
         let _ = std::fs::remove_dir_all(&temp);
         std::fs::create_dir_all(&temp).expect("temp dir");
 
+        let port_file = temp.join("listener-port.txt");
         let mut listener = Command::new("python3")
             .arg("-c")
             .arg(format!(
-                "import os,socket,sys,time;os.chdir({});s=socket.socket();\
+                "import os,socket,time;os.chdir({});s=socket.socket();\
 s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('127.0.0.1',0));\
-s.listen();sys.stdout.write(str(s.getsockname()[1]));sys.stdout.flush();sys.stdout.close();time.sleep(120)",
+s.listen();open('listener-port.txt','w').write(str(s.getsockname()[1]));time.sleep(120)",
                 quote_remote_shell_arg(&temp.to_string_lossy())
             ))
-            .stdout(Stdio::piped())
+            .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
             .expect("listener");
 
         let port = {
-            use std::io::Read;
-            let mut handle = listener.stdout.take().expect("listener stdout");
-            let mut port_bytes = Vec::new();
-            handle.read_to_end(&mut port_bytes).expect("read port");
-            port_bytes
-                .iter()
-                .map(|byte| char::from(*byte))
-                .collect::<String>()
-                .trim()
-                .parse::<u16>()
-                .expect("parse port")
+            let deadline = std::time::Instant::now() + Duration::from_secs(5);
+            loop {
+                if let Ok(port_text) = std::fs::read_to_string(&port_file) {
+                    if let Ok(port) = port_text.trim().parse::<u16>() {
+                        break port;
+                    }
+                }
+                if std::time::Instant::now() > deadline {
+                    panic!("timed out waiting for listener port file");
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
         };
 
         let mut config = sample_config();
