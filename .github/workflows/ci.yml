@@ -187,6 +187,8 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-please.outputs.release_created != 'true'
     uses: ./.github/workflows/collect-release-notes.yml
     secrets: inherit
+    permissions:
+      contents: read
 
   tauri:
     needs: release-please

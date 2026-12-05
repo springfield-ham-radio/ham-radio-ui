@@ -21,9 +21,8 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: read
+    # Reads, commits and the push all use the release App token below, so
+    # GITHUB_TOKEN keeps the workflow's contents: read.
     steps:
       - uses: actions/create-github-app-token@v3
         id: app-token
