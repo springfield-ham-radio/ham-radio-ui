@@ -135,7 +135,43 @@ describe('RadioCardSessionControl', () => {
     expect(mountControl('radio-a', 'aprs').find('[data-test="action"]').exists()).toBe(false);
     expect(mountControl('radio-a', 'packet').find('[data-test="action"]').exists()).toBe(false);
     expect(mountControl('radio-a', 'cat').find('[data-test="action"]').attributes('data-label')).toBe('Connect');
-    expect(mountControl('radio-a', 'channels').find('[data-test="action"]').attributes('data-label')).toBe('Connect');
+    expect(mountControl('radio-a', 'channels').find('[data-test="action"]').attributes('data-label')).toBe(
+      'Connect · CAT',
+    );
+  });
+
+  it('should hide Connect on clone-only radios', () => {
+    vi.stubGlobal('useRadio', () => ({
+      configurations: ref([
+        {
+          id: { model: 'baofeng-uv5r', manufacturer: 'Baofeng', name: 'UV-5R' },
+          serialConfig: {},
+          capabilities: { liveControl: false },
+        },
+      ]),
+      menuCaptureActive: () => false,
+      cancelTransfer: vi.fn(),
+      progressOpen: ref(false),
+      progressKind: ref(undefined),
+      transferInFlight: ref(false),
+    }));
+    vi.stubGlobal('useSavedRadios', () => ({
+      radioById: (id: string) =>
+        id === 'clone-1'
+          ? {
+              id,
+              name: 'UV',
+              model: 'baofeng-uv5r',
+              serialPort: '/dev/ttyUSB0',
+              baudRate: 9600,
+            }
+          : undefined,
+      rememberSavedRadioPort: vi.fn(),
+    }));
+
+    const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
+    setRadioWorkspaceTab('clone-1', 'channels');
+    expect(mountControl('clone-1', 'channels').find('[data-test="action"]').exists()).toBe(false);
   });
 
   it('should show Stop session on any tab while menu capture is active', () => {
@@ -186,3 +222,4 @@ describe('catCardConnectionStatus helpers', () => {
     ).toBe('2 connected');
   });
 });
+

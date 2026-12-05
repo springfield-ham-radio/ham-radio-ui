@@ -14,6 +14,8 @@ When **Show debug tabs** is on in Preferences → Developer, **Control** and **D
 
 ## Connect
 
+On **Channels**, **Settings**, **Hex Dump**, **Debug**, or **Driver**, **Connect · CAT** in the card name row starts a CAT session without changing tabs; the **CAT** tab still shows plain **Connect**.
+
 1. Install a radio module that declares live control. Reinstall the module after a driver update so the catalog picks up the `cat` profile.
 2. Click **Connect** in the card name row (or in the empty state). The same connection dialog as Read from Radio asks for manufacturer, model, serial port, and baud rate when the driver lists more than one speed. Match the radio’s PC-port baud.
 3. Plug the programming cable into the computer, then into the radio **PC** jack on the main body (not the control-head COM port on a TM-D710).
@@ -61,3 +63,4 @@ On **Connect**, HamBench sends `ID` (no wake CR on the D74), then polls each ban
 `ID\r` → `ID TH-D74\r`, then `BC\r` → `BC 0\r`, then `FQ 0\r` → `FQ 0,0145470000\r`, and the same pattern for band 1. The session does not send bare `FQ`/`MD`/`PC`, does not use the 21-field `FO` channel, and does not select bands with `BC 0` / `BC 1` during poll.
 
 Band A’s selectable modes omit SSB and CW. A **VFO** badge is neutral; a yellow **Memory**, **Call**, or **DV** badge means that VFO card is read-only: frequency, mode, and power editors are disabled, but **Log contact** and **Hold to transmit** still work. **CTRL** still marks the PTT band from `BC`.
+
