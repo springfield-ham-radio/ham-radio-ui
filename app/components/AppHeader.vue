@@ -196,7 +196,7 @@ defineShortcuts(memoryShortcuts);
         :label="`v${APP_VERSION}`"
         color="neutral"
         variant="subtle"
-        size="xs"
+        size="sm"
         class="shrink-0"
       />
       <UTooltip v-if="isRadioPage && currentFileName" :text="memoryFilePath">
