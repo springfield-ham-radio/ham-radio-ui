@@ -10,7 +10,7 @@ Memory protocol is separate: TH-F6 programs memories with live CAT (`catRead` / 
 
 On the Radio page, the page header band above the cards shows how many radios are open and how many have a live CAT session. Open the **CAT** tab on a card (after Channels and Settings). The card name row shows `Connected · CAT` (or **Connect** / **Disconnect**) beside the radio title; the subtitle still shows **model · serial port**. Hover the session **?** in the name row for how Connect picks the saved port. The page **?** explains opening radios.
 
-When **Show debug tabs** is on in Preferences → Developer, a **CAT** pill on the card **Debug** tab shows the CAT serial debug panel (the CAT tab itself has no sub-tabs). With debug tabs off, CAT debug stays hidden and the Debug tab shows only the read/write serial log.
+When **Radio Debug tab** is on in Preferences → Developer, a **CAT** pill on the card **Debug** tab shows the CAT serial debug panel on radios that support CAT (the CAT tab itself has no sub-tabs). With **Radio Debug tab** off, Serial and CAT debug stay hidden unless **Radio Hex Dump tab** alone enables Debug.
 
 ## Connect
 
@@ -36,9 +36,7 @@ On a card with a radio id (saved or guest), use **Disconnect** in the card name 
 
 ## Debug
 
-Turn on **Show debug tabs** in Preferences → Developer to reveal **Control** and **Debug** pills at the top of the CAT content. When it is off, only **Control** is shown and capture keeps running in the background.
-
-The **Debug** sub-tab shows SEND/RECV bytes. Capture is off by default so a long CAT session does not fill memory. Connect still records the handshake (wake CR, `ID`, VFO reads), including failed connects. Turn **Capture** on to record live poll and command traffic; turning it off stops recording but keeps what is already on screen. **Clear** drops the current buffer without disconnecting.
+Enable **Radio Debug tab** in Preferences → Developer and open **Debug → CAT** on the card to read SEND/RECV bytes. Capture is off by default so a long CAT session does not fill memory. Connect still records the handshake (wake CR, `ID`, VFO reads), including failed connects. Turn **Capture** on to record live poll and command traffic; turning it off stops recording but keeps what is already on screen. **Clear** drops the current buffer without disconnecting.
 
 When more than one session is open, choose the radio (or **Last failed connect**) in the menu. Each frame is hex plus an ASCII preview (`ID\r`, `?\r`). **Save serial log** writes the same JSON shape as Radio read/write logs for the selected session.
 

@@ -61,16 +61,17 @@ describe('developer panels wiring', () => {
     expect(driverPage).toContain('panels.driverDevelopment');
   });
 
-  it('gates card Debug pills and Driver editor Debug from Show debug tabs', () => {
+  it('gates card Debug pills and Driver editor Debug from radioDebug', () => {
     const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
     const driverEditor = readFileSync('app/components/driver/DriverEditor.vue', 'utf8');
 
     expect(radioCat).not.toContain('catSubTabs');
     expect(workspace).toContain('showCardDebugCatPill');
-    expect(workspace).toContain('showDebugTabs');
+    expect(workspace).toContain('developerPanels.value.radioDebug');
+    expect(workspace).not.toMatch(/showDebugTabs/);
     expect(driverEditor).toContain('driverEditorTabItems');
-    expect(driverEditor).toContain('showDebugTabs');
+    expect(driverEditor).toContain('radioDebugPanel');
   });
 
   it('removes View menu developer mode from the desktop shell', () => {

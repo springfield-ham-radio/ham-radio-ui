@@ -172,7 +172,7 @@ const anyOpenCardSupportsCat = computed(() =>
 const { panels: developerPanels } = useDeveloperPanels();
 
 const showCardDebugSerialPill = computed(() => developerPanels.value.radioDebug);
-const showCardDebugCatPill = computed(() => developerPanels.value.showDebugTabs && supportsCat.value);
+const showCardDebugCatPill = computed(() => developerPanels.value.radioDebug && supportsCat.value);
 const showCardDebugHexPill = computed(() => developerPanels.value.radioHex);
 const cardDebugPillGates = computed(() => ({
   showSerial: showCardDebugSerialPill.value,

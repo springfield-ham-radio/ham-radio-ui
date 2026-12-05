@@ -62,21 +62,21 @@ export function cardDebugTabVisible(options: CardDebugSubTabOptions): boolean {
   return options.showSerial || options.showCatDebug || options.showHexDump;
 }
 
-export function driverEditorTabItems(showDebugTabs: boolean): TabsItem[] {
-  if (!showDebugTabs) {
+export function driverEditorTabItems(radioDebug: boolean): TabsItem[] {
+  if (!radioDebug) {
     return [...DRIVER_EDITOR_BASE_SECTIONS];
   }
 
   return [...DRIVER_EDITOR_BASE_SECTIONS, DRIVER_EDITOR_DEBUG_SECTION];
 }
 
-/** When debug sub-tabs are hidden, leave Control (or setup) selected. */
-export function controlSubTabWhenDebugHidden(
+/** When the Driver editor Debug section is hidden, heal to the first section. */
+export function controlSubTabWhenEditorDebugHidden(
   activeTab: string,
-  showDebugTabs: boolean,
+  radioDebug: boolean,
   fallback: string,
 ): string | undefined {
-  if (!showDebugTabs && activeTab === 'debug') {
+  if (!radioDebug && activeTab === 'debug') {
     return fallback;
   }
 

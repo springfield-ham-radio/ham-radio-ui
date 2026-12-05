@@ -18,7 +18,7 @@ Introduce two stacked header components in `ham-radio-ui`:
 
 2. **`ContentToolbar`** — the shared plain first content row: no elevated background, no border, `bg-default` (same as the pane or canvas), `shrink-0`, horizontal scroll, no wrap. The default slot holds pills, chips, or groups on the left; the `#end` slot holds optional actions, leftover status, or help on the right.
 
-3. **`RadioTabToolbar`** (rewrite of `RadioTabHeader`) — not a header band. A thin wrapper around `ContentToolbar` for radio-card tabs that have sub-tabs or leftover status: soft-primary pill sub-tabs on the left, an optional one-line status and `HelpTooltip` on the right. No connection badge, no Connect or Stop (those live in the **radio card name row**). The toolbar does not render when a tab has neither pills nor leftover status (CAT with Show debug tabs off). `AppPageHeader` keeps its title row only; page-level sub-nav is intended to live in a `ContentToolbar` at the top of the page body (the `#nav` slot on `AppPageHeader` remains until a follow-up PR removes it).
+3. **`RadioTabToolbar`** (rewrite of `RadioTabHeader`) — not a header band. A thin wrapper around `ContentToolbar` for radio-card tabs that have sub-tabs or leftover status: soft-primary pill sub-tabs on the left, an optional one-line status and `HelpTooltip` on the right. No connection badge, no Connect or Stop (those live in the **radio card name row**). The toolbar does not render when a tab has neither pills nor leftover status (for example Debug with only one pill visible). `AppPageHeader` keeps its title row only; page-level sub-nav is intended to live in a `ContentToolbar` at the top of the page body (the `#nav` slot on `AppPageHeader` remains until a follow-up PR removes it).
 
 ### Ranking (page header above the card)
 
@@ -82,10 +82,10 @@ Shared mechanics:
 
 ## Consequences
 
-- There is no tinted tab header inside the card. Tabs with sub-tabs gain only a slim content toolbar; CAT with Show debug tabs off gains none.
+- There is no tinted tab header inside the card. Tabs with sub-tabs gain only a slim content toolbar; CAT has no sub-tab row.
 - Sub-tabs unify on pills so they do not compete with underline-style top-level card tabs. Those pills live in content, not in a header band.
 - `AppPageHeader` and the card name row share `ConnectionStatusBadge` and tokens via `header-ui.ts`. `RadioTabToolbar` wraps `ContentToolbar` and shares only the pill presets and `healRadioTabModel`.
 - A new main page adds a row to `app-sections.ts` and wraps itself in `AppPage`; the unit test fails if it does not.
 - Header content is ordinary Vue slots on the page's own state, so it needs no cleanup on navigation, and a page can be tested without a router or store.
-- CAT Debug/Control pills honor **Show debug tabs** ([0023](./0023-developer-panels.md)); hiding them does not stop serial capture.
+- Card Debug Serial and CAT pills honor **Radio Debug tab** ([0023](./0023-developer-panels.md)); hiding it does not stop serial capture.
 

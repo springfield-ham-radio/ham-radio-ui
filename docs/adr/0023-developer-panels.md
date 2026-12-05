@@ -10,18 +10,17 @@ Radio cards exposed Driver, Hex Dump, Debug, and Sniffer tabs to every operator.
 
 ## Decision
 
-- **Preferences → Developer** has seven independent switches, all **off by default** for new installs:
+- **Preferences → Developer** has six independent switches, all **off by default** for new installs:
   1. **Driver development** — main header **Driver** tab and `/driver` module editor (replaces View-menu developer mode).
   2. **Radio Driver tab** — radio-card **Driver** tab (protocol inspector; **Menu capture** pill whenever this tab is on).
   3. **Radio Hex Dump tab** — enables the **Hex Dump** pill on the card **Debug** tab (not a top-level card tab).
-  4. **Radio Debug tab** — enables the **Serial** pill on the card **Debug** tab.
+  4. **Radio Debug tab** — enables the **Serial** and **CAT** pills on the card **Debug** tab (when the radio supports CAT) and the **Debug** section in the `/driver` module editor. Hiding it does not stop serial logging or capture already in progress.
   5. **Radio Sniffer tab**
   6. **Raw log** — APRS sub-tab only (serial reply, byte counters, and decoded lines). Not a radio-card tab. Capture in the host session and the decoded-line fold keeps running while the sub-tab is hidden. The Packet **Monitor** and **Terminal** panes are not this switch.
-  7. **Show debug tabs** — CAT **Control** / **Debug** pill row (and Driver editor Debug); hiding the row does not stop serial logging or capture already in progress.
-- Persist as JSON in `ham-radio-developer-panels`. Only explicit `true` turns a field on.
+- Persist as JSON in `ham-radio-developer-panels`. Only explicit `true` turns a field on. A legacy `showDebugTabs` key in stored JSON is ignored (not read or written).
 - **One-time migration** when the JSON key is absent: `ham-radio-developer-mode === "1"` → `driverDevelopment`; `ham-radio-developer-tools === "1"` → `radioDriver`; other fields stay off. Write JSON immediately (including all-false). Legacy keys remain in localStorage but are not read after JSON exists.
 - Remove **View → Developer Mode** from the Tauri menu and drop `set_developer_mode` / `developer-mode-changed`.
-- The card **Debug** tab is visible when **any** of its pills is enabled (Serial via **Radio Debug tab**, CAT via **Show debug tabs** when the radio supports CAT, Hex Dump via **Radio Hex Dump tab**). With one pill only, Debug shows that content directly; with two or more, pills appear at the top of the tab.
+- The card **Debug** tab is visible when **any** of its pills is enabled (Serial or CAT via **Radio Debug tab**, Hex Dump via **Radio Hex Dump tab**). With one pill only, Debug shows that content directly; with two or more, pills appear at the top of the tab.
 - When a hidden tab is active, fall back to **Channels** on that card. Hiding the radio Driver tab unmounts menu capture but **does not** release an active menu-capture port hold until the session ends or is discarded.
 - **CAT**, **APRS**, and **Packet** stay capability tabs (unchanged). The **Raw log** preference only adds or removes the APRS sub-tab inside **APRS**. Clone **Read from Radio** / **Write to Radio** stay on the card toolbar and **Radio** menu regardless of these switches.
 

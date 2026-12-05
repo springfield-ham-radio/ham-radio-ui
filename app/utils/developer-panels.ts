@@ -11,8 +11,6 @@ export const DEVELOPER_PANELS_STORAGE_KEY = 'ham-radio-developer-panels';
 export interface DeveloperPanels {
   /** Main /driver module editor tab in the app header. */
   driverDevelopment: boolean;
-  /** Control/Debug sub-tabs on CAT and the Driver editor. */
-  showDebugTabs: boolean;
   /** Radio card Driver tab (protocol inspector and menu capture). */
   radioDriver: boolean;
   radioHex: boolean;
@@ -29,7 +27,6 @@ export type DeveloperPanelKey = keyof DeveloperPanels;
 export function defaultDeveloperPanels(): DeveloperPanels {
   return {
     driverDevelopment: false,
-    showDebugTabs: false,
     radioDriver: false,
     radioHex: false,
     radioDebug: false,
@@ -61,7 +58,6 @@ export function parseDeveloperPanels(raw: string | null): DeveloperPanels {
 
     return {
       driverDevelopment: parseDeveloperPanelFlag(record.driverDevelopment),
-      showDebugTabs: parseDeveloperPanelFlag(record.showDebugTabs),
       radioDriver: parseDeveloperPanelFlag(record.radioDriver),
       radioHex: parseDeveloperPanelFlag(record.radioHex),
       radioDebug: parseDeveloperPanelFlag(record.radioDebug),
@@ -77,7 +73,6 @@ export function parseDeveloperPanels(raw: string | null): DeveloperPanels {
 export function serializeDeveloperPanels(panels: DeveloperPanels): string {
   return JSON.stringify({
     driverDevelopment: panels.driverDevelopment === true,
-    showDebugTabs: panels.showDebugTabs === true,
     radioDriver: panels.radioDriver === true,
     radioHex: panels.radioHex === true,
     radioDebug: panels.radioDebug === true,
@@ -99,7 +94,6 @@ function migrateDeveloperPanelsFromLegacy(): DeveloperPanels {
 
   return {
     driverDevelopment: legacyDeveloperFlagOn(localStorage.getItem(LEGACY_DEVELOPER_MODE_STORAGE_KEY)),
-    showDebugTabs: false,
     radioDriver: legacyDeveloperFlagOn(localStorage.getItem(LEGACY_DEVELOPER_TOOLS_STORAGE_KEY)),
     radioHex: false,
     radioDebug: false,
