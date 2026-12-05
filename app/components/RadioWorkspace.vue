@@ -1736,8 +1736,7 @@ async function onSaveSerialLog(): Promise<void> {
         <RadioDriver :model-id="cardRadio?.model" />
       </template>
       <template #debug>
-        <RadioMemoryEmpty v-if="!activeRadioId && debugPackets.length === 0" />
-        <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
           <RadioTabToolbar v-model:tab="cardDebugPill" :tabs="cardDebugToolbarTabs" />
           <div
             v-show="showCardDebugSerialPill && cardDebugPill === 'serial'"
@@ -1767,13 +1766,13 @@ async function onSaveSerialLog(): Promise<void> {
             v-show="showCardDebugCatPill && cardDebugPill === 'cat'"
             :saved-radio-id="cardRadio?.id"
           />
-          <RadioMemoryEmpty v-if="!activeRadioId && cardDebugPill === 'hex'" />
           <div
             v-show="showCardDebugHexPill && cardDebugPill === 'hex'"
             class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-3"
           >
-            <RadioHexDump v-if="hexMemory && activeRadioId" :memory="hexMemory" />
-            <p v-else-if="activeRadioId && !hexMemory" class="pt-2 text-sm text-muted">No radio data</p>
+            <RadioMemoryEmpty v-if="!activeRadioId" />
+            <RadioHexDump v-else-if="hexMemory" :memory="hexMemory" />
+            <p v-else class="pt-2 text-sm text-muted">No radio data</p>
           </div>
         </div>
       </template>
