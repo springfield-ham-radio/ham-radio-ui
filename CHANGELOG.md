@@ -1,5 +1,32 @@
 # Changelog
 
+## [3.34.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.33.0...v3.34.0) (2026-12-05)
+
+
+### Features
+
+* **aprs:** APRS and Packet use card session control and a content toolbar ([#313](https://github.com/springfield-ham-radio/ham-radio-ui/issues/313)) ([a3b33b8](https://github.com/springfield-ham-radio/ham-radio-ui/commit/a3b33b81c520876d21481a010b222dfdbcaf6637))
+* **cat:** status beside Disconnect and a Show debug tabs preference ([#311](https://github.com/springfield-ham-radio/ham-radio-ui/issues/311)) ([0a368d5](https://github.com/springfield-ham-radio/ham-radio-ui/commit/0a368d50639fabcf8e0441fa30ce110f06b5ab94))
+* **drivers:** support beta drivers from the beta catalog ([#307](https://github.com/springfield-ham-radio/ham-radio-ui/issues/307)) ([8c8a971](https://github.com/springfield-ham-radio/ham-radio-ui/commit/8c8a97197614c746a357d2ba91bd1da35ed6a3eb))
+* **radio:** add New radio… to the Add radio menu ([#299](https://github.com/springfield-ham-radio/ham-radio-ui/issues/299)) ([63436db](https://github.com/springfield-ham-radio/ham-radio-ui/commit/63436db36ba87895e6475e58baa600a0383e4b46))
+* **radio:** add RadioTabHeader and use it on the CAT tab ([#312](https://github.com/springfield-ham-radio/ham-radio-ui/issues/312)) ([e7d8de6](https://github.com/springfield-ham-radio/ham-radio-ui/commit/e7d8de6a367a319a95e8d6ee2d79b0b07b5cc893))
+* **radio:** card-level session control, ConnectionStatusBadge, and CAT content pills ([#316](https://github.com/springfield-ham-radio/ham-radio-ui/issues/316)) ([e5327c8](https://github.com/springfield-ham-radio/ham-radio-ui/commit/e5327c8978cf89ee7d86e7ae309853db62928381))
+* **radio:** save a guest card as a radio ([#308](https://github.com/springfield-ham-radio/ham-radio-ui/issues/308)) ([05b800c](https://github.com/springfield-ham-radio/ham-radio-ui/commit/05b800cfd879414c4eb0a41d370f5ca1dfbe9515))
+* stop a menu capture session without writing the radio ([#276](https://github.com/springfield-ham-radio/ham-radio-ui/issues/276)) ([f211a2d](https://github.com/springfield-ham-radio/ham-radio-ui/commit/f211a2dc4b51425d8000dc04b037d7d11a7628da))
+* **ui:** add AppPage and AppPageHeader, use them on the Radio page ([#314](https://github.com/springfield-ham-radio/ham-radio-ui/issues/314)) ([50db1ae](https://github.com/springfield-ham-radio/ham-radio-ui/commit/50db1aea2f946714143cde4023e3c7021f91ae00))
+
+
+### Bug Fixes
+
+* **aprs:** move APRS tab details into help icons ([#310](https://github.com/springfield-ham-radio/ham-radio-ui/issues/310)) ([41fd8f9](https://github.com/springfield-ham-radio/ham-radio-ui/commit/41fd8f9bb61f94b4f4daf8b2c21c82d08688d7e6))
+* **ci:** repair dependabot auto-merge workflow startup ([#291](https://github.com/springfield-ham-radio/ham-radio-ui/issues/291)) ([094d24c](https://github.com/springfield-ham-radio/ham-radio-ui/commit/094d24c676bc79edbd09ada3ccd3c82c9b87cf52))
+* **deps:** align Tauri Rust crates with JS 2.13 ([#292](https://github.com/springfield-ham-radio/ham-radio-ui/issues/292)) ([6f6d7e2](https://github.com/springfield-ham-radio/ham-radio-ui/commit/6f6d7e2c524e666acfe0d481a64e7c809888c943))
+* **deps:** bump the production-npm group across 1 directory with 4 updates ([#297](https://github.com/springfield-ham-radio/ham-radio-ui/issues/297)) ([fe518d5](https://github.com/springfield-ham-radio/ham-radio-ui/commit/fe518d500582d272aeafe7d3d4b42a9ddddecfb3))
+* **deps:** bump the rust-crates group across 1 directory with 4 updates ([#296](https://github.com/springfield-ham-radio/ham-radio-ui/issues/296)) ([f355fa0](https://github.com/springfield-ham-radio/ham-radio-ui/commit/f355fa010ffeb2d5bba30707320f90ff83598ab5))
+* **radio:** tidy the radio card header and tab bar ([#309](https://github.com/springfield-ham-radio/ham-radio-ui/issues/309)) ([fa4a7f2](https://github.com/springfield-ham-radio/ham-radio-ui/commit/fa4a7f2813144dec50e958bd1b1bf4e3945a4015))
+* **release:** collect release notes from merged PRs into RELEASE_NOTES.md ([#306](https://github.com/springfield-ham-radio/ham-radio-ui/issues/306)) ([e3ac26f](https://github.com/springfield-ham-radio/ham-radio-ui/commit/e3ac26fcf6018e6d4fd8514aff30c0b8a03539ba))
+* **sniffer:** remove dead-code warnings in src-tauri ([#301](https://github.com/springfield-ham-radio/ham-radio-ui/issues/301)) ([1dedafb](https://github.com/springfield-ham-radio/ham-radio-ui/commit/1dedafb4e734efea2e2a6009eec3a14c452f2816))
+
 ## [3.33.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.32.2...v3.33.0) (2026-12-05)
 
 ### Features
