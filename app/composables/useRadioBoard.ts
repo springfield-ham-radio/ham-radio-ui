@@ -1,3 +1,6 @@
+import { clearMenuCaptureCardChromeState } from '~/utils/menu-capture-shared-state';
+import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
+import { clearMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import {
   focusedCardAfterHydrate,
@@ -26,6 +29,8 @@ export interface RadioBoardCard {
  * Memory for each card lives with `useRadio`. This store only tracks the board.
  */
 export function useRadioBoard() {
+  const { clearRadioWorkspaceTab } = useRadioWorkspaceTab();
+  const menuCapturePortHolds = useState<Record<string, string>>('menu-capture-port-holds', () => ({}));
   const cards = useState<RadioBoardCard[]>('radio-board-cards', () => []);
   const layout = useState<RadioBoardLayout>('radio-board-layout', () => 'tabs');
   const focusedCardId = useState<string | undefined>('radio-board-focus', () => undefined);
@@ -120,7 +125,17 @@ export function useRadioBoard() {
   }
 
   function closeCard(id: string): void {
-    cards.value = cards.value.filter((card) => card.id !== id);
+    const card = cardById(id);
+    const savedRadioId = card?.savedRadioId ?? id;
+
+    clearRadioWorkspaceTab(id);
+
+    if (!menuCapturePortHolds.value[id]) {
+      clearMenuCaptureCardChromeState(savedRadioId);
+      clearMenuCaptureStopSessionState(savedRadioId);
+    }
+
+    cards.value = cards.value.filter((entry) => entry.id !== id);
 
     if (focusedCardId.value === id) {
       focusedCardId.value = cards.value[0]?.id;

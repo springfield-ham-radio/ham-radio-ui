@@ -10,17 +10,20 @@ describe('developer panels wiring', () => {
     expect(workspace).toContain('developerPanels.value');
     expect(workspace).toContain('radioWorkspaceTabs');
     expect(workspaceTabs).toContain('input.panels.radioDriver');
-    expect(workspaceTabs).toContain('input.panels.radioHex');
     expect(workspaceTabs).toContain('input.panels.radioDebug');
+    expect(workspace).not.toContain('cardDebugTabVisible');
+    expect(workspace).not.toContain('radioHex');
     expect(workspaceTabs).not.toContain('radioSniffer');
   });
 
   it('gates the top-level Sniffer page from Developer panels', () => {
     const header = readFileSync('app/components/AppHeader.vue', 'utf8');
+    const sections = readFileSync('app/utils/app-sections.ts', 'utf8');
     const snifferPage = readFileSync('app/pages/sniffer.vue', 'utf8');
 
-    expect(header).toContain('developerPanels.value.snifferTab');
-    expect(header).toContain("value: 'sniffer'");
+    expect(header).toContain('snifferTab: developerPanels.value.snifferTab');
+    expect(sections).toContain("id: 'sniffer'");
+    expect(sections).toContain('options.snifferTab');
     expect(snifferPage).toContain('panels.value.snifferTab');
     expect(snifferPage).toContain('RadioSniffer');
   });
@@ -56,14 +59,16 @@ describe('developer panels wiring', () => {
     expect(driverPage).toContain('panels.driverDevelopment');
   });
 
-  it('gates Control/Debug sub-tabs from Show debug tabs', () => {
+  it('gates card Debug pills and Driver editor Debug from radioDebug', () => {
+    const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
     const driverEditor = readFileSync('app/components/driver/DriverEditor.vue', 'utf8');
 
-    expect(radioCat).toContain('catSubTabs');
-    expect(radioCat).toContain('showDebugTabs');
+    expect(radioCat).not.toContain('catSubTabs');
+    expect(workspace).toContain('developerPanels.value.radioDebug');
+    expect(workspace).not.toMatch(/showDebugTabs/);
     expect(driverEditor).toContain('driverEditorTabItems');
-    expect(driverEditor).toContain('showDebugTabs');
+    expect(driverEditor).toContain('radioDebugPanel');
   });
 
   it('removes View menu developer mode from the desktop shell', () => {
