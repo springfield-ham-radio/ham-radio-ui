@@ -1,3 +1,9 @@
+## [3.32.1](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.32.0...v3.32.1) (2026-12-05)
+
+### Bug Fixes
+
+* pin bundled sniffer to v0.2.0 and clean up sniffer alert state ([#283](https://github.com/springfield-ham-radio/ham-radio-ui/issues/283)) ([71e7503](https://github.com/springfield-ham-radio/ham-radio-ui/commit/71e7503c28a5b51a4b06707d2fe67bb3ad9207e6))
+
 ## [3.32.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.31.4...v3.32.0) (2026-12-05)
 
 ### Features
