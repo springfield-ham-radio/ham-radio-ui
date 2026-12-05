@@ -50,7 +50,6 @@ import { bandNameForFrequency } from '~/utils/transmit-privileges';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import { radioWorkspaceTabs } from '~/utils/radio-workspace-tabs';
-import { savedRadioModelLabel } from '~/utils/saved-radios';
 import {
   diffPendingRadioState,
   emptyPendingRadioDiff,
@@ -1266,23 +1265,6 @@ async function onSaveSerialLog(): Promise<void> {
     >
       <template #list-trailing>
         <div class="ml-auto flex shrink-0 items-center gap-1.5 ps-2">
-          <UTooltip
-            v-if="cardRadio || activeRadioId"
-            :text="
-              cardRadio
-                ? savedRadioModelLabel(cardRadio, configurations)
-                : `${activeRadioId?.manufacturer} · ${activeRadioId?.model}`
-            "
-          >
-            <UBadge
-              :label="cardRadio?.name ?? activeRadioId?.name"
-              color="neutral"
-              variant="subtle"
-              size="sm"
-              icon="i-lucide-radio"
-              class="max-w-56 truncate"
-            />
-          </UTooltip>
           <UTooltip :text="openMemory.label">
             <UButton
               :icon="openMemory.icon"
