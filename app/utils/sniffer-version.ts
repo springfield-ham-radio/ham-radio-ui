@@ -1,6 +1,9 @@
 /** Minimum bundled sniffer for local capture (virtual PTY + start body fields). Adjust when releasing a new sniffer. */
 export const SNIFFER_MIN_CAPTURE_VERSION = '0.1.1';
 
+/** Sniffer build that exposes POST /api/sniffer/baud for live baud follow during Read/Write. */
+export const SNIFFER_MIN_BAUD_FOLLOW_VERSION = '0.2.0';
+
 interface ParsedSemver {
   major: number;
   minor: number;

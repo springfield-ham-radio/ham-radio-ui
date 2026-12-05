@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  snifferBaudMarkersFromLog,
+  snifferBaudMarkerLabel,
   snifferFetchErrorMessage,
   snifferPacketToHex,
   snifferEventSourceErrorAction,
+  snifferTrafficRows,
   mergeSnifferPackets,
   snifferPacketsNeedReload,
   type SnifferPacket,
@@ -46,6 +49,63 @@ describe('sniffer API helpers', () => {
     expect(mergeSnifferPackets([], [first, second], 0)).toEqual([first, second]);
     expect(mergeSnifferPackets([first], [first, second], 0)).toEqual([first, second]);
     expect(mergeSnifferPackets([], [first, second], 2)).toEqual([]);
+  });
+
+  it('should parse baud markers from log events and merge traffic rows by elapsed time', () => {
+    const log = {
+      entries: [],
+      events: [
+        {
+          type: 'baud',
+          timestamp: '001.000',
+          elapsedMs: 1000,
+          port: 'radio',
+          path: 'COM6',
+          previousBaudRate: 9600,
+          baudRate: 57600,
+          applied: true,
+        },
+        {
+          type: 'baud',
+          timestamp: '000.500',
+          elapsedMs: 500,
+          port: 'both',
+          path: 'COM6',
+          previousBaudRate: 9600,
+          baudRate: 57600,
+          applied: false,
+        },
+      ],
+    };
+
+    const markers = snifferBaudMarkersFromLog(log);
+    expect(markers).toHaveLength(2);
+    expect(snifferBaudMarkerLabel(markers[1]!)).toContain('PTY, not applied');
+
+    const rows = snifferTrafficRows(
+      [
+        {
+          id: 1,
+          timestamp: '000.750',
+          elapsedMs: 750,
+          direction: 'COMPUTER->RADIO',
+          data: [0x50],
+        },
+      ],
+      markers,
+    );
+
+    expect(rows.map((row) => row.kind)).toEqual(['baud', 'packet', 'baud']);
+  });
+
+  it('should keep packet order when there are no baud markers', () => {
+    const packets = [
+      packet(2, [0x02]),
+      packet(1, [0x01]),
+    ];
+
+    const rows = snifferTrafficRows(packets, []);
+    expect(rows.map((row) => (row.kind === 'packet' ? row.packet.id : 0))).toEqual([2, 1]);
   });
 
   it('should ignore EventSource errors from a replaced or reconnecting stream', () => {

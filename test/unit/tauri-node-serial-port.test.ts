@@ -24,6 +24,7 @@ let capturedWatchHandlers:
   | undefined;
 let capturedWatchOptions: Record<string, unknown> | undefined;
 const forceCloseCalls: string[] = [];
+const followSnifferBaud = vi.fn(async () => undefined);
 
 class MockTauriSerialPort {
   isOpen = false;
@@ -95,6 +96,14 @@ class MockTauriSerialPort {
 
 vi.mock('../../app/utils/radio-memory-file-io.ts', () => ({
   isTauriRuntime: () => true,
+}));
+
+vi.mock('../../app/utils/sniffer-baud-follow.ts', () => ({
+  followSnifferBaud: (...args: unknown[]) => {
+    const options = args[2] as { reason?: string } | undefined;
+    portCallOrder.push(`follow-${options?.reason ?? 'unknown'}`);
+    return followSnifferBaud(...args);
+  },
 }));
 
 vi.mock('../../app/utils/sniffer-local.ts', () => ({
@@ -172,10 +181,104 @@ async function openAdapterPort(options?: { path?: string; dtr?: boolean; rts?: b
   return { port, tauri };
 }
 
+describe('TauriNodeSerialPort sniffer baud follow', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+    followSnifferBaud.mockReset();
+    followSnifferBaud.mockResolvedValue(undefined);
+    tauriInstances.length = 0;
+    resetSerialPathCloseTracking();
+    resetSerialPortReconnectHooks();
+  });
+
+  it('should call follow before setBaudRate on a real serial path', async () => {
+    const { port, tauri } = await openAdapterPort({ path: '/dev/cu.usbmodem1' });
+    followSnifferBaud.mockClear();
+    tauri.setBaudRate.mockClear();
+
+    await port.update({ baudRate: 57600 });
+
+    expect(followSnifferBaud).toHaveBeenCalledWith('/dev/cu.usbmodem1', 57600, { reason: 'update' });
+    expect(followSnifferBaud.mock.invocationCallOrder[0]).toBeLessThan(tauri.setBaudRate.mock.invocationCallOrder[0]!);
+    expect(tauri.setBaudRate).toHaveBeenCalledWith(57600);
+  });
+
+  it('should call follow on virtual PTY paths without setBaudRate', async () => {
+    const { port, tauri } = await openAdapterPort({ path: '/dev/ttys000' });
+    followSnifferBaud.mockClear();
+    tauri.setBaudRate.mockClear();
+
+    await port.update({ baudRate: 57600 });
+
+    expect(followSnifferBaud).toHaveBeenCalledWith('/dev/ttys000', 57600, { reason: 'update' });
+    expect(tauri.setBaudRate).not.toHaveBeenCalled();
+  });
+
+  it('should sync baud on open before watch and skip setBaudRate on virtual paths', async () => {
+    tauriInstances.length = 0;
+    portCallOrder.length = 0;
+    listedPorts = ['/dev/ttys000'];
+    followSnifferBaud.mockClear();
+
+    const port = new TauriNodeSerialPort({ path: '/dev/ttys000', baudRate: 9600, dtr: true, rts: true });
+    await vi.waitFor(() => expect(port.isOpen).toBe(true));
+
+    expect(followSnifferBaud).toHaveBeenCalledWith('/dev/ttys000', 9600, { reason: 'open' });
+    expect(portCallOrder.indexOf('follow-open')).toBeLessThan(portCallOrder.indexOf('watch'));
+  });
+
+  it('should reject open when baud follow fails', async () => {
+    tauriInstances.length = 0;
+    listedPorts = ['/dev/ttys000'];
+    followSnifferBaud.mockRejectedValueOnce(new Error('capture not running'));
+
+    const errors: Error[] = [];
+    const port = new TauriNodeSerialPort({ path: '/dev/ttys000', baudRate: 9600, dtr: true, rts: true });
+    port.on('error', (error: Error) => errors.push(error));
+
+    await vi.waitFor(() => expect(errors.length).toBeGreaterThan(0));
+    expect(port.isOpen).toBe(false);
+    const tauri = tauriInstances[0];
+    expect(tauri?.close).toHaveBeenCalled();
+    expect(errors[0]?.message).toContain('capture not running');
+  });
+
+  it('should reject update when baud follow fails and skip setBaudRate', async () => {
+    const { port, tauri } = await openAdapterPort({ path: '/dev/cu.usbmodem1' });
+    followSnifferBaud.mockRejectedValueOnce(new Error('Start capture'));
+
+    await expect(port.update({ baudRate: 57600 })).rejects.toThrow('Start capture');
+    expect(tauri.setBaudRate).not.toHaveBeenCalled();
+  });
+
+  it('should run driver setBaudRate through follow on a registered path', async () => {
+    const { port, tauri } = await openAdapterPort({ path: '/dev/ttys000' });
+    followSnifferBaud.mockClear();
+    tauri.setBaudRate.mockClear();
+
+    const context = {
+      port: port as ProtocolContext['port'],
+      variables: new Map<string, unknown>(),
+      memoryConfig: { segments: {} },
+      memoryBuffer: new Uint8Array(0),
+      bufferOffset: 0,
+      logger: { debug: vi.fn() },
+      progressIndicator: { isCanceled: false },
+    } as ProtocolContext;
+
+    await new SendReceiveOperation().execute({ setBaudRate: 57600 }, context);
+    expect(followSnifferBaud).toHaveBeenCalled();
+    expect(tauri.setBaudRate).not.toHaveBeenCalled();
+  });
+});
+
 describe('TauriNodeSerialPort.update', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
+    followSnifferBaud.mockReset();
+    followSnifferBaud.mockResolvedValue(undefined);
     tauriInstances.length = 0;
     openCalls.length = 0;
     closeDelayMs = 0;

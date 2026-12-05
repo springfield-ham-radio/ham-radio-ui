@@ -17,6 +17,7 @@ import {
   waitForSerialPortPathAvailable,
 } from '~/utils/serial-port-reconnect';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+import { followSnifferBaud } from '~/utils/sniffer-baud-follow';
 
 type WriteCallback = (error?: Error | null) => void;
 type PipedDestination = { write: (chunk: Buffer) => unknown };
@@ -347,11 +348,13 @@ export class TauriNodeSerialPort extends EventEmitter {
       throw new Error('baudRate is required');
     }
 
+    const baudRate = options.baudRate;
+    await followSnifferBaud(this.path, baudRate, { reason: 'update' });
+
     if (this.virtualOpen) {
       return;
     }
 
-    const baudRate = options.baudRate;
     await this.tauriPort.setBaudRate(baudRate);
     this.tauriPort.options.baudRate = baudRate;
     await this.applyControlLines();
@@ -402,6 +405,27 @@ export class TauriNodeSerialPort extends EventEmitter {
       await waitForSerialPathClose(this.path);
       await this.waitForPathThenOpen(generation);
       await this.applyControlLines();
+
+      if (generation !== this.openGeneration) {
+        return;
+      }
+
+      try {
+        await followSnifferBaud(this.path, this.requestedBaudRate, { reason: 'open' });
+      } catch (error) {
+        if (generation !== this.openGeneration) {
+          return;
+        }
+
+        await this.startClose();
+        const openError = error instanceof Error ? error : new Error(String(error));
+        this.discardRx = false;
+        this.emit(
+          'error',
+          isPortMissingError(openError) ? formatSerialPortOpenError(this.path, openError) : openError,
+        );
+        return;
+      }
 
       if (generation !== this.openGeneration) {
         return;

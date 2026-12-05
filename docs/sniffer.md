@@ -31,4 +31,12 @@ Same as before: **Computer port**, **Radio port**, baud, and the **Bridge ports*
 
 ## Capture files
 
-Saved captures use kind `springfield-ham-radio-sniffer-capture` and include port metadata, coalesced `packets`, and SerialLogger `log` entries. Prefer `log` when comparing against driver serial logs from Read/Write.
+Saved captures use kind `springfield-ham-radio-sniffer-capture` and include port metadata, coalesced `packets`, and SerialLogger `log` entries. Prefer `log` when comparing against driver serial logs from Read/Write. When the sniffer supports live baud (0.2.0+), `log` may also include a top-level `events` array with `type: "baud"` markers (not mixed into `SEND`/`RECV` entries).
+
+## Baud changes during Read/Write (local capture)
+
+While **Start capture** runs on this computer, point Read/Write at the **Sniffer virtual port**. If the radio module switches baud during clone (for example Kenwood TH-D74 at 9600 then 57600), HamBench calls the sniffer `POST /api/sniffer/baud` on the app port **before** the driver changes rate, and once after open so the radio-side UART matches the programming baud you chose.
+
+- The request uses `port: "both"`. On POSIX virtual ports the sniffer may record `applied: false` for the PTY side while still updating the real radio port.
+- The Sniffer tab **Traffic** list shows **BAUD** rows when the sniffer emits SSE `baud` events or when markers are present in the capture log.
+- Sniffer **0.2.0** or newer is required for baud follow. An older installed copy returns 404 from the baud API; HamBench shows an Install prompt. If the rate already matches, open at the programming baud may still succeed.
