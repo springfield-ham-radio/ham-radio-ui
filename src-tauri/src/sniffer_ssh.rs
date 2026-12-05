@@ -334,6 +334,14 @@ cleanup_sniffer_port_listeners() {
 ///
 /// Sets `STOP_RESULT` to `graceful`, `forced`, `forced-port`, `port-busy`, or `not-running`.
 /// Prints `STOP=…` when `print_stop` is true.
+#[cfg(test)]
+pub(crate) fn remote_sniffer_port_cleanup_probe_script() -> String {
+    format!(
+        "{}\nSTOP_RESULT=not-running\ncleanup_sniffer_port_listeners\nprintf 'STOP=%s\\n' \"$STOP_RESULT\"\n",
+        remote_sniffer_bash_helpers()
+    )
+}
+
 fn remote_sniffer_shutdown_shell(timeout_tenths: u32, print_stop: bool) -> String {
     let helpers = remote_sniffer_bash_helpers();
     let stop_printf = if print_stop {
@@ -1543,7 +1551,8 @@ mod tests {
         remote_capture_file_name, remote_capture_read_script, remote_directory_assignment_rhs,
         remote_launch_command, remote_start_script, remote_status_script,
         parse_remote_stop_outcome, remote_stop_command_ok, remote_stop_message_from_stdout,
-        remote_stop_script, remote_stop_script_body, run_host_command, scp_upload_args,
+        remote_sniffer_port_cleanup_probe_script, remote_stop_script, remote_stop_script_body,
+        run_host_command, scp_upload_args,
         should_replace_local_sniffer, sniffer_version_matches, ssh_base_args,
         ssh_hostname_cache_segment, started_sniffer_message, suggested_sniffer_url, validate_config,
         RemoteSnifferConfig, MAX_REMOTE_CAPTURE_BYTES,
@@ -2001,11 +2010,17 @@ s.listen();open('listener-port.txt','w').write(str(s.getsockname()[1]));time.sle
             "managed listener exited before stop"
         );
 
+        let probe = format!(
+            "set +e\nDIR={}\ncd \"$DIR\" || exit 1\nexport PORT={}\n{}",
+            quote_remote_shell_arg(&temp.to_string_lossy()),
+            port,
+            remote_sniffer_port_cleanup_probe_script()
+        );
         let stop_output = Command::new("bash")
             .arg("-c")
-            .arg(remote_stop_script_body(&config, 10))
+            .arg(&probe)
             .output()
-            .expect("run remote stop");
+            .expect("run port cleanup");
 
         let stdout = String::from_utf8_lossy(&stop_output.stdout);
         assert!(
