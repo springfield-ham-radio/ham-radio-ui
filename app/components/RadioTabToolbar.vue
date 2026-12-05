@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
+import { useElementSize } from '@vueuse/core';
 import { headerShadowClass } from '~/utils/header-ui';
 import {
   healRadioTabModel,
@@ -25,6 +26,9 @@ const hasStatusCluster = computed(
 );
 const showToolbar = computed(() => showSubTabs.value || hasStatusCluster.value);
 
+const root = useTemplateRef<HTMLElement>('root');
+const { width } = useElementSize(root);
+
 const statusEl = useTemplateRef<HTMLElement>('statusEl');
 const statusTruncated = ref(false);
 
@@ -40,6 +44,7 @@ function refreshStatusTruncation(): void {
 }
 
 watch(() => props.status, () => nextTick(refreshStatusTruncation), { immediate: true });
+watch(width, () => refreshStatusTruncation());
 
 function healActiveTab(): void {
   const healed = healRadioTabModel(tab.value, props.tabs);
@@ -56,6 +61,7 @@ watch(tab, healActiveTab);
 <template>
   <div
     v-if="showToolbar"
+    ref="root"
     :class="[radioTabToolbarClass, scrolled ? headerShadowClass : '']"
   >
     <div class="flex min-h-10 items-center gap-2 py-2">

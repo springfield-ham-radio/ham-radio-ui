@@ -18,7 +18,7 @@ When **Show debug tabs** is on in Preferences → Developer, **Control** and **D
 2. Click **Connect** in the card name row (or in the empty state). The same connection dialog as Read from Radio asks for manufacturer, model, serial port, and baud rate when the driver lists more than one speed. Match the radio’s PC-port baud.
 3. Plug the programming cable into the computer, then into the radio **PC** jack on the main body (not the control-head COM port on a TM-D710).
 4. Confirm **Connect**. HamBench sends `ID` (and a wake CR first when the module sets `wakeCr`) and polls each VFO the module declares.
-5. To add another radio, click **Connect another** and choose a free serial port. Ports already in a CAT session are omitted from the list. Disconnect that radio first if you need its port again.
+5. To add another radio, open another radio card and use **Connect** in its name row. Each session needs a free serial port. Ports already in a CAT session are omitted from the list. Disconnect that radio first if you need its port again.
 
 Radios that set `capabilities.liveControl` to false, or omit it and have no Kenwood CAT handshake (for example a Baofeng UV-5R), do not appear in this dialog. A Kenwood module installed before `liveControl` existed is still listed from its protocol or manufacturer until you reinstall it.
 

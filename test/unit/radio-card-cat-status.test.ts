@@ -9,7 +9,6 @@ describe('catCardConnectionStatus', () => {
       menuCaptureActive: false,
       cardHasRadioId: true,
       visibleLiveCount: 1,
-      cardConnected: true,
       connectingForCard: true,
       connectFailedForCard: false,
     });
@@ -20,7 +19,6 @@ describe('catCardConnectionStatus', () => {
       menuCaptureActive: false,
       cardHasRadioId: true,
       visibleLiveCount: 0,
-      cardConnected: false,
       connectingForCard: false,
       connectFailedForCard: true,
     });
@@ -32,7 +30,6 @@ describe('catCardConnectionStatus', () => {
         menuCaptureActive: false,
         cardHasRadioId: true,
         visibleLiveCount: 1,
-        cardConnected: true,
         connectingForCard: false,
         connectFailedForCard: false,
       }),
@@ -49,7 +46,6 @@ describe('catCardConnectionStatus', () => {
         menuCaptureActive: false,
         cardHasRadioId: true,
         visibleLiveCount: 0,
-        cardConnected: false,
         connectingForCard: false,
         connectFailedForCard: false,
       }),

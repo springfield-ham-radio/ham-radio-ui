@@ -1,70 +1,48 @@
 // @vitest-environment happy-dom
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, defineComponent, nextTick, ref, useTemplateRef } from 'vue';
+import { defaultStationAntennaStore } from '../../app/utils/antenna-station.ts';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@vueuse/core', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@vueuse/core')>();
-  const { ref } = await import('vue');
+const headerWidth = ref(280);
 
-  return {
-    ...actual,
-    useElementSize: () => ({
-      width: ref(280),
-      height: ref(0),
-    }),
-  };
-});
+vi.mock('@vueuse/core', () => ({
+  useElementSize: () => ({
+    width: headerWidth,
+    height: ref(0),
+  }),
+}));
 
-import RadioCardSessionControl from '../../app/components/RadioCardSessionControl.vue';
+import RadioCard from '../../app/components/RadioCard.vue';
 import { CONNECTION_BADGE_COMPACT_BELOW_PX } from '../../app/utils/connection-status.ts';
 
 describe('Radio card header compact badge', () => {
   beforeEach(() => {
+    headerWidth.value = 280;
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
-    vi.stubGlobal('watch', watch);
+    vi.stubGlobal('watch', vi.fn());
     vi.stubGlobal('nextTick', nextTick);
     vi.stubGlobal('useTemplateRef', useTemplateRef);
+    vi.stubGlobal('provide', () => {});
     vi.stubGlobal('useState', (key: string, init?: () => unknown) =>
       ref(typeof init === 'function' ? init() : undefined),
     );
+    vi.stubGlobal('useToast', () => ({ add: vi.fn() }));
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([]),
-      menuCaptureActive: () => true,
-      cancelTransfer: vi.fn(),
-      progressOpen: ref(false),
-      progressKind: ref(undefined),
-      transferInFlight: ref(false),
-      savedRadio: ref({ id: 'radio-1' }),
+      memoryUnsaved: ref(false),
+      menuCaptureActive: () => false,
     }));
-    vi.stubGlobal('useRadioBoard', () => ({
-      cardById: () => undefined,
-      setCatPort: vi.fn(),
+    vi.stubGlobal('useStationAntennas', () => ({
+      stations: ref([]),
+      store: ref(defaultStationAntennaStore()),
     }));
-    vi.stubGlobal('useSavedRadios', () => ({
-      radioById: () => ({
-        id: 'radio-1',
-        name: 'Home',
-        model: 'tm-d710a',
-        serialPort: '/dev/ttyUSB0',
-        baudRate: 19200,
-      }),
-      rememberSavedRadioPort: vi.fn(),
+    vi.stubGlobal('useMenuCapture', () => ({
+      session: ref(undefined),
     }));
-    vi.stubGlobal('useRadioWorkspaceTabRegistry', () => ({
-      activeTabFor: () => 'cat',
-      requestActiveTab: vi.fn(),
-      setActiveTab: vi.fn(),
-    }));
-    vi.stubGlobal('useCat', () => ({
-      liveRadios: ref([]),
-      connecting: ref(false),
-      error: ref(null),
-      failedConnectPort: ref(undefined),
-      connect: vi.fn(),
-      disconnect: vi.fn(),
-      lockedPorts: ref([]),
+    vi.stubGlobal('useMenuCaptureStopSessionState', () => ({
+      dialogOpen: ref(false),
     }));
   });
 
@@ -72,32 +50,49 @@ describe('Radio card header compact badge', () => {
     vi.unstubAllGlobals();
   });
 
-  it('should pass compactBadge at 280px on the card header threshold', async () => {
-    expect(CONNECTION_BADGE_COMPACT_BELOW_PX).toBe(352);
-
-    const wrapper = mount(RadioCardSessionControl, {
+  function mountCard() {
+    return mount(RadioCard, {
       props: {
-        radioId: 'radio-1',
-        serialPort: '/dev/ttyUSB0',
-        compactBadge: true,
-        compactAction: true,
+        radio: {
+          id: 'radio-1',
+          name: 'Home',
+          model: 'tm-d710a',
+          serialPort: '/dev/ttyUSB0',
+          baudRate: 19200,
+          createdAt: 0,
+          updatedAt: 0,
+        },
+        focused: false,
+        fill: false,
       },
       global: {
         stubs: {
-          ConnectionStatusBadge: {
-            props: ['variant'],
-            template: '<span data-test="variant">{{ variant }}</span>',
-          },
-          HelpTooltip: true,
+          RadioWorkspace: true,
+          RadioProgressDialog: true,
+          MenuCaptureStopSessionDialog: true,
+          DriverTrustBadges: true,
+          RadioCardSessionControl: defineComponent({
+            props: ['compactBadge'],
+            template: '<span data-test="compact-badge">{{ compactBadge }}</span>',
+          }),
           UButton: true,
-          UTooltip: { template: '<span><slot /></span>' },
-          RadioPortDialog: true,
+          UIcon: true,
+          UAlert: true,
         },
       },
     });
+  }
 
+  it('should pass compactBadge below 352px and full width above', async () => {
+    expect(CONNECTION_BADGE_COMPACT_BELOW_PX).toBe(352);
+
+    const narrow = mountCard();
     await nextTick();
+    expect(narrow.find('[data-test="compact-badge"]').text()).toBe('true');
 
-    expect(wrapper.find('[data-test="variant"]').text()).toBe('compact');
+    headerWidth.value = 400;
+    const wide = mountCard();
+    await nextTick();
+    expect(wide.find('[data-test="compact-badge"]').text()).toBe('false');
   });
 });

@@ -48,7 +48,9 @@ const {
   exportCapture,
   completeExportedSession,
   discardSession,
-  defaultCallsign,
+  callsign,
+  operatorNotes,
+  firmware,
   menuLookup,
   analyzeMenuCaptureStep,
   memoryMap,
@@ -67,9 +69,6 @@ const menuNameSource = ref<'map' | 'operator'>('operator');
 const changeFrom = ref('');
 const changeTo = ref('');
 const changeNote = ref('');
-const callsign = ref('');
-const operatorNotes = ref('');
-const firmware = ref('');
 const pendingBeforeImage = shallowRef<Uint8Array | undefined>();
 const pendingAfterImage = shallowRef<Uint8Array | undefined>();
 const pendingAnalysis = shallowRef<ReturnType<typeof analyzeMenuCaptureStep> | undefined>();
@@ -203,10 +202,6 @@ watch(captureBusy, (busy, wasBusy) => {
     openDialogWhenIdle,
     dialogOpen: stopDialogOpen,
   });
-});
-
-onMounted(() => {
-  callsign.value = defaultCallsign() ?? '';
 });
 
 onBeforeUnmount(() => {

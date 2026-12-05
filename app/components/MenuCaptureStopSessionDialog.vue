@@ -10,13 +10,18 @@ import {
   useMenuCaptureStopSessionState,
 } from '~/utils/menu-capture-stop-session';
 
+const toast = useToast();
+
 const {
   captureBusy,
   savedRadio,
   restoreBaseline,
   exportCaptureToDownloads,
   discardSession,
-  defaultCallsign,
+  callsign,
+  operatorNotes,
+  firmware,
+  resetWizardAfterStop,
 } = useMenuCapture();
 
 const savedRadioId = computed(() => savedRadio.value?.id);
@@ -58,13 +63,22 @@ watch(captureBusy, (busy, wasBusy) => {
 
 async function discardStopSession(): Promise<void> {
   await discardSession();
+  resetWizardAfterStop();
 }
 
 async function saveStopSessionToDownloads(): Promise<void> {
-  await exportCaptureToDownloads({
-    callsign: defaultCallsign.value,
-    notes: '',
-    firmware: null,
+  const path = await exportCaptureToDownloads({
+    callsign: callsign.value,
+    notes: operatorNotes.value,
+    firmware: firmware.value.trim() || null,
+  });
+
+  resetWizardAfterStop();
+  toast.add({
+    title: 'Capture saved to Downloads',
+    description: path,
+    color: 'success',
+    icon: 'i-lucide-circle-check',
   });
 }
 

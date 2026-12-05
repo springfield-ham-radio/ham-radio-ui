@@ -44,7 +44,8 @@ describe('ConnectionStatusBadge', () => {
 
     expect(wrapper.find('[data-test="badge"]').attributes('role')).toBe('img');
     expect(wrapper.find('[data-test="badge"]').attributes('aria-label')).toContain('Connected · CAT');
-    expect(wrapper.find('.sr-only').text()).toContain('Connected · CAT');
+    expect(wrapper.find('[role="status"]').text()).toContain('Connected · CAT');
+    expect(wrapper.find('[role="status"]').classes()).toContain('sr-only');
   });
 
   it('should omit live regions when live is false', () => {

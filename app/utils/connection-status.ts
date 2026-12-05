@@ -9,6 +9,9 @@ export interface ConnectionStatus {
 
 export const CONNECTION_BADGE_COMPACT_BELOW_PX = 352;
 
+/** Icon-only secondary header actions below this width (32rem). */
+export const HEADER_ACTION_COMPACT_BELOW_PX = 512;
+
 export const connectionStateTable: Record<
   ConnectionState,
   {

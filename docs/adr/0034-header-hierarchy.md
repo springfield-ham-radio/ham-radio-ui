@@ -1,4 +1,4 @@
-# Header hierarchy: page header and radio card chrome
+# Header hierarchy: page header and radio tab header
 
 **Status:** accepted  
 **Date:** 2026-12-05  

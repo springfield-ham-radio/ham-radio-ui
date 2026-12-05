@@ -1,3 +1,4 @@
+import { clearRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import {
   focusedCardAfterHydrate,
@@ -120,6 +121,7 @@ export function useRadioBoard() {
   }
 
   function closeCard(id: string): void {
+    clearRadioWorkspaceTab(id);
     cards.value = cards.value.filter((card) => card.id !== id);
 
     if (focusedCardId.value === id) {

@@ -7,6 +7,7 @@ import {
 } from '~/utils/header-ui';
 import {
   CONNECTION_BADGE_COMPACT_BELOW_PX,
+  HEADER_ACTION_COMPACT_BELOW_PX,
   type ConnectionStatus,
 } from '~/utils/connection-status';
 
@@ -29,9 +30,38 @@ watchEffect(() => {
 const root = useTemplateRef<HTMLElement>('root');
 const { width } = useElementSize(root);
 
-const compactSecondary = computed(() => width.value > 0 && width.value < 512);
-const compactPrimary = computed(() => width.value > 0 && width.value < CONNECTION_BADGE_COMPACT_BELOW_PX);
+const compactHeaderActions = computed(() => width.value > 0 && width.value < HEADER_ACTION_COMPACT_BELOW_PX);
 const compactConnectionBadge = computed(() => width.value > 0 && width.value < CONNECTION_BADGE_COMPACT_BELOW_PX);
+
+const badgeAriaLabel = computed(() => {
+  const source = props.badge;
+
+  if (!source) {
+    return undefined;
+  }
+
+  return source.tooltip ? `${source.label}. ${source.tooltip}` : source.label;
+});
+
+const badgeTooltipText = computed(() => {
+  const source = props.badge;
+
+  if (!source) {
+    return '';
+  }
+
+  if (source.tooltip) {
+    return source.tooltip;
+  }
+
+  if (compactConnectionBadge.value) {
+    return source.label;
+  }
+
+  return '';
+});
+
+const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0);
 
 const subtitleEl = useTemplateRef<HTMLElement>('subtitleEl');
 const subtitleTruncated = ref(false);
@@ -82,14 +112,16 @@ watch(width, () => refreshSubtitleTruncation());
                   size="md"
                 />
                 <span v-else-if="badge" class="inline-flex items-center">
-                  <UBadge
-                    :label="compactConnectionBadge ? undefined : badge.label"
-                    :color="badge.color"
-                    variant="subtle"
-                    size="md"
-                    :icon="badge.icon"
-                    :aria-label="badge.tooltip ? `${badge.label}. ${badge.tooltip}` : badge.label"
-                  />
+                  <UTooltip :text="badgeTooltipText" :disabled="badgeTooltipDisabled">
+                    <UBadge
+                      :label="compactConnectionBadge ? undefined : badge.label"
+                      :color="badge.color"
+                      variant="subtle"
+                      size="md"
+                      :icon="badge.icon"
+                      :aria-label="badgeAriaLabel"
+                    />
+                  </UTooltip>
                 </span>
               </slot>
             </div>
@@ -123,8 +155,8 @@ watch(width, () => refreshSubtitleTruncation());
       </div>
 
       <div class="flex shrink-0 items-center gap-2 self-center py-2.5">
-        <slot name="secondary" :compact="compactSecondary" />
-        <slot name="primary" :compact="compactPrimary" />
+        <slot name="secondary" :compact="compactHeaderActions" />
+        <slot name="primary" :compact="compactHeaderActions" />
       </div>
     </div>
   </header>

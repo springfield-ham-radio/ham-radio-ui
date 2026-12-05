@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
+import { useCardCatConnectScope } from '~/composables/useCardCatConnect';
+import { radioWorkspaceTabFor } from '~/composables/useRadioWorkspaceTab';
 import { resolveProgrammingBaudRate } from '~/utils/radio-baud-rate';
 import { CAT_SESSION_HELP, catCardConnectionStatus } from '~/utils/radio-card-cat-status';
-import { useRadioWorkspaceTabRegistry } from '~/utils/radio-workspace-tab-state';
 import { requestMenuCaptureStopSession, useMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
 
 const props = defineProps<{
   radioId: string;
   radioModel?: string;
-  serialPort?: string;
   guest?: boolean;
   compactBadge?: boolean;
   compactAction?: boolean;
@@ -21,24 +21,21 @@ const {
   progressOpen,
   progressKind,
   transferInFlight,
-  savedRadio: workspaceSavedRadio,
 } = useRadio();
 const { cardById, setCatPort } = useRadioBoard();
 const { radioById, rememberSavedRadioPort } = useSavedRadios();
+const { liveRadios, connect, disconnect, lockedPorts } = useCat();
 const {
-  liveRadios,
-  connecting,
-  error,
-  failedConnectPort,
-  connect,
-  disconnect,
-  lockedPorts,
-} = useCat();
-const { activeTabFor, requestActiveTab } = useRadioWorkspaceTabRegistry();
+  connectingForCard,
+  connectFailedForCard,
+  beginConnectAttempt,
+  markConnectFailed,
+  clearConnectAttempt,
+} = useCardCatConnectScope(() => props.radioId);
 
-const catConnectingCardId = useState<string | undefined>('cat-connecting-card-id', () => undefined);
-
-const savedRadio = computed(() => radioById(props.radioId) ?? (props.guest ? cardById(props.radioId)?.guest : undefined));
+const savedRadio = computed(
+  () => radioById(props.radioId) ?? (props.guest ? cardById(props.radioId)?.guest : undefined),
+);
 const boundConfig = computed(() => {
   const model = savedRadio.value?.model ?? props.radioModel;
 
@@ -56,7 +53,7 @@ const visibleLiveRadios = computed(() => {
   const port = boundPort.value;
 
   if (!port) {
-    return liveRadios.value.filter((radio) => radio.port === props.serialPort);
+    return [];
   }
 
   return liveRadios.value.filter((radio) => radio.port === port);
@@ -65,68 +62,33 @@ const visibleLiveRadios = computed(() => {
 const menuCaptureOnCard = computed(() => menuCaptureActive(props.radioId));
 const cardConnected = computed(() => visibleLiveRadios.value.length > 0);
 
-const connectingForCard = computed(
-  () => connecting.value && catConnectingCardId.value === props.radioId,
-);
-
-const connectFailedForCard = computed(() => {
-  if (cardConnected.value || connectingForCard.value) {
-    return false;
-  }
-
-  if (catConnectingCardId.value !== props.radioId && !failedConnectPort.value) {
-    return false;
-  }
-
-  const attemptedForThisCard =
-    catConnectingCardId.value === props.radioId ||
-    (failedConnectPort.value !== undefined &&
-      (failedConnectPort.value === props.serialPort || failedConnectPort.value === boundPort.value));
-
-  if (!attemptedForThisCard) {
-    return false;
-  }
-
-  if (!failedConnectPort.value && !error.value) {
-    return false;
-  }
-
-  return Boolean(error.value) || Boolean(failedConnectPort.value);
-});
-
 const connectionStatus = computed(() =>
   catCardConnectionStatus({
     menuCaptureActive: menuCaptureOnCard.value,
     cardHasRadioId: true,
     visibleLiveCount: visibleLiveRadios.value.length,
-    cardConnected: cardConnected.value,
     connectingForCard: connectingForCard.value,
     connectFailedForCard: connectFailedForCard.value,
   }),
 );
 
-const workspaceTab = computed(() => activeTabFor(props.radioId) ?? 'channels');
+const workspaceTab = computed(() => radioWorkspaceTabFor(props.radioId) ?? 'channels');
+const tabAllowsCatConnect = computed(
+  () => workspaceTab.value !== 'aprs' && workspaceTab.value !== 'packet',
+);
 
 const showConnect = computed(() => {
-  if (cloneOnly.value || menuCaptureOnCard.value) {
+  if (cloneOnly.value || menuCaptureOnCard.value || !supportsCat.value || cardConnected.value) {
     return false;
   }
 
-  if (!supportsCat.value) {
-    return false;
-  }
-
-  if (cardConnected.value) {
-    return false;
-  }
-
-  return workspaceTab.value === 'cat' || supportsCat.value;
+  return tabAllowsCatConnect.value;
 });
 
 const showDisconnect = computed(() => !menuCaptureOnCard.value && cardConnected.value && supportsCat.value);
 
 const { dialogOpen: stopDialogOpen, stopAfterTransfer, openDialogWhenIdle } = useMenuCaptureStopSessionState(
-  () => workspaceSavedRadio.value?.id,
+  () => props.radioId,
 );
 
 const portOpen = ref(false);
@@ -134,53 +96,38 @@ const portOpen = ref(false);
 const catHelpVisible = computed(() => showConnect.value || showDisconnect.value);
 
 async function connectSavedRadio(serialPortPath: string): Promise<void> {
-  catConnectingCardId.value = props.radioId;
+  beginConnectAttempt();
   rememberSavedRadioPort(props.radioId, serialPortPath);
 
   const radio = savedRadio.value;
   const config = boundConfig.value;
 
   if (!radio || !config) {
-    catConnectingCardId.value = undefined;
+    clearConnectAttempt();
     return;
   }
 
-  try {
-    await connect(serialPortPath, config, resolveProgrammingBaudRate(config.serialConfig, radio.baudRate));
+  await connect(serialPortPath, config, resolveProgrammingBaudRate(config.serialConfig, radio.baudRate));
 
-    if (error.value) {
-      requestActiveTab(props.radioId, 'cat');
-      return;
-    }
-
+  if (cardConnected.value) {
     setCatPort(props.radioId, serialPortPath);
-  } finally {
-    if (!connecting.value) {
-      catConnectingCardId.value = undefined;
-    }
+    clearConnectAttempt();
+    return;
   }
+
+  markConnectFailed();
 }
 
-watch(connecting, (value) => {
-  if (!value) {
-    catConnectingCardId.value = undefined;
-  }
-});
-
 async function disconnectSavedRadio(): Promise<void> {
-  const port = visibleLiveRadios.value[0]?.port ?? boundPort.value;
+  const port = boundPort.value ?? visibleLiveRadios.value[0]?.port;
 
   if (!port) {
     return;
   }
 
   await disconnect(port);
-
-  if (boundPort.value === port) {
-    setCatPort(props.radioId, undefined);
-  }
-
-  catConnectingCardId.value = undefined;
+  setCatPort(props.radioId, undefined);
+  clearConnectAttempt();
 }
 
 function requestConnect(): void {
@@ -256,7 +203,7 @@ function onStopSession(): void {
       :description="`Connect ${savedRadio?.name ?? 'this radio'}. The saved port is selected; pick another if this cable is on a different adapter.`"
       confirm-label="Connect"
       :confirm-loading="connectingForCard"
-      :default-port="savedRadio?.serialPort ?? serialPort"
+      :default-port="savedRadio?.serialPort"
       :unavailable-ports="lockedPorts"
       omit-unavailable-ports
       @confirm="connectSavedRadio"

@@ -69,6 +69,12 @@ describe('RadioCard guest header', () => {
       memoryUnsaved,
       menuCaptureActive: () => false,
     }));
+    vi.stubGlobal('useMenuCapture', () => ({
+      session: ref(undefined),
+    }));
+    vi.stubGlobal('useMenuCaptureStopSessionState', () => ({
+      dialogOpen: ref(false),
+    }));
     vi.stubGlobal('useStationAntennas', () => ({
       stations: ref([]),
       store: ref(defaultStationAntennaStore()),

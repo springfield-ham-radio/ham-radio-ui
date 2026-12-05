@@ -36,23 +36,21 @@ const iconClass = computed(() =>
         :icon="view.icon"
         :ui="{ leadingIcon: iconClass }"
         class="min-w-0 max-w-full"
-        tabindex="-1"
       >
         <span :aria-live="live ? 'polite' : undefined" class="truncate">{{ view.text }}</span>
       </UBadge>
-      <UBadge
-        v-else
-        :color="view.color"
-        variant="subtle"
-        :size="size"
-        :icon="view.icon"
-        :ui="{ leadingIcon: iconClass }"
-        role="img"
-        :aria-label="view.ariaLabel"
-        tabindex="-1"
-      >
+      <template v-else>
+        <UBadge
+          :color="view.color"
+          variant="subtle"
+          :size="size"
+          :icon="view.icon"
+          :ui="{ leadingIcon: iconClass }"
+          role="img"
+          :aria-label="view.ariaLabel"
+        />
         <span v-if="live" class="sr-only" role="status">{{ view.ariaLabel }}</span>
-      </UBadge>
+      </template>
     </UTooltip>
   </span>
 </template>

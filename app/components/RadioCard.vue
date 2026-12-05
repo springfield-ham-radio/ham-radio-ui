@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { useElementSize } from '@vueuse/core';
 import { radioCardIdKey } from '~/composables/radio-card-context';
-import { CONNECTION_BADGE_COMPACT_BELOW_PX } from '~/utils/connection-status';
+import {
+  CONNECTION_BADGE_COMPACT_BELOW_PX,
+  HEADER_ACTION_COMPACT_BELOW_PX,
+} from '~/utils/connection-status';
+import { useMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
 import { serialPortLabel } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import { savedRadioAntennaDetailNames } from '~/utils/antenna-station';
@@ -79,6 +83,15 @@ const cardClass = computed(() => ({
 
 const { menuCaptureActive } = useRadio();
 const menuCaptureOnCard = computed(() => menuCaptureActive(cardId.value));
+const { session: menuCaptureSession } = useMenuCapture();
+const { dialogOpen: menuCaptureStopDialogOpen } = useMenuCaptureStopSessionState(cardId);
+
+const showMenuCaptureStopDialog = computed(
+  () =>
+    menuCaptureOnCard.value ||
+    Boolean(menuCaptureSession.value) ||
+    menuCaptureStopDialogOpen.value,
+);
 
 const cardHeaderEl = useTemplateRef<HTMLElement>('cardHeaderEl');
 const { width: cardHeaderWidth } = useElementSize(cardHeaderEl);
@@ -86,7 +99,9 @@ const { width: cardHeaderWidth } = useElementSize(cardHeaderEl);
 const compactCardBadge = computed(
   () => cardHeaderWidth.value > 0 && cardHeaderWidth.value < CONNECTION_BADGE_COMPACT_BELOW_PX,
 );
-const compactCardAction = computed(() => cardHeaderWidth.value > 0 && cardHeaderWidth.value < 512);
+const compactCardAction = computed(
+  () => cardHeaderWidth.value > 0 && cardHeaderWidth.value < HEADER_ACTION_COMPACT_BELOW_PX,
+);
 </script>
 
 <template>
@@ -121,7 +136,6 @@ const compactCardAction = computed(() => cardHeaderWidth.value > 0 && cardHeader
       <RadioCardSessionControl
         :radio-id="radio.id"
         :radio-model="radio.model"
-        :serial-port="radio.serialPort"
         :guest="guest"
         :compact-badge="compactCardBadge"
         :compact-action="compactCardAction"
@@ -149,6 +163,6 @@ const compactCardAction = computed(() => cardHeaderWidth.value > 0 && cardHeader
       <RadioWorkspace />
     </div>
     <RadioProgressDialog />
-    <MenuCaptureStopSessionDialog v-if="menuCaptureOnCard" />
+    <MenuCaptureStopSessionDialog v-if="showMenuCaptureStopDialog" />
   </section>
 </template>

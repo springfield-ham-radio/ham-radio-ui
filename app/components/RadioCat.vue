@@ -16,6 +16,8 @@ import {
   type StationLogQsoInput,
 } from '~/utils/station-log-db';
 import { myCoordinatesFromSavedStation } from '~/utils/station-log-qso-location';
+import { useCardCatConnectScope } from '~/composables/useCardCatConnect';
+
 const props = defineProps<{
   savedRadioId?: string;
 }>();
@@ -160,6 +162,8 @@ const debugSummary = computed(() => {
 });
 
 const cardConnected = computed(() => visibleLiveRadios.value.length > 0);
+
+const { connectFailedForCard, connectError } = useCardCatConnectScope(() => props.savedRadioId ?? '');
 
 watch(activeTab, () => {
   void nextTick(onScroll);
@@ -318,6 +322,15 @@ onBeforeUnmount(() => {
       @scroll.passive="onScroll"
     >
       <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-4">
+        <UAlert
+          v-if="savedRadioId && connectFailedForCard && connectError"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-circle-x"
+          title="Connect failed"
+          :description="connectError"
+        />
+
         <div
           v-if="savedRadioId && !boundConfig"
           class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
@@ -370,6 +383,7 @@ onBeforeUnmount(() => {
             </template>
           </p>
           <UButton
+            v-if="!savedRadioId"
             icon="i-lucide-cable"
             color="primary"
             label="Connect"

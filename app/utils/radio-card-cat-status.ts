@@ -22,7 +22,6 @@ export function catCardConnectionStatus(input: {
   menuCaptureActive: boolean;
   cardHasRadioId: boolean;
   visibleLiveCount: number;
-  cardConnected: boolean;
   connectingForCard: boolean;
   connectFailedForCard: boolean;
 }): ConnectionStatus | undefined {
@@ -46,7 +45,7 @@ export function catCardConnectionStatus(input: {
     return undefined;
   }
 
-  if (input.cardHasRadioId && input.cardConnected) {
+  if (input.cardHasRadioId) {
     return {
       state: 'connected',
       detail: 'CAT',
@@ -54,9 +53,5 @@ export function catCardConnectionStatus(input: {
     };
   }
 
-  if (!input.cardHasRadioId) {
-    return connectionCount(input.visibleLiveCount);
-  }
-
-  return { state: 'connected', detail: 'CAT', tooltip: LIVE_CAT_TOOLTIP };
+  return connectionCount(input.visibleLiveCount);
 }
