@@ -17,6 +17,7 @@ import {
   destroyLocalSnifferPair,
   ensureLocalSnifferProcess,
   isCapturingBridge,
+  joinSnifferInstallPath,
   localSnifferPairStatus,
   resolveLocalCaptureLogFile,
 } from '~/utils/sniffer-local';
@@ -519,7 +520,7 @@ async function onStartCapture(): Promise<void> {
       localCapturing.value = true;
       const { invoke } = await import('@tauri-apps/api/core');
       const installDir = await invoke<string>('expand_user_path', { path: snifferSettings.value.installDirectory });
-      lastSnifferProcessLog.value = `${installDir}/sniffer.log`;
+      lastSnifferProcessLog.value = joinSnifferInstallPath(installDir, 'sniffer.log');
     } catch (error) {
       errorMessage.value = error instanceof Error ? error.message : String(error);
       clearCaptureSession();
@@ -762,7 +763,7 @@ onBeforeUnmount(() => {
           <p v-if="localRadioPortsError" class="-mt-1 text-xs text-error">{{ localRadioPortsError }}</p>
 
           <p v-if="isDesktop && isWindows" class="text-xs text-muted">
-            Install a com0com pair, then enter both COM port names before starting capture.
+            Install a virtual COM pair (com0com or Eltima VSPD), then enter both COM port names before starting capture.
           </p>
           <div v-if="isDesktop && isWindows" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <UFormField label="App port (Windows COM)" class="w-full">
