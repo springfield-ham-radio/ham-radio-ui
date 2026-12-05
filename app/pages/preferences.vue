@@ -275,6 +275,29 @@
           <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
             <div class="flex items-center justify-between gap-4 px-4 py-3">
               <div class="min-w-0">
+                <UFormField
+                  label="Show debug tabs"
+                  description="Show Control and Debug sub-tabs on CAT and the Driver editor. Off hides the bar; serial capture still runs in the background."
+                  class="w-full"
+                  :ui="{ container: 'hidden' }"
+                />
+              </div>
+              <ClientOnly>
+                <USwitch
+                  :model-value="developerPanels.showDebugTabs"
+                  aria-label="Show debug tabs"
+                  @update:model-value="(on) => setDeveloperPanel('showDebugTabs', on)"
+                />
+                <template #fallback>
+                  <div class="h-5 w-9 rounded-full bg-elevated" />
+                </template>
+              </ClientOnly>
+            </div>
+          </div>
+
+          <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
+            <div class="flex items-center justify-between gap-4 px-4 py-3">
+              <div class="min-w-0">
                 <p class="text-sm font-medium text-highlighted">Radio Driver tab</p>
                 <p class="text-xs text-muted">
                   Show the Driver tab on each radio card, including guided menu capture. For driver authors, not typical programming.

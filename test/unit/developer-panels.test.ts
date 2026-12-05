@@ -123,6 +123,7 @@ describe('developer panels preference', () => {
 
       expect(readDeveloperPanels()).toEqual({
         driverDevelopment: true,
+        showDebugTabs: false,
         radioDriver: true,
         radioHex: false,
         radioDebug: false,
@@ -143,6 +144,7 @@ describe('developer panels preference', () => {
 
       expect(readDeveloperPanels()).toEqual({
         driverDevelopment: true,
+        showDebugTabs: false,
         radioDriver: false,
         radioHex: false,
         radioDebug: false,
@@ -159,6 +161,7 @@ describe('developer panels preference', () => {
 
       expect(readDeveloperPanels()).toEqual({
         driverDevelopment: false,
+        showDebugTabs: false,
         radioDriver: true,
         radioHex: false,
         radioDebug: false,
@@ -184,10 +187,12 @@ describe('developer panels preference', () => {
     }
   });
 
-  it('wires six Developer section switches in preferences', () => {
+  it('wires seven Developer section switches in preferences', () => {
     const preferences = readFileSync('app/pages/preferences.vue', 'utf8');
 
     expect(preferences).toContain('aria-label="Driver development"');
+    expect(preferences).toContain('aria-label="Show debug tabs"');
+    expect(preferences).toContain("setDeveloperPanel('showDebugTabs'");
     expect(preferences).toContain('aria-label="Radio Driver tab"');
     expect(preferences).toContain('aria-label="Radio Hex Dump tab"');
     expect(preferences).toContain('aria-label="Radio Debug tab"');
