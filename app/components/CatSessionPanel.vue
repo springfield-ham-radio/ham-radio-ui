@@ -9,7 +9,7 @@ const props = withDefaults(
   defineProps<{
     radio: CatLiveRadio;
     privilege?: RadioPrivilegeChoice;
-    /** When false, Disconnect lives in RadioTabHeader (card with a radio id). */
+    /** When false, Disconnect lives in the radio card name row (card with a radio id). */
     showDisconnect?: boolean;
   }>(),
   {
@@ -50,7 +50,7 @@ const disabled = computed(() => props.radio.busy);
         color="neutral"
         variant="outline"
         size="sm"
-        icon="i-lucide-plug"
+        icon="i-lucide-unplug"
         label="Disconnect"
         :disabled="disabled"
         @click="emit('disconnect')"

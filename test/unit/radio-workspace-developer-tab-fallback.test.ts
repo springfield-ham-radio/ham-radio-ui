@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { computed, ref, watch, nextTick, type ComputedRef, type Ref } from 'vue';
 import { describe, expect, it } from 'vitest';
 import { defaultDeveloperPanels } from '../../app/utils/developer-panels.ts';
+import { LEGACY_HEX_WORKSPACE_TAB } from '../../app/utils/radio-workspace-tabs.ts';
 
 const WORKSPACE_PATH = 'app/components/RadioWorkspace.vue';
 
@@ -21,6 +22,7 @@ function extractDeveloperTabVisibilityWatch(source: string): string | null {
 function registerDeveloperTabVisibilityWatch(
   items: ComputedRef<{ value: string }[]>,
   activeTab: Ref<string>,
+  cardDebugPill: Ref<string>,
   workspaceSource: string,
 ): void {
   const watchSource = extractDeveloperTabVisibilityWatch(workspaceSource);
@@ -29,13 +31,22 @@ function registerDeveloperTabVisibilityWatch(
     throw new Error('Developer tab visibility watch is missing from RadioWorkspace.vue');
   }
 
-  const register = new Function('watch', 'items', 'activeTab', watchSource) as (
+  const register = new Function(
+    'watch',
+    'items',
+    'activeTab',
+    'cardDebugPill',
+    'LEGACY_HEX_WORKSPACE_TAB',
+    watchSource,
+  ) as (
     watchFn: typeof watch,
     itemsRef: ComputedRef<{ value: string }[]>,
     activeTabRef: Ref<string>,
+    cardDebugPillRef: Ref<string>,
+    legacyHexTab: string,
   ) => void;
 
-  register(watch, items, activeTab);
+  register(watch, items, activeTab, cardDebugPill, LEGACY_HEX_WORKSPACE_TAB);
 }
 
 describe('radio workspace developer tab fallback', () => {
@@ -52,26 +63,34 @@ describe('radio workspace developer tab fallback', () => {
     const workspace = readFileSync(WORKSPACE_PATH, 'utf8');
     const developerPanels = ref({
       ...defaultDeveloperPanels(),
-      radioHex: true,
+      radioDriver: true,
     });
 
     const items = computed(() => {
       const tabs: { value: string }[] = [{ value: 'channels' }, { value: 'settings' }];
 
-      if (developerPanels.value.radioHex) {
-        tabs.push({ value: 'hex' });
+      if (developerPanels.value.radioDriver) {
+        tabs.push({ value: 'driver' });
       }
 
       return tabs;
     });
 
-    const activeTab = ref('hex');
-    registerDeveloperTabVisibilityWatch(items, activeTab, workspace);
+    const activeTab = ref('driver');
+    const cardDebugPill = ref('serial');
+    registerDeveloperTabVisibilityWatch(items, activeTab, cardDebugPill, workspace);
 
-    developerPanels.value = { ...developerPanels.value, radioHex: false };
+    developerPanels.value = { ...defaultDeveloperPanels() };
     await nextTick();
 
     expect(activeTab.value).toBe('channels');
+  });
+
+  it('keeps legacy hex workspace tab healing in RadioWorkspace', () => {
+    const workspace = readFileSync(WORKSPACE_PATH, 'utf8');
+
+    expect(workspace).toContain('LEGACY_HEX_WORKSPACE_TAB');
+    expect(workspace).toMatch(/current\s*===\s*LEGACY_HEX_WORKSPACE_TAB/);
   });
 
   it('leaves Channels selected when Channels stays visible', async () => {
@@ -92,7 +111,8 @@ describe('radio workspace developer tab fallback', () => {
     });
 
     const activeTab = ref('channels');
-    registerDeveloperTabVisibilityWatch(items, activeTab, workspace);
+    const cardDebugPill = ref('serial');
+    registerDeveloperTabVisibilityWatch(items, activeTab, cardDebugPill, workspace);
 
     developerPanels.value = { ...defaultDeveloperPanels() };
     await nextTick();

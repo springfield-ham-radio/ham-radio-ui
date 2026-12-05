@@ -50,7 +50,15 @@ import {
 import { bandNameForFrequency } from '~/utils/transmit-privileges';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
-import { radioWorkspaceTabs } from '~/utils/radio-workspace-tabs';
+import {
+  healLegacyWorkspaceActiveTab,
+  LEGACY_HEX_WORKSPACE_TAB,
+  radioWorkspaceTabs,
+} from '~/utils/radio-workspace-tabs';
+import { openCardDebugCatKey } from '~/composables/radio-card-debug-view';
+import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
+import { cardDebugSubTabs } from '~/utils/debug-sub-tabs';
+import { healRadioTabModel } from '~/utils/radio-tab-header';
 import {
   diffPendingRadioState,
   emptyPendingRadioDiff,
@@ -62,6 +70,7 @@ import {
 const UCheckbox = resolveComponent('UCheckbox');
 
 const injectedCardId = inject(radioCardIdKey);
+const { setRadioWorkspaceTab, radioWorkspaceTabFor } = useRadioWorkspaceTab();
 const { focusedCardId } = useRadioBoard();
 const landingHeroOpenEditorChannel = useState<number | undefined>(
   'landing-hero-open-editor-channel',
@@ -162,23 +171,98 @@ const anyOpenCardSupportsCat = computed(() =>
 
 const { panels: developerPanels } = useDeveloperPanels();
 
+const cardDebugToolbarTabs = computed(() =>
+  cardDebugSubTabs({
+    supportsCat: supportsCat.value,
+  }),
+);
+
 const items = computed<TabsItem[]>(() =>
   radioWorkspaceTabs({
     supportsCat: supportsCat.value,
     supportsAprs: supportsAprs.value,
-    panels: developerPanels.value,
+    panels: {
+      radioDriver: developerPanels.value.radioDriver,
+      radioDebug: developerPanels.value.radioDebug,
+    },
   }),
 );
 
 const route = useRoute();
 const router = useRouter();
 
-const activeTab = shallowRef(import.meta.dev && route.query.fixture === 'packet' ? 'packet' : 'channels');
+const activeTab = shallowRef('channels');
+const cardDebugPill = ref('serial');
+
+if (import.meta.dev && route.query.fixture === 'packet') {
+  activeTab.value = 'packet';
+} else if (injectedCardId?.value) {
+  const savedTab = radioWorkspaceTabFor(injectedCardId.value);
+
+  if (savedTab) {
+    const healedTab = healLegacyWorkspaceActiveTab(savedTab, {
+      radioDebug: developerPanels.value.radioDebug,
+    });
+    activeTab.value = healedTab.tab;
+
+    if (healedTab.debugPill) {
+      cardDebugPill.value = healedTab.debugPill;
+    }
+
+    if (healedTab.tab !== savedTab) {
+      setRadioWorkspaceTab(injectedCardId.value, healedTab.tab);
+    }
+  }
+}
+
+watch(
+  activeTab,
+  (tab) => {
+    if (injectedCardId?.value) {
+      setRadioWorkspaceTab(injectedCardId.value, tab);
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  cardDebugToolbarTabs,
+  () => {
+    const healed = healRadioTabModel(cardDebugPill.value, cardDebugToolbarTabs.value);
+
+    if (healed !== undefined && healed !== cardDebugPill.value) {
+      cardDebugPill.value = healed;
+    }
+  },
+  { immediate: true, deep: true },
+);
+
+function openCardDebugCatView(): void {
+  activeTab.value = 'debug';
+  cardDebugPill.value = 'cat';
+}
+
+provide(openCardDebugCatKey, openCardDebugCatView);
 
 watch(
   () => items.value.map((item) => item.value),
   (visible) => {
     const current = activeTab.value;
+
+    if (current === LEGACY_HEX_WORKSPACE_TAB || current === 'debug') {
+      if (visible.includes('debug')) {
+        activeTab.value = 'debug';
+
+        if (current === LEGACY_HEX_WORKSPACE_TAB) {
+          cardDebugPill.value = LEGACY_HEX_WORKSPACE_TAB;
+        }
+
+        return;
+      }
+
+      activeTab.value = 'channels';
+      return;
+    }
 
     if (!visible.some((value) => value === current)) {
       activeTab.value = 'channels';
@@ -1647,34 +1731,44 @@ async function onSaveSerialLog(): Promise<void> {
       <template #driver>
         <RadioDriver :model-id="cardRadio?.model" />
       </template>
-      <template #hex>
-        <RadioMemoryEmpty v-if="!activeRadioId" />
-        <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <RadioHexDump v-if="hexMemory && activeTab === 'hex'" :memory="hexMemory" />
-          <p v-else-if="!hexMemory" class="pt-2 text-sm text-muted">No radio data</p>
-        </div>
-      </template>
       <template #debug>
-        <RadioMemoryEmpty v-if="!activeRadioId && debugPackets.length === 0" />
-        <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
-          <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
-            <p class="min-w-0 text-xs text-muted">{{ debugSummary }}</p>
-            <UButton
-              icon="i-lucide-file-text"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              label="Save serial log"
-              :disabled="!serialLog || savingSerialLog"
-              :loading="savingSerialLog"
-              @click="onSaveSerialLog"
-            />
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
+          <RadioTabToolbar v-model:tab="cardDebugPill" :tabs="cardDebugToolbarTabs" />
+          <div
+            v-show="cardDebugPill === 'serial'"
+            class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-3"
+          >
+            <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
+              <p class="min-w-0 text-xs text-muted">{{ debugSummary }}</p>
+              <UButton
+                icon="i-lucide-file-text"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                label="Save serial log"
+                :disabled="!serialLog || savingSerialLog"
+                :loading="savingSerialLog"
+                @click="onSaveSerialLog"
+              />
+            </div>
+            <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
+              <SerialTrafficList
+                :packets="debugPackets"
+                empty="Read from or write to a radio to capture serial traffic."
+              />
+            </div>
           </div>
-          <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
-            <SerialTrafficList
-              :packets="debugPackets"
-              empty="Read from or write to a radio to capture serial traffic."
-            />
+          <RadioCatDebugPanel
+            v-show="supportsCat && cardDebugPill === 'cat'"
+            :saved-radio-id="cardRadio?.id"
+          />
+          <div
+            v-show="cardDebugPill === 'hex'"
+            class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-3"
+          >
+            <RadioMemoryEmpty v-if="!activeRadioId" />
+            <RadioHexDump v-else-if="hexMemory" :memory="hexMemory" />
+            <p v-else class="pt-2 text-sm text-muted">No radio data</p>
           </div>
         </div>
       </template>

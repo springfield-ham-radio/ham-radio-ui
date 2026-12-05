@@ -48,46 +48,42 @@ describe('radio workspace tabs', () => {
     expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet']);
   });
 
-  it('appends developer tabs after APRS/Packet when all panels are on', () => {
+  it('appends Driver and Debug after APRS/Packet when those panels are on', () => {
     const tabs = radioWorkspaceTabs({
       supportsCat: true,
       supportsAprs: true,
       panels: {
         ...defaultDeveloperPanels(),
         radioDriver: true,
-        radioHex: true,
         radioDebug: true,
       },
     });
 
-    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet', 'driver', 'hex', 'debug']);
+    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet', 'driver', 'debug']);
   });
 
-  it('appends developer tabs after Settings when CAT and APRS are absent', () => {
+  it('hides Debug when radioDebug is off', () => {
     const tabs = radioWorkspaceTabs({
       supportsCat: false,
       supportsAprs: false,
+      panels: defaultDeveloperPanels(),
+    });
+
+    expect(tabValues(tabs)).not.toContain('debug');
+    expect(tabValues(tabs)).not.toContain('hex');
+  });
+
+  it('shows Debug only when radioDebug is on', () => {
+    const tabs = radioWorkspaceTabs({
+      supportsCat: true,
+      supportsAprs: false,
       panels: {
         ...defaultDeveloperPanels(),
-        radioDriver: true,
-        radioHex: true,
         radioDebug: true,
       },
     });
 
-    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'driver', 'hex', 'debug']);
-  });
-
-  it('skips disabled developer tabs without changing the remaining sequence', () => {
-    const tabs = radioWorkspaceTabs({
-      supportsCat: true,
-      supportsAprs: true,
-      panels: {
-        ...defaultDeveloperPanels(),
-        radioHex: true,
-      },
-    });
-
-    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet', 'hex']);
+    expect(tabValues(tabs)).toContain('debug');
+    expect(tabValues(tabs)).not.toContain('hex');
   });
 });

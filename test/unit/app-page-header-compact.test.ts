@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch, watchEffect } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,6 +25,7 @@ describe('AppPageHeader compact slots', () => {
     vi.stubGlobal('watch', watch);
     vi.stubGlobal('nextTick', nextTick);
     vi.stubGlobal('useTemplateRef', useTemplateRef);
+    vi.stubGlobal('watchEffect', watchEffect);
   });
 
   afterEach(() => {
@@ -47,6 +48,7 @@ describe('AppPageHeader compact slots', () => {
           UBadge: true,
           UTooltip: { template: '<span><slot /></span>' },
           HelpTooltip: true,
+          ConnectionStatusBadge: true,
         },
       },
     });

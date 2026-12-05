@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SplitterItem, TabsItem } from '@nuxt/ui';
-import { controlSubTabWhenDebugHidden, driverEditorTabItems } from '~/utils/debug-sub-tabs';
+import { controlSubTabWhenEditorDebugHidden, driverEditorTabItems } from '~/utils/debug-sub-tabs';
 import { openDriverJsonFile, saveDriverJsonFile } from '~/utils/driver-file-io';
 import { importDriverModule } from '~/utils/driver-import';
 import { createDriverDraft, DRIVER_EDITOR_SECTIONS, exampleDriverDraft, type DriverEditorSection } from '~/utils/driver-draft';
@@ -11,11 +11,11 @@ const { configurations } = useRadio();
 const { panels: developerPanels } = useDeveloperPanels();
 const toast = useToast();
 
-const showDebugTabs = computed(() => developerPanels.value.showDebugTabs);
-const sectionItems = computed<TabsItem[]>(() => driverEditorTabItems(showDebugTabs.value));
+const radioDebugPanel = computed(() => developerPanels.value.radioDebug);
+const sectionItems = computed<TabsItem[]>(() => driverEditorTabItems(radioDebugPanel.value));
 
-watch(showDebugTabs, (show) => {
-  const next = controlSubTabWhenDebugHidden(section.value, show, 'setup');
+watch(radioDebugPanel, (radioDebug) => {
+  const next = controlSubTabWhenEditorDebugHidden(section.value, radioDebug, 'setup');
 
   if (next) {
     section.value = next as DriverEditorSection;

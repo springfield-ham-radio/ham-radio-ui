@@ -4,7 +4,29 @@ import type { DeveloperPanels } from '~/utils/developer-panels';
 export interface RadioWorkspaceTabInput {
   supportsCat: boolean;
   supportsAprs: boolean;
-  panels: Pick<DeveloperPanels, 'radioDriver' | 'radioHex' | 'radioDebug'>;
+  panels: Pick<DeveloperPanels, 'radioDriver' | 'radioDebug'>;
+}
+
+/** Persisted workspace tab before Hex Dump moved under Debug. */
+export const LEGACY_HEX_WORKSPACE_TAB = 'hex';
+
+export function healLegacyWorkspaceActiveTab(
+  tab: string,
+  input: { radioDebug: boolean },
+): { tab: string; debugPill?: string } {
+  if (tab === 'debug' || tab === LEGACY_HEX_WORKSPACE_TAB) {
+    if (!input.radioDebug) {
+      return { tab: 'channels' };
+    }
+
+    if (tab === LEGACY_HEX_WORKSPACE_TAB) {
+      return { tab: 'debug', debugPill: LEGACY_HEX_WORKSPACE_TAB };
+    }
+
+    return { tab: 'debug' };
+  }
+
+  return { tab };
 }
 
 export function radioWorkspaceTabs(input: RadioWorkspaceTabInput): TabsItem[] {
@@ -24,10 +46,6 @@ export function radioWorkspaceTabs(input: RadioWorkspaceTabInput): TabsItem[] {
 
   if (input.panels.radioDriver) {
     tabs.push({ label: 'Driver', icon: 'i-lucide-cable', slot: 'driver', value: 'driver' });
-  }
-
-  if (input.panels.radioHex) {
-    tabs.push({ label: 'Hex Dump', icon: 'i-lucide-binary', slot: 'hex', value: 'hex' });
   }
 
   if (input.panels.radioDebug) {

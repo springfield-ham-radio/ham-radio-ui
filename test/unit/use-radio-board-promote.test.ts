@@ -1,15 +1,26 @@
 // @vitest-environment happy-dom
-import { computed, ref } from 'vue';
+import { computed, ref, type Ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useRadioBoard } from '../../app/composables/useRadioBoard.ts';
 import { writeRadioBoardSettings, type GuestRadio } from '../../app/utils/radio-board.ts';
+
+const stateStore = vi.hoisted(() => new Map<string, Ref<unknown>>());
+
+vi.hoisted(() => {
+  vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
+    if (!stateStore.has(key)) {
+      stateStore.set(key, ref(typeof init === 'function' ? init() : undefined));
+    }
+
+    return stateStore.get(key)!;
+  });
+});
+
+import { useRadioBoard } from '../../app/composables/useRadioBoard.ts';
 
 vi.mock('../../app/utils/radio-board.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../app/utils/radio-board.ts')>()),
   writeRadioBoardSettings: vi.fn(),
 }));
-
-const stateStore = new Map<string, ReturnType<typeof ref>>();
 
 function installTestState(): void {
   stateStore.clear();

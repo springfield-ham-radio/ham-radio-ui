@@ -5,6 +5,11 @@ import {
   pageHeaderBandClass,
   type HeaderBadge,
 } from '~/utils/header-ui';
+import {
+  CONNECTION_BADGE_COMPACT_BELOW_PX,
+  HEADER_ACTION_COMPACT_BELOW_PX,
+  type ConnectionStatus,
+} from '~/utils/connection-status';
 
 const props = defineProps<{
   title: string;
@@ -12,32 +17,24 @@ const props = defineProps<{
   subtitle?: string;
   help?: string | { menu?: string; text?: string; constraint?: string };
   badge?: HeaderBadge;
+  connection?: ConnectionStatus;
   scrolled?: boolean;
 }>();
+
+watchEffect(() => {
+  if (import.meta.dev && props.badge && props.connection) {
+    console.warn('AppPageHeader: pass connection or badge, not both. connection wins.');
+  }
+});
 
 const root = useTemplateRef<HTMLElement>('root');
 const { width } = useElementSize(root);
 
-const compactSecondary = computed(() => width.value > 0 && width.value < 512);
-const compactPrimary = computed(() => width.value > 0 && width.value < 352);
-const compactBadge = computed(() => width.value > 0 && width.value < 512);
-
-const subtitleEl = useTemplateRef<HTMLElement>('subtitleEl');
-const subtitleTruncated = ref(false);
-
-function refreshSubtitleTruncation(): void {
-  const element = subtitleEl.value;
-
-  if (!element || !props.subtitle) {
-    subtitleTruncated.value = false;
-    return;
-  }
-
-  subtitleTruncated.value = element.scrollWidth > element.clientWidth;
-}
-
-watch(() => props.subtitle, () => nextTick(refreshSubtitleTruncation), { immediate: true });
-watch(width, () => refreshSubtitleTruncation());
+const compactPrimaryAction = computed(() => width.value > 0 && width.value < CONNECTION_BADGE_COMPACT_BELOW_PX);
+const compactSecondaryAction = computed(
+  () => width.value > 0 && width.value < HEADER_ACTION_COMPACT_BELOW_PX,
+);
+const compactConnectionBadge = computed(() => width.value > 0 && width.value < CONNECTION_BADGE_COMPACT_BELOW_PX);
 
 const badgeAriaLabel = computed(() => {
   const source = props.badge;
@@ -60,7 +57,7 @@ const badgeTooltipText = computed(() => {
     return source.tooltip;
   }
 
-  if (compactBadge.value) {
+  if (compactConnectionBadge.value) {
     return source.label;
   }
 
@@ -68,6 +65,23 @@ const badgeTooltipText = computed(() => {
 });
 
 const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0);
+
+const subtitleEl = useTemplateRef<HTMLElement>('subtitleEl');
+const subtitleTruncated = ref(false);
+
+function refreshSubtitleTruncation(): void {
+  const element = subtitleEl.value;
+
+  if (!element || !props.subtitle) {
+    subtitleTruncated.value = false;
+    return;
+  }
+
+  subtitleTruncated.value = element.scrollWidth > element.clientWidth;
+}
+
+watch(() => props.subtitle, () => nextTick(refreshSubtitleTruncation), { immediate: true });
+watch(width, () => refreshSubtitleTruncation());
 </script>
 
 <template>
@@ -93,12 +107,17 @@ const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0)
               <slot name="help">
                 <HelpTooltip v-if="help" v-bind="typeof help === 'string' ? { text: help } : help" />
               </slot>
-              <slot name="badge" :compact="compactBadge">
-                <span v-if="badge" class="inline-flex items-center">
-                  <span class="sr-only" aria-live="polite">{{ badge.label }}</span>
+              <slot name="badge" :compact="compactConnectionBadge">
+                <ConnectionStatusBadge
+                  v-if="connection"
+                  :status="connection"
+                  :variant="compactConnectionBadge ? 'compact' : 'default'"
+                  size="md"
+                />
+                <span v-else-if="badge" class="inline-flex items-center">
                   <UTooltip :text="badgeTooltipText" :disabled="badgeTooltipDisabled">
                     <UBadge
-                      :label="compactBadge ? undefined : badge.label"
+                      :label="compactConnectionBadge ? undefined : badge.label"
                       :color="badge.color"
                       variant="subtle"
                       size="md"
@@ -139,8 +158,8 @@ const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0)
       </div>
 
       <div class="flex shrink-0 items-center gap-2 self-center py-2.5">
-        <slot name="secondary" :compact="compactSecondary" />
-        <slot name="primary" :compact="compactPrimary" />
+        <slot name="secondary" :compact="compactSecondaryAction" />
+        <slot name="primary" :compact="compactPrimaryAction" />
       </div>
     </div>
   </header>

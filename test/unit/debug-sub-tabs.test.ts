@@ -1,59 +1,67 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
-import { computed, ref, watch, nextTick, type Ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { describe, expect, it } from 'vitest';
 import { createCatSerialLog } from '../../app/utils/cat-serial-log.ts';
-import {
-  catSubTabs,
-  controlSubTabWhenDebugHidden,
-  driverEditorTabItems,
-} from '../../app/utils/debug-sub-tabs.ts';
+import { cardDebugSubTabs, driverEditorTabItems } from '../../app/utils/debug-sub-tabs.ts';
 import { defaultDeveloperPanels } from '../../app/utils/developer-panels.ts';
+import { healRadioTabModel } from '../../app/utils/radio-tab-header.ts';
 
 describe('debug sub-tabs', () => {
-  it('defaults showDebugTabs off in developer panels', () => {
-    expect(defaultDeveloperPanels().showDebugTabs).toBe(false);
+  it('defaults radioDebug off in developer panels', () => {
+    expect(defaultDeveloperPanels().radioDebug).toBe(false);
   });
 
-  it('omits Debug from CAT sub-tabs when showDebugTabs is off', () => {
-    expect(catSubTabs(false).map((tab) => tab.label)).toEqual(['Control']);
-    expect(catSubTabs(true).map((tab) => tab.label)).toEqual(['Control', 'Debug']);
+  it('lists Serial and Hex Dump on non-CAT radios when Radio Debug tab is on', () => {
+    expect(cardDebugSubTabs({ supportsCat: false }).map((tab) => tab.label)).toEqual(['Serial', 'Hex Dump']);
   });
 
-  it('omits Debug from Driver editor tabs when showDebugTabs is off', () => {
+  it('lists Serial, CAT, and Hex Dump on CAT-capable radios when Radio Debug tab is on', () => {
+    expect(cardDebugSubTabs({ supportsCat: true }).map((tab) => tab.label)).toEqual([
+      'Serial',
+      'CAT',
+      'Hex Dump',
+    ]);
+  });
+
+  it('heals hidden pills to Serial', () => {
+    const catRadio = cardDebugSubTabs({ supportsCat: true });
+    expect(healRadioTabModel('cat', catRadio)).toBe('cat');
+    expect(healRadioTabModel('hex', catRadio)).toBe('hex');
+    expect(healRadioTabModel(undefined, catRadio)).toBe('serial');
+  });
+
+  it('omits Debug from Driver editor tabs when radioDebug is off', () => {
     expect(driverEditorTabItems(false).map((tab) => tab.label)).not.toContain('Debug');
     expect(driverEditorTabItems(true).map((tab) => tab.label)).toContain('Debug');
   });
 
-  it('falls back to Control when Debug is hidden', () => {
-    expect(controlSubTabWhenDebugHidden('debug', false, 'control')).toBe('control');
-    expect(controlSubTabWhenDebugHidden('debug', true, 'control')).toBeUndefined();
-    expect(controlSubTabWhenDebugHidden('control', false, 'control')).toBeUndefined();
-  });
-
-  it('turning showDebugTabs off does not disable CAT serial capture', async () => {
+  it('turning off CAT support heals the active pill to Serial without stopping capture', async () => {
     const log = createCatSerialLog();
     log.setEnabled(true);
     log.append('SEND', new Uint8Array([0x49]));
     expect(log.snapshot().entries.length).toBe(1);
 
-    const showDebugTabs = ref(false);
-    const activeTab = ref('debug');
+    const supportsCat = ref(true);
+    const activePill = ref('cat');
+    const toolbarTabs = computed(() => cardDebugSubTabs({ supportsCat: supportsCat.value }));
+
     watch(
-      showDebugTabs,
-      (show) => {
-        const next = controlSubTabWhenDebugHidden(activeTab.value, show, 'control');
-        if (next) {
-          activeTab.value = next;
+      toolbarTabs,
+      (tabs) => {
+        const healed = healRadioTabModel(activePill.value, tabs);
+
+        if (healed !== undefined && healed !== activePill.value) {
+          activePill.value = healed;
         }
       },
-      { immediate: true },
+      { immediate: true, deep: true },
     );
 
-    showDebugTabs.value = false;
+    supportsCat.value = false;
     await nextTick();
 
-    expect(activeTab.value).toBe('control');
+    expect(activePill.value).toBe('serial');
     log.append('RECV', new Uint8Array([0x4f]));
     expect(log.isEnabled()).toBe(true);
     expect(log.snapshot().entries.length).toBe(2);
@@ -61,34 +69,42 @@ describe('debug sub-tabs', () => {
 });
 
 describe('debug sub-tabs wiring', () => {
-  it('hides the CAT sub-tab row when showDebugTabs is off', () => {
-    const source = readFileSync('app/components/RadioCat.vue', 'utf8');
+  it('keeps CAT on Control only and gates Debug on radioDebug', () => {
+    const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
+    const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
 
-    expect(source).toContain('developerPanels.value.showDebugTabs');
-    expect(source).toContain('RadioTabHeader');
-    expect(source).toContain('catSubTabs(showDebugTabs.value)');
-    expect(source).toContain('v-show="showControlContent"');
-    expect(source).toContain('v-show="showDebugContent"');
-    expect(source).not.toMatch(/showDebugTabs[\s\S]{0,200}setDebugLogging/);
+    expect(radioCat).not.toContain('RadioTabToolbar');
+    expect(radioCat).not.toContain('catSubTabs');
+    expect(workspace).toContain('cardDebugSubTabs');
+    expect(workspace).toContain('radioDebug: developerPanels.value.radioDebug');
+    expect(workspace).not.toContain('cardDebugTabVisible');
+    expect(workspace).not.toContain('radioHex');
+    expect(workspace).toContain('RadioCatDebugPanel');
+    expect(workspace).toContain('RadioTabToolbar');
+    expect(workspace).not.toContain('slot: \'hex\'');
+    expect(workspace).not.toMatch(/<template\s+#hex>/);
+    expect(workspace).toContain('LEGACY_HEX_WORKSPACE_TAB');
   });
 
   it('keeps panel Disconnect only when the card has no radio id', () => {
     const panel = readFileSync('app/components/CatSessionPanel.vue', 'utf8');
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
+    const radioCard = readFileSync('app/components/RadioCard.vue', 'utf8');
 
     expect(panel).not.toContain('connectionBadge');
     expect(panel).toContain('showDisconnect');
     expect(panel).toContain('card with a radio id');
     expect(radioCat).toContain(':show-disconnect="!cardHasRadioId"');
-    expect(radioCat).toContain(':badge="connectionBadge"');
-    expect(radioCat).not.toContain('controlSubTabWhenDebugHidden');
+    expect(radioCard).toContain('RadioCardSessionControl');
   });
 
-  it('gates the Driver editor Debug tab from showDebugTabs', () => {
+  it('gates the Driver editor Debug tab from radioDebug', () => {
     const editor = readFileSync('app/components/driver/DriverEditor.vue', 'utf8');
 
     expect(editor).toContain('driverEditorTabItems');
-    expect(editor).toContain('showDebugTabs');
-    expect(editor).not.toMatch(/showDebugTabs[\s\S]{0,120}debugMounted\s*=\s*false/);
+    expect(editor).toContain('radioDebugPanel');
+    expect(editor).toContain('radioDebug');
+    expect(editor).not.toMatch(/showDebugTabs/);
+    expect(editor).not.toMatch(/radioDebug[\s\S]{0,120}debugMounted\s*=\s*false/);
   });
 });
