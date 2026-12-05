@@ -1,31 +1,33 @@
+import {
+  compareDriverVersions,
+  isBetaDriverVersion,
+} from '@springfield/ham-radio-registry';
 import type { RadioCatalogRecord } from '~/utils/radio-catalog-db';
 
 const MODULE_INSTALL_VERSION_PATTERN = /\/radio-modules\/[^/]+\/([^/]+)\/?$/;
 
-/**
- * HamBench semver helpers for driver install paths (including `-beta.<n>`).
- * Registry `compareSemver` stays numeric-only for strict catalog versions.
- */
-
 const STRICT_SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
-const BETA_VERSION_PATTERN = /^\d+\.\d+\.\d+-beta\.(\d+)$/;
-const BETA_ZIP_PATTERN = /-beta\.\d+\.zip$/i;
+const BETA_ZIP_VERSION_PATTERN = /(\d+\.\d+\.\d+-beta\.\d+)\.zip$/i;
+
+export { compareDriverVersions, isBetaDriverVersion };
 
 export function isStrictSemverVersion(version: string): boolean {
   return STRICT_SEMVER_PATTERN.test(version.trim());
 }
 
-export function isBetaDriverVersion(version: string): boolean {
-  return BETA_VERSION_PATTERN.test(version.trim());
-}
-
 export function isBetaZipFileName(fileName: string): boolean {
-  return BETA_ZIP_PATTERN.test(fileName.trim());
+  const match = fileName.trim().match(BETA_ZIP_VERSION_PATTERN);
+
+  if (!match?.[1]) {
+    return false;
+  }
+
+  return isBetaDriverVersion(match[1]);
 }
 
-/** Beta badge is the install directory version, so a loose user JSON stays Unverified. */
-export function isBetaDriverRecord(record: Pick<RadioCatalogRecord, 'source' | 'sourcePath'>): boolean {
-  if (record.source !== 'user' || !record.sourcePath) {
+/** Beta badge follows the install-directory version for any source. */
+export function isBetaDriverRecord(record: Pick<RadioCatalogRecord, 'sourcePath'>): boolean {
+  if (!record.sourcePath) {
     return false;
   }
 
@@ -33,86 +35,12 @@ export function isBetaDriverRecord(record: Pick<RadioCatalogRecord, 'source' | '
   return Boolean(match?.[1] && isBetaDriverVersion(match[1]));
 }
 
-interface ParsedDriverVersion {
-  major: number;
-  minor: number;
-  patch: number;
-  beta?: number;
-}
-
-function parseDriverVersion(version: string): ParsedDriverVersion | undefined {
-  const trimmed = version.trim();
-  const betaMatch = trimmed.match(BETA_VERSION_PATTERN);
-
-  if (betaMatch) {
-    const base = trimmed.slice(0, trimmed.indexOf('-beta.'));
-    const [major, minor, patch] = base.split('.').map((part) => Number.parseInt(part, 10));
-
-    if ([major, minor, patch].some((part) => Number.isNaN(part))) {
-      return undefined;
-    }
-
-    return {
-      major,
-      minor,
-      patch,
-      beta: Number.parseInt(betaMatch[1]!, 10),
-    };
-  }
-
-  if (!isStrictSemverVersion(trimmed)) {
+export function compareDriverVersionsSafe(left: string, right: string): number | undefined {
+  try {
+    return compareDriverVersions(left, right);
+  } catch {
     return undefined;
   }
-
-  const [major, minor, patch] = trimmed.split('.').map((part) => Number.parseInt(part, 10));
-
-  if ([major, minor, patch].some((part) => Number.isNaN(part))) {
-    return undefined;
-  }
-
-  return { major, minor, patch };
-}
-
-/**
- * Compare two driver versions (strict `x.y.z` or `x.y.z-beta.n`).
- * Returns positive when `left` is newer than `right`.
- */
-export function compareSemverWithPrerelease(left: string, right: string): number {
-  const a = parseDriverVersion(left);
-  const b = parseDriverVersion(right);
-
-  if (!a || !b) {
-    return 0;
-  }
-
-  if (a.major !== b.major) {
-    return a.major - b.major;
-  }
-
-  if (a.minor !== b.minor) {
-    return a.minor - b.minor;
-  }
-
-  if (a.patch !== b.patch) {
-    return a.patch - b.patch;
-  }
-
-  const aBeta = a.beta;
-  const bBeta = b.beta;
-
-  if (aBeta === undefined && bBeta === undefined) {
-    return 0;
-  }
-
-  if (aBeta === undefined) {
-    return 1;
-  }
-
-  if (bBeta === undefined) {
-    return -1;
-  }
-
-  return aBeta - bBeta;
 }
 
 function basename(path: string): string {

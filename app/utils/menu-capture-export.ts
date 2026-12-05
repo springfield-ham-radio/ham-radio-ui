@@ -1,6 +1,7 @@
 import type { RadioId } from '@springfield/ham-radio-api';
 import type { LoadedRadioConfig } from '~/utils/radio-catalog-db';
 import {
+  MENU_CAPTURE_FILE_EXTENSION,
   MENU_CAPTURE_SCHEMA_VERSION,
   normalizeMenuCaptureStepMenuForExport,
   resolvedIgnoreForExport,
@@ -9,6 +10,17 @@ import {
   type MenuCaptureIgnoreEntry,
   type MenuCaptureSessionState,
 } from '~/utils/menu-capture';
+
+/** Local `.hmenucap` file name with millisecond resolution in the stamp. */
+export function menuCaptureExportFileName(
+  vendorSegment: string,
+  modelSegment: string,
+  date = new Date(),
+  extension = MENU_CAPTURE_FILE_EXTENSION,
+): string {
+  const stamp = date.toISOString().replace(/[-:.]/g, '').replace(/Z$/, '');
+  return `${vendorSegment}_${modelSegment}_${stamp}.${extension}`;
+}
 
 export function buildMenuCaptureExportDocument(input: {
   exportedAt: string;

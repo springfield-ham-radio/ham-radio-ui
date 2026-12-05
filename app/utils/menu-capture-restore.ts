@@ -6,7 +6,7 @@ import {
   type MenuCaptureSessionState,
 } from '~/utils/menu-capture';
 
-export type MenuCaptureWizardPhase = 'intro' | 'baseline' | 'change' | 'more' | 'restore' | 'export';
+export type MenuCaptureWizardPhase = 'baseline' | 'change' | 'more' | 'restore' | 'export';
 
 /** Upper bound for menu-capture restore verification reads (wait + retries). */
 export const MENU_CAPTURE_RESTORE_READ_DEADLINE_MS = 45_000;
@@ -113,6 +113,11 @@ export function menuCaptureRestoreIsVerified(restore: MenuCaptureRestoreRecord |
 
 export function menuCaptureRestoreAllowsExport(session: MenuCaptureSessionState): boolean {
   return session.baselineByteLength > 0;
+}
+
+/** Stop-session “save to Downloads” uses the same gate as export after restore. */
+export function menuCaptureStopExportAllowed(session: MenuCaptureSessionState): boolean {
+  return menuCaptureRestoreAllowsExport(session);
 }
 
 export function patchMenuCaptureSessionRestore(

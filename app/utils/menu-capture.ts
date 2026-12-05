@@ -182,12 +182,12 @@ export interface MenuCaptureSessionState {
 }
 
 export function menuCaptureSessionNeedsPortHold(session: MenuCaptureSessionState): boolean {
-  return !session.completedAt && Boolean(session.serialPort);
+  return !session.completedAt && session.baselineByteLength > 0 && Boolean(session.serialPort);
 }
 
 /** Exported sessions stay on disk until Done or load; they must not reopen at Export. */
 export function menuCaptureSessionShouldResume(session: MenuCaptureSessionState): boolean {
-  return !session.completedAt;
+  return !session.completedAt && session.baselineByteLength > 0;
 }
 
 const HEX_BYTE = (value: number | undefined): string =>

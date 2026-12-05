@@ -211,10 +211,6 @@ fn run_host_command(config: &RemoteSnifferConfig, command: &str) -> Result<Outpu
     }
 }
 
-pub(crate) fn local_host_uses_shell() -> bool {
-    false
-}
-
 fn require_success(label: &str, output: Output) -> Result<String, String> {
     if output.status.success() {
         return Ok(String::from_utf8_lossy(&output.stdout).trim().to_string());
@@ -1552,7 +1548,7 @@ pub async fn remote_sniffer_status(
 #[cfg(test)]
 mod tests {
     use super::{
-        build_local_check_result, local_host_uses_shell, quote_remote_shell_arg, read_version_file,
+        build_local_check_result, quote_remote_shell_arg, read_version_file,
         remote_capture_file_name, remote_capture_read_script, remote_directory_assignment_rhs,
         remote_launch_command, remote_start_script, remote_status_script,
         parse_remote_stop_outcome, remote_stop_command_ok, remote_stop_message_from_stdout,
@@ -2076,7 +2072,6 @@ cat "./$FILE""#,
 
     #[test]
     fn local_host_management_never_uses_shell() {
-        assert!(!local_host_uses_shell());
         let mut config = sample_config();
         config.ssh_enabled = false;
         assert!(run_host_command(&config, "echo test").is_err());

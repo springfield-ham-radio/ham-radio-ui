@@ -17,6 +17,7 @@ import { useImportExportRunner } from '~/importExport/runner';
 import { extraChannelTableFields } from '~/utils/channel-table';
 import { applyMacRowSelection, pruneRowSelection, type MacSelectionModifiers } from '~/utils/mac-row-selection';
 import { writeToRadioTooltip } from '~/utils/cat-memory-transfer';
+import { driverWriteSupport } from '~/utils/driver-write-capability';
 import {
   channelCapacity,
   channelSlotsAfterLastOccupied,
@@ -736,14 +737,21 @@ const canAddChannel = computed(() => {
   return Boolean(program.value && memory.value && activeRadioId.value && nextFreeChannelNumber.value !== undefined);
 });
 const hasLoadedMemory = computed(() => Boolean(memory.value && activeRadioId.value));
-const writeSupported = computed(() => {
+const driverWrite = computed(() => {
   if (!activeRadioId.value) {
-    return false;
+    return { supported: false } as const;
   }
 
   const config = configurations.value.find((item) => item.id.model === activeRadioId.value?.model);
-  return Boolean(config?.writeMemory);
+
+  if (!config) {
+    return { supported: false } as const;
+  }
+
+  return driverWriteSupport(config);
 });
+const writeSupported = computed(() => driverWrite.value.supported);
+const writeMemoryReadOnly = computed(() => driverWrite.value.reason === 'read-only');
 const canWriteMemory = computed(() => {
   return hasLoadedMemory.value && writeSupported.value;
 });
@@ -751,6 +759,7 @@ const writeMemoryTooltip = computed(() => {
   return writeToRadioTooltip({
     hasLoadedMemory: hasLoadedMemory.value,
     writeSupported: writeSupported.value,
+    readOnly: writeMemoryReadOnly.value,
     radioName: activeRadioId.value?.name,
   });
 });
