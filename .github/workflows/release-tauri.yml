@@ -7,15 +7,28 @@ on:
         description: Git tag to build (e.g. v0.1.0)
         required: true
         type: string
+      sniffer_ref:
+        description: ham-radio-sniffer git ref (tag, branch, or SHA) bundled into the release
+        required: false
+        type: string
+        default: v0.2.0
   workflow_dispatch:
     inputs:
       tag:
         description: Git tag to rebuild (e.g. v0.1.0)
         required: true
         type: string
+      sniffer_ref:
+        description: ham-radio-sniffer git ref (tag, branch, or SHA) bundled into the release
+        required: false
+        type: string
+        default: v0.2.0
 
 permissions:
   contents: write
+
+env:
+  SNIFFER_REF: ${{ inputs.sniffer_ref || 'v0.2.0' }}
 
 # One queue for workflow_call (CI) and workflow_dispatch (manual rebuild).
 # There is no release: published trigger: semantic-release already publishes
@@ -39,6 +52,7 @@ jobs:
         with:
           repository: springfield-ham-radio/ham-radio-sniffer
           path: ham-radio-sniffer
+          ref: ${{ env.SNIFFER_REF }}
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -99,6 +113,7 @@ jobs:
         with:
           repository: springfield-ham-radio/ham-radio-sniffer
           path: vendor/ham-radio-sniffer
+          ref: ${{ env.SNIFFER_REF }}
 
       - uses: actions/download-artifact@v8
         with:
