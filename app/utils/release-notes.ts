@@ -349,10 +349,11 @@ export function extractReleaseNoteSection(body: string): string | undefined {
 
   const sectionLines: string[] = [];
   for (let index = start; index < lines.length; index += 1) {
-    if (lines[index].startsWith('## ')) {
+    const line = lines[index];
+    if (line.startsWith('## ') || line.trimStart().startsWith('<')) {
       break;
     }
-    sectionLines.push(lines[index]);
+    sectionLines.push(line);
   }
 
   const joined = sectionLines

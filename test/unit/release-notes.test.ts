@@ -305,7 +305,14 @@ First sentence.
     );
   });
 
-  it('stops at the next second-level heading', () => {
+  it('stops before HTML footers and the next second-level heading', () => {
+    const htmlBody = `## Release note
+
+Shipped a fix.
+
+<div><a href="https://example.com">link</a></div>
+`;
+    expect(collectNoteFromPullRequestBody(htmlBody)).toBe('Shipped a fix.');
     const body = `## Release note
 
 Visible change.
