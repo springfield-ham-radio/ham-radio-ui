@@ -1818,7 +1818,7 @@ dependencies = [
 
 [[package]]
 name = "ham-radio"
-version = "3.32.2"
+version = "3.33.0"
 dependencies = [
  "libc",
  "log",

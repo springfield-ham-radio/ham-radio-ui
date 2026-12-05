@@ -1,3 +1,9 @@
+## [3.33.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.32.2...v3.33.0) (2026-12-05)
+
+### Features
+
+* **sniffer:** configurable SSH port, remote capture open, and safer remote stop ([#284](https://github.com/springfield-ham-radio/ham-radio-ui/issues/284)) ([e78835c](https://github.com/springfield-ham-radio/ham-radio-ui/commit/e78835ccd8b0c0f7d34c7e592a7fa52ea399eda9))
+
 ## [3.32.2](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.32.1...v3.32.2) (2026-12-05)
 
 ### Bug Fixes
