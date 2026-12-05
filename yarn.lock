@@ -402,25 +402,26 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@clack/core@npm:1.5.1":
-  version: 1.5.1
-  resolution: "@clack/core@npm:1.5.1"
+"@clack/core@npm:1.6.0":
+  version: 1.6.0
+  resolution: "@clack/core@npm:1.6.0"
   dependencies:
+    fast-string-width: "npm:^3.0.2"
     fast-wrap-ansi: "npm:^0.2.0"
-    sisteransi: "npm:^1.0.5"
-  checksum: 10c0/6dca93ff5a34bfe8c150367519bc40a847e9172cb1a78b18c88da0507cb6ad899debe1ad5cfcb9796e439108f12f003cf06fd002e2293bc85ff500975e45ff13
+    sisteransi: "npm:^2.0.0"
+  checksum: 10c0/57fdd41fa409d191f02fec667c98f34ea17e9bab5bbeadeb20de67077ec430d6800d8efd0b4e49bcaa1c2e8d78298751457da8586a2934aac81d1e7b6fe989f3
   languageName: node
   linkType: hard
 
-"@clack/prompts@npm:^1.8.1":
-  version: 1.8.1
-  resolution: "@clack/prompts@npm:1.8.1"
+"@clack/prompts@npm:^1.9.0":
+  version: 1.9.0
+  resolution: "@clack/prompts@npm:1.9.0"
   dependencies:
-    "@clack/core": "npm:1.5.1"
+    "@clack/core": "npm:1.6.0"
     fast-string-width: "npm:^3.0.2"
     fast-wrap-ansi: "npm:^0.2.0"
-    sisteransi: "npm:^1.0.5"
-  checksum: 10c0/ed38748acde0cb1e7ebdac1242470c78bd90380cbdde1e5560e0828881e3c74e2676de666086cf8183c8d4d3f1fc6e489f15a004f0d9f8ee294a3aa744de2093
+    sisteransi: "npm:^2.0.0"
+  checksum: 10c0/3dd75b8a20bd77c10cbbc81d6d4bde3e386e6630b9e74b607560236b127af7c64490efe6270369999cdda2d05a68ab946704416ee7e106eb5a560378680bd4f1
   languageName: node
   linkType: hard
 
@@ -480,16 +481,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@emnapi/core@npm:2.0.0-beta.2":
-  version: 2.0.0-beta.2
-  resolution: "@emnapi/core@npm:2.0.0-beta.2"
-  dependencies:
-    "@emnapi/wasi-threads": "npm:2.2.0"
-    tslib: "npm:^2.4.0"
-  checksum: 10c0/b59f3f2ac95a6d32b45d4fa030834bdf388700bed6ef024707da1ed0489af10d98b94afce86c1033a270b4e9a71b1ff72fec0e5620ffcff1248a2b203edcd057
-  languageName: node
-  linkType: hard
-
 "@emnapi/core@npm:^1.11.3":
   version: 1.11.3
   resolution: "@emnapi/core@npm:1.11.3"
@@ -497,15 +488,6 @@ __metadata:
     "@emnapi/wasi-threads": "npm:1.2.3"
     tslib: "npm:^2.4.0"
   checksum: 10c0/4ca08d349a82d5d2887ccc9e12df630877b0412ddcd59b9faee61e3c3947ccead27a18257a18bfe17abdf2b0709857808ad75d423ac49edd50c32fb140a7ed6e
-  languageName: node
-  linkType: hard
-
-"@emnapi/runtime@npm:2.0.0-beta.2":
-  version: 2.0.0-beta.2
-  resolution: "@emnapi/runtime@npm:2.0.0-beta.2"
-  dependencies:
-    tslib: "npm:^2.4.0"
-  checksum: 10c0/d50727fb82133a273569aec52a0b30bf6483eb081d88c16a8bf19860b2214e24cec8e19cdea150601e098c2e695bd1e3b34569b828ae956ca71cb67580e63f9b
   languageName: node
   linkType: hard
 
@@ -524,15 +506,6 @@ __metadata:
   dependencies:
     tslib: "npm:^2.4.0"
   checksum: 10c0/5aed84bc5dbe867973b20406ca1ed95661a4892ecaef80378fdf2d37424b3f7b9c428df8a3e1d82b783a3345a530032bf049e699e1f113ea52203c3e9b4e6ce5
-  languageName: node
-  linkType: hard
-
-"@emnapi/wasi-threads@npm:2.2.0":
-  version: 2.2.0
-  resolution: "@emnapi/wasi-threads@npm:2.2.0"
-  dependencies:
-    tslib: "npm:^2.4.0"
-  checksum: 10c0/27c6574fecf7bdb3db0f1da61833b61311ec98d9b6910b629da663ade5cae97fb1bc10ae39902d7771210d845e0e7039378138a1f892b2753a496b899be3c378
   languageName: node
   linkType: hard
 
@@ -1010,18 +983,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@maplibre/geojson-vt@npm:^6.3.1":
-  version: 6.3.3
-  resolution: "@maplibre/geojson-vt@npm:6.3.3"
+"@maplibre/geojson-vt@npm:^7.0.1":
+  version: 7.0.1
+  resolution: "@maplibre/geojson-vt@npm:7.0.1"
   dependencies:
     kdbush: "npm:^4.1.0"
-  checksum: 10c0/84fa9ae08e402ea199a046a471a60607f521e382de8b3d810058fcf5f1db0d9dd807c0fbd2525fb55035d939afa182497f2b29ada900d2e6904c92f465c1e060
+  checksum: 10c0/42e0df5ac5601feab6a4bef9955f1c35fe97d317876c835c9311e603dcf984a9d5cf409b2e3840f1c9fd113bbe62def96eee39f08a26275b32d23c7b50cf7ab2
   languageName: node
   linkType: hard
 
-"@maplibre/maplibre-gl-style-spec@npm:^26.8.0":
-  version: 26.9.0
-  resolution: "@maplibre/maplibre-gl-style-spec@npm:26.9.0"
+"@maplibre/maplibre-gl-style-spec@npm:^26.11.0":
+  version: 26.11.0
+  resolution: "@maplibre/maplibre-gl-style-spec@npm:26.11.0"
   dependencies:
     "@mapbox/jsonlint-lines-primitives": "npm:^2.0.3"
     "@mapbox/unitbezier": "npm:^1.0.0"
@@ -1033,7 +1006,7 @@ __metadata:
     gl-style-format: dist/gl-style-format.mjs
     gl-style-migrate: dist/gl-style-migrate.mjs
     gl-style-validate: dist/gl-style-validate.mjs
-  checksum: 10c0/fc3fcc0547c5fad59c8d4e297388b779ba514c572a3782ad5f4f6e5b5cf03a2e604291f500059de211fe35b25711437d53759a1ad809a765ce3591bdd94c3cf1
+  checksum: 10c0/65d806531b2990f6825f740c67b06c9960bfd3c69dca6cefe52804a166c0072daf7e9fde6c773af626da2d51827cb143fae7facc104ab695b53aa39edbd0023d
   languageName: node
   linkType: hard
 
@@ -1054,18 +1027,6 @@ __metadata:
     "@types/geojson": "npm:^7946.0.16"
     pbf: "npm:^5.1.2"
   checksum: 10c0/62cf2e714c819f9448302d922e9fd415c5182fd208d1a3e38cb453641aea7d8b740c3d9225dec4594435d4952a9ca0aee87fd538aecd3698572bb6e7598ac17f
-  languageName: node
-  linkType: hard
-
-"@napi-rs/wasm-runtime@npm:1.2.6":
-  version: 1.2.6
-  resolution: "@napi-rs/wasm-runtime@npm:1.2.6"
-  dependencies:
-    "@tybys/wasm-util": "npm:^0.10.3"
-  peerDependencies:
-    "@emnapi/core": ^1.7.1 || 2.0.0-beta.2
-    "@emnapi/runtime": ^1.7.1 || 2.0.0-beta.2
-  checksum: 10c0/8fd47200ba18df97149dceb194d405cf1110c785f00c774746b8e6413c892c1cc3c3af41ebc6efee33b235e9f67b18ccc8c0fc35dfcd9c2f0567e5e782dac47e
   languageName: node
   linkType: hard
 
@@ -1130,11 +1091,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nuxt/cli@npm:^4.1.0":
-  version: 4.1.0
-  resolution: "@nuxt/cli@npm:4.1.0"
+"@nuxt/cli@npm:^4.1.1":
+  version: 4.1.1
+  resolution: "@nuxt/cli@npm:4.1.1"
   dependencies:
-    "@clack/prompts": "npm:^1.8.1"
+    "@clack/prompts": "npm:^1.9.0"
     args-tokenizer: "npm:^0.3.0"
     clickable-path: "npm:^0.1.1"
     confbox: "npm:^0.3.2"
@@ -1143,7 +1104,7 @@ __metadata:
     exsolve: "npm:^1.2.0"
     fuzzysort: "npm:^4.0.2"
     get-port-please: "npm:^3.2.0"
-    my-bad: "npm:^1.2.0"
+    my-bad: "npm:^1.3.0"
     obug: "npm:^3.0.0"
     package-manager-detector: "npm:^1.9.0"
     pathe: "npm:^2.0.3"
@@ -1182,7 +1143,7 @@ __metadata:
     nuxi-ng: bin/nuxi.mjs
     nuxt: bin/nuxi.mjs
     nuxt-cli: bin/nuxi.mjs
-  checksum: 10c0/c57420deaa66e3fbc96353f90f658f23605f50025462aa605cf1bd1a637e860b2f76ab2739adc07b8382ab41ee8d3309102c2871837bc491ec62fa9121bcefe8
+  checksum: 10c0/e1013e120d52bf73399950af7da36ecdda134f7689c918688cc26132a8593e5d55c68b30c845d272d65e3228e9cac6c7afb855c1b9fc1a08c0b748b407187dcc
   languageName: node
   linkType: hard
 
@@ -1213,9 +1174,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nuxt/devtools-onboard@npm:^4.2.0":
-  version: 4.2.2
-  resolution: "@nuxt/devtools-onboard@npm:4.2.2"
+"@nuxt/devtools-onboard@npm:^4.2.2":
+  version: 4.3.0
+  resolution: "@nuxt/devtools-onboard@npm:4.3.0"
   dependencies:
     "@devframes/hub-ui-onboard": "npm:^1.4.0"
     pkg-types: "npm:^2.4.0"
@@ -1225,7 +1186,7 @@ __metadata:
   peerDependenciesMeta:
     "@nuxt/devtools":
       optional: true
-  checksum: 10c0/6fc7469cbcb8460cb3cea1eb2f62a9d9b51b80937d337cdc356ae24b911d654397f039e2d9e4292ae9b7d029f026cafb190263ce7b86d1fcbac2b2ebef45183c
+  checksum: 10c0/cd582acdd85684e0df160fe1c8634c9da13b03941f8acf9cd759058bea3f2c52caa7c775ab9f4533cf8677c2d812cfc9dcc8238792941ea66e73e6b0ef410b77
   languageName: node
   linkType: hard
 
@@ -1284,16 +1245,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nuxt/kit@npm:4.7.0":
-  version: 4.7.0
-  resolution: "@nuxt/kit@npm:4.7.0"
+"@nuxt/kit@npm:4.7.1":
+  version: 4.7.1
+  resolution: "@nuxt/kit@npm:4.7.1"
   dependencies:
     consola: "npm:^3.4.2"
     defu: "npm:^6.1.7"
     destr: "npm:^2.0.5"
     errx: "npm:^0.2.2"
     exsolve: "npm:^1.2.0"
-    ignore: "npm:^7.0.16"
+    ignore: "npm:^7.0.17"
     klona: "npm:^2.0.6"
     microdiff: "npm:^1.6.0"
     nostics: "npm:^1.4.0"
@@ -1303,9 +1264,10 @@ __metadata:
     rou3: "npm:^1.0.0"
     scule: "npm:^1.3.0"
     std-env: "npm:^4.3.0"
-    tinyexec: "npm:^1.3.1"
+    tinyexec: "npm:^1.4.0"
     tinyglobby: "npm:^0.2.17"
     unctx: "npm:^3.0.1"
+    unrouting: "npm:^0.3.3"
     verkit: "npm:^0.5.0"
   peerDependencies:
     "@nuxt/schema": ^3.0.0 || ^4.0.0 || ^5.0.0-0
@@ -1333,7 +1295,7 @@ __metadata:
       optional: true
     rolldown:
       optional: true
-  checksum: 10c0/e8063ff4d6f7e4d8d9247510a886f9b05b5b3b4f1fe5eccdd85bc8c25f1cfb7e78089b69dcea6b6f63e2d9ef405ff48006bde6e788faff8e621362d782814312
+  checksum: 10c0/c5dfe74bd8b59bd8d66d033f4e93520ff1ea8c008f67325b40b735d2c5007beee038126bae146d89f469df3b02dc377a26fa862e3bf2ec1fe9556f74cb81824a
   languageName: node
   linkType: hard
 
@@ -1389,23 +1351,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nuxt/nitro-server@npm:4.7.0":
-  version: 4.7.0
-  resolution: "@nuxt/nitro-server@npm:4.7.0"
+"@nuxt/nitro-server@npm:4.7.1":
+  version: 4.7.1
+  resolution: "@nuxt/nitro-server@npm:4.7.1"
   dependencies:
-    "@nuxt/kit": "npm:4.7.0"
-    "@unhead/vue": "npm:^3.4.3"
+    "@nuxt/kit": "npm:4.7.1"
+    "@unhead/vue": "npm:^3.5.4"
     consola: "npm:^3.4.2"
     defu: "npm:^6.1.7"
     destr: "npm:^2.0.5"
-    devalue: "npm:^6.0.3"
+    devalue: "npm:^6.0.4"
     errx: "npm:^0.2.2"
     escape-string-regexp: "npm:^5.0.0"
     exsolve: "npm:^1.2.0"
     flru: "npm:^1.0.2"
     h3: "npm:^1.15.11"
     impound: "npm:^1.2.1"
-    js-tokens: "npm:^10.0.1"
+    js-tokens: "npm:^10.0.2"
     klona: "npm:^2.0.6"
     mocked-exports: "npm:^0.1.1"
     my-bad: "npm:^1.3.1"
@@ -1420,7 +1382,6 @@ __metadata:
     ufo: "npm:^1.6.4"
     unctx: "npm:^3.0.1"
     unimport: "npm:^7.0.3"
-    unrouting: "npm:^0.3.2"
     unstorage: "npm:^1.17.6"
     vue: "npm:^3.5.46"
     vue-bundle-renderer: "npm:^2.5.0"
@@ -1429,7 +1390,7 @@ __metadata:
     "@babel/plugin-proposal-decorators": ^7.25.0 || ^8.0.0
     "@babel/plugin-syntax-typescript": ^7.25.0 || ^8.0.0
     "@rollup/plugin-babel": ^6.0.0 || ^7.0.0
-    nuxt: ^4.7.0
+    nuxt: ^4.7.1
   peerDependenciesMeta:
     "@babel/plugin-proposal-decorators":
       optional: true
@@ -1437,27 +1398,27 @@ __metadata:
       optional: true
     "@rollup/plugin-babel":
       optional: true
-  checksum: 10c0/d40298865057aa659106a98b30a0279aa18f467d63499c3a79ae04b53691540b885c5823774e21bda8b05ab5ec902867ebff9f8066d9a677055870d23351e38e
+  checksum: 10c0/547fc8b43248f1f0149890413e7ff766cc6267dd7b865956c4ce7e9091fbf868181cba5f07e415d5e4819ba25d1e3298b370d1fa579401c7f11288028c1c6626
   languageName: node
   linkType: hard
 
-"@nuxt/nitro-v3-server@npm:4.7.0":
-  version: 4.7.0
-  resolution: "@nuxt/nitro-v3-server@npm:4.7.0"
+"@nuxt/nitro-v3-server@npm:4.7.1":
+  version: 4.7.1
+  resolution: "@nuxt/nitro-v3-server@npm:4.7.1"
   dependencies:
     "@jridgewell/sourcemap-codec": "npm:^1.6.0"
-    "@nuxt/kit": "npm:4.7.0"
-    "@unhead/vue": "npm:^3.4.3"
+    "@nuxt/kit": "npm:4.7.1"
+    "@unhead/vue": "npm:^3.5.4"
     consola: "npm:^3.4.2"
     defu: "npm:^6.1.7"
     destr: "npm:^2.0.5"
-    devalue: "npm:^6.0.3"
+    devalue: "npm:^6.0.4"
     errx: "npm:^0.2.2"
     escape-string-regexp: "npm:^5.0.0"
     exsolve: "npm:^1.2.0"
     flru: "npm:^1.0.2"
     impound: "npm:^1.2.1"
-    js-tokens: "npm:^10.0.1"
+    js-tokens: "npm:^10.0.2"
     klona: "npm:^2.0.6"
     magic-string: "npm:^1.4.5"
     mocked-exports: "npm:^0.1.1"
@@ -1466,16 +1427,14 @@ __metadata:
     ofetch: "npm:^2.0.0-alpha.3"
     ohash: "npm:^2.0.12"
     pathe: "npm:^2.0.3"
-    rolldown: "npm:~1.2.19"
+    rolldown: "npm:~1.3.4"
     rou3: "npm:^1.0.0"
     srvx: "npm:^1.0.8"
     std-env: "npm:^4.3.0"
     ufo: "npm:^1.6.4"
-    unctx: "npm:^3.0.1"
     unenv: "npm:^2.0.0-rc.25"
     unimport: "npm:^7.0.3"
     unplugin: "npm:^3.7.0"
-    unrouting: "npm:^0.3.2"
     unstorage: "npm:^2.0.0-beta.0"
     vue: "npm:^3.5.46"
     vue-bundle-renderer: "npm:^2.5.0"
@@ -1485,7 +1444,7 @@ __metadata:
     "@babel/plugin-syntax-typescript": ^7.25.0 || ^8.0.0
     "@rollup/plugin-babel": ^6.0.0 || ^7.0.0
     nitro: ^3.0.261103-rc
-    nuxt: ^4.7.0
+    nuxt: ^4.7.1
   peerDependenciesMeta:
     "@babel/plugin-proposal-decorators":
       optional: true
@@ -1495,13 +1454,13 @@ __metadata:
       optional: true
     nitro:
       optional: true
-  checksum: 10c0/80af8f808ef060c68de81ab6d1606ad2b703e7440ad94ba6481a9e479f84de30d251c90dd40eddd7ede46a445904a4b7a97dc659b5e673afe248d9013e7eb55a
+  checksum: 10c0/f4324fc9ff42424e21125b1456b3a8624a908ddaa931ffc77f725c5191b6b51fd3faa672dcd2cb09849e761f75c87cf50e66a40ed355db8fca6f0e7ccdbecba2
   languageName: node
   linkType: hard
 
-"@nuxt/schema@npm:4.7.0":
-  version: 4.7.0
-  resolution: "@nuxt/schema@npm:4.7.0"
+"@nuxt/schema@npm:4.7.1":
+  version: 4.7.1
+  resolution: "@nuxt/schema@npm:4.7.1"
   dependencies:
     "@vue/shared": "npm:^3.5.46"
     defu: "npm:^6.1.7"
@@ -1509,7 +1468,7 @@ __metadata:
     pathe: "npm:^2.0.3"
     pkg-types: "npm:^2.4.0"
     std-env: "npm:^4.3.0"
-  checksum: 10c0/3aceea2b8961f91f1217f674c41a66d9874ad9d7d04d564cf050e7adc5de4cb491a5e1b3fdd70f39cfaf61915dcd54193df9962448ebe934a83abd83ca3556d9
+  checksum: 10c0/d67b482c3dab2fc42038af66e119f072e67ac4fc2a9396fe1294d572acc8540f403ebf3c2fe861b9139151632309363dac104ec1acfcd65151b4c630bd82d500
   languageName: node
   linkType: hard
 
@@ -1527,19 +1486,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nuxt/telemetry@npm:^2.9.1":
-  version: 2.9.1
-  resolution: "@nuxt/telemetry@npm:2.9.1"
+"@nuxt/telemetry@npm:^2.9.2":
+  version: 2.9.2
+  resolution: "@nuxt/telemetry@npm:2.9.2"
   dependencies:
     citty: "npm:^0.2.2"
     consola: "npm:^3.4.2"
-    rc9: "npm:^3.0.1"
-    std-env: "npm:^4.2.0"
+    rc9: "npm:^3.1.0"
+    std-env: "npm:^4.3.0"
   peerDependencies:
     "@nuxt/kit": ">=3.0.0"
   bin:
     nuxt-telemetry: bin/nuxt-telemetry.mjs
-  checksum: 10c0/53b2223e297606686c2383b4b63ee0a5a96d63d4803515396cbe2b42c7390648d212117692eee37a46b095071a0f2fcd150d9ca9226b7ec3cc97ac48edb7f950
+  checksum: 10c0/143c0e19d3be0a936bc92e6e643bc0003400f796b2fe13ebb3784f6a615221a7b76eb458ea633dd9787281aeebe03f9783d9c877e284692f0e9d04bce7f75b76
   languageName: node
   linkType: hard
 
@@ -1676,14 +1635,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nuxt/vite-builder@npm:4.7.0":
-  version: 4.7.0
-  resolution: "@nuxt/vite-builder@npm:4.7.0"
+"@nuxt/vite-builder@npm:4.7.1":
+  version: 4.7.1
+  resolution: "@nuxt/vite-builder@npm:4.7.1"
   dependencies:
-    "@nuxt/kit": "npm:4.7.0"
+    "@nuxt/kit": "npm:4.7.1"
     "@vitejs/plugin-vue": "npm:^6.0.11"
     "@vitejs/plugin-vue-jsx": "npm:^5.1.6"
-    autoprefixer: "npm:^10.7.0"
+    autoprefixer: "npm:^10.7.1"
     clickable-path: "npm:^0.1.1"
     consola: "npm:^3.4.2"
     cssnano: "npm:^9.9.0"
@@ -1692,27 +1651,27 @@ __metadata:
     exsolve: "npm:^1.2.0"
     generic-names: "npm:^4.0.0"
     get-port-please: "npm:^3.2.0"
-    js-tokens: "npm:^10.0.1"
+    js-tokens: "npm:^10.0.2"
     knitwork: "npm:^1.3.0"
     mocked-exports: "npm:^0.1.1"
     my-bad: "npm:^1.3.1"
     pathe: "npm:^2.0.3"
     pkg-types: "npm:^2.4.0"
-    postcss: "npm:^8.5.33"
+    postcss: "npm:^8.5.34"
     rolldown-string: "npm:^0.3.1"
     seroval: "npm:^1.8.2"
     std-env: "npm:^4.3.0"
     tinyglobby: "npm:^0.2.17"
     ufo: "npm:^1.6.4"
     unenv: "npm:^2.0.0-rc.25"
-    vite: "npm:^8.3.8"
+    vite: "npm:^8.4.0"
     vite-node: "npm:^6.0.0"
-    vite-plugin-checker: "npm:^1.0.0"
+    vite-plugin-checker: "npm:^1.1.0"
     vue-bundle-renderer: "npm:^2.5.0"
   peerDependencies:
     "@babel/plugin-proposal-decorators": ^7.25.0 || ^8.0.0
     "@babel/plugin-syntax-jsx": ^7.25.0 || ^8.0.0
-    nuxt: 4.7.0
+    nuxt: 4.7.1
     rolldown: ^1.0.0
     rollup-plugin-visualizer: ^6.0.0 || ^7.0.1
     vue: ^3.3.4
@@ -1725,15 +1684,15 @@ __metadata:
       optional: true
     rollup-plugin-visualizer:
       optional: true
-  checksum: 10c0/1ad7ed8bf739bb53f77e01372af4eeb3af0892ebeddb8dba8d47ed7e787643f7e5a37ebb826619c2c408f5e5e3d09f6237dcf4fc2b37f2b6b7c8846ee3eecf0b
+  checksum: 10c0/f0d5b16ce8a0d86685d0544f792bdaa2008f2eaaf4c0265dce195af2fec4b0933422f451c5b73f6da5ffbfcc6172d2517af030bd67a81b5b7dff659976815ede
   languageName: node
   linkType: hard
 
-"@nuxt/vite-server@npm:4.7.0":
-  version: 4.7.0
-  resolution: "@nuxt/vite-server@npm:4.7.0"
+"@nuxt/vite-server@npm:4.7.1":
+  version: 4.7.1
+  resolution: "@nuxt/vite-server@npm:4.7.1"
   dependencies:
-    "@nuxt/kit": "npm:4.7.0"
+    "@nuxt/kit": "npm:4.7.1"
     defu: "npm:^6.1.7"
     exsolve: "npm:^1.2.0"
     mocked-exports: "npm:^0.1.1"
@@ -1744,9 +1703,9 @@ __metadata:
     ufo: "npm:^1.6.4"
     ultrahtml: "npm:^1.7.0"
   peerDependencies:
-    nuxt: ^4.7.0
-    vite: ^8.3.8
-  checksum: 10c0/635e8d733be998d41bcd267086bead560dc9663dba6a1ec556afb0c181a86c83715d88ac31d474c18e6db348a3cdba7a466b38a4742416354411846cae592216
+    nuxt: ^4.7.1
+    vite: ^8.4.0
+  checksum: 10c0/f119edcff095ed1b6686e0afc4c2b32326fa2a00f972978c0ca89c6d99330d9939d98621194cadbf2aaca01feb347847cbc53d77a2f7250c8851accfa256f6a9
   languageName: node
   linkType: hard
 
@@ -1771,17 +1730,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@oxc-project/types@npm:0.160.0, @oxc-project/types@npm:=0.160.0":
+  version: 0.160.0
+  resolution: "@oxc-project/types@npm:0.160.0"
+  checksum: 10c0/dd8d6d2f18ff7d7b379bd034ee6695004aada0a79e62e04e87e6705dd02ed030146fcdb2eb5340d95557246456afc64794e881a4f20bf5f5d9c5b61f52482730
+  languageName: node
+  linkType: hard
+
 "@oxc-project/types@npm:=0.155.0":
   version: 0.155.0
   resolution: "@oxc-project/types@npm:0.155.0"
   checksum: 10c0/07227fb2c2e03b07453129f2407b49b165eadaa679a34dad68e0b0526420506cea223431807983413f6968053de873c13b05d3978a9a43cabb3999ca97ba2ec5
-  languageName: node
-  linkType: hard
-
-"@oxc-project/types@npm:=0.156.0":
-  version: 0.156.0
-  resolution: "@oxc-project/types@npm:0.156.0"
-  checksum: 10c0/7f101d33e967179c10d38708c71c8c602ad862843a788603d6b8c2accebf2fce420ca95a26d74d90bc35db36daa0a8285c3af1589c38ae20e46e47153549313f
   languageName: node
   linkType: hard
 
@@ -1963,9 +1922,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-android-arm-eabi@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-android-arm-eabi@npm:1.2.19"
+"@rolldown/binding-android-arm-eabi@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-android-arm-eabi@npm:1.3.4"
   conditions: os=android & cpu=arm
   languageName: node
   linkType: hard
@@ -1977,9 +1936,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-android-arm64@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-android-arm64@npm:1.2.19"
+"@rolldown/binding-android-arm64@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-android-arm64@npm:1.3.4"
   conditions: os=android & cpu=arm64
   languageName: node
   linkType: hard
@@ -1991,9 +1950,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-darwin-arm64@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-darwin-arm64@npm:1.2.19"
+"@rolldown/binding-darwin-arm64@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-darwin-arm64@npm:1.3.4"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
@@ -2005,9 +1964,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-darwin-x64@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-darwin-x64@npm:1.2.19"
+"@rolldown/binding-darwin-x64@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-darwin-x64@npm:1.3.4"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
@@ -2019,9 +1978,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-freebsd-x64@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-freebsd-x64@npm:1.2.19"
+"@rolldown/binding-freebsd-x64@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-freebsd-x64@npm:1.3.4"
   conditions: os=freebsd & cpu=x64
   languageName: node
   linkType: hard
@@ -2033,9 +1992,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-linux-arm-gnueabihf@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-linux-arm-gnueabihf@npm:1.2.19"
+"@rolldown/binding-linux-arm-gnueabihf@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-linux-arm-gnueabihf@npm:1.3.4"
   conditions: os=linux & cpu=arm
   languageName: node
   linkType: hard
@@ -2047,9 +2006,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-linux-arm64-gnu@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-linux-arm64-gnu@npm:1.2.19"
+"@rolldown/binding-linux-arm64-gnu@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-linux-arm64-gnu@npm:1.3.4"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
@@ -2061,9 +2020,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-linux-arm64-musl@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-linux-arm64-musl@npm:1.2.19"
+"@rolldown/binding-linux-arm64-musl@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-linux-arm64-musl@npm:1.3.4"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
@@ -2075,9 +2034,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-linux-ppc64-gnu@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-linux-ppc64-gnu@npm:1.2.19"
+"@rolldown/binding-linux-ppc64-gnu@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-linux-ppc64-gnu@npm:1.3.4"
   conditions: os=linux & cpu=ppc64 & libc=glibc
   languageName: node
   linkType: hard
@@ -2089,9 +2048,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-linux-s390x-gnu@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-linux-s390x-gnu@npm:1.2.19"
+"@rolldown/binding-linux-s390x-gnu@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-linux-s390x-gnu@npm:1.3.4"
   conditions: os=linux & cpu=s390x & libc=glibc
   languageName: node
   linkType: hard
@@ -2103,9 +2062,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-linux-x64-gnu@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-linux-x64-gnu@npm:1.2.19"
+"@rolldown/binding-linux-x64-gnu@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-linux-x64-gnu@npm:1.3.4"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
@@ -2117,9 +2076,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-linux-x64-musl@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-linux-x64-musl@npm:1.2.19"
+"@rolldown/binding-linux-x64-musl@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-linux-x64-musl@npm:1.3.4"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
@@ -2131,20 +2090,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-openharmony-arm64@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-openharmony-arm64@npm:1.2.19"
+"@rolldown/binding-openharmony-arm64@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-openharmony-arm64@npm:1.3.4"
   conditions: os=openharmony & cpu=arm64
   languageName: node
   linkType: hard
 
-"@rolldown/binding-wasm32-wasi@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-wasm32-wasi@npm:1.2.19"
+"@rolldown/binding-wasm32-wasi@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-wasm32-wasi@npm:1.3.4"
   dependencies:
-    "@emnapi/core": "npm:2.0.0-beta.2"
-    "@emnapi/runtime": "npm:2.0.0-beta.2"
-    "@napi-rs/wasm-runtime": "npm:1.2.6"
+    "@oxc-project/types": "npm:0.160.0"
   conditions: cpu=wasm32
   languageName: node
   linkType: hard
@@ -2156,9 +2113,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-win32-arm64-msvc@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-win32-arm64-msvc@npm:1.2.19"
+"@rolldown/binding-win32-arm64-msvc@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-win32-arm64-msvc@npm:1.3.4"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
@@ -2170,9 +2127,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rolldown/binding-win32-x64-msvc@npm:1.2.19":
-  version: 1.2.19
-  resolution: "@rolldown/binding-win32-x64-msvc@npm:1.2.19"
+"@rolldown/binding-win32-x64-msvc@npm:1.3.4":
+  version: 1.3.4
+  resolution: "@rolldown/binding-win32-x64-msvc@npm:1.3.4"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
@@ -2687,14 +2644,14 @@ __metadata:
     "@springfield/ham-radio-registry": "npm:2.2.0"
     "@springfield/ham-radio-utils": "npm:^4.22.0"
     "@springfield/radio-module-baofeng": "npm:^3.1.0"
-    "@tanstack/vue-virtual": "npm:^3.13.54"
-    "@tauri-apps/api": "npm:^2.12.5"
+    "@tanstack/vue-virtual": "npm:^3.13.57"
+    "@tauri-apps/api": "npm:^2.13.0"
     "@tauri-apps/cli": "npm:^2.12.6"
-    "@tauri-apps/plugin-dialog": "npm:^2.8.4"
+    "@tauri-apps/plugin-dialog": "npm:^2.9.0"
     "@tauri-apps/plugin-opener": "npm:^2.7.3"
     "@tauri-apps/plugin-os": "npm:^2.2.0"
     "@tauri-apps/plugin-process": "npm:^2.4.0"
-    "@tauri-apps/plugin-sql": "npm:^2.6.0"
+    "@tauri-apps/plugin-sql": "npm:^2.7.0"
     "@tauri-apps/plugin-updater": "npm:^2.14.1"
     "@types/node": "npm:26.6.11"
     "@types/sortablejs": "npm:^1"
@@ -2706,8 +2663,8 @@ __metadata:
     happy-dom: "npm:^21.0.4"
     katex: "npm:^0.19.1"
     loglayer: "npm:^9.4.0"
-    maplibre-gl: "npm:^6.19.0"
-    nuxt: "npm:^4.7.0"
+    maplibre-gl: "npm:^6.20.0"
+    nuxt: "npm:^4.7.1"
     oxlint: "npm:1.95.0"
     sortablejs: "npm:^1.15.7"
     tailwindcss: "npm:^4.3.5"
@@ -2715,7 +2672,7 @@ __metadata:
     typescript: "npm:7.0.2"
     vitest: "npm:^5.1.2"
     vue: "npm:^3.5.46"
-    vue-router: "npm:^5.5.3"
+    vue-router: "npm:^5.6.1"
     vue-tsc: "npm:^3.3.14"
   languageName: unknown
   linkType: soft
@@ -2973,10 +2930,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/virtual-core@npm:3.19.13":
-  version: 3.19.13
-  resolution: "@tanstack/virtual-core@npm:3.19.13"
-  checksum: 10c0/c28d58fa76035e9fe78f8c1b69e859d37baca86a111775c9f2e041d703950f67e5bde05c67dcf5664e4d5ba7a550623020a80005cb7d96193f3566af49bc1f3f
+"@tanstack/virtual-core@npm:3.19.16":
+  version: 3.19.16
+  resolution: "@tanstack/virtual-core@npm:3.19.16"
+  checksum: 10c0/85709ff3f798d2e4f939f52cda382e6a5d9a7d29741ef2c1ffa1f3ab19511e119f48b059410130178f012ff4cc0a16e428e1bc7a56875bbc12b1c15e14b36536
   languageName: node
   linkType: hard
 
@@ -3013,18 +2970,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/vue-virtual@npm:^3.13.54":
-  version: 3.13.54
-  resolution: "@tanstack/vue-virtual@npm:3.13.54"
+"@tanstack/vue-virtual@npm:^3.13.57":
+  version: 3.13.57
+  resolution: "@tanstack/vue-virtual@npm:3.13.57"
   dependencies:
-    "@tanstack/virtual-core": "npm:3.19.13"
+    "@tanstack/virtual-core": "npm:3.19.16"
   peerDependencies:
     vue: ^2.7.0 || ^3.0.0
-  checksum: 10c0/d45e9251270db43b2825d523fa9ce960d6c04736ca3913b298043d61df4a151b7dd9eb4f04dee272f99bd240792d03962689802be797bab131ebdabe6e902232
+  checksum: 10c0/43a0fdadb7f2c2ec1bcfc3c2ef9e4c644c89fb5672ead6f22bc4c39b0a947286a7ef86f90cd51a36d08596a0c497f9ed2fe8d4c120fe5dd4c3193aaa82941f74
   languageName: node
   linkType: hard
 
-"@tauri-apps/api@npm:^2.0.0, @tauri-apps/api@npm:^2.12.5":
+"@tauri-apps/api@npm:^2.0.0":
   version: 2.12.5
   resolution: "@tauri-apps/api@npm:2.12.5"
   checksum: 10c0/fa35056017c27d1812b246590f09a81b0dde097aa4062c5978f44bcce82363e9e4b7b35c18524d29d96ab63f87a77504d1ef1b851ed7ffd3241bfff27686c1c7
@@ -3035,6 +2992,13 @@ __metadata:
   version: 2.12.3
   resolution: "@tauri-apps/api@npm:2.12.3"
   checksum: 10c0/80a2fc50e39960ac0270940f73b9ba81b8bc3c1518355cdd54490d2d906f8da18da9b46d8b31b9b1cfda874c65272a56a1b536ceba0b965cc3a1e547423e82c9
+  languageName: node
+  linkType: hard
+
+"@tauri-apps/api@npm:^2.13.0":
+  version: 2.13.0
+  resolution: "@tauri-apps/api@npm:2.13.0"
+  checksum: 10c0/b2ce957e5b69a7a1731cab7f0324107a1316352a8e120d1032016e87036ef4da3f7ced0eeb4c18d28b38b2100881494c89676159beba85210d445bf354ef2ad3
   languageName: node
   linkType: hard
 
@@ -3159,12 +3123,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tauri-apps/plugin-dialog@npm:^2.8.4":
-  version: 2.8.4
-  resolution: "@tauri-apps/plugin-dialog@npm:2.8.4"
+"@tauri-apps/plugin-dialog@npm:^2.9.0":
+  version: 2.9.0
+  resolution: "@tauri-apps/plugin-dialog@npm:2.9.0"
   dependencies:
-    "@tauri-apps/api": "npm:^2.12.0"
-  checksum: 10c0/45210576621c0d0c592cd1e0d00b045f267ff5bd5f3263816f069f3ba78d8851efb36b71990180a5b6d0baf92e70df96e5af474a1c02552244cd7f1891de3bd3
+    "@tauri-apps/api": "npm:^2.13.0"
+  checksum: 10c0/772f0a709eacc8eea3e3ff3fdfd3fa7171571a01202367d1bef0701d3960af236cd6150183857a5b8d3b3ede8751dd0afc75ed497e2c1b85e00653f9c7f2fc67
   languageName: node
   linkType: hard
 
@@ -3195,12 +3159,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tauri-apps/plugin-sql@npm:^2.6.0":
-  version: 2.6.0
-  resolution: "@tauri-apps/plugin-sql@npm:2.6.0"
+"@tauri-apps/plugin-sql@npm:^2.7.0":
+  version: 2.7.0
+  resolution: "@tauri-apps/plugin-sql@npm:2.7.0"
   dependencies:
-    "@tauri-apps/api": "npm:^2.12.0"
-  checksum: 10c0/7ac0b6cbf202fb313d91dd3fd60dfea598936f32f26c8b038c39f757582a7aefff694ce70e64ea10c4b77657b192bbf556d44bd19367028ed863f2eb118f5a36
+    "@tauri-apps/api": "npm:^2.13.0"
+  checksum: 10c0/656333bedde7b83226e71836388f79c32990388960d6099ff5a29582c539d3505807a59b2312e976607c863fd19ee2e65e6a7e6dd44fafdca62ee3aa6cb0d58d
   languageName: node
   linkType: hard
 
@@ -3912,6 +3876,44 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@unhead/bundler@npm:3.5.5":
+  version: 3.5.5
+  resolution: "@unhead/bundler@npm:3.5.5"
+  dependencies:
+    magic-string: "npm:^1.3.1"
+    oxc-walker: "npm:^1.1.1"
+    unplugin: "npm:^3.3.0"
+  peerDependencies:
+    "@unhead/cli": ^3.5.5
+    "@vitejs/devtools-kit": ^0.7.6
+    esbuild: ">=0.17.0"
+    lightningcss: ">=1.20.0"
+    oxc-parser: ">=0.98.0"
+    rolldown: ">=1.0.0"
+    unhead: ^3.5.5
+    vite: ">=6.4.6"
+    webpack: ">=5.0.0"
+  peerDependenciesMeta:
+    "@unhead/cli":
+      optional: true
+    "@vitejs/devtools-kit":
+      optional: true
+    esbuild:
+      optional: true
+    lightningcss:
+      optional: true
+    oxc-parser:
+      optional: true
+    rolldown:
+      optional: true
+    vite:
+      optional: true
+    webpack:
+      optional: true
+  checksum: 10c0/71e9aa920ba591f2574fc98c1445496d0ab01166e6dfb2b3cb138f434eb25a050294a79778896517ff102da09066e4639149a23be2a79ced5e892d166a26fe61
+  languageName: node
+  linkType: hard
+
 "@unhead/vue@npm:^3.4.3":
   version: 3.4.3
   resolution: "@unhead/vue@npm:3.4.3"
@@ -3930,6 +3932,26 @@ __metadata:
     webpack:
       optional: true
   checksum: 10c0/e5f7a94aea091a7efe2b437311165d7c4de8929b94d50e4a51e32f140a9508b8359959e857d2f35975d1f431d373cf7b3a99974c45073c694c9a9d1cb0c63067
+  languageName: node
+  linkType: hard
+
+"@unhead/vue@npm:^3.5.4":
+  version: 3.5.5
+  resolution: "@unhead/vue@npm:3.5.5"
+  dependencies:
+    "@unhead/bundler": "npm:3.5.5"
+    unhead: "npm:3.5.5"
+    unplugin: "npm:^3.3.0"
+  peerDependencies:
+    vite: ">=6.4.6"
+    vue: ">=3.5.18"
+    webpack: ">=5.0.0"
+  peerDependenciesMeta:
+    vite:
+      optional: true
+    webpack:
+      optional: true
+  checksum: 10c0/a2858671fb01ceddaacc7431c0db83c103fb08f88374ae892f7aa90b2e233ce8cd193293e0efbe30fbedc26d3c0cc90955f9a915527e1532f79ab7e95997a56d
   languageName: node
   linkType: hard
 
@@ -4707,12 +4729,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"autoprefixer@npm:^10.7.0":
-  version: 10.7.0
-  resolution: "autoprefixer@npm:10.7.0"
+"autoprefixer@npm:^10.7.1":
+  version: 10.7.1
+  resolution: "autoprefixer@npm:10.7.1"
   dependencies:
     browserslist: "npm:^4.29.6"
-    caniuse-lite: "npm:^1.0.30001826"
+    caniuse-lite: "npm:^1.0.30001828"
     fraction.js: "npm:^5.3.4"
     picocolors: "npm:^1.1.1"
     postcss-value-parser: "npm:^4.2.0"
@@ -4720,7 +4742,7 @@ __metadata:
     postcss: ^8.1.0
   bin:
     autoprefixer: bin/autoprefixer
-  checksum: 10c0/ef9f1bee2f65b9079c2175f8a7037ba29bb0696376354adf7b351ff0f608b231ab7f8c4eaead9fe82a117c9aed8d61852b4c1486eff8de5f663ab8b784abeb22
+  checksum: 10c0/0ec1671142af1d3be8f03d065889b1e75a4b75522916e91136e7fb593390807181e059e0cd7e95f47c5b3625ae3848010891421553e562cf51fe6d8c883449cf
   languageName: node
   linkType: hard
 
@@ -5055,6 +5077,13 @@ __metadata:
   version: 1.0.30001828
   resolution: "caniuse-lite@npm:1.0.30001828"
   checksum: 10c0/502039ade9e280fdcd3362673f615587f4b363ab4a002f6a2c006979928ab3a79a16ea335b76757e3d07c30cefa4b0526b44182b498fe2c8dc52680706d4d960
+  languageName: node
+  linkType: hard
+
+"caniuse-lite@npm:^1.0.30001828":
+  version: 1.0.30001829
+  resolution: "caniuse-lite@npm:1.0.30001829"
+  checksum: 10c0/b852b9481faa8688b38eb1dbf89369a7888d2d45b331826c94dc24ed0d460a07bff0c0f6c4f6155bf4c3888ad00469471d2d8f47fb32c6072e569167fe39d1b8
   languageName: node
   linkType: hard
 
@@ -5460,10 +5489,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"devalue@npm:^6.0.3":
-  version: 6.0.3
-  resolution: "devalue@npm:6.0.3"
-  checksum: 10c0/c553d95469ea5d28211456991dc308bd09947ea47b39583e47d16073621f2ea5d09c1390eb8cfcf1757097ba83327d7dae652b6804e0625693430677c193f03f
+"devalue@npm:^6.0.4":
+  version: 6.0.4
+  resolution: "devalue@npm:6.0.4"
+  checksum: 10c0/40ce573b30946ea04b36b676efd4d2bb8b1f2cdab1bccfea962f34ad1c6619f00cb25f106d558eee1144de72bce4e5f25d8cbba0262534f0786de8dc2a1b7f56
   languageName: node
   linkType: hard
 
@@ -6470,7 +6499,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ignore@npm:^7.0.16":
+"ignore@npm:^7.0.17":
   version: 7.0.17
   resolution: "ignore@npm:7.0.17"
   checksum: 10c0/f2388933dac1c50c95c9b592b478c3c0204f9bfab7f481bb5dbd953f77ce3d22be2483b82e76c784cfed34735d8a362533e4eeaa9e08cdf1bc998ac75bfcdf2e
@@ -6700,7 +6729,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"js-tokens@npm:^10.0.1":
+"js-tokens@npm:^10.0.2":
   version: 10.0.2
   resolution: "js-tokens@npm:10.0.2"
   checksum: 10c0/6d380fff2c12007d0e8fceadf16eedbbbb697e60ed975581434f53445457195f2b52abce6b101b90e49dda0c44bec689892a55c010e7a6b37f9f62850d9df436
@@ -7110,16 +7139,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"maplibre-gl@npm:^6.19.0":
-  version: 6.19.0
-  resolution: "maplibre-gl@npm:6.19.0"
+"maplibre-gl@npm:^6.20.0":
+  version: 6.20.0
+  resolution: "maplibre-gl@npm:6.20.0"
   dependencies:
     "@mapbox/point-geometry": "npm:^1.1.0"
     "@mapbox/tiny-sdf": "npm:^2.3.0"
     "@mapbox/unitbezier": "npm:^1.0.0"
     "@mapbox/vector-tile": "npm:^3.0.0"
-    "@maplibre/geojson-vt": "npm:^6.3.1"
-    "@maplibre/maplibre-gl-style-spec": "npm:^26.8.0"
+    "@maplibre/geojson-vt": "npm:^7.0.1"
+    "@maplibre/maplibre-gl-style-spec": "npm:^26.11.0"
     "@maplibre/mlt": "npm:^1.3.0"
     "@maplibre/vt-pbf": "npm:^4.3.3"
     "@types/geojson": "npm:^7946.0.16"
@@ -7128,12 +7157,12 @@ __metadata:
     gl-matrix: "npm:^3.4.4"
     kdbush: "npm:^4.1.0"
     murmurhash-js: "npm:^1.0.0"
-    pbf: "npm:^5.1.2"
+    pbf: "npm:^5.2.0"
     potpack: "npm:^2.1.0"
     quickselect: "npm:^3.0.0"
     tinyqueue: "npm:^3.0.0"
     zustand: "npm:^5.1.0"
-  checksum: 10c0/6daeb441e778c5ad274d8fcb4e3a48d641c4ba8929a448b4ac51e20a98a6b304143b41a268d99e4599d4456a075539430db2b7e864be4c9ed3e5c95ebe798211
+  checksum: 10c0/db2b7fd603f39b38df7fbb55d5ce8953ba07589faeebd6ecfd581322457e0dd7081cdbf6d1cd9cb18aef47e4ddbda28a4a12fd35d087c656e55a81a995c203ba
   languageName: node
   linkType: hard
 
@@ -7314,10 +7343,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"modern-tar@npm:^0.8.6":
-  version: 0.8.6
-  resolution: "modern-tar@npm:0.8.6"
-  checksum: 10c0/d04756042d2aaca9795a97cdb74ac38974fc501a23f6fc54ec0027083fc60a8a5e5b7c7ce89d99b81f9e7f59cb2cbdc73c2fb861acc82f8bec1ca6c86717b48b
+"modern-tar@npm:^0.8.7":
+  version: 0.8.7
+  resolution: "modern-tar@npm:0.8.7"
+  checksum: 10c0/9650417cebf05c9b570a1e493f50ed0de38dd08b14feb8e671527fc8e2957318416db163bb21fe11837316f7f15655df62feb16bb2dc29b292409ae3bc93d8c1
   languageName: node
   linkType: hard
 
@@ -7380,7 +7409,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"my-bad@npm:^1.2.0, my-bad@npm:^1.3.1":
+"my-bad@npm:^1.3.0, my-bad@npm:^1.3.1":
   version: 1.3.1
   resolution: "my-bad@npm:1.3.1"
   dependencies:
@@ -7652,23 +7681,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nuxt@npm:^4.7.0":
-  version: 4.7.0
-  resolution: "nuxt@npm:4.7.0"
+"nuxt@npm:^4.7.1":
+  version: 4.7.1
+  resolution: "nuxt@npm:4.7.1"
   dependencies:
     "@dxup/nuxt": "npm:^0.5.11"
     "@jridgewell/trace-mapping": "npm:^0.3.31"
-    "@nuxt/cli": "npm:^4.1.0"
+    "@nuxt/cli": "npm:^4.1.1"
     "@nuxt/devalue": "npm:^2.0.2"
-    "@nuxt/devtools-onboard": "npm:^4.2.0"
-    "@nuxt/kit": "npm:4.7.0"
-    "@nuxt/nitro-server": "npm:4.7.0"
-    "@nuxt/nitro-v3-server": "npm:4.7.0"
-    "@nuxt/schema": "npm:4.7.0"
-    "@nuxt/telemetry": "npm:^2.9.1"
-    "@nuxt/vite-builder": "npm:4.7.0"
-    "@nuxt/vite-server": "npm:4.7.0"
-    "@unhead/vue": "npm:^3.4.3"
+    "@nuxt/devtools-onboard": "npm:^4.2.2"
+    "@nuxt/kit": "npm:4.7.1"
+    "@nuxt/nitro-server": "npm:4.7.1"
+    "@nuxt/nitro-v3-server": "npm:4.7.1"
+    "@nuxt/schema": "npm:4.7.1"
+    "@nuxt/telemetry": "npm:^2.9.2"
+    "@nuxt/vite-builder": "npm:4.7.1"
+    "@nuxt/vite-server": "npm:4.7.1"
+    "@unhead/vue": "npm:^3.5.4"
     "@vue/shared": "npm:^3.5.46"
     chokidar: "npm:^6.0.0"
     clickable-path: "npm:^0.1.1"
@@ -7677,21 +7706,21 @@ __metadata:
     cookie-es: "npm:^3.1.1"
     defu: "npm:^6.1.7"
     destr: "npm:^2.0.5"
-    devalue: "npm:^6.0.3"
+    devalue: "npm:^6.0.4"
     errx: "npm:^0.2.2"
     escape-string-regexp: "npm:^5.0.0"
     exsolve: "npm:^1.2.0"
     fetchdts: "npm:^0.2.0"
     fnv1a-64: "npm:^0.1.2"
     hookable: "npm:^6.1.2"
-    ignore: "npm:^7.0.16"
+    ignore: "npm:^7.0.17"
     impound: "npm:^1.2.1"
     iron-webcrypto: "npm:^2.0.0"
     jiti: "npm:^2.7.0"
     klona: "npm:^2.0.6"
     knitwork: "npm:^1.3.0"
     magic-string: "npm:^1.4.5"
-    modern-tar: "npm:^0.8.6"
+    modern-tar: "npm:^0.8.7"
     my-bad: "npm:^1.3.1"
     nostics: "npm:^1.4.0"
     object-identity: "npm:^0.2.3"
@@ -7710,22 +7739,21 @@ __metadata:
     tinyglobby: "npm:^0.2.17"
     ufo: "npm:^1.6.4"
     ultrahtml: "npm:^1.7.0"
-    uncrypto: "npm:^0.1.3"
     unctx: "npm:^3.0.1"
-    undici: "npm:^8.13.1"
-    unhead: "npm:^3.4.3"
+    undici: "npm:^8.14.0"
+    unhead: "npm:^3.5.4"
     unimport: "npm:^7.0.3"
     unplugin: "npm:^3.7.0"
-    unrouting: "npm:^0.3.2"
+    unrouting: "npm:^0.3.3"
     verkit: "npm:^0.5.0"
     vue: "npm:^3.5.46"
     vue-bundle-renderer: "npm:^2.5.0"
     vue-component-type-helpers: "npm:^3.3.14"
-    vue-router: "npm:^5.5.1"
+    vue-router: "npm:^5.5.3"
   peerDependencies:
     "@parcel/watcher": ^2.1.0
     "@types/node": ">=18.12.0"
-    rolldown: ~1.2.1
+    rolldown: ^1.1.5
   peerDependenciesMeta:
     "@parcel/watcher":
       optional: true
@@ -7734,7 +7762,7 @@ __metadata:
   bin:
     nuxi: bin/nuxt.mjs
     nuxt: bin/nuxt.mjs
-  checksum: 10c0/d01af2fea3ea4992b4d80376941ec91d83deb5f26f3ff395fd7caa576afa1a184097895d0644dcea1a2958a389215ec25a6479fbb32891836169927c8d0663fc
+  checksum: 10c0/b18d85c2dad71a3543fe9eea4c0a8be204c56e255faa36ac1d12600ba2ed9fb6240a8b882dd0892de7359043c1fe3797ed1da86d3443f9b757da9c3b2c6ceacb
   languageName: node
   linkType: hard
 
@@ -7998,6 +8026,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"pbf@npm:^5.2.0":
+  version: 5.2.1
+  resolution: "pbf@npm:5.2.1"
+  dependencies:
+    protocol-buffers-schema: "npm:^3.6.1"
+  bin:
+    pbf: bin/pbf
+  checksum: 10c0/a7e2c96f04ec96bbc9aba5ca1f3a3e07963ad660663ac071f51bf0481ecf15502c967df1ad7656ab1990df1a7143769cc30c2de6250e9c3015b559b6d5cc43ba
+  languageName: node
+  linkType: hard
+
 "perfect-debounce@npm:^2.0.0, perfect-debounce@npm:^2.1.0":
   version: 2.1.0
   resolution: "perfect-debounce@npm:2.1.0"
@@ -8088,7 +8127,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"postcss@npm:^8.5.25, postcss@npm:^8.5.33":
+"postcss@npm:^8.5.25":
   version: 8.5.33
   resolution: "postcss@npm:8.5.33"
   dependencies:
@@ -8129,6 +8168,17 @@ __metadata:
     picocolors: "npm:^1.1.1"
     source-map-js: "npm:^1.2.2"
   checksum: 10c0/5fa6cad84e277c2ced965dc7e8e7c0b8d7e5b76a6835591b57a43fde46e671d0c8428d365e9141c080abaae5441d495ed77ffd7472c5bd41d6c2154bd03c01d7
+  languageName: node
+  linkType: hard
+
+"postcss@npm:^8.5.34":
+  version: 8.5.34
+  resolution: "postcss@npm:8.5.34"
+  dependencies:
+    nanoid: "npm:^3.3.20"
+    picocolors: "npm:^1.1.1"
+    source-map-js: "npm:^1.2.4"
+  checksum: 10c0/8345019777ceeda8c4a9b8c3155840b591ebb63e1b659762f9ea88f897b3d29dd1d0915fca9359704a515b6d49c3a0761ec77a13d469090979c3b405699960d0
   languageName: node
   linkType: hard
 
@@ -8366,7 +8416,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"protocol-buffers-schema@npm:^3.3.1":
+"protocol-buffers-schema@npm:^3.3.1, protocol-buffers-schema@npm:^3.6.1":
   version: 3.6.1
   resolution: "protocol-buffers-schema@npm:3.6.1"
   checksum: 10c0/e0a6858d085aa1a6719c924c0be52000dafc24bf3b0d0b1a6e1e68c8b95f8efe3d4069902e14270a2101f2144374eeefc11381dff07ad9909386a4fbc70c7ebd
@@ -8664,27 +8714,27 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rolldown@npm:~1.2.19":
-  version: 1.2.19
-  resolution: "rolldown@npm:1.2.19"
+"rolldown@npm:~1.3.4":
+  version: 1.3.4
+  resolution: "rolldown@npm:1.3.4"
   dependencies:
-    "@oxc-project/types": "npm:=0.156.0"
-    "@rolldown/binding-android-arm-eabi": "npm:1.2.19"
-    "@rolldown/binding-android-arm64": "npm:1.2.19"
-    "@rolldown/binding-darwin-arm64": "npm:1.2.19"
-    "@rolldown/binding-darwin-x64": "npm:1.2.19"
-    "@rolldown/binding-freebsd-x64": "npm:1.2.19"
-    "@rolldown/binding-linux-arm-gnueabihf": "npm:1.2.19"
-    "@rolldown/binding-linux-arm64-gnu": "npm:1.2.19"
-    "@rolldown/binding-linux-arm64-musl": "npm:1.2.19"
-    "@rolldown/binding-linux-ppc64-gnu": "npm:1.2.19"
-    "@rolldown/binding-linux-s390x-gnu": "npm:1.2.19"
-    "@rolldown/binding-linux-x64-gnu": "npm:1.2.19"
-    "@rolldown/binding-linux-x64-musl": "npm:1.2.19"
-    "@rolldown/binding-openharmony-arm64": "npm:1.2.19"
-    "@rolldown/binding-wasm32-wasi": "npm:1.2.19"
-    "@rolldown/binding-win32-arm64-msvc": "npm:1.2.19"
-    "@rolldown/binding-win32-x64-msvc": "npm:1.2.19"
+    "@oxc-project/types": "npm:=0.160.0"
+    "@rolldown/binding-android-arm-eabi": "npm:1.3.4"
+    "@rolldown/binding-android-arm64": "npm:1.3.4"
+    "@rolldown/binding-darwin-arm64": "npm:1.3.4"
+    "@rolldown/binding-darwin-x64": "npm:1.3.4"
+    "@rolldown/binding-freebsd-x64": "npm:1.3.4"
+    "@rolldown/binding-linux-arm-gnueabihf": "npm:1.3.4"
+    "@rolldown/binding-linux-arm64-gnu": "npm:1.3.4"
+    "@rolldown/binding-linux-arm64-musl": "npm:1.3.4"
+    "@rolldown/binding-linux-ppc64-gnu": "npm:1.3.4"
+    "@rolldown/binding-linux-s390x-gnu": "npm:1.3.4"
+    "@rolldown/binding-linux-x64-gnu": "npm:1.3.4"
+    "@rolldown/binding-linux-x64-musl": "npm:1.3.4"
+    "@rolldown/binding-openharmony-arm64": "npm:1.3.4"
+    "@rolldown/binding-wasm32-wasi": "npm:1.3.4"
+    "@rolldown/binding-win32-arm64-msvc": "npm:1.3.4"
+    "@rolldown/binding-win32-x64-msvc": "npm:1.3.4"
     "@rolldown/pluginutils": "npm:^1.0.0"
   dependenciesMeta:
     "@rolldown/binding-android-arm-eabi":
@@ -8721,7 +8771,7 @@ __metadata:
       optional: true
   bin:
     rolldown: ./bin/cli.mjs
-  checksum: 10c0/96eac4282fb209b20d790fbc78205f9ef4b16d25645924b6a54ae30a6486acc6c038ab7e86f61739d75dc710cd0ce2cfcc623d4693ad7fd4e9e66cc04452ebed
+  checksum: 10c0/5f225fbdec8f92128f237f8ad33a49c44777fc011e52e61daceb0f4ddbb091ce4f21949ccb6df0a7ba2da3a6bbf26ba2cec2e35e458b901c484517a01a907da0
   languageName: node
   linkType: hard
 
@@ -9015,10 +9065,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sisteransi@npm:^1.0.5":
-  version: 1.0.5
-  resolution: "sisteransi@npm:1.0.5"
-  checksum: 10c0/230ac975cca485b7f6fe2b96a711aa62a6a26ead3e6fb8ba17c5a00d61b8bed0d7adc21f5626b70d7c33c62ff4e63933017a6462942c719d1980bb0b1207ad46
+"sisteransi@npm:^2.0.0":
+  version: 2.0.1
+  resolution: "sisteransi@npm:2.0.1"
+  checksum: 10c0/84109d95846d1f66f60bffe63a3833bf38a5c347e98f1f86364a77a558286e1bf5359c9c49eeae19f860c25949b8fb79c70bcb18cdac0f4b1df63a96a32bf338
   languageName: node
   linkType: hard
 
@@ -9082,6 +9132,13 @@ __metadata:
   version: 1.2.4
   resolution: "source-map-js@npm:1.2.4"
   checksum: 10c0/b0fb346b142e89a19fa3299a259d8c0dc66626321634c30df260b2e8a1d4c1e219a6a28e8d10617cc54e7816d94eff5c4edd96e208172e93efc2c6fd75b111c6
+  languageName: node
+  linkType: hard
+
+"source-map-js@npm:^1.2.4":
+  version: 1.3.0
+  resolution: "source-map-js@npm:1.3.0"
+  checksum: 10c0/c74634dba914a96d6da21a7adb0a9830f5c42d23e9f63ab7d07d13c1668ea152544ae5ea84de0b111e8c7f1830beb6293587c5649c7e896cb06743b23aba4545
   languageName: node
   linkType: hard
 
@@ -9386,6 +9443,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"tinyexec@npm:^1.4.0":
+  version: 1.4.0
+  resolution: "tinyexec@npm:1.4.0"
+  checksum: 10c0/88cd36d713eb426336968c2cb768af083fb2ef803c1b4cefefd2817ffbf93cf0e786cf6ac26519fbd52c08ef47cd696d71da6fe9e35db461e85b2647b83791e1
+  languageName: node
+  linkType: hard
+
 "tinyglobby@npm:^0.2.12, tinyglobby@npm:^0.2.16, tinyglobby@npm:^0.2.17":
   version: 0.2.17
   resolution: "tinyglobby@npm:0.2.17"
@@ -9673,10 +9737,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"undici@npm:^8.13.1":
-  version: 8.13.1
-  resolution: "undici@npm:8.13.1"
-  checksum: 10c0/ee202b4da4f4a663e723696c6d6f6f27f3424aaddd652ceccf1062beaddce171809445cbdbedc50dcd53f0119a1fe8ce20f7c5d320039e71915418dfc98b58a0
+"undici@npm:^8.14.0":
+  version: 8.14.0
+  resolution: "undici@npm:8.14.0"
+  checksum: 10c0/dac88ed300cffff8ed7ad14c7607668b89e87594dee4362a6d936b0764fad4ac63607a7b77b0f2758c66be6094aa3ce567f2162478f9fbf5ccf47b8f8e447e84
   languageName: node
   linkType: hard
 
@@ -9698,7 +9762,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"unhead@npm:3.4.3, unhead@npm:^3.4.3":
+"unhead@npm:3.4.3":
   version: 3.4.3
   resolution: "unhead@npm:3.4.3"
   dependencies:
@@ -9710,6 +9774,21 @@ __metadata:
     vite:
       optional: true
   checksum: 10c0/5d62a821686708247d723c157ceb33a954fc62d5ffd6704ddb939e8b769a58c7a2603a64ee84c2e14271bb3a8ead362fc3587c7d09080568a77483351c63e499
+  languageName: node
+  linkType: hard
+
+"unhead@npm:3.5.5, unhead@npm:^3.5.4":
+  version: 3.5.5
+  resolution: "unhead@npm:3.5.5"
+  dependencies:
+    hookable: "npm:^6.1.1"
+    unplugin: "npm:^3.3.0"
+  peerDependencies:
+    vite: ">=6.4.6"
+  peerDependenciesMeta:
+    vite:
+      optional: true
+  checksum: 10c0/e48ec469b7577eade3c603590e6917a55204d8116f53b9cb66bcd3b4dc51378dc7e6d832edd829d1569902b3352021b9c5f482248642cb6c52753e5a1a66a479
   languageName: node
   linkType: hard
 
@@ -9966,13 +10045,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"unrouting@npm:^0.3.2":
-  version: 0.3.2
-  resolution: "unrouting@npm:0.3.2"
+"unrouting@npm:^0.3.3":
+  version: 0.3.3
+  resolution: "unrouting@npm:0.3.3"
   dependencies:
     escape-string-regexp: "npm:^5.0.0"
     ufo: "npm:^1.6.3"
-  checksum: 10c0/578b61e35746052784f4d65b24883f46222816b737afc02e5894244c161544c3f8109829168de9c1bcc04460d0342b4155f7152fe36c3525e03ecfe110e0d3ac
+  checksum: 10c0/e63aa07229549df44fd730e91b1f9f33be36179fdec4a62e06c9170935628998b37a560b4e189947cc6bb5a2b7e772dedad1984f9a835fe90ce078c28297f997
   languageName: node
   linkType: hard
 
@@ -10188,7 +10267,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vite-plugin-checker@npm:^1.0.0":
+"vite-plugin-checker@npm:^1.1.0":
   version: 1.1.0
   resolution: "vite-plugin-checker@npm:1.1.0"
   dependencies:
@@ -10432,45 +10511,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-router@npm:^5.5.1":
-  version: 5.5.1
-  resolution: "vue-router@npm:5.5.1"
-  dependencies:
-    "@vue-macros/common": "npm:^3.1.4"
-    "@vue/devtools-api": "npm:^8.2.1"
-    ast-walker-scope: "npm:^0.10.0"
-    chokidar: "npm:^6.0.0"
-    confbox: "npm:^0.3.2"
-    local-pkg: "npm:^2.0.0"
-    magic-string: "npm:^1.4.5"
-    mlly: "npm:^1.8.2"
-    muggle-string: "npm:^0.4.1"
-    nostics: "npm:^1.3.0"
-    pathe: "npm:^2.0.3"
-    picomatch: "npm:^4.0.7"
-    scule: "npm:^1.3.0"
-    tinyglobby: "npm:^0.2.17"
-    unplugin: "npm:^3.7.0"
-    unplugin-utils: "npm:^0.3.2"
-  peerDependencies:
-    "@pinia/colada": ">=0.21.2"
-    "@vue/compiler-sfc": ^3.5.34 || ^4.0.0
-    pinia: ^3.0.4 || ^4.0.2
-    vite: ^7.3.0 || ^8.0.0
-    vue: ^3.5.34 || ^4.0.0
-  peerDependenciesMeta:
-    "@pinia/colada":
-      optional: true
-    "@vue/compiler-sfc":
-      optional: true
-    pinia:
-      optional: true
-    vite:
-      optional: true
-  checksum: 10c0/8c68e73c3e885c3730ac693f4601840fce947a434492390b7552b667e069f24ad02b73ff6fa405265a5eefc63187b350d44669bb0d1631a02c71839c9b617259
-  languageName: node
-  linkType: hard
-
 "vue-router@npm:^5.5.3":
   version: 5.5.3
   resolution: "vue-router@npm:5.5.3"
@@ -10507,6 +10547,45 @@ __metadata:
     vite:
       optional: true
   checksum: 10c0/381525a5ef6b082776891c7ebd2b102530dd0daf52dfc78eea13ac31d98610ca99227166113568fbb9892e7d0b90ae8adf70deb12588c55931b3b865bb3d25d2
+  languageName: node
+  linkType: hard
+
+"vue-router@npm:^5.6.1":
+  version: 5.6.1
+  resolution: "vue-router@npm:5.6.1"
+  dependencies:
+    "@vue-macros/common": "npm:^3.1.4"
+    "@vue/devtools-api": "npm:^8.2.1"
+    ast-walker-scope: "npm:^0.10.0"
+    chokidar: "npm:^6.0.0"
+    confbox: "npm:^0.3.2"
+    local-pkg: "npm:^2.0.0"
+    magic-string: "npm:^1.4.5"
+    mlly: "npm:^1.8.2"
+    muggle-string: "npm:^1.0.4"
+    nostics: "npm:^1.3.0"
+    pathe: "npm:^2.0.3"
+    picomatch: "npm:^4.0.7"
+    scule: "npm:^1.3.0"
+    tinyglobby: "npm:^0.2.17"
+    unplugin: "npm:^3.7.0"
+    unplugin-utils: "npm:^0.3.2"
+  peerDependencies:
+    "@pinia/colada": ^1.4.9
+    "@vue/compiler-sfc": ^3.5.34 || ^3.6.0-0 || ^4.0.0
+    pinia: ^3.0.4 || ^4.0.2
+    vite: ^7.3.0 || ^8.0.0
+    vue: ^3.5.34 || ^3.6.0-0 || ^4.0.0
+  peerDependenciesMeta:
+    "@pinia/colada":
+      optional: true
+    "@vue/compiler-sfc":
+      optional: true
+    pinia:
+      optional: true
+    vite:
+      optional: true
+  checksum: 10c0/60f497157dab26f6858b61a8a8cc705ad3497996a054203f335de3f3e9e1c0b082ac16e2c468e1f4fbe48923a40a49834743a210eb5d15b790e216fd5ee7f67f
   languageName: node
   linkType: hard
 
