@@ -93,24 +93,30 @@ const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0)
     ref="root"
     :class="[radioTabHeaderBandClass, scrolled ? radioTabHeaderShadowClass : '']"
   >
-    <div class="flex min-h-12 items-center gap-2 py-2">
-      <div class="flex min-w-0 flex-1 items-center gap-1.5">
-        <slot name="status">
-          <UIcon v-if="statusIcon" :name="statusIcon" class="size-4 shrink-0 text-muted" />
-          <UTooltip :text="status ?? ''" :disabled="!statusTruncated">
-            <p
-              ref="statusEl"
-              class="min-w-0 truncate text-sm font-medium text-highlighted"
-              aria-live="polite"
-            >
-              {{ status }}
-            </p>
-          </UTooltip>
-        </slot>
-        <HelpTooltip v-if="help" v-bind="typeof help === 'string' ? { text: help } : help" />
+    <div class="flex items-center gap-2 py-2">
+      <div class="min-w-0 flex-1">
+        <div class="flex min-h-12 min-w-0 items-center gap-1.5">
+          <slot name="status">
+            <UIcon v-if="statusIcon" :name="statusIcon" class="size-4 shrink-0 text-muted" />
+            <UTooltip :text="status ?? ''" :disabled="!statusTruncated">
+              <p
+                ref="statusEl"
+                class="min-w-0 truncate text-sm font-medium text-highlighted"
+                aria-live="polite"
+              >
+                {{ status }}
+              </p>
+            </UTooltip>
+          </slot>
+          <HelpTooltip v-if="help" v-bind="typeof help === 'string' ? { text: help } : help" />
+        </div>
+
+        <div v-if="showSubTabs" class="overflow-x-auto pb-2.5">
+          <UTabs v-model="tab" v-bind="radioSubTabsProps" :items="tabs" :ui="radioSubTabsUi" />
+        </div>
       </div>
 
-      <div class="flex shrink-0 items-center gap-2">
+      <div class="flex shrink-0 items-center gap-2 self-center">
         <slot name="badge" :compact="compactBadge">
           <span v-if="badge" class="inline-flex items-center">
             <span class="sr-only" aria-live="polite">{{ badge.label }}</span>
@@ -128,10 +134,6 @@ const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0)
         </slot>
         <slot name="actions" :compact="compactActions" />
       </div>
-    </div>
-
-    <div v-if="showSubTabs" class="overflow-x-auto pb-2.5">
-      <UTabs v-model="tab" v-bind="radioSubTabsProps" :items="tabs" :ui="radioSubTabsUi" />
     </div>
   </div>
 </template>
