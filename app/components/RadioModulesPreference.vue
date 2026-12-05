@@ -5,6 +5,7 @@ import {
   switchAllToVerifiedModules,
   switchToVerifiedModule,
   installPickedLocalModuleFile,
+  modelIdForPickedLocalFile,
   updateInstalledModule,
   isModuleInstallPath,
   pickLocalModuleFile,
@@ -21,23 +22,18 @@ import {
   type InstalledRadioListItem,
 } from '~/utils/radio-module-listing';
 import { driverTrustBadges, type DriverTrustBadge } from '~/utils/driver-trust-badge';
-import {
-  betaDriversToggleStep,
-  betaDriversWarningConfirmed,
-} from '~/utils/beta-driver-toggle';
-import {
-  DRIVER_VERSION_CHANGE_UNSAVED_BODY,
-  shouldUnloadAfterDriverVersionChange,
-} from '~/utils/driver-version-change';
+import { betaDriversToggleStep } from '~/utils/beta-driver-toggle';
 import {
   isBetaDriverRecord,
   isBetaZipFileName,
-  moduleIdFromZipName,
   versionFromZipName,
 } from '~/utils/radio-module-semver';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 
 const TRANSFER_BLOCKED = 'Finish or cancel the read or write on this radio first.';
+
+const DRIVER_VERSION_CHANGE_UNSAVED_BODY =
+  'Updating closes open radios using this driver. Unsaved edits will be lost.';
 
 const toast = useToast();
 const {
@@ -213,17 +209,9 @@ function runWithUnsavedGuard(modelIds: string | string[], action: () => Promise<
 }
 
 function afterDriverVersionChange(modelId: string, previousVersion: string, nextVersion: string): void {
-  if (shouldUnloadAfterDriverVersionChange(previousVersion, nextVersion)) {
+  if (previousVersion !== nextVersion) {
     unloadCardsForModel(modelId);
   }
-}
-
-function modelIdFromPickedFile(picked: { path: string; kind: 'zip' | 'json' }): string | undefined {
-  if (picked.kind !== 'zip') {
-    return undefined;
-  }
-
-  return moduleIdFromZipName(localZipFileName(picked.path));
 }
 
 function isBusy(key: string): boolean {
@@ -329,7 +317,6 @@ function switchCatalogRadioToVerified(radio: AvailableRadioModelItem): void {
   const installed = catalogRecords.value.find((row) => row.modelId === radio.entry.id);
 
   if (!installed) {
-    void switchCatalogEntryToVerified(radio.entry, radio.entry.version);
     return;
   }
 
@@ -591,7 +578,7 @@ async function confirmLocalInstall(): Promise<void> {
     return;
   }
 
-  const modelId = modelIdFromPickedFile(picked);
+  const modelId = await modelIdForPickedLocalFile(picked);
 
   if (modelId) {
     runWithUnsavedGuard(modelId, () => runLocalInstall(picked));
@@ -611,7 +598,7 @@ async function confirmBetaInstall(): Promise<void> {
     return;
   }
 
-  const modelId = modelIdFromPickedFile(picked);
+  const modelId = await modelIdForPickedLocalFile(picked);
 
   if (modelId) {
     runWithUnsavedGuard(modelId, () => runLocalInstall(picked));
@@ -649,8 +636,7 @@ function cancelBetaEnable(): void {
 
 function confirmBetaEnable(): void {
   betaEnableOpen.value = false;
-  const confirmed = betaDriversWarningConfirmed();
-  setBetaDriversEnabled(true, confirmed.acknowledgedAt);
+  setBetaDriversEnabled(true, new Date().toISOString());
 }
 
 function requestCatalogBetaInstall(radio: AvailableRadioModelItem): void {
@@ -746,7 +732,7 @@ async function confirmSwitchBeta(): Promise<void> {
     return;
   }
 
-  runWithUnsavedGuard(item.record.modelId, () => runDriverSwitch(item, 'beta'));
+  void runDriverSwitch(item, 'beta');
 }
 
 async function confirmSwitchStable(): Promise<void> {
@@ -758,7 +744,7 @@ async function confirmSwitchStable(): Promise<void> {
     return;
   }
 
-  runWithUnsavedGuard(item.record.modelId, () => runDriverSwitch(item, 'official'));
+  void runDriverSwitch(item, 'official');
 }
 
 onMounted(() => {
@@ -968,7 +954,7 @@ onMounted(() => {
         <div class="min-w-0">
           <p class="text-sm font-medium text-highlighted">Available drivers</p>
           <p class="text-xs text-muted">
-            Official modules grouped by manufacturer. Install only the models you own, then add each radio under
+            Stable catalog modules grouped by manufacturer. Install only the models you own, then add each radio under
             Preferences → Radios.
           </p>
         </div>

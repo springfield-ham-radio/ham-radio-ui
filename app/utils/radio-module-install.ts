@@ -72,10 +72,10 @@ export interface OfficialModuleCatalogFailure {
   guidance: string;
 }
 
-export const OFFICIAL_CATALOG_NETWORK_TITLE = 'Could not reach the official catalog';
+export const OFFICIAL_CATALOG_NETWORK_TITLE = 'Could not reach the stable catalog';
 
 export const OFFICIAL_CATALOG_INCOMPATIBLE_TITLE =
-  'Official catalog is not compatible with this version of HamBench';
+  'The stable catalog is not compatible with this version of HamBench';
 
 const OFFICIAL_CATALOG_NETWORK_GUIDANCE =
   'Connect to the internet and retry, or install a driver from a local file.';
@@ -696,6 +696,25 @@ export async function pickLocalModuleFile(): Promise<
 /**
  * Install a picked local file after the caller has shown the at-your-own-risk warning.
  */
+/** Model id from a picked local zip or config JSON (reads JSON when needed). */
+export async function modelIdForPickedLocalFile(
+  picked: { path: string; kind: 'zip' | 'json' },
+): Promise<string | undefined> {
+  if (picked.kind === 'zip') {
+    return moduleIdFromZipName(basename(picked.path));
+  }
+
+  if (!isTauriRuntime()) {
+    return undefined;
+  }
+
+  const { invoke } = await import('@tauri-apps/api/core');
+  const text = await invoke<string>('load_text_file', { path: picked.path });
+  const radio = await loadRadioConfigFromFile(picked.path, text);
+
+  return String(radio.id.model);
+}
+
 export async function installPickedLocalModuleFile(
   picked: { path: string; kind: 'zip' | 'json' },
 ): Promise<InstallModuleRadiosResult> {

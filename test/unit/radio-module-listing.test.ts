@@ -422,7 +422,9 @@ describe('radio module listing', () => {
 
     expect(available[0]?.canInstall).toBe(false);
     expect(available[0]?.radios.every((radio) => radio.canInstall === false)).toBe(true);
-    expect(available[0]?.installBlockedReason).toBe('Requires HamBench 99.0.0 or newer');
+    expect(available[0]?.installBlockedReason).toBe(
+      'This radio module requires a newer version of HamBench.',
+    );
   });
 
   it('should allow install when minApiVersion matches the installed ham-radio-api', () => {
@@ -456,7 +458,7 @@ describe('radio module listing', () => {
 
     expect(items[0]?.updateAvailable).toBe(true);
     expect(items[0]?.canUpdate).toBe(false);
-    expect(items[0]?.updateBlockedReason).toBe(`Requires HamBench ${minApiVersion} or newer`);
+    expect(items[0]?.updateBlockedReason).toBe('This radio module requires a newer version of HamBench.');
   });
 
   it('should group catalog radios by manufacturer for the onboarding picker', () => {
@@ -580,7 +582,27 @@ describe('radio module listing', () => {
 
     expect(items[0]?.showSwitchToBeta).toBe(true);
     expect(items[0]?.canSwitchToBeta).toBe(false);
-    expect(items[0]?.switchToBetaBlockedReason).toBe('Requires HamBench 99.0.0 or newer');
+    expect(items[0]?.switchToBetaBlockedReason).toBe('Requires a newer version of HamBench');
+  });
+
+  it('should show switch to stable disabled when the stable entry needs a newer app', () => {
+    const beta = record({
+      modelId: 'kenwood-th-d74',
+      name: 'TH-D74',
+      manufacturer: 'Kenwood',
+      version: '1.11.2-beta.1',
+      source: 'installed',
+      sourcePath: '/tmp/radio-modules/kenwood-th-d74/1.11.2-beta.1',
+    });
+    const stableNeedsNewer = {
+      ...kenwoodThD74,
+      minApiVersion: '99.0.0',
+    } as RadioModuleCatalogEntry;
+    const items = buildInstalledRadioListItems([beta], [stableNeedsNewer], [], { showBeta: true });
+
+    expect(items[0]?.showSwitchToStable).toBe(true);
+    expect(items[0]?.canSwitchToOfficial).toBe(false);
+    expect(items[0]?.switchToOfficialBlockedReason).toBe('Requires a newer version of HamBench');
   });
 
   it('should hide switch to stable when the stable catalog has no entry for the model', () => {

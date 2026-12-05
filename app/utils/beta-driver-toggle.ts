@@ -29,10 +29,3 @@ export function betaDriversToggleStep(
     openWarning: true,
   };
 }
-
-export function betaDriversWarningConfirmed(): BetaDriverSettings {
-  return {
-    enabled: true,
-    acknowledgedAt: new Date().toISOString(),
-  };
-}

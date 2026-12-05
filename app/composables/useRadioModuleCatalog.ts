@@ -1,3 +1,4 @@
+import { effectScope, type EffectScope } from 'vue';
 import type { RadioModuleCatalogEntry } from '@springfield/ham-radio-registry';
 import type { RadioCatalogRecord } from '~/utils/radio-catalog-db';
 import { listRadioCatalogRecords } from '~/utils/radio-catalog-db';
@@ -20,7 +21,7 @@ import { isBetaDriverRecord } from '~/utils/radio-module-semver';
 export const RADIO_MODULE_CATALOG_RECORDS_KEY = 'radio-module-catalog-records';
 
 let reloadPromise: Promise<void> | undefined;
-let catalogSideEffectsRegistered = false;
+let catalogEffects: EffectScope | undefined;
 
 /**
  * Shared installed-driver list and official catalog fetch used by Preferences → Drivers
@@ -122,17 +123,21 @@ export function useRadioModuleCatalog() {
     writeBetaDriverSettings(next);
   }
 
-  if (!catalogSideEffectsRegistered) {
-    catalogSideEffectsRegistered = true;
+  if (!catalogEffects) {
+    catalogEffects = effectScope(true);
+    catalogEffects.run(() => {
+      watch(
+        () => betaSettings.value.enabled || catalogRecords.value.some(isBetaDriverRecord),
+        (enabled, wasEnabled) => {
+          if (enabled && !wasEnabled) {
+            void loadBetaCatalog();
+          }
+        },
+      );
 
-    watch(shouldFetchBeta, (enabled, wasEnabled) => {
-      if (enabled && !wasEnabled) {
-        void loadBetaCatalog();
-      }
-    });
-
-    watch(configurations, () => {
-      void refreshInstalledRadios();
+      watch(configurations, () => {
+        void refreshInstalledRadios();
+      });
     });
   }
 

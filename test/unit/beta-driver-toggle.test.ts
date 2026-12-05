@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { betaDriversToggleStep, betaDriversWarningConfirmed } from '../../app/utils/beta-driver-toggle.ts';
+import { betaDriversToggleStep } from '../../app/utils/beta-driver-toggle.ts';
 
 describe('beta driver settings toggle', () => {
   it('should turn the setting off without opening the warning', () => {
@@ -29,10 +29,4 @@ describe('beta driver settings toggle', () => {
     });
   });
 
-  it('should record acknowledgement when the warning is confirmed', () => {
-    const confirmed = betaDriversWarningConfirmed();
-
-    expect(confirmed.enabled).toBe(true);
-    expect(confirmed.acknowledgedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
 });

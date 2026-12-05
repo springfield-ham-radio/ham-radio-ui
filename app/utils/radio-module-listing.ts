@@ -1,9 +1,11 @@
 import type { RadioModuleCatalogEntry } from '@springfield/ham-radio-registry';
 import { isApiVersionCompatible } from '@springfield/ham-radio-registry';
 import type { RadioCatalogRecord } from '~/utils/radio-catalog-db';
-import { moduleRequiresNewerHamBench } from '~/utils/driver-module-blocked-reason';
+import { SWITCH_REQUIRES_NEWER_HAMBENCH } from '~/utils/driver-module-blocked-reason';
 import { APP_HAM_RADIO_API_VERSION } from '~/utils/radio-module-install';
 import { compareDriverVersionsSafe, isBetaDriverRecord } from '~/utils/radio-module-semver';
+
+const APP_UPDATE_REQUIRED = 'This radio module requires a newer version of HamBench.';
 
 export interface BuildInstalledRadioListOptions {
   showBeta: boolean;
@@ -280,22 +282,20 @@ export function buildInstalledRadioListItems(
       ...(betaEntry ? { betaEntry } : {}),
       updateAvailable: newer,
       canUpdate: newer && updateCompatible,
-      ...(newer && !updateCompatible && catalogEntry
-        ? { updateBlockedReason: moduleRequiresNewerHamBench(catalogEntry.minApiVersion) }
-        : {}),
+      ...(newer && !updateCompatible ? { updateBlockedReason: APP_UPDATE_REQUIRED } : {}),
       canSwitchToVerified,
       ...(isUnverifiedDriverRecord(record) && stableEntry && !moduleCompatible(stableEntry)
-        ? { switchBlockedReason: moduleRequiresNewerHamBench(stableEntry.minApiVersion) }
+        ? { switchBlockedReason: APP_UPDATE_REQUIRED }
         : {}),
       showSwitchToBeta: betaSwitchOffered,
       canSwitchToBeta: betaSwitchOffered && betaCompatible,
       ...(betaSwitchOffered && betaEntry && !betaCompatible
-        ? { switchToBetaBlockedReason: moduleRequiresNewerHamBench(betaEntry.minApiVersion) }
+        ? { switchToBetaBlockedReason: SWITCH_REQUIRES_NEWER_HAMBENCH }
         : {}),
       showSwitchToStable: stableSwitchOffered,
       canSwitchToOfficial: stableSwitchOffered && stableCompatible,
       ...(stableSwitchOffered && stableEntry && !stableCompatible
-        ? { switchToOfficialBlockedReason: moduleRequiresNewerHamBench(stableEntry.minApiVersion) }
+        ? { switchToOfficialBlockedReason: SWITCH_REQUIRES_NEWER_HAMBENCH }
         : {}),
       readOnlyDriver: record.capabilities.memoryWrite === false,
     };
@@ -401,12 +401,8 @@ export function buildAvailableManufacturerGroups(
           installedBeta,
           canInstall,
           canSwitchToVerified,
-          ...(canInstall && !compatible
-            ? { installBlockedReason: moduleRequiresNewerHamBench(entry.minApiVersion) }
-            : {}),
-          ...(installedUnverified && !compatible
-            ? { switchBlockedReason: moduleRequiresNewerHamBench(entry.minApiVersion) }
-            : {}),
+          ...(canInstall && !compatible ? { installBlockedReason: APP_UPDATE_REQUIRED } : {}),
+          ...(installedUnverified && !compatible ? { switchBlockedReason: APP_UPDATE_REQUIRED } : {}),
         };
       });
 
@@ -424,12 +420,7 @@ export function buildAvailableManufacturerGroups(
             !radio.canInstall &&
             !radio.canSwitchToVerified,
         )
-          ? {
-              installBlockedReason: moduleRequiresNewerHamBench(
-                radios.find((radio) => !radio.canInstall && !radio.canSwitchToVerified)?.entry
-                  .minApiVersion ?? '',
-              ),
-            }
+          ? { installBlockedReason: APP_UPDATE_REQUIRED }
           : {}),
       };
     })
@@ -464,7 +455,7 @@ export function buildAvailableBetaGroups(
         installedBeta: false,
         canInstall: compatible,
         canSwitchToVerified: false,
-        ...(compatible ? {} : { installBlockedReason: moduleRequiresNewerHamBench(entry.minApiVersion) }),
+        ...(compatible ? {} : { installBlockedReason: APP_UPDATE_REQUIRED }),
       };
     });
 
@@ -472,13 +463,7 @@ export function buildAvailableBetaGroups(
       manufacturer,
       radios,
       canInstall: radios.some((radio) => radio.canInstall),
-      ...(radios.some((radio) => !radio.canInstall)
-        ? {
-            installBlockedReason: moduleRequiresNewerHamBench(
-              radios.find((radio) => !radio.canInstall)?.entry.minApiVersion ?? '',
-            ),
-          }
-        : {}),
+      ...(radios.some((radio) => !radio.canInstall) ? { installBlockedReason: APP_UPDATE_REQUIRED } : {}),
     };
   });
 }

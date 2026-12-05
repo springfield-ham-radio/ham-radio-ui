@@ -232,7 +232,13 @@ describe('radio module install helpers', () => {
     });
     const strictBody = JSON.stringify({
       schemaVersion: 3,
-      modules: [{ ...JSON.parse(betaBody).modules[0], version: '1.0.0' }],
+      modules: [
+        {
+          ...JSON.parse(betaBody).modules[0],
+          version: '1.0.0',
+          downloadUrl: 'https://github.com/example/radio-module-quansheng-uvk5-1.0.0.zip',
+        },
+      ],
     });
     vi.stubGlobal(
       'fetch',
@@ -250,9 +256,10 @@ describe('radio module install helpers', () => {
         tier: 'official',
       });
       expect(catalog.modules[0]).toHaveProperty('deprecated');
-      await expect(fetchBetaModuleCatalog('https://example.test/bad')).rejects.toBeInstanceOf(
-        OfficialModuleCatalogError,
-      );
+      await expect(fetchBetaModuleCatalog('https://example.test/bad')).rejects.toMatchObject({
+        kind: 'incompatible',
+        message: expect.stringMatching(/beta/i),
+      });
     } finally {
       vi.unstubAllGlobals();
     }

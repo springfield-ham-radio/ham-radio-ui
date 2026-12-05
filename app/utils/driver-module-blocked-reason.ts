@@ -1,10 +1,2 @@
-/** Tooltip when a catalog module needs a newer HamBench build than this app provides. */
-export function moduleRequiresNewerHamBench(minApiVersion: string): string {
-  const trimmed = minApiVersion.trim();
-
-  if (trimmed.length > 0) {
-    return `Requires HamBench ${trimmed} or newer`;
-  }
-
-  return 'Requires a newer version of HamBench';
-}
+/** Tooltip when Switch to beta or Switch to stable is disabled for an incompatible module. */
+export const SWITCH_REQUIRES_NEWER_HAMBENCH = 'Requires a newer version of HamBench';
