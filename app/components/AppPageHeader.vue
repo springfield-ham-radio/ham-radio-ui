@@ -15,25 +15,12 @@ const props = defineProps<{
   scrolled?: boolean;
 }>();
 
-const slots = defineSlots<{
-  subtitle?: () => unknown;
-  help?: () => unknown;
-  badge?: (props: { compact: boolean }) => unknown;
-  secondary?: (props: { compact: boolean }) => unknown;
-  primary?: (props: { compact: boolean }) => unknown;
-  nav?: () => unknown;
-}>();
-
 const root = useTemplateRef<HTMLElement>('root');
 const { width } = useElementSize(root);
 
 const compactSecondary = computed(() => width.value > 0 && width.value < 512);
 const compactPrimary = computed(() => width.value > 0 && width.value < 352);
 const compactBadge = computed(() => width.value > 0 && width.value < 512);
-
-const showNav = computed(() => Boolean(slots.nav));
-
-const showSubtitleLine = computed(() => Boolean(props.subtitle || slots.subtitle));
 
 const subtitleEl = useTemplateRef<HTMLElement>('subtitleEl');
 const subtitleTruncated = ref(false);
@@ -89,11 +76,8 @@ const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0)
     :class="[pageHeaderBandClass, scrolled ? headerShadowClass : '']"
   >
     <div class="relative flex gap-3 px-4">
-      <div class="min-w-0 flex-1 pb-3 pt-3">
-        <div
-          class="flex min-w-0 gap-3"
-          :class="showSubtitleLine ? 'items-start' : 'min-h-[72px] items-center'"
-        >
+      <div class="min-w-0 flex-1">
+        <div class="flex min-h-[72px] min-w-0 items-center gap-3 py-2.5">
           <div
             v-if="icon"
             class="flex size-[42px] shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/25"
@@ -127,14 +111,14 @@ const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0)
             </div>
 
             <div
-              v-if="showSubtitleLine"
-              class="mt-0.5 min-w-0 @max-[40rem]:max-w-full"
+              v-if="subtitle || $slots.subtitle"
+              class="mt-0.5 min-w-0"
             >
               <slot name="subtitle">
                 <UTooltip :text="subtitle ?? ''" :disabled="!subtitleTruncated">
                   <p
                     ref="subtitleEl"
-                    class="truncate text-sm text-muted @max-[40rem]:truncate"
+                    class="truncate text-sm text-muted"
                     aria-live="polite"
                   >
                     {{ subtitle }}
@@ -146,14 +130,15 @@ const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0)
         </div>
 
         <div
-          v-if="showNav"
-          class="mt-1 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          v-if="$slots.nav"
+          data-test="page-nav-row"
+          class="mt-1 overflow-x-auto pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <slot name="nav" />
         </div>
       </div>
 
-      <div class="flex shrink-0 items-center gap-2 self-center pb-3 pt-3">
+      <div class="flex shrink-0 items-center gap-2 self-center py-2.5">
         <slot name="secondary" :compact="compactSecondary" />
         <slot name="primary" :compact="compactPrimary" />
       </div>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
 import { useElementSize } from '@vueuse/core';
-import { headerShadowClass, radioTabHeaderBandClass } from '~/utils/header-ui';
+import { headerShadowClass } from '~/utils/header-ui';
 import {
   healRadioTabModel,
   radioSubTabsProps,
   radioSubTabsUi,
+  radioTabHeaderBandClass,
   type RadioTabHeaderBadge,
 } from '~/utils/radio-tab-header';
 

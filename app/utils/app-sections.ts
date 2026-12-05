@@ -28,17 +28,12 @@ export const APP_SECTIONS: readonly AppSectionDefinition[] = [
   { id: 'reference', label: 'Reference', icon: 'i-lucide-book-open', path: '/reference' },
   { id: 'driver', label: 'Driver', icon: 'i-lucide-cpu', path: '/driver' },
   { id: 'sniffer', label: 'Sniffer', icon: 'i-lucide-audio-lines', path: '/sniffer' },
-] as const;
+];
 
 const SECTION_BY_ID = new Map(APP_SECTIONS.map((section) => [section.id, section]));
 
 export function sectionDefinition(id: AppSectionId): AppSectionDefinition {
-  return SECTION_BY_ID.get(id) ?? APP_SECTIONS[0];
-}
-
-/** @deprecated Use sectionDefinition */
-export function appSectionMeta(section: AppSectionId): AppSectionDefinition {
-  return sectionDefinition(section);
+  return SECTION_BY_ID.get(id)!;
 }
 
 export interface AppSectionNavOptions {
@@ -89,42 +84,8 @@ export function appSectionNavItems(options: AppSectionNavOptions = {}): TabsItem
 
 /** Resolve the active section from a route path. */
 export function sectionForPath(path: string): AppSectionId {
-  if (path.startsWith('/channels')) {
-    return 'channels';
-  }
-
-  if (path.startsWith('/log')) {
-    return 'log';
-  }
-
-  if (path.startsWith('/map')) {
-    return 'map';
-  }
-
-  if (path.startsWith('/propagation')) {
-    return 'propagation';
-  }
-
-  if (path.startsWith('/wavebench')) {
-    return 'wavebench';
-  }
-
-  if (path.startsWith('/reference')) {
-    return 'reference';
-  }
-
-  if (path.startsWith('/driver')) {
-    return 'driver';
-  }
-
-  if (path.startsWith('/sniffer')) {
-    return 'sniffer';
-  }
-
-  return 'radio';
-}
-
-/** @deprecated Use sectionForPath */
-export function appSectionIdFromPath(path: string): AppSectionId {
-  return sectionForPath(path);
+  return (
+    APP_SECTIONS.find((section) => section.path !== '/' && (path === section.path || path.startsWith(`${section.path}/`)))
+      ?.id ?? 'radio'
+  );
 }

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, defineComponent, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useScrolledShadow } from '../../app/composables/useScrolledShadow.ts';
@@ -18,6 +18,7 @@ vi.mock('@vueuse/core', async (importOriginal) => {
 });
 
 import AppPage from '../../app/components/AppPage.vue';
+import AppPageHeader from '../../app/components/AppPageHeader.vue';
 
 describe('AppPage', () => {
   beforeEach(() => {
@@ -88,24 +89,64 @@ describe('AppPage', () => {
   });
 
   it('should honor the scrolled prop when body is fill', async () => {
-  const wrapper = mount(AppPage, {
-      props: {
-        page: 'radio',
-        body: 'fill',
-        scrolled: true,
-      },
-      slots: { default: '<p data-test="body">Body</p>' },
+    const wrapper = mountPage({ body: 'fill', scrolled: true });
+
+    await nextTick();
+    expect(wrapper.find('[data-test="header"]').attributes('data-scrolled')).toBe('true');
+  });
+
+  it('should omit the nav row when AppPage has no nav slot', () => {
+    const wrapper = mount(AppPage, {
+      props: { page: 'radio' },
+      slots: { default: '<p>Body</p>' },
       global: {
+        components: { AppPageHeader },
         stubs: {
-          AppPageHeader: {
-            template: '<div data-test="header" :data-scrolled="scrolled" />',
-            props: ['scrolled'],
-          },
+          UIcon: true,
+          UBadge: true,
+          UTooltip: { template: '<span><slot /></span>' },
+          HelpTooltip: true,
         },
       },
     });
 
+    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
+  });
+
+  it('should add and remove the nav row when the nav slot toggles', async () => {
+    const showNav = ref(false);
+    const wrapper = mount(
+      defineComponent({
+        components: { AppPage, AppPageHeader },
+        setup() {
+          return { showNav };
+        },
+        template: `
+          <AppPage page="radio">
+            <template v-if="showNav" #nav><nav data-test="page-nav">Pills</nav></template>
+            <p>Body</p>
+          </AppPage>
+        `,
+      }),
+      {
+        global: {
+          components: { AppPageHeader },
+          stubs: {
+            UIcon: true,
+            UBadge: true,
+            UTooltip: { template: '<span><slot /></span>' },
+            HelpTooltip: true,
+          },
+        },
+      },
+    );
+
+    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
+
+    showNav.value = true;
     await nextTick();
-    expect(wrapper.find('[data-test="header"]').attributes('data-scrolled')).toBe('true');
+
+    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="page-nav"]').exists()).toBe(true);
   });
 });

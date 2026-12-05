@@ -1,7 +1,9 @@
 import type { TabsItem } from '@nuxt/ui';
-import { tabHeaderPillsUi, type HeaderBadge } from '~/utils/header-ui';
+import { headerBorderClass, tabHeaderPillsUi, type HeaderBadge } from '~/utils/header-ui';
 
 export type RadioTabHeaderBadge = HeaderBadge;
+
+export const radioTabHeaderBandClass = `relative z-20 shrink-0 bg-elevated ${headerBorderClass} px-4`;
 
 export { tabHeaderPillsUi as radioSubTabsUi };
 

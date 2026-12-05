@@ -22,7 +22,7 @@ export const pageNavPillsUi = {
   root: 'items-start',
   list: 'w-max min-w-0 flex-nowrap gap-1 bg-transparent p-0',
   trigger:
-    'shrink-0 max-w-48 data-[state=inactive]:text-muted hover:text-highlighted data-[state=active]:text-highlighted [&>span]:truncate',
+    'grow-0 shrink-0 max-w-48 data-[state=inactive]:text-muted hover:text-highlighted data-[state=active]:text-highlighted [&>span]:truncate',
   indicator: 'bg-elevated ring-1 ring-default shadow-none rounded-md',
   leadingIcon: 'shrink-0 text-current',
   trailingIcon: 'shrink-0 text-current',
@@ -36,5 +36,3 @@ export const pageNavPillsProps = {
 };
 
 export const pageHeaderBandClass = `relative z-10 shrink-0 bg-default ${headerBorderClass} @container`;
-
-export const radioTabHeaderBandClass = `relative z-20 shrink-0 bg-elevated ${headerBorderClass} px-4`;

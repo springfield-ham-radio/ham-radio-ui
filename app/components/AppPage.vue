@@ -5,8 +5,6 @@ import { sectionDefinition } from '~/utils/app-sections';
 
 const HEADER_SLOT_NAMES = ['subtitle', 'help', 'badge', 'secondary', 'primary', 'nav'] as const;
 
-type HeaderSlotName = (typeof HEADER_SLOT_NAMES)[number];
-
 const props = withDefaults(
   defineProps<{
     page: AppSectionId;
@@ -21,26 +19,12 @@ const props = withDefaults(
   },
 );
 
-const slots = defineSlots<{
-  default(): unknown;
-  subtitle?(): unknown;
-  help?(): unknown;
-  badge?(p: { compact: boolean }): unknown;
-  secondary?(p: { compact: boolean }): unknown;
-  primary?(p: { compact: boolean }): unknown;
-  nav?(): unknown;
-}>();
-
 const section = computed(() => sectionDefinition(props.page));
 
 const bodyEl = useTemplateRef<HTMLElement>('bodyEl');
-const { scrolled: bodyScrolled, onScroll } = useScrolledShadow(bodyEl);
+const { scrolled: bodyScrolled, onScroll, reset } = useScrolledShadow(bodyEl);
 
 const headerScrolled = computed(() => (props.body === 'fill' ? Boolean(props.scrolled) : bodyScrolled.value));
-
-const forwardedHeaderSlots = computed(() =>
-  HEADER_SLOT_NAMES.filter((name) => Boolean(slots[name as HeaderSlotName])),
-);
 
 const bodyClass = computed(() => {
   if (props.body === 'fill') {
@@ -50,22 +34,7 @@ const bodyClass = computed(() => {
   return 'min-h-0 flex-1 overflow-auto';
 });
 
-function onBodyScroll(event: Event): void {
-  if (props.body === 'scroll') {
-    onScroll(event);
-  }
-}
-
-function scrollToTop(): void {
-  if (props.body !== 'scroll' || !bodyEl.value) {
-    return;
-  }
-
-  bodyEl.value.scrollTo({ top: 0 });
-  bodyScrolled.value = false;
-}
-
-defineExpose({ scrollToTop });
+defineExpose({ scrollToTop: reset });
 </script>
 
 <template>
@@ -79,7 +48,7 @@ defineExpose({ scrollToTop });
       :scrolled="headerScrolled"
     >
       <template
-        v-for="slotName in forwardedHeaderSlots"
+        v-for="slotName in HEADER_SLOT_NAMES.filter((name) => $slots[name])"
         :key="slotName"
         #[slotName]="slotProps"
       >
@@ -90,7 +59,7 @@ defineExpose({ scrollToTop });
     <div
       ref="bodyEl"
       :class="bodyClass"
-      @scroll.passive="onBodyScroll"
+      @scroll.passive="onScroll"
     >
       <slot />
     </div>

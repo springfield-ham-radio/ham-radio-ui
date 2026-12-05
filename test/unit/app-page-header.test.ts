@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, defineComponent, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -70,7 +70,7 @@ describe('AppPageHeader', () => {
   it('should hide the nav row when the nav slot is empty', () => {
     const wrapper = mountHeader();
 
-    expect(wrapper.find('[data-test="page-nav"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
   });
 
   it('should render the nav row when the nav slot has content', () => {
@@ -80,7 +80,41 @@ describe('AppPageHeader', () => {
       },
     });
 
+    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(true);
     expect(wrapper.find('[data-test="page-nav"]').exists()).toBe(true);
   });
 
+  it('should drop the nav row when the nav slot is removed after mount', async () => {
+    const showNav = ref(true);
+    const wrapper = mount(
+      defineComponent({
+        components: { AppPageHeader },
+        setup() {
+          return { showNav };
+        },
+        template: `
+          <AppPageHeader title="Radio" icon="i-lucide-radio">
+            <template v-if="showNav" #nav><nav data-test="page-nav">Pills</nav></template>
+          </AppPageHeader>
+        `,
+      }),
+      {
+        global: {
+          stubs: {
+            UIcon: true,
+            UBadge: true,
+            UTooltip: { template: '<span><slot /></span>' },
+            HelpTooltip: true,
+          },
+        },
+      },
+    );
+
+    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(true);
+
+    showNav.value = false;
+    await nextTick();
+
+    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
+  });
 });

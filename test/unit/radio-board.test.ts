@@ -152,6 +152,7 @@ describe('radio board', () => {
 
     expect(board).toMatch(/<AppPage[^>]*page="radio"/);
     expect(board).toContain('body="fill"');
+    expect(board).toContain(':scrolled="!tabbed && scrolled"');
     expect(board).not.toContain('<AppPageHeader');
     expect(board).toContain('radioPageStatusLine');
     expect(board).toContain('pageNavPillsUi');
