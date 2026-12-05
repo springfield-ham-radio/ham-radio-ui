@@ -1,6 +1,6 @@
 [package]
 name = "ham-radio"
-version = "3.31.4"
+version = "3.32.0"
 description = "HamBench desktop app"
 authors = ["Bryan Hunt"]
 license = "MIT"

@@ -1,3 +1,9 @@
+## [3.32.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.31.4...v3.32.0) (2026-12-05)
+
+### Features
+
+* follow live baud changes through the local sniffer ([#282](https://github.com/springfield-ham-radio/ham-radio-ui/issues/282)) ([3899bbf](https://github.com/springfield-ham-radio/ham-radio-ui/commit/3899bbf40bba22a6042db81675f04b53eed9b9c7))
+
 ## [3.31.4](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.31.3...v3.31.4) (2026-12-05)
 
 ### Bug Fixes
