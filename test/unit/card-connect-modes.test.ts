@@ -9,18 +9,25 @@ import {
 } from '../../app/utils/card-connect-modes.ts';
 
 describe('cardConnectModesForRadio', () => {
-  it('should list only supported modes in CAT, APRS, Packet order', () => {
+  it('should list supported modes in CAT, APRS, Packet, Monitor only order', () => {
     expect(cardConnectModesForRadio({ supportsCat: true })).toEqual(['cat']);
     expect(
-      cardConnectModesForRadio({ supportsCat: true, supportsAprs: true, supportsPacket: true }),
-    ).toEqual(['cat', 'aprs', 'packet']);
-  });
-
-  it('should omit APRS and Packet from the menu without a host path', () => {
-    expect(cardConnectModesForRadio({ supportsCat: true, supportsAprs: false, supportsPacket: false })).toEqual([
-      'cat',
-    ]);
-    expect(cardConnectModesForRadio({ supportsAprs: true })).toEqual(['aprs']);
+      cardConnectModesForRadio({
+        supportsCat: true,
+        supportsAprs: true,
+        supportsPacket: true,
+        supportsMonitor: true,
+      }),
+    ).toEqual(['cat', 'aprs', 'packet', 'monitor']);
+    expect(
+      cardConnectModesForRadio({
+        supportsCat: true,
+        supportsAprs: false,
+        supportsPacket: false,
+        supportsMonitor: true,
+      }),
+    ).toEqual(['cat', 'monitor']);
+    expect(cardConnectModesForRadio({ supportsMonitor: true })).toEqual(['monitor']);
   });
 });
 
@@ -29,14 +36,14 @@ describe('cardSessionTabConnectable', () => {
     expect(
       cardSessionTabConnectable({
         workspaceTab: 'aprs',
-        modes: ['cat'],
+        modes: ['cat', 'monitor'],
         supportsAprsPassive: true,
       }),
     ).toBe(true);
     expect(
       cardSessionTabConnectable({
         workspaceTab: 'packet',
-        modes: ['cat'],
+        modes: ['cat', 'monitor'],
         supportsAprsPassive: true,
       }),
     ).toBe(false);
@@ -54,6 +61,7 @@ describe('cardConnectActionLabel', () => {
   it('should use Connect on session tabs and Connect · MODE on non-session tabs with one mode', () => {
     expect(cardConnectActionLabel({ workspaceTab: 'cat', modes: ['cat'] })).toBe('Connect');
     expect(cardConnectActionLabel({ workspaceTab: 'channels', modes: ['cat'] })).toBe('Connect · CAT');
+    expect(cardConnectActionLabel({ workspaceTab: 'channels', modes: ['monitor'] })).toBe('Connect · Monitor only');
     expect(cardConnectActionLabel({ workspaceTab: 'driver', modes: ['cat'] })).toBe('Connect · CAT');
   });
 });
@@ -62,6 +70,7 @@ describe('cardConnectUsesModeMenu', () => {
   it('should use a dropdown only for multiple modes on non-session tabs', () => {
     expect(cardConnectUsesModeMenu(['cat'], 'channels')).toBe(false);
     expect(cardConnectUsesModeMenu(['cat', 'aprs'], 'channels')).toBe(true);
+    expect(cardConnectUsesModeMenu(['cat', 'monitor'], 'channels')).toBe(true);
     expect(cardConnectUsesModeMenu(['cat', 'aprs'], 'cat')).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-export type CardConnectMode = 'cat' | 'aprs' | 'packet';
+export type CardConnectMode = 'cat' | 'aprs' | 'packet' | 'monitor';
 
 const SESSION_WORKSPACE_TABS = new Set(['cat', 'aprs', 'packet']);
 
@@ -6,17 +6,19 @@ export const CARD_CONNECT_MODE_LABEL: Record<CardConnectMode, string> = {
   cat: 'CAT',
   aprs: 'APRS',
   packet: 'Packet',
+  monitor: 'Monitor only',
 };
 
 /**
  * Connect modes offered in the card name row (non-session Connect menu and labels).
- * APRS and Packet appear only when the profile supports the KISS host path, matching Packet.
- * The APRS tab's own Connect still starts passive monitor on passive-only profiles.
+ * Fixed order: CAT, APRS, Packet, Monitor only. APRS and Packet need a host profile;
+ * Monitor only needs passive-monitor support on the APRS profile.
  */
 export function cardConnectModesForRadio(input: {
   supportsCat: boolean;
   supportsAprs?: boolean;
   supportsPacket?: boolean;
+  supportsMonitor?: boolean;
 }): CardConnectMode[] {
   const modes: CardConnectMode[] = [];
 
@@ -30,6 +32,10 @@ export function cardConnectModesForRadio(input: {
 
   if (input.supportsPacket) {
     modes.push('packet');
+  }
+
+  if (input.supportsMonitor) {
+    modes.push('monitor');
   }
 
   return modes;

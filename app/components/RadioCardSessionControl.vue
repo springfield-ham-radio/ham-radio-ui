@@ -72,6 +72,7 @@ const aprsProfile = computed(() =>
 );
 const supportsAprs = computed(() => aprsProfile.value !== undefined);
 const supportsAprsHost = computed(() => Boolean(aprsProfile.value?.host));
+const supportsAprsPassive = computed(() => supportsAprs.value && aprsProfile.value?.passive !== false);
 const supportsPacket = computed(() => supportsAprsHost.value);
 const cloneOnly = computed(() => Boolean(boundConfig.value) && !supportsCat.value && !supportsAprs.value);
 const boundPort = computed(() => cardById(props.radioId)?.catPort);
@@ -137,6 +138,7 @@ const connectModes = computed(() =>
     supportsCat: supportsCat.value,
     supportsAprs: supportsAprsHost.value,
     supportsPacket: supportsPacket.value,
+    supportsMonitor: supportsAprsPassive.value,
   }),
 );
 
@@ -300,6 +302,15 @@ function requestConnect(): void {
     return;
   }
 
+  const singleMode = !connectModeMenuVisible.value && connectModes.value.length === 1
+    ? connectModes.value[0]
+    : undefined;
+
+  if (singleMode === 'monitor') {
+    void connectAprsSession('passive');
+    return;
+  }
+
   void connectAprsSession();
 }
 
@@ -319,6 +330,11 @@ async function disconnectLiveSession(): Promise<void> {
 function onPickConnectMode(mode: CardConnectMode): void {
   if (mode === 'cat') {
     portOpen.value = true;
+    return;
+  }
+
+  if (mode === 'monitor') {
+    void connectAprsSession('passive');
     return;
   }
 

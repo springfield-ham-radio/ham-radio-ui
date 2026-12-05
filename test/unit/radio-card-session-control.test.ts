@@ -298,14 +298,16 @@ describe('RadioCardSessionControl', () => {
     expect(monitorConnect).not.toHaveBeenCalled();
   });
 
-  it('should not open host when picking APRS on a passive-only profile', async () => {
+  function stubPassiveOnlyProfile(input: { withCat: boolean }): void {
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([
         {
           id: { model: 'monitor-only', manufacturer: 'Test', name: 'Monitor TNC' },
           serialConfig: {},
-          capabilities: { liveControl: true, aprsReceive: true },
-          cat: { protocol: 'kenwood' },
+          capabilities: input.withCat
+            ? { liveControl: true, aprsReceive: true }
+            : { aprsReceive: true },
+          ...(input.withCat ? { cat: { protocol: 'kenwood' } } : {}),
           aprs: { mode: 'monitor', baudRate: 9600, baudRates: [9600] },
         },
       ]),
@@ -320,80 +322,56 @@ describe('RadioCardSessionControl', () => {
         id: 'passive-only',
         name: 'Monitor',
         model: 'monitor-only',
-        serialPort: '/dev/ttyUSB0',
+        ...(input.withCat ? { serialPort: '/dev/ttyUSB0' } : {}),
         aprsSerialPort: '/dev/ttyUSB1',
         baudRate: 19200,
       }),
       rememberSavedRadioPort: vi.fn(),
     }));
+  }
 
+  it('should list CAT and Monitor only on Channels for passive-only APRS with CAT', () => {
+    stubPassiveOnlyProfile({ withCat: true });
     const wrapper = mountControl('passive-only', 'channels');
-    expect(wrapper.find('[data-test="connect-menu"]').exists()).toBe(false);
-    expect(wrapper.find('[data-test="action"]').attributes('data-label')).toBe('Connect · CAT');
+
+    expect(wrapper.find('[data-test="connect-menu"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="action"]').attributes('data-label')).toBe('Connect');
+
+    const menu = wrapper.findComponent({ name: 'UDropdownMenu' });
+    const labels = (menu.props('items') as Array<Array<{ label: string }>>)[0].map((entry) => entry.label);
+    expect(labels).toEqual(['CAT', 'Monitor only']);
   });
 
-  it('should show Connect · CAT on Channels for passive-only APRS with CAT but no APRS menu item', () => {
-    vi.stubGlobal('useRadio', () => ({
-      configurations: ref([
-        {
-          id: { model: 'monitor-only', manufacturer: 'Test', name: 'Monitor TNC' },
-          serialConfig: {},
-          capabilities: { liveControl: true, aprsReceive: true },
-          cat: { protocol: 'kenwood' },
-          aprs: { mode: 'monitor', baudRate: 9600, baudRates: [9600] },
-        },
-      ]),
-      menuCaptureActive: () => false,
-      cancelTransfer: vi.fn(),
-      progressOpen: ref(false),
-      progressKind: ref(undefined),
-      transferInFlight: ref(false),
-    }));
-    vi.stubGlobal('useSavedRadios', () => ({
-      radioById: () => ({
-        id: 'passive-only',
-        name: 'Monitor',
-        model: 'monitor-only',
-        serialPort: '/dev/ttyUSB0',
-        aprsSerialPort: '/dev/ttyUSB1',
-        baudRate: 19200,
-      }),
-      rememberSavedRadioPort: vi.fn(),
-    }));
-
-    expect(mountControl('passive-only', 'channels').find('[data-test="action"]').attributes('data-label')).toBe(
-      'Connect · CAT',
+  it('should start passive monitor from a Monitor only menu pick without changing tabs', async () => {
+    stubPassiveOnlyProfile({ withCat: true });
+    const { radioWorkspaceTabFor } = useRadioWorkspaceTab();
+    const wrapper = mountControl('passive-only', 'channels');
+    const menu = wrapper.findComponent({ name: 'UDropdownMenu' });
+    const monitorItem = (menu.props('items') as Array<Array<{ label: string; onSelect: () => void }>>)[0].find(
+      (entry) => entry.label === 'Monitor only',
     );
+
+    monitorItem?.onSelect();
+    await flushPromises();
+
+    expect(monitorConnect).toHaveBeenCalled();
+    expect(hostConnect).not.toHaveBeenCalled();
+    expect(radioWorkspaceTabFor('passive-only')).toBe('channels');
   });
 
-  it('should hide Connect on Channels when passive-only APRS has no CAT', () => {
-    vi.stubGlobal('useRadio', () => ({
-      configurations: ref([
-        {
-          id: { model: 'monitor-only', manufacturer: 'Test', name: 'Monitor TNC' },
-          serialConfig: {},
-          capabilities: { aprsReceive: true },
-          aprs: { mode: 'monitor', baudRate: 9600, baudRates: [9600] },
-        },
-      ]),
-      menuCaptureActive: () => false,
-      cancelTransfer: vi.fn(),
-      progressOpen: ref(false),
-      progressKind: ref(undefined),
-      transferInFlight: ref(false),
-    }));
-    vi.stubGlobal('useSavedRadios', () => ({
-      radioById: () => ({
-        id: 'passive-only',
-        name: 'Monitor',
-        model: 'monitor-only',
-        aprsSerialPort: '/dev/ttyUSB1',
-        baudRate: 19200,
-      }),
-      rememberSavedRadioPort: vi.fn(),
-    }));
+  it('should show Connect · Monitor only on Channels for passive-only APRS without CAT', () => {
+    stubPassiveOnlyProfile({ withCat: false });
+    const wrapper = mountControl('passive-only', 'channels');
 
-    expect(mountControl('passive-only', 'channels').find('[data-test="action"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="connect-menu"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="action"]').attributes('data-label')).toBe('Connect · Monitor only');
+  });
+
+  it('should list CAT, APRS, Packet and Monitor only for a host-capable APRS radio', () => {
+    const wrapper = mountControl('radio-a', 'channels');
+    const menu = wrapper.findComponent({ name: 'UDropdownMenu' });
+    const labels = (menu.props('items') as Array<Array<{ label: string }>>)[0].map((entry) => entry.label);
+    expect(labels).toEqual(['CAT', 'APRS', 'Packet', 'Monitor only']);
   });
 
   it('should start passive monitor from Connect on the APRS tab for passive-only profiles', async () => {

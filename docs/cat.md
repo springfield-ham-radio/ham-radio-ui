@@ -14,7 +14,7 @@ When **Radio Debug tab** is on in Preferences → Developer, the card **Debug** 
 
 ## Connect
 
-On **Channels**, **Settings**, **Debug**, or **Driver**, **Connect · CAT** in the card name row starts a CAT session without changing tabs; the **CAT** tab still shows plain **Connect**.
+On **Channels**, **Settings**, **Debug**, or **Driver**, **Connect** in the card name row opens a menu when the radio supports more than one mode. The menu lists **CAT**, **APRS**, **Packet**, and **Monitor only** in that order, keeping only what the profile supports. Each pick starts that session without changing tabs. With exactly one supported mode, the button reads **Connect ·** that mode (for example **Connect · CAT**). The **CAT** tab still shows plain **Connect**.
 
 1. Install a radio module that declares live control. Reinstall the module after a driver update so the catalog picks up the `cat` profile.
 2. Click **Connect** in the card name row (or in the empty state). The same connection dialog as Read from Radio asks for manufacturer, model, serial port, and baud rate when the driver lists more than one speed. Match the radio’s PC-port baud.
