@@ -16,8 +16,6 @@ import {
   type StationLogQsoInput,
 } from '~/utils/station-log-db';
 import { myCoordinatesFromSavedStation } from '~/utils/station-log-qso-location';
-import { savedRadioModelLabel } from '~/utils/saved-radios';
-
 const props = defineProps<{
   savedRadioId?: string;
 }>();
@@ -163,70 +161,6 @@ const debugSummary = computed(() => {
 
 const cardConnected = computed(() => visibleLiveRadios.value.length > 0);
 
-const headerStatus = computed(() => {
-  const radio = savedRadio.value;
-
-  if (props.savedRadioId && radio) {
-    const portPath = boundPort.value ?? visibleLiveRadios.value[0]?.port ?? radio.serialPort;
-    const model = savedRadioModelLabel(radio, configurations.value);
-
-    if (portPath) {
-      return `${model} · ${serialPortLabel(portPath, readSerialPortSettings().portAliases)}`;
-    }
-
-    return model;
-  }
-
-  if (visibleLiveRadios.value.length === 1) {
-    const live = visibleLiveRadios.value[0]!;
-    return `${live.radio.name} · ${serialPortLabel(live.port, readSerialPortSettings().portAliases)}`;
-  }
-
-  if (visibleLiveRadios.value.length > 1) {
-    return `${visibleLiveRadios.value.length} radios connected`;
-  }
-
-  return 'No CAT session';
-});
-
-const catHelp =
-  'Live control for this radio. Connect uses its saved serial port unless you choose another.';
-
-const connectedBadgeTooltip = 'Live CAT session on this serial port.';
-
-const connectionBadge = computed(() => {
-  const count = visibleLiveRadios.value.length;
-
-  if (count === 0) {
-    return { label: 'Disconnected', color: 'neutral' as const, icon: 'i-lucide-plug' };
-  }
-
-  if (cardHasRadioId.value) {
-    return {
-      label: 'Connected',
-      color: 'success' as const,
-      icon: 'i-lucide-cable',
-      tooltip: connectedBadgeTooltip,
-    };
-  }
-
-  return { label: `${count} connected`, color: 'success' as const, icon: 'i-lucide-cable' };
-});
-
-const showHeaderConnect = computed(() =>
-  cardHasRadioId.value ? boundSupportsCat.value && !cardConnected.value : catConfigs.value.length > 0,
-);
-
-const showHeaderDisconnect = computed(() => Boolean(cardHasRadioId.value && cardConnected.value));
-
-function disconnectFromHeader(): void {
-  const port = visibleLiveRadios.value[0]?.port;
-
-  if (port) {
-    void disconnectSavedRadio(port);
-  }
-}
-
 watch(activeTab, () => {
   void nextTick(onScroll);
 });
@@ -371,44 +305,11 @@ onBeforeUnmount(() => {
 <template>
   <!-- -mx-4 and -mt-2 cancel the workspace tab content padding and UTabs gap. -->
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
-    <RadioTabHeader
+    <RadioTabToolbar
       v-model:tab="activeTab"
-      :status="headerStatus"
-      :help="catHelp"
-      :badge="connectionBadge"
       :tabs="headerSubTabs"
       :scrolled="showControlContent && scrolled"
-    >
-      <template #actions="{ compact }">
-        <UTooltip
-          v-if="showHeaderConnect"
-          :text="savedRadioId || !connected ? 'Connect' : 'Connect another'"
-          :disabled="!compact"
-        >
-          <UButton
-            :color="connected && !savedRadioId ? 'neutral' : 'primary'"
-            :variant="connected && !savedRadioId ? 'outline' : 'solid'"
-            size="sm"
-            icon="i-lucide-cable"
-            :label="compact ? undefined : savedRadioId || !connected ? 'Connect' : 'Connect another'"
-            :aria-label="savedRadioId || !connected ? 'Connect' : 'Connect another'"
-            :loading="connecting"
-            @click="requestConnect"
-          />
-        </UTooltip>
-        <UTooltip v-if="showHeaderDisconnect" text="Disconnect" :disabled="!compact">
-          <UButton
-            color="neutral"
-            variant="outline"
-            size="sm"
-            icon="i-lucide-unplug"
-            :label="compact ? undefined : 'Disconnect'"
-            aria-label="Disconnect"
-            @click="disconnectFromHeader"
-          />
-        </UTooltip>
-      </template>
-    </RadioTabHeader>
+    />
 
     <div
       v-show="showControlContent"

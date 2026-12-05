@@ -14,6 +14,10 @@ import {
 } from '../../app/utils/menu-capture-stop-session';
 
 const wizard = readFileSync(new URL('../../app/components/RadioMenuCapture.vue', import.meta.url), 'utf8');
+const stopDialog = readFileSync(
+  new URL('../../app/components/MenuCaptureStopSessionDialog.vue', import.meta.url),
+  'utf8',
+);
 const progressDialog = readFileSync(new URL('../../app/components/RadioProgressDialog.vue', import.meta.url), 'utf8');
 const useMenuCapture = readFileSync(new URL('../../app/composables/useMenuCapture.ts', import.meta.url), 'utf8');
 
@@ -195,21 +199,21 @@ describe('menu capture stop session UI', () => {
   });
 
   it('resets stop dialog choices when the dialog opens', () => {
-    expect(wizard).toMatch(/watch\(stopDialogOpen[\s\S]*stopDialogRadioChoice\.value = 'leave'/);
-    expect(wizard).toMatch(/stopDialogImagesChoice\.value = 'save'/);
-    expect(wizard).toContain('URadioGroup');
-    expect(wizard).toContain('onStopDialogConfirm');
-    expect(wizard).not.toContain('stopDialogRestoreConfirmed');
-    expect(wizard).not.toContain('Save to Downloads and stop');
+    expect(stopDialog).toMatch(/watch\(stopDialogOpen[\s\S]*stopDialogRadioChoice\.value = 'leave'/);
+    expect(stopDialog).toMatch(/stopDialogImagesChoice\.value = 'save'/);
+    expect(stopDialog).toContain('URadioGroup');
+    expect(stopDialog).toContain('onStopDialogConfirm');
+    expect(stopDialog).not.toContain('stopDialogRestoreConfirmed');
+    expect(stopDialog).not.toContain('Save to Downloads and stop');
   });
 
   it('uses error color on Stop session when discarding images', () => {
-    expect(wizard).toContain("stopDialogImagesChoice.value === 'discard' ? 'error' : 'primary'");
+    expect(stopDialog).toContain("stopDialogImagesChoice.value === 'discard' ? 'error' : 'primary'");
   });
 
   it('stop session helpers do not call restore on their own', () => {
-    const discard = extractAsyncFunction(wizard, 'discardStopSession');
-    const save = extractAsyncFunction(wizard, 'saveStopSessionToDownloads');
+    const discard = extractAsyncFunction(stopDialog, 'discardStopSession');
+    const save = extractAsyncFunction(stopDialog, 'saveStopSessionToDownloads');
 
     expect(discard.length).toBeGreaterThan(0);
     expect(save.length).toBeGreaterThan(0);

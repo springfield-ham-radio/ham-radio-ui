@@ -5,6 +5,10 @@ import {
   pageHeaderBandClass,
   type HeaderBadge,
 } from '~/utils/header-ui';
+import {
+  CONNECTION_BADGE_COMPACT_BELOW_PX,
+  type ConnectionStatus,
+} from '~/utils/connection-status';
 
 const props = defineProps<{
   title: string;
@@ -12,15 +16,22 @@ const props = defineProps<{
   subtitle?: string;
   help?: string | { menu?: string; text?: string; constraint?: string };
   badge?: HeaderBadge;
+  connection?: ConnectionStatus;
   scrolled?: boolean;
 }>();
+
+watchEffect(() => {
+  if (import.meta.dev && props.badge && props.connection) {
+    console.warn('AppPageHeader: pass connection or badge, not both. connection wins.');
+  }
+});
 
 const root = useTemplateRef<HTMLElement>('root');
 const { width } = useElementSize(root);
 
 const compactSecondary = computed(() => width.value > 0 && width.value < 512);
-const compactPrimary = computed(() => width.value > 0 && width.value < 352);
-const compactBadge = computed(() => width.value > 0 && width.value < 512);
+const compactPrimary = computed(() => width.value > 0 && width.value < CONNECTION_BADGE_COMPACT_BELOW_PX);
+const compactConnectionBadge = computed(() => width.value > 0 && width.value < CONNECTION_BADGE_COMPACT_BELOW_PX);
 
 const subtitleEl = useTemplateRef<HTMLElement>('subtitleEl');
 const subtitleTruncated = ref(false);
@@ -38,36 +49,6 @@ function refreshSubtitleTruncation(): void {
 
 watch(() => props.subtitle, () => nextTick(refreshSubtitleTruncation), { immediate: true });
 watch(width, () => refreshSubtitleTruncation());
-
-const badgeAriaLabel = computed(() => {
-  const source = props.badge;
-
-  if (!source) {
-    return undefined;
-  }
-
-  return source.tooltip ? `${source.label}. ${source.tooltip}` : source.label;
-});
-
-const badgeTooltipText = computed(() => {
-  const source = props.badge;
-
-  if (!source) {
-    return '';
-  }
-
-  if (source.tooltip) {
-    return source.tooltip;
-  }
-
-  if (compactBadge.value) {
-    return source.label;
-  }
-
-  return '';
-});
-
-const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0);
 </script>
 
 <template>
@@ -93,19 +74,22 @@ const badgeTooltipDisabled = computed(() => badgeTooltipText.value.length === 0)
               <slot name="help">
                 <HelpTooltip v-if="help" v-bind="typeof help === 'string' ? { text: help } : help" />
               </slot>
-              <slot name="badge" :compact="compactBadge">
-                <span v-if="badge" class="inline-flex items-center">
-                  <span class="sr-only" aria-live="polite">{{ badge.label }}</span>
-                  <UTooltip :text="badgeTooltipText" :disabled="badgeTooltipDisabled">
-                    <UBadge
-                      :label="compactBadge ? undefined : badge.label"
-                      :color="badge.color"
-                      variant="subtle"
-                      size="md"
-                      :icon="badge.icon"
-                      :aria-label="badgeAriaLabel"
-                    />
-                  </UTooltip>
+              <slot name="badge" :compact="compactConnectionBadge">
+                <ConnectionStatusBadge
+                  v-if="connection"
+                  :status="connection"
+                  :variant="compactConnectionBadge ? 'compact' : 'default'"
+                  size="md"
+                />
+                <span v-else-if="badge" class="inline-flex items-center">
+                  <UBadge
+                    :label="compactConnectionBadge ? undefined : badge.label"
+                    :color="badge.color"
+                    variant="subtle"
+                    size="md"
+                    :icon="badge.icon"
+                    :aria-label="badge.tooltip ? `${badge.label}. ${badge.tooltip}` : badge.label"
+                  />
                 </span>
               </slot>
             </div>

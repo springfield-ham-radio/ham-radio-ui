@@ -2,6 +2,10 @@
 import { computed, defineComponent, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@vueuse/core', () => ({
+  useElementSize: () => ({ width: ref(800), height: ref(0) }),
+}));
 import RadioCard from '../../app/components/RadioCard.vue';
 import { defaultStationAntennaStore } from '../../app/utils/antenna-station.ts';
 import { DEV_FIXTURE_SERIAL_PORT } from '../../app/utils/add-to-radio-dev-fixture.ts';
@@ -20,6 +24,8 @@ const baseRadio: SavedRadio = {
 const stubs = {
   RadioWorkspace: defineComponent({ template: '<div />' }),
   RadioProgressDialog: defineComponent({ template: '<div />' }),
+  MenuCaptureStopSessionDialog: defineComponent({ template: '<div />' }),
+  RadioCardSessionControl: defineComponent({ template: '<div />' }),
   DriverTrustBadges: defineComponent({ template: '<div />' }),
   UIcon: defineComponent({ template: '<span />' }),
   UAlert: defineComponent({ template: '<div />' }),
@@ -56,9 +62,12 @@ describe('RadioCard guest header', () => {
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('useState', (key: string, init?: () => unknown) => ref(typeof init === 'function' ? init() : undefined));
     vi.stubGlobal('provide', () => {});
+    vi.stubGlobal('useTemplateRef', () => ref(null));
+    vi.stubGlobal('watch', vi.fn());
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([]),
       memoryUnsaved,
+      menuCaptureActive: () => false,
     }));
     vi.stubGlobal('useStationAntennas', () => ({
       stations: ref([]),

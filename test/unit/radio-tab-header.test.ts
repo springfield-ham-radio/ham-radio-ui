@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import RadioTabHeader from '../../app/components/RadioTabHeader.vue';
+import RadioTabToolbar from '../../app/components/RadioTabToolbar.vue';
 import { catSubTabs } from '../../app/utils/debug-sub-tabs.ts';
 import { healRadioTabModel } from '../../app/utils/radio-tab-header.ts';
 
@@ -15,30 +15,26 @@ describe('healRadioTabModel', () => {
   });
 });
 
-describe('RadioTabHeader', () => {
+describe('RadioTabToolbar', () => {
   beforeEach(() => {
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('watch', watch);
     vi.stubGlobal('nextTick', nextTick);
     vi.stubGlobal('useTemplateRef', useTemplateRef);
+    vi.stubGlobal('useSlots', () => ({}));
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  function mountHeader(props: Record<string, unknown> = {}) {
-    return mount(RadioTabHeader, {
-      props: {
-        status: 'TH-D74 · /dev/tty.usbserial-A1B2',
-        badge: { label: 'Connected', color: 'success', icon: 'i-lucide-cable' },
-        ...props,
-      },
+  function mountToolbar(props: Record<string, unknown> = {}) {
+    return mount(RadioTabToolbar, {
+      props,
       global: {
         stubs: {
           UIcon: true,
-          UBadge: true,
           UButton: true,
           UTabs: {
             template: '<div data-test="sub-tabs" />',
@@ -50,14 +46,15 @@ describe('RadioTabHeader', () => {
     });
   }
 
-  it('should hide the sub-tab row when fewer than two tabs are provided', () => {
-    const wrapper = mountHeader({ tabs: catSubTabs(false) });
+  it('should not render when there are no pills and no status', () => {
+    const wrapper = mountToolbar({ tabs: catSubTabs(false) });
 
     expect(wrapper.find('[data-test="sub-tabs"]').exists()).toBe(false);
+    expect(wrapper.html()).toBe('<!--v-if-->');
   });
 
-  it('should render the sub-tab row when Debug is enabled', () => {
-    const wrapper = mountHeader({
+  it('should render pills when Debug is enabled', () => {
+    const wrapper = mountToolbar({
       tabs: catSubTabs(true),
       tab: 'control',
     });
@@ -67,9 +64,8 @@ describe('RadioTabHeader', () => {
 
   it('should self-heal the tab model when Debug disappears', async () => {
     const tab = ref('debug');
-    const wrapper = mount(RadioTabHeader, {
+    const wrapper = mount(RadioTabToolbar, {
       props: {
-        status: 'Status',
         tabs: catSubTabs(true),
         tab: tab.value,
         'onUpdate:tab': (value: string) => {
@@ -79,7 +75,6 @@ describe('RadioTabHeader', () => {
       global: {
         stubs: {
           UIcon: true,
-          UBadge: true,
           UButton: true,
           UTabs: true,
           UTooltip: { template: '<span><slot /></span>' },
@@ -93,29 +88,4 @@ describe('RadioTabHeader', () => {
 
     expect(tab.value).toBe('control');
   });
-
-  it('should expose the badge slot instead of the badge prop', () => {
-    const wrapper = mount(RadioTabHeader, {
-      props: {
-        status: 'Ok',
-        badge: { label: 'Ignored', color: 'success', icon: 'i-lucide-cable' },
-      },
-      slots: {
-        badge: '<span data-test="custom-badge">Custom</span>',
-      },
-      global: {
-        stubs: {
-          UIcon: true,
-          UButton: true,
-          UTabs: true,
-          UTooltip: true,
-          HelpTooltip: true,
-        },
-      },
-    });
-
-    expect(wrapper.find('[data-test="custom-badge"]').exists()).toBe(true);
-    expect(wrapper.findComponent({ name: 'UBadge' }).exists()).toBe(false);
-  });
-
 });

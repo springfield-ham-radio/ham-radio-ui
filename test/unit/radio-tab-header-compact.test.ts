@@ -16,41 +16,88 @@ vi.mock('@vueuse/core', async (importOriginal) => {
   };
 });
 
-import RadioTabHeader from '../../app/components/RadioTabHeader.vue';
+import RadioCardSessionControl from '../../app/components/RadioCardSessionControl.vue';
+import { CONNECTION_BADGE_COMPACT_BELOW_PX } from '../../app/utils/connection-status.ts';
 
-describe('RadioTabHeader compact actions', () => {
+describe('Radio card header compact badge', () => {
   beforeEach(() => {
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('watch', watch);
     vi.stubGlobal('nextTick', nextTick);
     vi.stubGlobal('useTemplateRef', useTemplateRef);
+    vi.stubGlobal('useState', (key: string, init?: () => unknown) =>
+      ref(typeof init === 'function' ? init() : undefined),
+    );
+    vi.stubGlobal('useRadio', () => ({
+      configurations: ref([]),
+      menuCaptureActive: () => true,
+      cancelTransfer: vi.fn(),
+      progressOpen: ref(false),
+      progressKind: ref(undefined),
+      transferInFlight: ref(false),
+      savedRadio: ref({ id: 'radio-1' }),
+    }));
+    vi.stubGlobal('useRadioBoard', () => ({
+      cardById: () => undefined,
+      setCatPort: vi.fn(),
+    }));
+    vi.stubGlobal('useSavedRadios', () => ({
+      radioById: () => ({
+        id: 'radio-1',
+        name: 'Home',
+        model: 'tm-d710a',
+        serialPort: '/dev/ttyUSB0',
+        baudRate: 19200,
+      }),
+      rememberSavedRadioPort: vi.fn(),
+    }));
+    vi.stubGlobal('useRadioWorkspaceTabRegistry', () => ({
+      activeTabFor: () => 'cat',
+      requestActiveTab: vi.fn(),
+      setActiveTab: vi.fn(),
+    }));
+    vi.stubGlobal('useCat', () => ({
+      liveRadios: ref([]),
+      connecting: ref(false),
+      error: ref(null),
+      failedConnectPort: ref(undefined),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      lockedPorts: ref([]),
+    }));
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('should pass compact true to the actions slot on a narrow header', async () => {
-    const wrapper = mount(RadioTabHeader, {
-      props: { status: 'Ok' },
-      slots: {
-        actions: '<span data-test="compact">{{ compact }}</span>',
+  it('should pass compactBadge at 280px on the card header threshold', async () => {
+    expect(CONNECTION_BADGE_COMPACT_BELOW_PX).toBe(352);
+
+    const wrapper = mount(RadioCardSessionControl, {
+      props: {
+        radioId: 'radio-1',
+        serialPort: '/dev/ttyUSB0',
+        compactBadge: true,
+        compactAction: true,
       },
       global: {
         stubs: {
-          UIcon: true,
-          UBadge: true,
-          UButton: true,
-          UTabs: true,
-          UTooltip: { template: '<span><slot /></span>' },
+          ConnectionStatusBadge: {
+            props: ['variant'],
+            template: '<span data-test="variant">{{ variant }}</span>',
+          },
           HelpTooltip: true,
+          UButton: true,
+          UTooltip: { template: '<span><slot /></span>' },
+          RadioPortDialog: true,
         },
       },
     });
 
     await nextTick();
 
-    expect(wrapper.find('[data-test="compact"]').text()).toBe('true');
+    expect(wrapper.find('[data-test="variant"]').text()).toBe('compact');
   });
 });

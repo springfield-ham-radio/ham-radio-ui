@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { computed, defineComponent, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, defineComponent, nextTick, ref, useTemplateRef, watch, watchEffect } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useScrolledShadow } from '../../app/composables/useScrolledShadow.ts';
@@ -28,6 +28,7 @@ describe('AppPage', () => {
     vi.stubGlobal('nextTick', nextTick);
     vi.stubGlobal('useTemplateRef', useTemplateRef);
     vi.stubGlobal('useScrolledShadow', useScrolledShadow);
+    vi.stubGlobal('watchEffect', watchEffect);
   });
 
   afterEach(() => {
@@ -106,6 +107,7 @@ describe('AppPage', () => {
           UBadge: true,
           UTooltip: { template: '<span><slot /></span>' },
           HelpTooltip: true,
+          ConnectionStatusBadge: true,
         },
       },
     });
@@ -136,6 +138,7 @@ describe('AppPage', () => {
             UBadge: true,
             UTooltip: { template: '<span><slot /></span>' },
             HelpTooltip: true,
+            ConnectionStatusBadge: true,
           },
         },
       },

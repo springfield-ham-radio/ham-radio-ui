@@ -65,7 +65,7 @@ describe('debug sub-tabs wiring', () => {
     const source = readFileSync('app/components/RadioCat.vue', 'utf8');
 
     expect(source).toContain('developerPanels.value.showDebugTabs');
-    expect(source).toContain('RadioTabHeader');
+    expect(source).toContain('RadioTabToolbar');
     expect(source).toContain('catSubTabs(showDebugTabs.value)');
     expect(source).toContain('v-show="showControlContent"');
     expect(source).toContain('v-show="showDebugContent"');
@@ -75,12 +75,13 @@ describe('debug sub-tabs wiring', () => {
   it('keeps panel Disconnect only when the card has no radio id', () => {
     const panel = readFileSync('app/components/CatSessionPanel.vue', 'utf8');
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
+    const radioCard = readFileSync('app/components/RadioCard.vue', 'utf8');
 
     expect(panel).not.toContain('connectionBadge');
     expect(panel).toContain('showDisconnect');
     expect(panel).toContain('card with a radio id');
     expect(radioCat).toContain(':show-disconnect="!cardHasRadioId"');
-    expect(radioCat).toContain(':badge="connectionBadge"');
+    expect(radioCard).toContain('RadioCardSessionControl');
     expect(radioCat).not.toContain('controlSubTabWhenDebugHidden');
   });
 

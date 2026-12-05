@@ -51,6 +51,7 @@ import { bandNameForFrequency } from '~/utils/transmit-privileges';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import { radioWorkspaceTabs } from '~/utils/radio-workspace-tabs';
+import { useRadioWorkspaceTabRegistry } from '~/utils/radio-workspace-tab-state';
 import {
   diffPendingRadioState,
   emptyPendingRadioDiff,
@@ -174,6 +175,17 @@ const route = useRoute();
 const router = useRouter();
 
 const activeTab = shallowRef(import.meta.dev && route.query.fixture === 'packet' ? 'packet' : 'channels');
+const { setActiveTab } = useRadioWorkspaceTabRegistry();
+
+watch(
+  activeTab,
+  (tab) => {
+    if (injectedCardId?.value) {
+      setActiveTab(injectedCardId.value, tab);
+    }
+  },
+  { immediate: true },
+);
 
 watch(
   () => items.value.map((item) => item.value),

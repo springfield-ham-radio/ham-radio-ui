@@ -9,7 +9,7 @@ export const headerBorderClass = 'border-b border-default dark:border-muted';
 
 export const headerShadowClass = 'shadow-sm transition-shadow';
 
-/** Amber-soft sub-tabs inside a radio card tab header. */
+/** Amber-soft sub-tabs inside a radio card content toolbar. */
 export const tabHeaderPillsUi = {
   root: 'items-start',
   list: 'w-auto bg-transparent p-0 gap-1',
