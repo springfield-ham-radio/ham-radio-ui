@@ -8,12 +8,12 @@ Memory protocol is separate: TH-F6 programs memories with live CAT (`catRead` / 
 
 ## Open the page
 
-On the Radio page, open the **CAT** tab (after Channels and Settings).
+On the Radio page, open the **CAT** tab (after Channels and Settings). A band under the card tabs shows **model · serial port** on the left and the connection badge with **Connect** or **Disconnect** on the right. Hover the **?** icon for how Connect picks the saved port.
 
 ## Connect
 
 1. Install a radio module that declares live control. Reinstall the module after a driver update so the catalog picks up the `cat` profile.
-2. Click **Connect**. The same connection dialog as Read from Radio asks for manufacturer, model, serial port, and baud rate when the driver lists more than one speed. Match the radio’s PC-port baud.
+2. Click **Connect** in the tab header (or in the empty state). The same connection dialog as Read from Radio asks for manufacturer, model, serial port, and baud rate when the driver lists more than one speed. Match the radio’s PC-port baud.
 3. Plug the programming cable into the computer, then into the radio **PC** jack on the main body (not the control-head COM port on a TM-D710).
 4. Confirm **Connect**. HamBench sends `ID` (and a wake CR first when the module sets `wakeCr`) and polls each VFO the module declares.
 5. To add another radio, click **Connect another** and choose a free serial port. Ports already in a CAT session are omitted from the list. Disconnect that radio first if you need its port again.
@@ -28,11 +28,11 @@ Each connected radio has its own panel with VFO cards. Edit the MHz field and pr
 
 ## Disconnect
 
-Use **Disconnect** on that radio’s panel. The other CAT sessions stay up. Disconnect a port before Read, Write, or Sniffer on **that** serial port. The Read and Write dialogs label CAT-busy ports and will not use them; pick another adapter for a second radio.
+On a card with a radio id (saved or guest), use **Disconnect** in the tab header. When the card has no radio id and several sessions are open, each panel has its own **Disconnect** and the header shows only a count badge. The other CAT sessions stay up. Disconnect a port before Read, Write, or Sniffer on **that** serial port. The Read and Write dialogs label CAT-busy ports and will not use them; pick another adapter for a second radio.
 
 ## Debug
 
-Turn on **Show debug tabs** in Preferences → Developer to switch between **Control** and **Debug** on this tab. When it is off, Control fills the tab and capture keeps running in the background.
+Turn on **Show debug tabs** in Preferences → Developer to reveal **Control** and **Debug** pills in the band’s bottom row. When it is off, only **Control** is shown and capture keeps running in the background.
 
 The **Debug** sub-tab shows SEND/RECV bytes. Capture is off by default so a long CAT session does not fill memory. Connect still records the handshake (wake CR, `ID`, VFO reads), including failed connects. Turn **Capture** on to record live poll and command traffic; turning it off stops recording but keeps what is already on screen. **Clear** drops the current buffer without disconnecting.
 

@@ -330,11 +330,11 @@ const pendingChangeSummary = computed(() => {
  * after Packet becomes active. The active trigger draws the underline instead.
  */
 const workspaceTabUi = {
-  list: 'w-full shrink-0 items-center gap-0.5 border-b border-default',
+  list: 'w-full shrink-0 items-center gap-0.5 border-b border-default px-4',
   trigger: "grow-0 px-3 data-[state=inactive]:text-muted data-[state=active]:text-primary data-[state=active]:after:pointer-events-none data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-primary data-[state=active]:after:content-['']",
   leadingIcon: 'text-current',
   indicator: 'hidden',
-  content: 'flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none',
+  content: 'flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none px-4',
 };
 
 const workspaceTabs = computed<TabsItem[]>(() => {
@@ -1262,7 +1262,7 @@ async function onSaveSerialLog(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 min-w-0 flex-col overflow-hidden px-4 pb-4 pt-1">
+  <div class="flex h-full min-h-0 min-w-0 flex-col overflow-hidden pb-4">
     <UTabs
       v-model="activeTab"
       color="primary"
