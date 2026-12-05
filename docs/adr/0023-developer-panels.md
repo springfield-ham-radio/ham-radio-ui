@@ -13,7 +13,7 @@ Radio cards exposed Driver, Hex Dump, Debug, and Sniffer tabs to every operator.
 - **Preferences → Developer** has seven independent switches, all **off by default** for new installs:
   1. **Driver development** — main header **Driver** tab and `/driver` module editor (replaces View-menu developer mode).
   2. **Radio Driver tab** — radio-card **Driver** tab (protocol inspector; **Menu capture** pill whenever this tab is on).
-  3. **Radio Hex Dump tab**
+  3. **Radio Hex Dump tab** — enables the **Hex Dump** pill on the card **Debug** tab (not a top-level card tab).
   4. **Radio Debug tab**
   5. **Radio Sniffer tab**
   6. **Raw log** — APRS sub-tab only (serial reply, byte counters, and decoded lines). Not a radio-card tab. Capture in the host session and the decoded-line fold keeps running while the sub-tab is hidden. The Packet **Monitor** and **Terminal** panes are not this switch.

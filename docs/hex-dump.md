@@ -1,6 +1,6 @@
 # Hex Dump
 
-Enable **Radio Hex Dump tab** in Preferences → Developer to open **Radio → Hex Dump** on each saved radio. The tab shows the loaded memory image next to the radio’s memory map. Use **Read** / **Write** on the Radio page to read or program a radio, or **Open** / **Save** for a memory file.
+Enable **Radio Hex Dump tab** in Preferences → Developer, then turn on **Radio Debug tab** on the same card. Open **Radio → Debug → Hex Dump** to see the loaded memory image next to the radio’s memory map. Use **Read** / **Write** on the Radio page to read or program a radio, or **Open** / **Save** for a memory file.
 
 ## Layout
 

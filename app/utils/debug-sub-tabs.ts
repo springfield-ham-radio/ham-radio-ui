@@ -1,18 +1,27 @@
 import type { TabsItem } from '@nuxt/ui';
 
-const CAT_CONTROL_SUB_TAB = {
-  label: 'Control',
-  icon: 'i-lucide-sliders-horizontal',
-  slot: 'control',
-  value: 'control',
-} as const;
+const CARD_DEBUG_SERIAL_SUB_TAB: TabsItem = {
+  label: 'Serial',
+  value: 'serial',
+  icon: 'i-lucide-cable',
+};
 
-const CAT_DEBUG_SUB_TAB = {
-  label: 'Debug',
+const CARD_DEBUG_CAT_SUB_TAB: TabsItem = {
+  label: 'CAT',
+  value: 'cat',
   icon: 'i-lucide-bug',
-  slot: 'debug',
-  value: 'debug',
-} as const;
+};
+
+const CARD_DEBUG_HEX_SUB_TAB: TabsItem = {
+  label: 'Hex Dump',
+  value: 'hex',
+  icon: 'i-lucide-binary',
+};
+
+export interface CardDebugSubTabOptions {
+  showCatDebug: boolean;
+  showHexDump: boolean;
+}
 
 const DRIVER_EDITOR_BASE_SECTIONS: TabsItem[] = [
   { label: 'Setup', value: 'setup', icon: 'i-lucide-settings' },
@@ -28,14 +37,19 @@ const DRIVER_EDITOR_DEBUG_SECTION: TabsItem = {
   icon: 'i-lucide-bug',
 };
 
-export type CatSubTabValue = typeof CAT_CONTROL_SUB_TAB.value | typeof CAT_DEBUG_SUB_TAB.value;
+/** Card Debug tab pills: Serial always; CAT and Hex Dump when their gates are on (order: Serial, CAT, Hex Dump). */
+export function cardDebugSubTabs(options: CardDebugSubTabOptions): TabsItem[] {
+  const tabs: TabsItem[] = [CARD_DEBUG_SERIAL_SUB_TAB];
 
-export function catSubTabs(showDebugTabs: boolean): (typeof CAT_CONTROL_SUB_TAB | typeof CAT_DEBUG_SUB_TAB)[] {
-  if (!showDebugTabs) {
-    return [CAT_CONTROL_SUB_TAB];
+  if (options.showCatDebug) {
+    tabs.push(CARD_DEBUG_CAT_SUB_TAB);
   }
 
-  return [CAT_CONTROL_SUB_TAB, CAT_DEBUG_SUB_TAB];
+  if (options.showHexDump) {
+    tabs.push(CARD_DEBUG_HEX_SUB_TAB);
+  }
+
+  return tabs;
 }
 
 export function driverEditorTabItems(showDebugTabs: boolean): TabsItem[] {
@@ -44,6 +58,24 @@ export function driverEditorTabItems(showDebugTabs: boolean): TabsItem[] {
   }
 
   return [...DRIVER_EDITOR_BASE_SECTIONS, DRIVER_EDITOR_DEBUG_SECTION];
+}
+
+/** When a Debug pill is hidden, fall back to Serial. */
+export function cardDebugSubTabWhenHidden(activePill: string, options: CardDebugSubTabOptions): string | undefined {
+  const available = cardDebugSubTabs(options)
+    .map((tab) => tab.value)
+    .filter((value): value is string => typeof value === 'string');
+
+  if (!available.includes(activePill)) {
+    return 'serial';
+  }
+
+  return undefined;
+}
+
+/** @deprecated Use cardDebugSubTabWhenHidden with full options. */
+export function cardDebugSubTabWhenCatHidden(activeTab: string, showCatDebug: boolean): string | undefined {
+  return cardDebugSubTabWhenHidden(activeTab, { showCatDebug, showHexDump: false });
 }
 
 /** When debug sub-tabs are hidden, leave Control (or setup) selected. */

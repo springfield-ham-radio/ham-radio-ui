@@ -10,8 +10,10 @@ describe('developer panels wiring', () => {
     expect(workspace).toContain('developerPanels.value');
     expect(workspace).toContain('radioWorkspaceTabs');
     expect(workspaceTabs).toContain('input.panels.radioDriver');
-    expect(workspaceTabs).toContain('input.panels.radioHex');
     expect(workspaceTabs).toContain('input.panels.radioDebug');
+    expect(workspaceTabs).not.toContain('input.panels.radioHex');
+    expect(workspace).toContain('showCardDebugHexPill');
+    expect(workspace).toContain('developerPanels.value.radioHex');
     expect(workspaceTabs).not.toContain('radioSniffer');
   });
 
@@ -58,12 +60,14 @@ describe('developer panels wiring', () => {
     expect(driverPage).toContain('panels.driverDevelopment');
   });
 
-  it('gates Control/Debug sub-tabs from Show debug tabs', () => {
+  it('gates card Debug pills and Driver editor Debug from Show debug tabs', () => {
+    const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
     const driverEditor = readFileSync('app/components/driver/DriverEditor.vue', 'utf8');
 
-    expect(radioCat).toContain('catSubTabs');
-    expect(radioCat).toContain('showDebugTabs');
+    expect(radioCat).not.toContain('catSubTabs');
+    expect(workspace).toContain('showCardDebugCatPill');
+    expect(workspace).toContain('showDebugTabs');
     expect(driverEditor).toContain('driverEditorTabItems');
     expect(driverEditor).toContain('showDebugTabs');
   });

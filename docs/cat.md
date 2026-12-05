@@ -10,11 +10,11 @@ Memory protocol is separate: TH-F6 programs memories with live CAT (`catRead` / 
 
 On the Radio page, the page header band above the cards shows how many radios are open and how many have a live CAT session. Open the **CAT** tab on a card (after Channels and Settings). The card name row shows `Connected · CAT` (or **Connect** / **Disconnect**) beside the radio title; the subtitle still shows **model · serial port**. Hover the session **?** in the name row for how Connect picks the saved port. The page **?** explains opening radios.
 
-When **Show debug tabs** is on in Preferences → Developer, **Control** and **Debug** pills sit at the top of the CAT tab content. With debug tabs off, only Control is shown and no empty toolbar remains.
+When **Show debug tabs** is on in Preferences → Developer, a **CAT** pill on the card **Debug** tab shows the CAT serial debug panel (the CAT tab itself has no sub-tabs). With debug tabs off, CAT debug stays hidden and the Debug tab shows only the read/write serial log.
 
 ## Connect
 
-On **Channels**, **Settings**, **Hex Dump**, **Debug**, or **Driver**, **Connect · CAT** in the card name row starts a CAT session without changing tabs; the **CAT** tab still shows plain **Connect**.
+On **Channels**, **Settings**, **Debug**, or **Driver**, **Connect · CAT** in the card name row starts a CAT session without changing tabs; the **CAT** tab still shows plain **Connect**.
 
 1. Install a radio module that declares live control. Reinstall the module after a driver update so the catalog picks up the `cat` profile.
 2. Click **Connect** in the card name row (or in the empty state). The same connection dialog as Read from Radio asks for manufacturer, model, serial port, and baud rate when the driver lists more than one speed. Match the radio’s PC-port baud.

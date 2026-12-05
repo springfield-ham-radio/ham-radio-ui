@@ -3,12 +3,17 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RadioTabToolbar from '../../app/components/RadioTabToolbar.vue';
-import { catSubTabs } from '../../app/utils/debug-sub-tabs.ts';
 import { healRadioTabModel } from '../../app/utils/radio-tab-header.ts';
+
+const SAMPLE_TABS_CONTROL_ONLY = [{ label: 'Control', value: 'control' }];
+const SAMPLE_TABS_WITH_DEBUG = [
+  { label: 'Control', value: 'control' },
+  { label: 'Debug', value: 'debug' },
+];
 
 describe('healRadioTabModel', () => {
   it('should fall back to the first tab when the active value is missing', () => {
-    const tabs = catSubTabs(false);
+    const tabs = SAMPLE_TABS_CONTROL_ONLY;
 
     expect(healRadioTabModel('debug', tabs)).toBe('control');
     expect(healRadioTabModel('control', tabs)).toBe('control');
@@ -47,7 +52,7 @@ describe('RadioTabToolbar', () => {
   }
 
   it('should not render when there are no pills and no status', () => {
-    const wrapper = mountToolbar({ tabs: catSubTabs(false) });
+    const wrapper = mountToolbar({ tabs: SAMPLE_TABS_CONTROL_ONLY });
 
     expect(wrapper.find('[data-test="sub-tabs"]').exists()).toBe(false);
     expect(wrapper.html()).toBe('<!--v-if-->');
@@ -55,7 +60,7 @@ describe('RadioTabToolbar', () => {
 
   it('should render pills when Debug is enabled', () => {
     const wrapper = mountToolbar({
-      tabs: catSubTabs(true),
+      tabs: SAMPLE_TABS_WITH_DEBUG,
       tab: 'control',
     });
 
@@ -66,7 +71,7 @@ describe('RadioTabToolbar', () => {
     const tab = ref('debug');
     const wrapper = mount(RadioTabToolbar, {
       props: {
-        tabs: catSubTabs(true),
+        tabs: SAMPLE_TABS_WITH_DEBUG,
         tab: tab.value,
         'onUpdate:tab': (value: string) => {
           tab.value = value;
@@ -83,7 +88,7 @@ describe('RadioTabToolbar', () => {
       },
     });
 
-    await wrapper.setProps({ tabs: catSubTabs(false) });
+    await wrapper.setProps({ tabs: SAMPLE_TABS_CONTROL_ONLY });
     await nextTick();
 
     expect(tab.value).toBe('control');

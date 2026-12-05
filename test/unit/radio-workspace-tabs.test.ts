@@ -55,12 +55,11 @@ describe('radio workspace tabs', () => {
       panels: {
         ...defaultDeveloperPanels(),
         radioDriver: true,
-        radioHex: true,
         radioDebug: true,
       },
     });
 
-    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet', 'driver', 'hex', 'debug']);
+    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet', 'driver', 'debug']);
   });
 
   it('appends developer tabs after Settings when CAT and APRS are absent', () => {
@@ -70,24 +69,35 @@ describe('radio workspace tabs', () => {
       panels: {
         ...defaultDeveloperPanels(),
         radioDriver: true,
-        radioHex: true,
         radioDebug: true,
       },
     });
 
-    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'driver', 'hex', 'debug']);
+    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'driver', 'debug']);
   });
 
   it('skips disabled developer tabs without changing the remaining sequence', () => {
     const tabs = radioWorkspaceTabs({
       supportsCat: true,
       supportsAprs: true,
+      panels: defaultDeveloperPanels(),
+    });
+
+    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet']);
+  });
+
+  it('does not expose a top-level Hex Dump tab when radioHex is on', () => {
+    const tabs = radioWorkspaceTabs({
+      supportsCat: false,
+      supportsAprs: false,
       panels: {
         ...defaultDeveloperPanels(),
         radioHex: true,
+        radioDebug: true,
       },
     });
 
-    expect(tabValues(tabs)).toEqual(['channels', 'settings', 'cat', 'aprs', 'packet', 'hex']);
+    expect(tabValues(tabs)).not.toContain('hex');
+    expect(tabValues(tabs)).toContain('debug');
   });
 });

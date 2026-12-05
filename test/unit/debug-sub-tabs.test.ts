@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
-import { computed, ref, watch, nextTick, type Ref } from 'vue';
+import { computed, nextTick, ref, watch, type Ref } from 'vue';
 import { describe, expect, it } from 'vitest';
 import { createCatSerialLog } from '../../app/utils/cat-serial-log.ts';
 import {
-  catSubTabs,
-  controlSubTabWhenDebugHidden,
+  cardDebugSubTabWhenCatHidden,
+  cardDebugSubTabs,
   driverEditorTabItems,
 } from '../../app/utils/debug-sub-tabs.ts';
 import { defaultDeveloperPanels } from '../../app/utils/developer-panels.ts';
@@ -15,9 +15,23 @@ describe('debug sub-tabs', () => {
     expect(defaultDeveloperPanels().showDebugTabs).toBe(false);
   });
 
-  it('omits Debug from CAT sub-tabs when showDebugTabs is off', () => {
-    expect(catSubTabs(false).map((tab) => tab.label)).toEqual(['Control']);
-    expect(catSubTabs(true).map((tab) => tab.label)).toEqual(['Control', 'Debug']);
+  it('lists Debug pills in order: Serial, optional CAT, optional Hex Dump', () => {
+    expect(
+      cardDebugSubTabs({ showCatDebug: false, showHexDump: false }).map((tab) => tab.label),
+    ).toEqual(['Serial']);
+    expect(cardDebugSubTabs({ showCatDebug: true, showHexDump: false }).map((tab) => tab.label)).toEqual([
+      'Serial',
+      'CAT',
+    ]);
+    expect(cardDebugSubTabs({ showCatDebug: false, showHexDump: true }).map((tab) => tab.label)).toEqual([
+      'Serial',
+      'Hex Dump',
+    ]);
+    expect(cardDebugSubTabs({ showCatDebug: true, showHexDump: true }).map((tab) => tab.label)).toEqual([
+      'Serial',
+      'CAT',
+      'Hex Dump',
+    ]);
   });
 
   it('omits Debug from Driver editor tabs when showDebugTabs is off', () => {
@@ -25,10 +39,10 @@ describe('debug sub-tabs', () => {
     expect(driverEditorTabItems(true).map((tab) => tab.label)).toContain('Debug');
   });
 
-  it('falls back to Control when Debug is hidden', () => {
-    expect(controlSubTabWhenDebugHidden('debug', false, 'control')).toBe('control');
-    expect(controlSubTabWhenDebugHidden('debug', true, 'control')).toBeUndefined();
-    expect(controlSubTabWhenDebugHidden('control', false, 'control')).toBeUndefined();
+  it('falls back to Serial when the CAT debug pill is hidden', () => {
+    expect(cardDebugSubTabWhenCatHidden('cat', false)).toBe('serial');
+    expect(cardDebugSubTabWhenCatHidden('cat', true)).toBeUndefined();
+    expect(cardDebugSubTabWhenCatHidden('serial', false)).toBeUndefined();
   });
 
   it('turning showDebugTabs off does not disable CAT serial capture', async () => {
@@ -37,12 +51,13 @@ describe('debug sub-tabs', () => {
     log.append('SEND', new Uint8Array([0x49]));
     expect(log.snapshot().entries.length).toBe(1);
 
-    const showDebugTabs = ref(false);
-    const activeTab = ref('debug');
+    const showCatDebug = ref(false);
+    const activeTab = ref('cat');
     watch(
-      showDebugTabs,
+      showCatDebug,
       (show) => {
-        const next = controlSubTabWhenDebugHidden(activeTab.value, show, 'control');
+        const next = cardDebugSubTabWhenCatHidden(activeTab.value, show);
+
         if (next) {
           activeTab.value = next;
         }
@@ -50,10 +65,10 @@ describe('debug sub-tabs', () => {
       { immediate: true },
     );
 
-    showDebugTabs.value = false;
+    showCatDebug.value = false;
     await nextTick();
 
-    expect(activeTab.value).toBe('control');
+    expect(activeTab.value).toBe('serial');
     log.append('RECV', new Uint8Array([0x4f]));
     expect(log.isEnabled()).toBe(true);
     expect(log.snapshot().entries.length).toBe(2);
@@ -61,15 +76,19 @@ describe('debug sub-tabs', () => {
 });
 
 describe('debug sub-tabs wiring', () => {
-  it('hides the CAT sub-tab row when showDebugTabs is off', () => {
-    const source = readFileSync('app/components/RadioCat.vue', 'utf8');
+  it('keeps CAT on Control only and moves CAT debug to the card Debug tab', () => {
+    const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
+    const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
 
-    expect(source).toContain('developerPanels.value.showDebugTabs');
-    expect(source).toContain('RadioTabToolbar');
-    expect(source).toContain('catSubTabs(showDebugTabs.value)');
-    expect(source).toContain('v-show="showControlContent"');
-    expect(source).toContain('v-show="showDebugContent"');
-    expect(source).not.toMatch(/showDebugTabs[\s\S]{0,200}setDebugLogging/);
+    expect(radioCat).not.toContain('RadioTabToolbar');
+    expect(radioCat).not.toContain('catSubTabs');
+    expect(workspace).toContain('cardDebugSubTabs');
+    expect(workspace).toContain('RadioCatDebugPanel');
+    expect(workspace).toContain('RadioTabToolbar');
+    expect(workspace).not.toContain('slot: \'hex\'');
+    expect(workspace).not.toMatch(/<template\s+#hex>/);
+    expect(workspace).toContain('showCardDebugHexPill');
+    expect(workspace).toContain('LEGACY_HEX_WORKSPACE_TAB');
   });
 
   it('keeps panel Disconnect only when the card has no radio id', () => {
@@ -82,7 +101,6 @@ describe('debug sub-tabs wiring', () => {
     expect(panel).toContain('card with a radio id');
     expect(radioCat).toContain(':show-disconnect="!cardHasRadioId"');
     expect(radioCard).toContain('RadioCardSessionControl');
-    expect(radioCat).not.toContain('controlSubTabWhenDebugHidden');
   });
 
   it('gates the Driver editor Debug tab from showDebugTabs', () => {
