@@ -51,7 +51,7 @@ import { bandNameForFrequency } from '~/utils/transmit-privileges';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import { radioWorkspaceTabs } from '~/utils/radio-workspace-tabs';
-import { setRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
+import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
 import {
   diffPendingRadioState,
   emptyPendingRadioDiff,
@@ -63,6 +63,7 @@ import {
 const UCheckbox = resolveComponent('UCheckbox');
 
 const injectedCardId = inject(radioCardIdKey);
+const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
 const { focusedCardId } = useRadioBoard();
 const landingHeroOpenEditorChannel = useState<number | undefined>(
   'landing-hero-open-editor-channel',

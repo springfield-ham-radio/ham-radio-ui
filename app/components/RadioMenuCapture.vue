@@ -165,7 +165,7 @@ watch(
   session,
   (value) => {
     if (!value) {
-      phase.value = 'baseline';
+      resetWizardAfterStop();
       return;
     }
 

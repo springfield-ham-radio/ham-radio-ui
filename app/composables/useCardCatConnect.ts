@@ -3,6 +3,7 @@ export const CAT_FAILED_CONNECT_CARD_ID_KEY = 'cat-failed-connect-card-id';
 
 export function useCardCatConnectScope(cardId: MaybeRefOrGetter<string>) {
   const connectingCardId = useState<string | undefined>(CAT_CONNECTING_CARD_ID_KEY, () => undefined);
+  // Single global id: another card's connect attempt clears this card's failed badge state.
   const failedConnectCardId = useState<string | undefined>(CAT_FAILED_CONNECT_CARD_ID_KEY, () => undefined);
   const { connecting, error } = useCat();
 

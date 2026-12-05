@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { computed, ref, toValue, type Ref } from 'vue';
+import { computed, defineComponent, nextTick, ref, toValue, type Ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { catCardConnectionStatus } from '../../app/utils/radio-card-cat-status.ts';
@@ -17,26 +17,49 @@ vi.hoisted(() => {
 });
 
 import RadioCardSessionControl from '../../app/components/RadioCardSessionControl.vue';
-import { setRadioWorkspaceTab } from '../../app/composables/useRadioWorkspaceTab';
+import { useRadioWorkspaceTab } from '../../app/composables/useRadioWorkspaceTab';
 
 const liveRadios = ref<Array<{ port: string }>>([]);
 const connecting = ref(false);
 const error = ref<string | null>(null);
 
 describe('RadioCardSessionControl', () => {
+  const catPorts = ref<Record<string, string>>({});
+  let setCatPort = vi.fn();
+  let connect = vi.fn();
+
   beforeEach(() => {
     useStateStore.clear();
+    vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
+      if (!useStateStore.has(key)) {
+        useStateStore.set(key, ref(typeof init === 'function' ? init() : undefined));
+      }
+
+      return useStateStore.get(key)!;
+    });
     liveRadios.value = [];
     connecting.value = false;
     error.value = null;
+    catPorts.value = {};
+
+    setCatPort = vi.fn((id: string, port: string | undefined) => {
+      if (port === undefined) {
+        const next = { ...catPorts.value };
+        delete next[id];
+        catPorts.value = next;
+      } else {
+        catPorts.value = { ...catPorts.value, [id]: port };
+      }
+    });
+
+    connect = vi.fn(async (port: string) => {
+      liveRadios.value = [{ port } as never];
+    });
 
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('toValue', toValue);
     vi.stubGlobal('watch', vi.fn());
-    vi.stubGlobal('useState', (key: string, init?: () => unknown) =>
-      ref(typeof init === 'function' ? init() : undefined),
-    );
 
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([
@@ -55,8 +78,8 @@ describe('RadioCardSessionControl', () => {
     }));
 
     vi.stubGlobal('useRadioBoard', () => ({
-      cardById: (id: string) => (id === 'radio-a' ? { catPort: '/dev/ttyUSB0' } : { catPort: undefined }),
-      setCatPort: vi.fn(),
+      cardById: (id: string) => ({ catPort: catPorts.value[id] }),
+      setCatPort,
     }));
 
     vi.stubGlobal('useSavedRadios', () => ({
@@ -73,33 +96,36 @@ describe('RadioCardSessionControl', () => {
       liveRadios,
       connecting,
       error,
-      connect: vi.fn(),
+      connect,
       disconnect: vi.fn(),
       lockedPorts: ref([]),
     }));
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   function mountControl(radioId: string, tab = 'cat') {
+    const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
     setRadioWorkspaceTab(radioId, tab);
 
     return mount(RadioCardSessionControl, {
       props: { radioId, radioModel: 'tm-d710a' },
       global: {
         stubs: {
-          ConnectionStatusBadge: {
-            template: '<span data-test="badge" />',
-          },
+          ConnectionStatusBadge: defineComponent({
+            props: ['status'],
+            template: '<span data-test="badge">{{ status?.detail }}</span>',
+          }),
           HelpTooltip: true,
           UButton: {
             props: ['label', 'ariaLabel'],
-            template: '<button data-test="action" :data-label="label || ariaLabel" />',
+            template: '<button data-test="action" :data-label="label || ariaLabel" @click="$emit(\'click\')" />',
           },
           UTooltip: { template: '<span><slot /></span>' },
-          RadioPortDialog: true,
+          RadioPortDialog: defineComponent({
+            props: ['open'],
+            emits: ['confirm', 'update:open'],
+            template:
+              '<button v-if="open" data-test="port-confirm" @click="$emit(\'confirm\', \'/dev/ttyUSB0\')" />',
+          }),
         },
       },
     });
@@ -113,21 +139,38 @@ describe('RadioCardSessionControl', () => {
   });
 
   it('should show Stop session on any tab while menu capture is active', () => {
+    const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
     setRadioWorkspaceTab('capture-card', 'channels');
     const wrapper = mountControl('capture-card', 'channels');
     expect(wrapper.find('[data-test="action"]').attributes('data-label')).toBe('Stop session');
   });
 
   it('should scope live sessions to the bound catPort only', () => {
+    catPorts.value = { 'radio-a': '/dev/ttyUSB0' };
     liveRadios.value = [{ port: '/dev/ttyUSB0' } as never];
 
+    const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
     setRadioWorkspaceTab('radio-a', 'cat');
-    expect(mountControl('radio-a', 'cat').find('[data-test="badge"]').exists()).toBe(true);
+    expect(mountControl('radio-a', 'cat').find('[data-test="badge"]').text()).toBe('CAT');
 
     setRadioWorkspaceTab('radio-b', 'cat');
     expect(mountControl('radio-b', 'cat').find('[data-test="badge"]').exists()).toBe(false);
   });
 
+  it('should bind catPort and show Connected · CAT after a successful connect', async () => {
+    const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
+    setRadioWorkspaceTab('radio-a', 'cat');
+    const wrapper = mountControl('radio-a', 'cat');
+
+    await wrapper.find('[data-test="action"]').trigger('click');
+    await nextTick();
+    await wrapper.find('[data-test="port-confirm"]').trigger('click');
+    await nextTick();
+
+    expect(connect).toHaveBeenCalled();
+    expect(setCatPort).toHaveBeenCalledWith('radio-a', '/dev/ttyUSB0');
+    expect(wrapper.find('[data-test="badge"]').text()).toBe('CAT');
+  });
 });
 
 describe('catCardConnectionStatus helpers', () => {

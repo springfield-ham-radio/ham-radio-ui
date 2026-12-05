@@ -1,4 +1,4 @@
-# Header hierarchy: page header and radio tab header
+# Header hierarchy: page header and radio card (no tab band)
 
 **Status:** accepted  
 **Date:** 2026-12-05  

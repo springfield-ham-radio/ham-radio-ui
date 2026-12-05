@@ -31,16 +31,36 @@ export function createKeyedBooleanRef(
   });
 }
 
+function menuCaptureStopSessionMaps() {
+  return {
+    dialogOpenMap: useState<Record<string, boolean>>('menu-capture-stop-dialog-open', () => ({})),
+    stopAfterTransferMap: useState<Record<string, boolean>>('menu-capture-stop-after-transfer', () => ({})),
+    openDialogWhenIdleMap: useState<Record<string, boolean>>('menu-capture-stop-when-idle', () => ({})),
+  };
+}
+
 export function useMenuCaptureStopSessionState(savedRadioId: MaybeRefOrGetter<string | undefined>) {
-  const dialogOpenMap = useState<Record<string, boolean>>('menu-capture-stop-dialog-open', () => ({}));
-  const stopAfterTransferMap = useState<Record<string, boolean>>('menu-capture-stop-after-transfer', () => ({}));
-  const openDialogWhenIdleMap = useState<Record<string, boolean>>('menu-capture-stop-when-idle', () => ({}));
+  const { dialogOpenMap, stopAfterTransferMap, openDialogWhenIdleMap } = menuCaptureStopSessionMaps();
 
   return {
     dialogOpen: createKeyedBooleanRef(dialogOpenMap, savedRadioId),
     stopAfterTransfer: createKeyedBooleanRef(stopAfterTransferMap, savedRadioId),
     openDialogWhenIdle: createKeyedBooleanRef(openDialogWhenIdleMap, savedRadioId),
   };
+}
+
+export function clearMenuCaptureStopSessionState(savedRadioId: string): void {
+  const { dialogOpenMap, stopAfterTransferMap, openDialogWhenIdleMap } = menuCaptureStopSessionMaps();
+
+  for (const map of [dialogOpenMap, stopAfterTransferMap, openDialogWhenIdleMap]) {
+    if (!(savedRadioId in map.value)) {
+      continue;
+    }
+
+    const next = { ...map.value };
+    delete next[savedRadioId];
+    map.value = next;
+  }
 }
 
 /** When a menu-capture transfer is running, cancel or defer opening the stop dialog until it is safe. */

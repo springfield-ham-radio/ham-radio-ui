@@ -30,7 +30,10 @@ watchEffect(() => {
 const root = useTemplateRef<HTMLElement>('root');
 const { width } = useElementSize(root);
 
-const compactHeaderActions = computed(() => width.value > 0 && width.value < HEADER_ACTION_COMPACT_BELOW_PX);
+const compactPrimaryAction = computed(() => width.value > 0 && width.value < CONNECTION_BADGE_COMPACT_BELOW_PX);
+const compactSecondaryAction = computed(
+  () => width.value > 0 && width.value < HEADER_ACTION_COMPACT_BELOW_PX,
+);
 const compactConnectionBadge = computed(() => width.value > 0 && width.value < CONNECTION_BADGE_COMPACT_BELOW_PX);
 
 const badgeAriaLabel = computed(() => {
@@ -155,8 +158,8 @@ watch(width, () => refreshSubtitleTruncation());
       </div>
 
       <div class="flex shrink-0 items-center gap-2 self-center py-2.5">
-        <slot name="secondary" :compact="compactHeaderActions" />
-        <slot name="primary" :compact="compactHeaderActions" />
+        <slot name="secondary" :compact="compactSecondaryAction" />
+        <slot name="primary" :compact="compactPrimaryAction" />
       </div>
     </div>
   </header>

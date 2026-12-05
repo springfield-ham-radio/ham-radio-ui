@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { useCardCatConnectScope } from '~/composables/useCardCatConnect';
-import { radioWorkspaceTabFor } from '~/composables/useRadioWorkspaceTab';
+import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
 import { resolveProgrammingBaudRate } from '~/utils/radio-baud-rate';
 import { CAT_SESSION_HELP, catCardConnectionStatus } from '~/utils/radio-card-cat-status';
 import { requestMenuCaptureStopSession, useMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
@@ -24,7 +24,8 @@ const {
 } = useRadio();
 const { cardById, setCatPort } = useRadioBoard();
 const { radioById, rememberSavedRadioPort } = useSavedRadios();
-const { liveRadios, connect, disconnect, lockedPorts } = useCat();
+const { liveRadios, connect, disconnect, lockedPorts, error: catError } = useCat();
+const { radioWorkspaceTabFor } = useRadioWorkspaceTab();
 const {
   connectingForCard,
   connectFailedForCard,
@@ -109,7 +110,9 @@ async function connectSavedRadio(serialPortPath: string): Promise<void> {
 
   await connect(serialPortPath, config, resolveProgrammingBaudRate(config.serialConfig, radio.baudRate));
 
-  if (cardConnected.value) {
+  const connectedOnPort = liveRadios.value.some((entry) => entry.port === serialPortPath);
+
+  if (connectedOnPort && !catError.value) {
     setCatPort(props.radioId, serialPortPath);
     clearConnectAttempt();
     return;

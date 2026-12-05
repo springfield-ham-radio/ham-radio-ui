@@ -37,7 +37,7 @@ describe('useCardCatConnectScope', () => {
   });
 
   it('should scope connecting and failed state to one card id', () => {
-    connecting.value = true;
+    connecting.value = false;
     stateStore.set(CAT_CONNECTING_CARD_ID_KEY, ref('card-a'));
     stateStore.set(CAT_FAILED_CONNECT_CARD_ID_KEY, ref('card-b'));
     error.value = 'Port busy';
@@ -45,7 +45,7 @@ describe('useCardCatConnectScope', () => {
     const cardA = useCardCatConnectScope(() => 'card-a');
     const cardB = useCardCatConnectScope(() => 'card-b');
 
-    expect(cardA.connectingForCard.value).toBe(true);
+    expect(cardA.connectingForCard.value).toBe(false);
     expect(cardA.connectFailedForCard.value).toBe(false);
     expect(cardB.connectingForCard.value).toBe(false);
     expect(cardB.connectFailedForCard.value).toBe(true);

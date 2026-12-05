@@ -5,6 +5,7 @@ import {
   CONNECTION_BADGE_COMPACT_BELOW_PX,
   HEADER_ACTION_COMPACT_BELOW_PX,
 } from '~/utils/connection-status';
+import { useMenuCaptureSessionVisible } from '~/utils/menu-capture-shared-state';
 import { useMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
 import { serialPortLabel } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
@@ -83,14 +84,11 @@ const cardClass = computed(() => ({
 
 const { menuCaptureActive } = useRadio();
 const menuCaptureOnCard = computed(() => menuCaptureActive(cardId.value));
-const { session: menuCaptureSession } = useMenuCapture();
+const menuCaptureSessionVisible = useMenuCaptureSessionVisible(() => cardId.value);
 const { dialogOpen: menuCaptureStopDialogOpen } = useMenuCaptureStopSessionState(cardId);
 
 const showMenuCaptureStopDialog = computed(
-  () =>
-    menuCaptureOnCard.value ||
-    Boolean(menuCaptureSession.value) ||
-    menuCaptureStopDialogOpen.value,
+  () => menuCaptureOnCard.value || menuCaptureSessionVisible.value || menuCaptureStopDialogOpen.value,
 );
 
 const cardHeaderEl = useTemplateRef<HTMLElement>('cardHeaderEl');

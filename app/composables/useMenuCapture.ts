@@ -44,6 +44,10 @@ import type { LoadedRadioConfig } from '~/utils/radio-catalog-db';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { backupFileSegment } from '~/utils/radio-image-backup';
 import { radioCardIdKey } from '~/composables/radio-card-context';
+import {
+  menuCaptureSessionsBySavedRadioIdState,
+  menuCaptureWizardExportDraftsState,
+} from '~/utils/menu-capture-shared-state';
 import { soleAmateurIdentity, readLicenseDirectory } from '~/utils/license-people';
 
 interface MenuCaptureWizardExportDraft {
@@ -52,16 +56,9 @@ interface MenuCaptureWizardExportDraft {
   firmware: string;
 }
 
-const menuCaptureSessionsBySavedRadioId = useState<
-  Record<string, MenuCaptureSessionState | undefined>
->('menu-capture-sessions-by-saved-radio', () => ({}));
-
-const menuCaptureWizardExportDrafts = useState<Record<string, MenuCaptureWizardExportDraft>>(
-  'menu-capture-wizard-export-drafts',
-  () => ({}),
-);
-
 function sharedMenuCaptureSession(savedRadioId: ComputedRef<string | undefined>) {
+  const menuCaptureSessionsBySavedRadioId = menuCaptureSessionsBySavedRadioIdState();
+
   return computed({
     get() {
       const id = savedRadioId.value;
@@ -93,6 +90,8 @@ function wizardExportDraftField(
   key: keyof MenuCaptureWizardExportDraft,
   initialCallsign: () => string | undefined,
 ) {
+  const menuCaptureWizardExportDrafts = menuCaptureWizardExportDraftsState();
+
   return computed({
     get() {
       const id = savedRadioId.value;
@@ -123,6 +122,8 @@ function wizardExportDraftField(
     },
   });
 }
+
+export { useMenuCaptureSessionVisible } from '~/utils/menu-capture-shared-state';
 
 export function useMenuCapture() {
   const toast = useToast();
@@ -726,6 +727,8 @@ export function useMenuCapture() {
   function defaultCallsign(): string | undefined {
     return soleAmateurIdentity(readLicenseDirectory()).callSign;
   }
+
+  const menuCaptureWizardExportDrafts = menuCaptureWizardExportDraftsState();
 
   function ensureWizardExportDraft(): void {
     const id = savedRadioId.value;
