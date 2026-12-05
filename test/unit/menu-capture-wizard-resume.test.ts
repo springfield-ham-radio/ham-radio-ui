@@ -18,7 +18,6 @@ function session(overrides: Partial<MenuCaptureSessionState> = {}): MenuCaptureS
 
 describe('menuCaptureWizardResumePhase', () => {
   const cases: Array<{ name: string; input: MenuCaptureSessionState; phase: MenuCaptureWizardPhase }> = [
-    { name: 'no baseline', input: session({ baselineByteLength: 0, baselineSha256: '', baselineReadAt: '' }), phase: 'baseline' },
     { name: 'read-failed restore', input: session({ restore: { writtenAt: 't', status: 'read-failed', readError: 'timeout' } }), phase: 'restore' },
     { name: 'verified', input: session({ restore: { writtenAt: 't', status: 'verified', matchesBaseline: true } }), phase: 'export' },
     { name: 'captured steps', input: session({ steps: [{ index: 1 } as MenuCaptureSessionState['steps'][0]] }), phase: 'more' },

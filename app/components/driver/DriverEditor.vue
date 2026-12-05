@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { SplitterItem, TabsItem } from '@nuxt/ui';
+import { controlSubTabWhenDebugHidden, driverEditorTabItems } from '~/utils/debug-sub-tabs';
 import { openDriverJsonFile, saveDriverJsonFile } from '~/utils/driver-file-io';
 import { importDriverModule } from '~/utils/driver-import';
 import { createDriverDraft, DRIVER_EDITOR_SECTIONS, exampleDriverDraft, type DriverEditorSection } from '~/utils/driver-draft';
@@ -7,16 +8,19 @@ import { radioMenuLabel } from '~/utils/radio-module-listing';
 
 const { draft, compiled, section, replaceDraft } = useDriverDraft();
 const { configurations } = useRadio();
+const { panels: developerPanels } = useDeveloperPanels();
 const toast = useToast();
 
-const sectionItems: TabsItem[] = [
-  { label: 'Setup', value: 'setup', icon: 'i-lucide-settings' },
-  { label: 'Channel', value: 'channel', icon: 'i-lucide-list' },
-  { label: 'Memory', value: 'memory', icon: 'i-lucide-grid-3x3' },
-  { label: 'Read', value: 'read', icon: 'i-hambench-radio-read' },
-  { label: 'Write', value: 'write', icon: 'i-hambench-radio-write' },
-  { label: 'Debug', value: 'debug', icon: 'i-lucide-bug' },
-];
+const showDebugTabs = computed(() => developerPanels.value.showDebugTabs);
+const sectionItems = computed<TabsItem[]>(() => driverEditorTabItems(showDebugTabs.value));
+
+watch(showDebugTabs, (show) => {
+  const next = controlSubTabWhenDebugHidden(section.value, show, 'setup');
+
+  if (next) {
+    section.value = next as DriverEditorSection;
+  }
+});
 
 const activeSection = computed({
   get: () => section.value,

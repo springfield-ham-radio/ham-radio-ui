@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { portIsReconnectWaiting } from '~/utils/serial-port-reconnect';
+import {
+  requestMenuCaptureStopSession,
+  useMenuCaptureStopSessionState,
+} from '~/utils/menu-capture-stop-session';
 
 const {
   progressOpen,
@@ -9,12 +13,21 @@ const {
   progressStartedAt,
   progressPort,
   progressSerialLog,
+  progressCardId,
+  transferInFlight,
+  menuCaptureActive,
   cancelTransfer,
   saveProgressSerialLog,
   continueWriteWithoutBackupFromDialog,
   dismissBackupFailureProgress,
   onProgressDialogClosed,
 } = useRadio();
+
+const { dialogOpen: stopDialogOpen, stopAfterTransfer, openDialogWhenIdle } = useMenuCaptureStopSessionState(
+  () => progressCardId.value,
+);
+
+const menuCaptureOnThisCard = computed(() => menuCaptureActive(progressCardId.value));
 
 const waitingPorts = useState<string[]>('serial-port-reconnect-waiting-ports', () => []);
 const waitingForRadioReconnect = computed(() => portIsReconnectWaiting(waitingPorts.value, progressPort.value));
@@ -149,6 +162,18 @@ function closeProgress(): void {
 
   progressOpen.value = false;
 }
+
+function onStopMenuCaptureSession(): void {
+  requestMenuCaptureStopSession({
+    captureBusy: transferInFlight.value,
+    progressOpen: progressOpen.value,
+    progressKind: progressKind.value,
+    cancelTransfer,
+    dialogOpen: stopDialogOpen,
+    stopAfterTransfer,
+    openDialogWhenIdle,
+  });
+}
 </script>
 
 <template>
@@ -170,6 +195,14 @@ function closeProgress(): void {
         {{ progressSerialLog.entryCount }} serial frame{{ progressSerialLog.entryCount === 1 ? '' : 's' }} captured. Save the log here, or inspect it on the Debug tab.
       </p>
       <div v-else-if="!progressError" class="flex flex-col gap-3">
+        <UAlert
+          v-if="menuCaptureOnThisCard && stopAfterTransfer && progressKind === 'write'"
+          color="info"
+          variant="soft"
+          icon="i-lucide-info"
+          title="Stop session after write"
+          description="HamBench will open Stop session when this write finishes. It will not start another write."
+        />
         <UAlert
           v-if="waitingForRadioReconnect"
           color="info"
@@ -218,7 +251,16 @@ function closeProgress(): void {
           label="Close"
           @click="closeProgress"
         />
-        <UButton v-else color="neutral" variant="outline" label="Cancel" @click="cancelTransfer" />
+        <template v-else>
+          <UButton
+            v-if="menuCaptureOnThisCard"
+            color="neutral"
+            variant="outline"
+            label="Stop session"
+            @click="onStopMenuCaptureSession"
+          />
+          <UButton color="neutral" variant="outline" label="Cancel" @click="cancelTransfer" />
+        </template>
       </div>
     </div>
   </div>

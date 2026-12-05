@@ -90,6 +90,87 @@ export function aprsConnectionView(input: AprsConnectionInput): AprsConnectionVi
   };
 }
 
+export interface AprsConnectionStatusLineInput {
+  hasSavedRadio: boolean;
+  configuredPortLabel: string | undefined;
+  openPortLabel: string | undefined;
+  connecting: boolean;
+  open: AprsConnectionMode | undefined;
+  selectedMode: AprsConnectionMode;
+  /** Fixture copy when `?fixture=aprs-kiss-feed` is active and nothing is open. */
+  fixtureLine?: string;
+}
+
+/** One-line APRS COM status beside the connection controls. */
+export function aprsConnectionStatusLine(input: AprsConnectionStatusLineInput): string {
+  if (input.fixtureLine) {
+    return input.fixtureLine;
+  }
+
+  if (!input.hasSavedRadio) {
+    return 'Save this radio under Preferences to choose an APRS port.';
+  }
+
+  if (!input.configuredPortLabel) {
+    return 'Choose an APRS serial port under Preferences.';
+  }
+
+  const activeLabel = input.openPortLabel ?? input.configuredPortLabel;
+
+  if (input.connecting) {
+    const kind = input.selectedMode === 'host' ? 'host' : 'read-only';
+
+    return `Opening ${activeLabel}, ${kind}`;
+  }
+
+  if (input.open === 'passive') {
+    return `Listening on ${activeLabel}, read-only`;
+  }
+
+  if (input.open === 'host') {
+    return `Listening on ${activeLabel}, host`;
+  }
+
+  return `Not connected. ${input.configuredPortLabel} configured`;
+}
+
+export interface AprsConnectionStatusHelpInput {
+  connection: AprsConnectionView;
+  configuredPortLabel: string | undefined;
+  baud: number;
+  flowNote: string;
+  portDefaultNote: string;
+  monitorNote: string;
+  detectionHeadline?: string;
+}
+
+/** Long-form APRS COM notes shown in the status help icon. */
+export function aprsConnectionStatusHelp(input: AprsConnectionStatusHelpInput): string | undefined {
+  const parts: string[] = [input.connection.detail.trim()];
+
+  if (input.configuredPortLabel) {
+    const portLine = `${input.configuredPortLabel} at ${input.baud} baud.${input.portDefaultNote} ${input.flowNote}`.replace(/\s+/g, ' ').trim();
+
+    parts.push(portLine);
+  }
+
+  const monitor = input.monitorNote.trim();
+
+  if (monitor.length > 0) {
+    parts.push(monitor);
+  }
+
+  const detection = input.detectionHeadline?.trim();
+
+  if (detection) {
+    parts.push(detection);
+  }
+
+  const body = parts.filter((line) => line.length > 0).join(' ');
+
+  return body.length > 0 ? body : undefined;
+}
+
 /** Face of the shared split button. The caret does not use this label. */
 export function aprsConnectLabel(mode: AprsConnectionMode): string {
   return mode === 'host' ? 'Connect (Host)' : 'Connect (Monitor only)';
@@ -198,9 +279,10 @@ export function aprsMonitorSilenceHint(input: {
   passiveOpen: boolean;
   nowMs: number;
   quietSinceMs: number | undefined;
+  hasReceivedText: boolean;
   thresholdMs?: number;
 }): string | undefined {
-  if (!input.passiveOpen || input.quietSinceMs === undefined) {
+  if (!input.passiveOpen || input.quietSinceMs === undefined || input.hasReceivedText) {
     return undefined;
   }
 

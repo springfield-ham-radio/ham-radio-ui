@@ -50,6 +50,7 @@ import {
   isCatMemoryTransferBlocked,
   memoryTransferBlockedMessage,
 } from '~/utils/cat-memory-transfer';
+import { driverWriteSupport } from '~/utils/driver-write-capability';
 import { appendAprsKissHandshakeSupplement } from '~/utils/aprs-connection';
 import {
   type LoadedRadioConfig,
@@ -678,21 +679,86 @@ export function useRadio() {
     modulesInstallOpen.value = true;
   }
 
+  function cardModelId(targetCardId: string): string | undefined {
+    const session = sessions.value[targetCardId];
+    const fromSession = session?.activeRadioId?.model;
+
+    if (fromSession) {
+      return String(fromSession);
+    }
+
+    const bound = boundRadio(targetCardId);
+
+    if (bound?.model) {
+      return String(bound.model);
+    }
+
+    return undefined;
+  }
+
+  function unloadCardsForModel(modelId: string): void {
+    const nextSessions = { ...sessions.value };
+    let changed = false;
+
+    for (const [id, session] of Object.entries(nextSessions)) {
+      const model = session.activeRadioId?.model;
+
+      if (model && String(model) === modelId) {
+        nextSessions[id] = emptyRadioCardSession();
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      sessions.value = nextSessions;
+    }
+  }
+
+  function modelHasInFlightTransfer(modelId: string): boolean {
+    for (const card of cards.value) {
+      if (cardModelId(card.id) !== modelId) {
+        continue;
+      }
+
+      if (transfers.value[card.id]?.inFlight) {
+        return true;
+      }
+
+      if (menuCapturePortHolds.value[card.id]) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function modelHasUnsavedOpenCard(modelId: string): boolean {
+    for (const [id, session] of Object.entries(sessions.value)) {
+      const model = cardModelId(id);
+
+      if (model !== modelId) {
+        continue;
+      }
+
+      if (!session.memory && !session.program) {
+        continue;
+      }
+
+      if (isRadioMemoryHistoryUnsaved(session.memoryHistory)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   async function uninstallRadio(record: RadioCatalogRecord): Promise<void> {
     try {
       const removedModelIds = await uninstallRadioCatalogRecord(record);
-      const removed = new Set(removedModelIds);
-      const nextSessions = { ...sessions.value };
 
-      for (const [id, session] of Object.entries(nextSessions)) {
-        const model = session.activeRadioId?.model;
-
-        if (model && removed.has(String(model))) {
-          nextSessions[id] = emptyRadioCardSession();
-        }
+      for (const modelId of removedModelIds) {
+        unloadCardsForModel(modelId);
       }
-
-      sessions.value = nextSessions;
 
       await refreshCatalogState();
 
@@ -1106,10 +1172,15 @@ export function useRadio() {
         throw new Error(`Radio configuration for ${radioId.model} was not found`);
       }
 
-      if (!config.writeMemory) {
+      const write = driverWriteSupport(config);
+
+      if (!write.supported) {
         toast.add({
           title: 'Write not supported',
-          description: `${radioId.name} does not support writing memory to the radio.`,
+          description:
+            write.reason === 'read-only'
+              ? 'This driver is read-only.'
+              : `${radioId.name} does not support writing memory to the radio.`,
           color: 'error',
           icon: 'i-lucide-circle-alert',
         });
@@ -1716,11 +1787,16 @@ export function useRadio() {
 
     const config = getConfiguration(radioId);
 
-    if (!config?.writeMemory) {
+    const write = config ? driverWriteSupport(config) : { supported: false as const };
+
+    if (!write.supported) {
       finishTransferOperation(sessionId);
       toast.add({
         title: 'Could not restore radio',
-        description: 'This driver cannot write memory back to the radio.',
+        description:
+          write.reason === 'read-only'
+            ? 'This driver is read-only.'
+            : 'This driver cannot write memory back to the radio.',
         color: 'error',
         icon: 'i-lucide-circle-alert',
       });
@@ -3310,6 +3386,7 @@ export function useRadio() {
     directReadOpen,
     writeOpen,
     progressOpen,
+    progressCardId,
     progressKind,
     progress,
     progressError,
@@ -3358,6 +3435,9 @@ export function useRadio() {
     refreshCatalogState,
     openModulesInstall,
     uninstallRadio,
+    unloadCardsForModel,
+    modelHasInFlightTransfer,
+    modelHasUnsavedOpenCard,
     getModelsByManufacturer,
     readFromRadio,
     readIntoGuestCard,

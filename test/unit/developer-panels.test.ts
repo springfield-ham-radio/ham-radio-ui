@@ -123,12 +123,12 @@ describe('developer panels preference', () => {
 
       expect(readDeveloperPanels()).toEqual({
         driverDevelopment: true,
+        showDebugTabs: false,
         radioDriver: true,
         radioHex: false,
         radioDebug: false,
         snifferTab: false,
         aprsRawLog: false,
-        showDebugTabs: false,
       });
       expect(localStorage.getItem(DEVELOPER_PANELS_STORAGE_KEY)).not.toBeNull();
 
@@ -144,12 +144,12 @@ describe('developer panels preference', () => {
 
       expect(readDeveloperPanels()).toEqual({
         driverDevelopment: true,
+        showDebugTabs: false,
         radioDriver: false,
         radioHex: false,
         radioDebug: false,
         snifferTab: false,
         aprsRawLog: false,
-        showDebugTabs: false,
       });
     });
   });
@@ -161,12 +161,12 @@ describe('developer panels preference', () => {
 
       expect(readDeveloperPanels()).toEqual({
         driverDevelopment: false,
+        showDebugTabs: false,
         radioDriver: true,
         radioHex: false,
         radioDebug: false,
         snifferTab: false,
         aprsRawLog: false,
-        showDebugTabs: false,
       });
     });
   });
@@ -191,14 +191,14 @@ describe('developer panels preference', () => {
     const preferences = readFileSync('app/pages/preferences.vue', 'utf8');
 
     expect(preferences).toContain('aria-label="Driver development"');
+    expect(preferences).toContain('aria-label="Show debug tabs"');
+    expect(preferences).toContain("setDeveloperPanel('showDebugTabs'");
     expect(preferences).toContain('aria-label="Radio Driver tab"');
     expect(preferences).toContain('aria-label="Radio Hex Dump tab"');
     expect(preferences).toContain('aria-label="Radio Debug tab"');
     expect(preferences).toContain('aria-label="Sniffer tab"');
     expect(preferences).toContain('aria-label="Raw log"');
-    expect(preferences).toContain('aria-label="Show debug tabs"');
     expect(preferences).toContain("setDeveloperPanel('aprsRawLog'");
-    expect(preferences).toContain("setDeveloperPanel('showDebugTabs'");
     expect(preferences).toContain('setDeveloperPanel');
     expect(preferences).toContain('useDeveloperPanels');
   });

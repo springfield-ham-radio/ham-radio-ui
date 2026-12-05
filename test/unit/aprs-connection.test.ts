@@ -17,6 +17,8 @@ import {
   aprsHostShouldExitKiss,
   appendAprsKissHandshakeSupplement,
   aprsKissOnHandshakeSupplement,
+  aprsConnectionStatusHelp,
+  aprsConnectionStatusLine,
   aprsMonitorSilenceHint,
   aprsStatusBadge,
   aprsTncModeBadge,
@@ -179,12 +181,20 @@ describe('shared TNC connection bar', () => {
       passiveOpen: true,
       nowMs: 1_000 + APRS_MONITOR_SILENCE_MS - 1,
       quietSinceMs: opened?.quietSinceMs,
+      hasReceivedText: false,
     })).toBeUndefined();
     expect(aprsMonitorSilenceHint({
       passiveOpen: true,
       nowMs: 1_000 + APRS_MONITOR_SILENCE_MS,
       quietSinceMs: opened?.quietSinceMs,
+      hasReceivedText: false,
     })).toBe(APRS_MONITOR_SILENCE_HINT);
+    expect(aprsMonitorSilenceHint({
+      passiveOpen: true,
+      nowMs: 1_000 + APRS_MONITOR_SILENCE_MS,
+      quietSinceMs: opened?.quietSinceMs,
+      hasReceivedText: true,
+    })).toBeUndefined();
 
     const afterLine = nextAprsMonitorQuiet({
       passiveOpen: true,
@@ -197,6 +207,7 @@ describe('shared TNC connection bar', () => {
       passiveOpen: true,
       nowMs: 70_000,
       quietSinceMs: afterLine?.quietSinceMs,
+      hasReceivedText: false,
     })).toBeUndefined();
     expect(nextAprsMonitorQuiet({
       passiveOpen: true,
@@ -221,12 +232,49 @@ describe('shared TNC connection bar', () => {
       passiveOpen: false,
       nowMs: 200_000,
       quietSinceMs: 1_000,
+      hasReceivedText: false,
     })).toBeUndefined();
     expect(aprsMonitorSilenceHint({
       passiveOpen: true,
       nowMs: 200_000,
       quietSinceMs: undefined,
+      hasReceivedText: false,
     })).toBeUndefined();
+  });
+
+  it('keeps the connection status on one line and moves details into help', () => {
+    expect(aprsConnectionStatusLine({
+      hasSavedRadio: true,
+      configuredPortLabel: 'usbserial-AI2SP9LC',
+      openPortLabel: 'usbserial-AI2SP9LC',
+      connecting: false,
+      open: 'passive',
+      selectedMode: 'passive',
+    })).toBe('Listening on usbserial-AI2SP9LC, read-only');
+
+    const passive = aprsConnectionView({
+      mode: 'passive',
+      passiveOpen: true,
+      hostOpen: false,
+      passiveConnecting: false,
+      hostConnecting: false,
+      kissConfirmed: false,
+    });
+
+    const help = aprsConnectionStatusHelp({
+      connection: passive,
+      configuredPortLabel: 'usbserial-AI2SP9LC',
+      baud: 9600,
+      flowNote: 'Flow control is off.',
+      portDefaultNote: '',
+      monitorNote: 'Menu 604 OUTPUT must be ON before this port copies heard packets.',
+    });
+
+    expect(help).toContain('not the CAT connection');
+    expect(help).toContain('Menu 604 text only');
+    expect(help).toContain('usbserial-AI2SP9LC at 9600 baud');
+    expect(help).toContain('Flow control is off');
+    expect(help).toContain('Menu 604 OUTPUT must be ON');
   });
 
   it('combines the port and mode into one badge and exits KISS only from Host', () => {

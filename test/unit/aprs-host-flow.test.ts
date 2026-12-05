@@ -70,6 +70,10 @@ describe('TNC flow control from the radio module', () => {
     expect(aprs).not.toContain('Beacon now');
     expect(bar).toContain('aprsStatusBadge');
     expect(bar).toContain('aprsMonitorSilenceHint');
+    expect(bar).toContain('aprsConnectionStatusLine');
+    expect(bar).toContain('aprsConnectionStatusHelp');
+    expect(bar).toContain('hasReceivedAprsText');
+    expect(bar).toContain('<HelpTooltip v-if="statusHelp" :text="statusHelp" />');
     expect(bar).toContain('aprsHostAprsModeHint');
     expect(bar).toContain('v-else-if="modeHint"');
     const session = readFileSync(new URL('../../app/utils/aprs-host-session.ts', import.meta.url), 'utf8');

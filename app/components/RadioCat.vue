@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { radioSupportsLiveCat } from '~/utils/cat-capability';
+import type { TabsItem } from '@nuxt/ui';
 import { catSubTabs, controlSubTabWhenDebugHidden } from '~/utils/debug-sub-tabs';
+import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { contactAntennaLabel } from '~/utils/antenna-station';
 import { stationLogDraftFromCatVfo } from '~/utils/cat-log-draft';
 import type { CatVfo } from '~/utils/kenwood-cat-session';
@@ -43,6 +44,7 @@ const {
   clearSerialLog,
   saveSerialLog,
 } = useCat();
+const { panels: developerPanels } = useDeveloperPanels();
 const { createQso } = useStationLog();
 
 const connectOpen = ref(false);
@@ -50,13 +52,11 @@ const portOpen = ref(false);
 const editorOpen = ref(false);
 const transmitMicWarningOpen = ref(true);
 const logDefaults = ref<Partial<StationLogQsoInput>>({});
-const activeTab = ref(controlSubTabWhenDebugHidden);
+const activeTab = ref('control');
 const savingSerialLog = ref(false);
 const debugPort = ref<string | undefined>();
 const contentPane = useTemplateRef<HTMLElement>('contentPane');
 const { scrolled, onScroll, reset: resetContentScroll } = useScrolledShadow(contentPane);
-
-const { panels: developerPanels } = useDeveloperPanels();
 
 const savedRadio = computed(() => {
   const saved = radioById(props.savedRadioId);
@@ -97,7 +97,27 @@ const visibleLiveRadios = computed(() => {
   return liveRadios.value.filter((radio) => radio.port === port);
 });
 
-const headerSubTabs = computed(() => catSubTabs(developerPanels.value.showDebugTabs));
+const showDebugTabs = computed(() => developerPanels.value.showDebugTabs);
+const headerSubTabs = computed<TabsItem[]>(() =>
+  catSubTabs(showDebugTabs.value).map((tab) => ({ label: tab.label, value: tab.value })),
+);
+const showControlContent = computed(() => !showDebugTabs.value || activeTab.value === 'control');
+const showDebugContent = computed(() => showDebugTabs.value && activeTab.value === 'debug');
+
+const sessionConnectionBadge = {
+  label: 'Connected',
+  color: 'success' as const,
+  icon: 'i-lucide-cable',
+  tooltip: 'Live CAT session on this serial port.',
+};
+
+watch(showDebugTabs, (show) => {
+  const next = controlSubTabWhenDebugHidden(activeTab.value, show, 'control');
+
+  if (next) {
+    activeTab.value = next;
+  }
+});
 
 const debugPortItems = computed(() => {
   const liveItems = visibleLiveRadios.value.map((radio) => ({
@@ -184,6 +204,25 @@ const headerStatus = computed(() => {
 const catHelp =
   'Live control for this radio. Connect uses its saved serial port unless you choose another.';
 
+const connectionBadge = computed(() => {
+  const count = visibleLiveRadios.value.length;
+
+  if (count === 0) {
+    return { label: 'Disconnected', color: 'neutral' as const, icon: 'i-lucide-plug' };
+  }
+
+  if (count === 1) {
+    return {
+      label: 'Connected',
+      color: 'success' as const,
+      icon: 'i-lucide-cable',
+      tooltip: sessionConnectionBadge.tooltip,
+    };
+  }
+
+  return { label: `${count} connected`, color: 'success' as const, icon: 'i-lucide-cable' };
+});
+
 const showHeaderConnect = computed(() =>
   props.savedRadioId ? boundSupportsCat.value && !cardConnected.value : catConfigs.value.length > 0,
 );
@@ -200,20 +239,6 @@ function disconnectFromHeader(): void {
 
 watch(activeTab, () => {
   resetContentScroll();
-});
-
-const connectionBadge = computed(() => {
-  const count = visibleLiveRadios.value.length;
-
-  if (count === 0) {
-    return { label: 'Disconnected', color: 'neutral' as const, icon: 'i-lucide-plug' };
-  }
-
-  if (count === 1) {
-    return { label: 'Connected', color: 'success' as const, icon: 'i-lucide-cable' };
-  }
-
-  return { label: `${count} connected`, color: 'success' as const, icon: 'i-lucide-cable' };
 });
 
 watch(
@@ -396,103 +421,104 @@ onBeforeUnmount(() => {
     </RadioTabHeader>
 
     <div
-      v-show="activeTab === 'control'"
+      v-show="showControlContent"
       ref="contentPane"
       class="min-h-0 flex-1 overflow-y-auto px-4 pt-3"
       @scroll.passive="onScroll"
     >
       <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-4">
-            <div
-              v-if="savedRadioId && !boundConfig"
-              class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
-            >
-              <p class="text-sm text-muted">
-                Install the driver for {{ savedRadio?.name ?? 'this radio' }} under Preferences → Drivers before connecting.
-              </p>
-              <UButton
-                icon="i-lucide-download"
-                color="primary"
-                label="Install drivers"
-                to="/preferences?section=drivers"
-              />
-            </div>
+        <div
+          v-if="savedRadioId && !boundConfig"
+          class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
+        >
+          <p class="text-sm text-muted">
+            Install the driver for {{ savedRadio?.name ?? 'this radio' }} under Preferences → Drivers before connecting.
+          </p>
+          <UButton
+            icon="i-lucide-download"
+            color="primary"
+            label="Install drivers"
+            to="/preferences?section=drivers"
+          />
+        </div>
 
-            <div
-              v-else-if="savedRadioId && !boundSupportsCat"
-              class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
-            >
-              <p class="text-sm text-muted">
-                {{ savedRadio?.name ?? 'This radio' }} does not support live CAT. Use the Channels tab to import and write memory.
-              </p>
-            </div>
+        <div
+          v-else-if="savedRadioId && !boundSupportsCat"
+          class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
+        >
+          <p class="text-sm text-muted">
+            {{ savedRadio?.name ?? 'This radio' }} does not support live CAT. Use the Channels tab to import and write memory.
+          </p>
+        </div>
 
-            <div
-              v-else-if="!savedRadioId && !connected && catConfigs.length === 0"
-              class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
-            >
-              <p class="text-sm text-muted">
-                Live CAT needs a Kenwood module such as TH-F6 or TM-D710A. Clone-only radios such as a Baofeng UV-5R use the Channels tab.
-              </p>
-              <UButton
-                icon="i-lucide-download"
-                color="primary"
-                label="Install radios"
-                @click="openModulesInstall()"
-              />
-            </div>
+        <div
+          v-else-if="!savedRadioId && !connected && catConfigs.length === 0"
+          class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
+        >
+          <p class="text-sm text-muted">
+            Live CAT needs a Kenwood module such as TH-F6 or TM-D710A. Clone-only radios such as a Baofeng UV-5R use the Channels tab.
+          </p>
+          <UButton
+            icon="i-lucide-download"
+            color="primary"
+            label="Install radios"
+            @click="openModulesInstall()"
+          />
+        </div>
 
-            <div
-              v-else-if="!cardConnected"
-              class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
-            >
-              <p class="text-sm text-muted">
-                <template v-if="savedRadioId">
-                  Connect {{ savedRadio?.name ?? 'this radio' }} to control VFO, mode, power, and PTT. The saved serial port is selected, and you can choose another.
-                </template>
-                <template v-else>
-                  Connect a CAT-capable radio to control VFO, mode, power, and PTT. Open another radio card to use a second cable.
-                </template>
-              </p>
-              <UButton
-                icon="i-lucide-cable"
-                color="primary"
-                label="Connect"
-                :loading="connecting"
-                @click="requestConnect"
-              />
-            </div>
-
-            <template v-else>
-              <UAlert
-                v-if="transmitMicWarningOpen"
-                color="warning"
-                variant="subtle"
-                icon="i-lucide-triangle-alert"
-                title="Transmit keys microphone audio"
-                description="CAT TX/RX keys whichever side currently has PTT and sends mic audio, not audio from the DATA port. Hold the transmit button only while you are ready to send."
-                close
-                @update:open="transmitMicWarningOpen = $event"
-              />
-
-              <CatSessionPanel
-                v-for="radio in visibleLiveRadios"
-                :key="radio.port"
-                :radio="radio"
-                :privilege="choiceForRadio(savedRadio)"
-                :show-disconnect="!savedRadioId"
-                @disconnect="disconnectSavedRadio(radio.port)"
-                @frequency="(vfo, frequencyHz) => onFrequency(radio.port, vfo, frequencyHz)"
-                @mode="(vfo, mode) => onMode(radio.port, vfo, mode)"
-                @power="(vfo, power) => onPower(radio.port, vfo, power)"
-                @transmit="(transmit) => onTransmit(radio.port, transmit)"
-                @log="openLog"
-              />
+        <div
+          v-else-if="!cardConnected"
+          class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
+        >
+          <p class="text-sm text-muted">
+            <template v-if="savedRadioId">
+              Connect {{ savedRadio?.name ?? 'this radio' }} to control VFO, mode, power, and PTT. The saved serial port is selected, and you can choose another.
             </template>
+            <template v-else>
+              Connect a CAT-capable radio to control VFO, mode, power, and PTT. Open another radio card to use a second cable.
+            </template>
+          </p>
+          <UButton
+            icon="i-lucide-cable"
+            color="primary"
+            label="Connect"
+            :loading="connecting"
+            @click="requestConnect"
+          />
+        </div>
+
+        <template v-else>
+          <UAlert
+            v-if="transmitMicWarningOpen"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            title="Transmit keys microphone audio"
+            description="CAT TX/RX keys whichever side currently has PTT and sends mic audio, not audio from the DATA port. Hold the transmit button only while you are ready to send."
+            close
+            @update:open="transmitMicWarningOpen = $event"
+          />
+
+          <CatSessionPanel
+            v-for="radio in visibleLiveRadios"
+            :key="radio.port"
+            :radio="radio"
+            :connection-badge="savedRadioId ? undefined : sessionConnectionBadge"
+            :show-disconnect="!savedRadioId"
+            :privilege="choiceForRadio(savedRadio)"
+            @disconnect="disconnectSavedRadio(radio.port)"
+            @frequency="(vfo, frequencyHz) => onFrequency(radio.port, vfo, frequencyHz)"
+            @mode="(vfo, mode) => onMode(radio.port, vfo, mode)"
+            @power="(vfo, power) => onPower(radio.port, vfo, power)"
+            @transmit="(transmit) => onTransmit(radio.port, transmit)"
+            @log="openLog"
+          />
+        </template>
       </div>
     </div>
 
     <div
-      v-show="activeTab === 'debug'"
+      v-show="showDebugContent"
       class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-3"
     >
       <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">

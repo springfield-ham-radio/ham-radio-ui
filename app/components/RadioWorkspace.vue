@@ -17,6 +17,7 @@ import { useImportExportRunner } from '~/importExport/runner';
 import { extraChannelTableFields } from '~/utils/channel-table';
 import { applyMacRowSelection, pruneRowSelection, type MacSelectionModifiers } from '~/utils/mac-row-selection';
 import { writeToRadioTooltip } from '~/utils/cat-memory-transfer';
+import { driverWriteSupport } from '~/utils/driver-write-capability';
 import {
   channelCapacity,
   channelSlotsAfterLastOccupied,
@@ -50,7 +51,6 @@ import { bandNameForFrequency } from '~/utils/transmit-privileges';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import { radioWorkspaceTabs } from '~/utils/radio-workspace-tabs';
-import { savedRadioModelLabel } from '~/utils/saved-radios';
 import {
   diffPendingRadioState,
   emptyPendingRadioDiff,
@@ -736,14 +736,21 @@ const canAddChannel = computed(() => {
   return Boolean(program.value && memory.value && activeRadioId.value && nextFreeChannelNumber.value !== undefined);
 });
 const hasLoadedMemory = computed(() => Boolean(memory.value && activeRadioId.value));
-const writeSupported = computed(() => {
+const driverWrite = computed(() => {
   if (!activeRadioId.value) {
-    return false;
+    return { supported: false } as const;
   }
 
   const config = configurations.value.find((item) => item.id.model === activeRadioId.value?.model);
-  return Boolean(config?.writeMemory);
+
+  if (!config) {
+    return { supported: false } as const;
+  }
+
+  return driverWriteSupport(config);
 });
+const writeSupported = computed(() => driverWrite.value.supported);
+const writeMemoryReadOnly = computed(() => driverWrite.value.reason === 'read-only');
 const canWriteMemory = computed(() => {
   return hasLoadedMemory.value && writeSupported.value;
 });
@@ -751,6 +758,7 @@ const writeMemoryTooltip = computed(() => {
   return writeToRadioTooltip({
     hasLoadedMemory: hasLoadedMemory.value,
     writeSupported: writeSupported.value,
+    readOnly: writeMemoryReadOnly.value,
     radioName: activeRadioId.value?.name,
   });
 });
@@ -1266,23 +1274,6 @@ async function onSaveSerialLog(): Promise<void> {
     >
       <template #list-trailing>
         <div class="ml-auto flex shrink-0 items-center gap-1.5 ps-2">
-          <UTooltip
-            v-if="cardRadio || activeRadioId"
-            :text="
-              cardRadio
-                ? savedRadioModelLabel(cardRadio, configurations)
-                : `${activeRadioId?.manufacturer} · ${activeRadioId?.model}`
-            "
-          >
-            <UBadge
-              :label="cardRadio?.name ?? activeRadioId?.name"
-              color="neutral"
-              variant="subtle"
-              size="sm"
-              icon="i-lucide-radio"
-              class="max-w-56 truncate"
-            />
-          </UTooltip>
           <UTooltip :text="openMemory.label">
             <UButton
               :icon="openMemory.icon"

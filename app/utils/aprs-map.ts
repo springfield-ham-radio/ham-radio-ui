@@ -319,25 +319,33 @@ export function aprsMapUnlocatedCount(stations: readonly AprsStation[]): number 
   return stations.filter((station) => !isPlottableAprsPosition(station.position?.value)).length;
 }
 
-/** Caption under the APRS tab map (heard stations plus optional own-beacon pin). */
-export function aprsMapCaption(input: {
+export interface AprsMapCaptionInput {
   plottedCount: number;
   heardPlottedCount: number;
   hasOwnBeacon: boolean;
   unlocatedCount: number;
-}): string {
+}
+
+/** Station count under the APRS tab map (heard stations plus optional own-beacon pin). */
+export function aprsMapCaption(input: AprsMapCaptionInput): string {
   const unlocatedSuffix = input.unlocatedCount > 0 ? ` · ${input.unlocatedCount} without a position` : '';
-  const head = `${input.plottedCount} on the map${unlocatedSuffix}`;
+
+  return `${input.plottedCount} on the map${unlocatedSuffix}.`;
+}
+
+/** Map-specific notes for the help icon beside the station count. */
+export function aprsMapHelpText(input: AprsMapCaptionInput): string {
+  let session: string;
 
   if (!input.hasOwnBeacon) {
-    return `${head}. Heard this session only. The radio does not export its stored station list.`;
+    session = 'Heard this session only. The radio does not export its stored station list.';
+  } else if (input.heardPlottedCount === 0) {
+    session = 'Includes this radio’s beacon position; not heard this session. The radio does not export its stored station list.';
+  } else {
+    session = 'Includes this radio’s beacon. Other pins were heard this session only. The radio does not export its stored station list.';
   }
 
-  if (input.heardPlottedCount === 0) {
-    return `${head}. Includes this radio’s beacon position; not heard this session. The radio does not export its stored station list.`;
-  }
-
-  return `${head}. Includes this radio’s beacon. Other pins were heard this session only. The radio does not export its stored station list.`;
+  return `${session} ${APRS_MAP_HEARD_LEGEND_FOOTNOTE}`;
 }
 
 export type AprsMapClickResult =

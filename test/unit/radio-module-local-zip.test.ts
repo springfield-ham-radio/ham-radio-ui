@@ -297,6 +297,63 @@ describe('local beta zip install', () => {
     expect(order.indexOf('uninstall:1.11.1-beta.1')).toBeGreaterThan(order.indexOf('read-catalog'));
   });
 
+  it('should replace a stable catalog row when switching to beta and delete the stable directory', async () => {
+    const betaEntry = {
+      ...entry,
+      version: '1.11.2-beta.1',
+      downloadUrl:
+        'https://github.com/springfield-ham-radio/radio-module-kenwood/releases/download/v1.11.2-beta.1/radio.zip',
+    } as RadioModuleCatalogEntry;
+    const order: string[] = [];
+    getRadioCatalogRecord.mockImplementation(async () => {
+      order.push('read-catalog');
+      const installed = order.filter((step) => step === 'upsert:installed').length > 0;
+
+      return {
+        ...userRecord(
+          installed
+            ? '/tmp/radio-modules/kenwood-th-d74/1.11.2-beta.1'
+            : '/tmp/radio-modules/kenwood-th-d74/1.11.1',
+          installed ? '1.11.2-beta.1' : '1.11.1',
+        ),
+        source: 'installed' as const,
+      };
+    });
+    upsertRadioCatalogRecord.mockImplementation(async (_radio: unknown, source: string) => {
+      order.push(`upsert:${source}`);
+      return userRecord('/tmp/radio-modules/kenwood-th-d74/1.11.2-beta.1', '1.11.2-beta.1');
+    });
+    invoke.mockImplementation(async (command: string, args?: { version?: string }) => {
+      if (command === 'uninstall_radio_module') {
+        order.push(`uninstall:${args?.version}`);
+      }
+
+      if (command === 'download_and_install_radio_module') {
+        return {
+          moduleId: 'kenwood-th-d74',
+          version: '1.11.2-beta.1',
+          installPath: '/tmp/radio-modules/kenwood-th-d74/1.11.2-beta.1',
+          configPaths: ['/tmp/radio-modules/kenwood-th-d74/1.11.2-beta.1/configs/kenwood-th-d74.json'],
+          replacedPrevious: false,
+        };
+      }
+
+      if (command === 'load_text_file') {
+        return '{}';
+      }
+
+      return undefined;
+    });
+
+    await updateInstalledModule(
+      betaEntry,
+      userRecord('/tmp/radio-modules/kenwood-th-d74/1.11.1', '1.11.1'),
+    );
+
+    expect(order).toContain('uninstall:1.11.1');
+    expect(order.indexOf('uninstall:1.11.1')).toBeGreaterThan(order.indexOf('upsert:installed'));
+  });
+
   it('should not delete a user JSON when switching that unverified install to official', async () => {
     getRadioCatalogRecord.mockResolvedValue({
       ...userRecord('/tmp/radio-modules/kenwood-th-d74/1.11.1', '1.11.1'),

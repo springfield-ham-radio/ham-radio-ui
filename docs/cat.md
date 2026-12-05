@@ -32,7 +32,7 @@ On a saved radio card, use **Disconnect** in the tab header. When several unboun
 
 ## Debug
 
-Turn on **Preferences → Developer → Show debug tabs** to reveal **Control** and **Debug** pills under the tab header. With the switch off, only **Control** is shown; capture and logging keep running in the background.
+Turn on **Show debug tabs** in Preferences → Developer to reveal **Control** and **Debug** pills under the tab header. When it is off, only **Control** is shown and capture keeps running in the background.
 
 The **Debug** sub-tab shows SEND/RECV bytes. Capture is off by default so a long CAT session does not fill memory. Connect still records the handshake (wake CR, `ID`, VFO reads), including failed connects. Turn **Capture** on to record live poll and command traffic; turning it off stops recording but keeps what is already on screen. **Clear** drops the current buffer without disconnecting.
 

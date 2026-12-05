@@ -11,6 +11,8 @@ export const DEVELOPER_PANELS_STORAGE_KEY = 'ham-radio-developer-panels';
 export interface DeveloperPanels {
   /** Main /driver module editor tab in the app header. */
   driverDevelopment: boolean;
+  /** Control/Debug sub-tabs on CAT and the Driver editor. */
+  showDebugTabs: boolean;
   /** Radio card Driver tab (protocol inspector and menu capture). */
   radioDriver: boolean;
   radioHex: boolean;
@@ -19,8 +21,6 @@ export interface DeveloperPanels {
   snifferTab: boolean;
   /** APRS sub-tab: serial reply, counters, and decoded lines. */
   aprsRawLog: boolean;
-  /** CAT Control/Debug sub-tabs on the radio card (serial logging UI only; capture keeps running when off). */
-  showDebugTabs: boolean;
 }
 
 export type DeveloperPanelKey = keyof DeveloperPanels;
@@ -29,12 +29,12 @@ export type DeveloperPanelKey = keyof DeveloperPanels;
 export function defaultDeveloperPanels(): DeveloperPanels {
   return {
     driverDevelopment: false,
+    showDebugTabs: false,
     radioDriver: false,
     radioHex: false,
     radioDebug: false,
     snifferTab: false,
     aprsRawLog: false,
-    showDebugTabs: false,
   };
 }
 
@@ -61,13 +61,13 @@ export function parseDeveloperPanels(raw: string | null): DeveloperPanels {
 
     return {
       driverDevelopment: parseDeveloperPanelFlag(record.driverDevelopment),
+      showDebugTabs: parseDeveloperPanelFlag(record.showDebugTabs),
       radioDriver: parseDeveloperPanelFlag(record.radioDriver),
       radioHex: parseDeveloperPanelFlag(record.radioHex),
       radioDebug: parseDeveloperPanelFlag(record.radioDebug),
       snifferTab:
         parseDeveloperPanelFlag(record.snifferTab) || parseDeveloperPanelFlag(record.radioSniffer),
       aprsRawLog: parseDeveloperPanelFlag(record.aprsRawLog),
-      showDebugTabs: parseDeveloperPanelFlag(record.showDebugTabs),
     };
   } catch {
     return defaults;
@@ -77,6 +77,7 @@ export function parseDeveloperPanels(raw: string | null): DeveloperPanels {
 export function serializeDeveloperPanels(panels: DeveloperPanels): string {
   return JSON.stringify({
     driverDevelopment: panels.driverDevelopment === true,
+    showDebugTabs: panels.showDebugTabs === true,
     radioDriver: panels.radioDriver === true,
     radioHex: panels.radioHex === true,
     radioDebug: panels.radioDebug === true,
@@ -84,7 +85,6 @@ export function serializeDeveloperPanels(panels: DeveloperPanels): string {
     /** @deprecated Kept in storage so older builds still see the flag. */
     radioSniffer: panels.snifferTab === true,
     aprsRawLog: panels.aprsRawLog === true,
-    showDebugTabs: panels.showDebugTabs === true,
   });
 }
 
@@ -99,12 +99,12 @@ function migrateDeveloperPanelsFromLegacy(): DeveloperPanels {
 
   return {
     driverDevelopment: legacyDeveloperFlagOn(localStorage.getItem(LEGACY_DEVELOPER_MODE_STORAGE_KEY)),
+    showDebugTabs: false,
     radioDriver: legacyDeveloperFlagOn(localStorage.getItem(LEGACY_DEVELOPER_TOOLS_STORAGE_KEY)),
     radioHex: false,
     radioDebug: false,
     snifferTab: false,
     aprsRawLog: false,
-    showDebugTabs: false,
   };
 }
 
