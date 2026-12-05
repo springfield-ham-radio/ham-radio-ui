@@ -256,8 +256,18 @@ fn installed_binary_name(ssh_enabled: bool) -> &'static str {
 /// Shared bash helpers for remote sniffer start/stop (Linux `/proc`, `fuser`).
 fn remote_sniffer_bash_helpers() -> &'static str {
     r#"port_listener_pids() {
-  command -v fuser >/dev/null 2>&1 || return 0
-  fuser "${PORT}/tcp" 2>&1 | sed -n 's/.*: *//p' | tr ' ' '\n' | grep -E '^[0-9]+$' || true
+  local pid
+  command -v fuser >/dev/null 2>&1 && {
+    for pid in $(fuser -n tcp "$PORT" 2>/dev/null); do
+      case "$pid" in
+        [0-9]*) echo "$pid" ;;
+      esac
+    done
+    fuser "${PORT}/tcp" 2>&1 | sed -n 's/.*: *//p' | tr ' ' '\n' | grep -E '^[0-9]+$' || true
+  }
+  if command -v ss >/dev/null 2>&1; then
+    ss -H -ltnp "( sport = :$PORT )" 2>/dev/null | grep -oE 'pid=[0-9]+' | cut -d= -f2 || true
+  fi
 }
 install_dir_resolved() {
   readlink -f "$DIR" 2>/dev/null || (cd "$DIR" && pwd -P)
@@ -275,9 +285,12 @@ pid_managed_by_sniffer_dir() {
     "$dir"|"$dir"/*) return 0 ;;
   esac
   pwd_line=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep '^PWD=' | head -n 1 || true)
-  case "$pwd_line" in
-    PWD="$dir"|PWD="$dir"/*) return 0 ;;
-  esac
+  if [ "$pwd_line" = "PWD=$dir" ]; then
+    return 0
+  fi
+  if [ "${pwd_line#PWD=$dir/}" != "$pwd_line" ]; then
+    return 0
+  fi
   return 1
 }
 cleanup_sniffer_port_listeners() {
@@ -2009,6 +2022,14 @@ s.listen();open('listener-port.txt','w').write(str(s.getsockname()[1]));time.sle
             None,
             "managed listener exited before stop"
         );
+        let fuser_sees_port = Command::new("fuser")
+            .arg(format!("{port}/tcp"))
+            .output()
+            .map(|output| output.status.success())
+            .unwrap_or(false);
+        if !fuser_sees_port {
+            return;
+        }
 
         let probe = format!(
             "set +e\nDIR={}\ncd \"$DIR\" || exit 1\nexport PORT={}\n{}",
