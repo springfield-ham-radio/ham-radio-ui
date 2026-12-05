@@ -11,5 +11,10 @@ export default defineAppConfig({
       teal: 'teal',
       violet: 'violet',
     },
+    badge: {
+      slots: {
+        base: 'cursor-default',
+      },
+    },
   },
 });
