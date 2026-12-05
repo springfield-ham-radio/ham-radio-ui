@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { computed } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearSnifferBaudFollow,
   followSnifferBaud,
+  isSnifferBaudApiUnsupported,
   registerSnifferBaudFollow,
   snifferBaudFollowActive,
 } from '../../app/utils/sniffer-baud-follow.ts';
@@ -79,6 +81,25 @@ describe('followSnifferBaud', () => {
     fetchMock.mockResolvedValue(new Response('', { status: 404 }));
 
     await expect(followSnifferBaud('/install/ports/vendor', 57600)).rejects.toThrow(/needs 0\.2\.0/);
+  });
+
+  it('should flip baudApiUnsupported reactively after a 404 from the baud API', async () => {
+    registerSnifferBaudFollow({
+      baseUrl: 'http://127.0.0.1:3010',
+      vendorPath: '/install/ports/vendor',
+      startBaudRate: 9600,
+      snifferVersion: '0.1.1',
+    });
+
+    const showAlert = computed(() => isSnifferBaudApiUnsupported());
+    expect(showAlert.value).toBe(false);
+
+    fetchMock.mockResolvedValue(new Response('', { status: 404 }));
+    await expect(followSnifferBaud('/install/ports/vendor', 57600)).rejects.toThrow(/needs 0\.2\.0/);
+    expect(showAlert.value).toBe(true);
+
+    clearSnifferBaudFollow();
+    expect(showAlert.value).toBe(false);
   });
 
   it('should allow 404 when the requested baud matches the known radio rate', async () => {
