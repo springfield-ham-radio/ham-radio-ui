@@ -1,10 +1,10 @@
 # Releasing HamBench
 
-This app ships as native installers attached to [GitHub Releases](https://github.com/springfield-ham-radio/ham-radio-ui/releases). Versions are set by **semantic-release** from conventional commits. Do not edit version numbers by hand.
+This app ships as native installers attached to [GitHub Releases](https://github.com/springfield-ham-radio/ham-radio-ui/releases). Versions are set by [**release-please**](https://github.com/googleapis/release-please) from conventional commits. Do not edit version numbers by hand except through the automated release pull request.
 
 ## Versioning
 
-`package.json` is the source of truth. [`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json) reads that version via `"version": "../package.json"`. On each release, semantic-release also updates `src-tauri/Cargo.toml` and the `ham-radio` package version in `src-tauri/Cargo.lock` through [`scripts/set-cargo-version.mjs`](../scripts/set-cargo-version.mjs). Cargo rewrites that lock entry the next time it runs, so leaving it behind shows up as a local change.
+`package.json` is the source of truth. [`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json) reads that version via `"version": "../package.json"`. On each release, release-please also updates `src-tauri/Cargo.toml` and the `ham-radio` package version in `src-tauri/Cargo.lock` (see `release-please-config.json`).
 
 | Commit on `main` | Bump |
 | --- | --- |
@@ -12,19 +12,24 @@ This app ships as native installers attached to [GitHub Releases](https://github
 | `feat:` | minor (`0.1.0` → `0.2.0`) |
 | `feat!:` or `BREAKING CHANGE:` | major (`0.1.0` → `1.0.0`) |
 
-The `beta` branch publishes prereleases (`0.2.0-beta.1`).
+Release tags use the format `vX.Y.Z`. Published releases are named `HamBench vX.Y.Z`.
 
 ## How to cut a release
 
-1. Merge a PR with conventional commits into `main` (or `beta`).
-2. The CI `release` job runs semantic-release: changelog, git tag `vX.Y.Z`, and a GitHub Release.
-3. CI then calls the **Release Tauri** workflow (same run) to build installers and upload them to that release.
+1. Merge PRs with conventional commits into `main` (`feat:`, `fix:`, `chore:`, `ci:`, and so on).
+2. After each push to `main`, CI runs **release-please**. It opens or updates a single standing **release PR** that collects unreleased changes: version bumps in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `.release-please-manifest.json`, and an updated `CHANGELOG.md`.
+3. When you are ready to ship, merge the release PR. That merge triggers release-please again, which creates a **draft** GitHub Release and the `vX.Y.Z` tag, then CI calls the **Release Tauri** workflow.
+4. Release Tauri builds installers for every platform, uploads them to the draft release, renames downloads, repairs `latest.json`, **publishes** the release (title `HamBench vX.Y.Z`), and finally points `releases/latest` at the newest stable version.
 
-Installer builds run once, from that CI call. Release Tauri does not listen for `release: published`. semantic-release publishes the GitHub Release in one step (the GitHub plugin uploads no assets, and `draftRelease` stays at its default, false). `tauri-action` then uploads installers to that existing release (`releaseDraft: false`). It does not publish a second release.
+Ordinary feature and fix merges do **not** create tags or installer builds. Only merging the release PR does.
 
-You can rebuild installers for an existing tag from the Actions UI (**Release Tauri** → Run workflow → enter the tag).
+While the release is still a draft, `releases/latest/download/latest.json` continues to point at the previous published release, so in-app updaters never see a release without complete assets.
 
-Baseline tag `v0.0.0` exists so the first automated release is `0.1.0` instead of semantic-release’s default `1.0.0`.
+You can rebuild installers for an existing tag from the Actions UI (**Release Tauri** → Run workflow → enter the tag). Manual rebuilds upload to the existing release; the publish step is a no-op when the release is already published.
+
+### When a platform build fails
+
+If any matrix job in **publish-tauri** fails, the release stays a **draft** (the publish step does not run). Fix the failure, then re-run the failed jobs in the CI workflow, or run **Release Tauri** manually with the same tag. Once all platforms succeed, rename and repair run, the release is published, and `releases/latest` is updated.
 
 ## Downloadable artifacts
 
@@ -42,13 +47,13 @@ The Intel macOS build is a separate app, not a universal binary. It runs on the 
 
 Updater payloads (`.app.tar.gz`, `.sig`, and `latest.json`) keep the names Tauri generated where those are the updater archive (macOS `.app.tar.gz`, Windows installers, and the Linux `.sig` sidecars). Apple Silicon updater archives are named `HamBench_X.Y.Z_aarch64.app.tar.gz`. Intel archives are `HamBench_X.Y.Z_x64.app.tar.gz`. `latest.json` records each platform (for example `darwin-aarch64`, `linux-x86_64-appimage`, and `windows-x86_64-msi`). A follow-up step rebuilds any missing keys from the uploaded installer payloads and matching `.sig` files when parallel jobs raced on `latest.json`, and fails the release job if a platform that uploaded still has no entry. Linux and Windows installer renames change only the human-facing download name; repair resolves the renamed asset using the Tauri-generated name implied by each `.sig` file. Rebuilding a tag uploads another copy under Tauri's original filename; the rename job removes the previous platform-named installer and renames the new upload onto that name.
 
-CI builds installers in the same workflow run after semantic-release (via `workflow_call`). Publishing a release from the GitHub UI does not start this workflow; rebuild that tag with **Release Tauri** → Run workflow.
+Publishing a release from the GitHub UI does not start this workflow; rebuild that tag with **Release Tauri** → Run workflow.
 
 ## Bundled `ham-radio-sniffer`
 
 Release Tauri checks out [ham-radio-sniffer](https://github.com/springfield-ham-radio/ham-radio-sniffer) twice: once to build the Linux ARM64 binary used for SSH installs, and once under `vendor/ham-radio-sniffer` for `beforeBuildCommand` / `bundle-sniffer-resources.ts`. Both checkouts use the same git ref.
 
-The git ref is the workflow input **`sniffer_ref`** in [`.github/workflows/release-tauri.yml`](../.github/workflows/release-tauri.yml). Its default is tag **`v0.2.0`** on both `workflow_call` (CI after semantic-release) and `workflow_dispatch` (manual rebuild). There is no separate env fallback; edit that default in both input blocks when you bump the pin.
+The git ref is the workflow input **`sniffer_ref`** in [`.github/workflows/release-tauri.yml`](../.github/workflows/release-tauri.yml). Its default is tag **`v0.2.0`** on both `workflow_call` (CI after a release PR merge) and `workflow_dispatch` (manual rebuild). There is no separate env fallback; edit that default in both input blocks when you bump the pin.
 
 **To bump the bundled sniffer for a HamBench release:**
 

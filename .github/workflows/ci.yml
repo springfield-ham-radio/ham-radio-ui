@@ -8,7 +8,7 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   # Superseded pull requests cancel. A push to main or beta runs to completion
-  # so semantic-release and the installer build are not dropped mid-release.
+  # so release-please and the installer build are not dropped mid-release.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -134,9 +134,9 @@ jobs:
           test "$yarn_version" = "4.18.0"
           yarn install --immutable
 
-  release:
+  release-please:
     needs: [build, rust-host, rust-linux-aarch64]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     # Same group as tauri, per ref, and never cancelled. The next release on
     # this ref waits until the previous installer build finishes, including
     # the step that points releases/latest at the highest stable version.
@@ -148,7 +148,8 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     outputs:
-      tag: ${{ steps.released.outputs.tag }}
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     permissions:
       contents: write
       issues: write
@@ -159,38 +160,20 @@ jobs:
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-      - uses: actions/checkout@v7
+      - uses: googleapis/release-please-action@v5
+        id: release
         with:
-          fetch-depth: 0
-          persist-credentials: true
           token: ${{ steps.app-token.outputs.token }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      # Official Node.js 26 binaries do not ship Corepack. 0.36.0 is the
-      # Corepack release the Node.js 26 line last tracked.
-      - run: npm install -g corepack@0.36.0
-      - run: corepack enable
-      - run: yarn install --immutable
-      - run: yarn release
-        env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-      - id: released
-        run: |
-          if [ -f .released-tag ]; then
-            echo "tag=$(cat .released-tag)" >> "$GITHUB_OUTPUT"
-          fi
 
   tauri:
-    needs: release
-    if: needs.release.outputs.tag != ''
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
     concurrency:
       group: release-${{ github.ref }}
       cancel-in-progress: false
     uses: ./.github/workflows/release-tauri.yml
     with:
-      tag: ${{ needs.release.outputs.tag }}
+      tag: ${{ needs.release-please.outputs.tag_name }}
     secrets: inherit
     permissions:
       contents: write
