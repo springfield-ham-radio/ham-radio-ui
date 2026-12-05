@@ -130,6 +130,19 @@ describe('validateReleaseNotes', () => {
     );
   });
 
+  it('rejects wrapped, nested, stray, and empty bullet lines', () => {
+    const section = (body: string) =>
+      validateReleaseNotes(`${SEED}\n## 3.33.1 (2026-12-05)\n\n- one\n${body}\n`);
+    for (const body of ['  wrapped continuation', '  - nested', 'Stray prose.', '- ']) {
+      expect(section(body)).toEqual([
+        'line 8: expected a single-line bullet starting with "- "',
+      ]);
+    }
+    expect(validateReleaseNotes(`${SEED}\n## 3.33.1 (2026-12-05)\n\n`)).toEqual([
+      'line 5: version must have at least one bullet',
+    ]);
+  });
+
   it('applies the note rule to bullets', () => {
     const bullet = (text: string) =>
       validateReleaseNotes(`${SEED}\n## 3.33.1 (2026-12-05)\n\n- ${text}\n`);

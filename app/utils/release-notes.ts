@@ -95,14 +95,10 @@ function scanReleaseNotes(markdown: string): ScanResult {
       }
 
       const text = bulletMatch[1].trim();
-      if (text === '') {
-        errors.push(`line ${index + 1}: bullet text must not be empty`);
-      } else {
-        for (const error of noteErrors([text.replace(PULL_REQUEST_REF, '')])) {
-          errors.push(`line ${index + 1}: bullet ${error}`);
-        }
-        items.push(text);
+      for (const error of noteErrors([text.replace(PULL_REQUEST_REF, '')])) {
+        errors.push(`line ${index + 1}: bullet ${error}`);
       }
+      items.push(text);
 
       index += 1;
     }
