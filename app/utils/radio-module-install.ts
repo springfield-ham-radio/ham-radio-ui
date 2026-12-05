@@ -121,7 +121,7 @@ export function officialCatalogFailureFromCause(cause: unknown): OfficialModuleC
     };
   }
 
-  const message = cause instanceof Error ? cause.message : 'Failed to load official catalog';
+  const message = cause instanceof Error ? cause.message : 'Failed to load the stable catalog';
 
   if (isCatalogParseFailureMessage(message)) {
     return {
