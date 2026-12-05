@@ -14,7 +14,7 @@ HamBench splits sniffer setup into two places:
 | --- | --- | --- |
 | Purpose | Install the sniffer binary and choose **this computer** or **another computer over SSH** | Start/stop the serial bridge and view traffic |
 | Local | HTTP port, **Install**, status, **Open process log** | **Radio port**, baud, RTS/DTR, **Start capture** / **Stop capture** |
-| Remote | SSH host, port, install path, start command, **Install**, **Start on remote host** | **Computer port**, **Radio port**, baud, **Bridge ports** |
+| Remote | SSH host, port, install path, start command, **Install**, **Start on remote host** | **Computer port**, **Radio port**, baud, **Bridge ports** (start/stop capture) |
 
 ### When to use local sniffer (**Sniffer runs on → This computer**)
 
@@ -25,7 +25,9 @@ Choose this when HamBench and the USB programming cable are on the **same Window
 3. In **Read** or **Write**, choose the **Sniffer virtual port** while capture runs (not the raw radio COM port).
 4. **Stop capture** saves the JSON log; **Open capture file** reveals it in Finder or Explorer.
 
-HamBench starts the local sniffer when you start capture and stops it when you quit the app (after `POST /api/sniffer/stop`). There is no separate **Running** switch under Preferences for local mode.
+Local capture needs sniffer **0.1.1** or newer. Preferences warns when the installed copy is older than the binary bundled in HamBench or below that minimum.
+
+HamBench starts the local sniffer when you start capture. When you quit the app, HamBench stops only a sniffer process **it started for capture** (after `POST /api/sniffer/stop`, then graceful termination). A sniffer you started outside HamBench keeps running. There is no separate **Running** switch under Preferences for local mode.
 
 **macOS / Linux:** HamBench creates a PTY pair under the install directory — **Sniffer virtual port** for Read/Write (`ports/vendor`) and a sniffer-side path (`ports/sniffer`). You normally only pick **Radio port** in the UI.
 
@@ -35,13 +37,13 @@ HamBench starts the local sniffer when you start capture and stops it when you q
 
 Choose this when the programming cable is attached to a **different machine** (for example a Linux box in the shack) but you run HamBench on your laptop.
 
-1. **Preferences → Sniffer:** set **Sniffer runs on** to **Another computer over SSH**. Fill in host, SSH port, install directory, and the remote start command. Run **Install** and use **Start on remote host** to control the process. Authentication is SSH key or agent only (no password prompts).
-2. **Sniffer** tab: pick **Computer port** (on the remote host), **Radio port** (cable on that host), baud, and use **Bridge ports** as needed.
-3. HTTP traffic targets the host and port configured in Preferences.
+**Physical wiring:** the USB programming cable stays on the **remote host** (**Radio port**). A second **debug serial cable** runs from the computer where you run HamBench to a serial port on the remote host — that remote port is **Computer port** in the UI (“Debug cable between the computer and the sniffer”). HamBench does not open serial ports on your laptop for remote capture; it talks to the sniffer over HTTP/SSH while the sniffer bridges **Computer port** and **Radio port** on the remote machine.
+
+1. **Preferences → Sniffer:** set **Sniffer runs on** to **Another computer over SSH**. Fill in host, SSH port, install directory, and the remote start command. Run **Install** and use **Start on remote host** to control the sniffer process. Authentication is SSH key or agent only (no password prompts).
+2. **Sniffer** tab: pick **Computer port** (debug cable on the remote host), **Radio port** (programming cable on that host), and baud. Turn **Bridge ports** **on** to start the remote serial bridge (same role as **Start capture** in local mode); turn it **off** to stop and save the capture log.
+3. HTTP traffic for status, packets, and bridge control targets the host configured in Preferences.
 
 Switching back to **This computer** keeps your remote host settings saved for later.
-
-Local capture needs sniffer **0.1.1** or newer. Preferences warns when the installed copy is older than the binary bundled in HamBench or below that minimum.
 
 **Preferences → Serial ports** hides common macOS system devices from port lists used on the Sniffer tab.
 
@@ -100,4 +102,4 @@ Implementation details for contributors:
 
 - **Local mode:** install directory, version checks, and process status use native Rust in the Tauri shell (not a login shell). **Start capture** may copy `ham-radio-sniffer` from the app bundle when the installed copy is missing or older. **Remote mode:** install/start/stop and health checks run over SSH with `BatchMode=yes`.
 - **Both modes** share the same HTTP API and SSE packet stream (`useSniffer` in the app).
-- **Baud follow** (`sniffer-baud-follow.ts`): during local capture, Read/Write registration supplies the app port path; `POST /api/sniffer/baud` with `port: "both"` runs before virtual PTY baud changes. Capture logs and SSE can include baud markers; **404** marks the baud API unsupported for that session. See [ADR 0033](./adr/0033-sniffer-baud-follow.md).
+- **Baud follow** (`sniffer-baud-follow.ts`): after local capture starts, the Sniffer tab registers the virtual app port path; when Read/Write opens that path, `followSnifferBaud` posts `POST /api/sniffer/baud` with `port: "both"` before virtual PTY baud changes. Capture logs and SSE can include baud markers; **404** marks the baud API unsupported for that session. See [ADR 0033](./adr/0033-sniffer-baud-follow.md).
