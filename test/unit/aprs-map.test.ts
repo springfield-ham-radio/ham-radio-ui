@@ -7,6 +7,7 @@ import {
   APRS_OWN_BEACON_RING_COLOR,
   aprsMapBounds,
   aprsMapCaption,
+  aprsMapHelpText,
   aprsMapClickResult,
   aprsMapDetailsCall,
   aprsMapDismissSelection,
@@ -63,7 +64,7 @@ function homeAntennaStore() {
 }
 
 describe('APRS map caption', () => {
-  it('says heard-only when the own beacon is not plotted', () => {
+  it('keeps only the station count on the map row', () => {
     expect(
       aprsMapCaption({
         plottedCount: 3,
@@ -71,12 +72,10 @@ describe('APRS map caption', () => {
         hasOwnBeacon: false,
         unlocatedCount: 0,
       }),
-    ).toBe(
-      '3 on the map. Heard this session only. The radio does not export its stored station list.',
-    );
+    ).toBe('3 on the map.');
   });
 
-  it('includes unlocated count and separates the own beacon from heard pins', () => {
+  it('includes unlocated count in the caption line', () => {
     expect(
       aprsMapCaption({
         plottedCount: 2,
@@ -84,22 +83,37 @@ describe('APRS map caption', () => {
         hasOwnBeacon: true,
         unlocatedCount: 1,
       }),
-    ).toBe(
-      '2 on the map · 1 without a position. Includes this radio’s beacon. Other pins were heard this session only. The radio does not export its stored station list.',
-    );
+    ).toBe('2 on the map · 1 without a position.');
   });
 
-  it('describes beacon-only map without heard traffic', () => {
-    expect(
-      aprsMapCaption({
-        plottedCount: 1,
-        heardPlottedCount: 0,
-        hasOwnBeacon: true,
-        unlocatedCount: 0,
-      }),
-    ).toBe(
-      '1 on the map. Includes this radio’s beacon position; not heard this session. The radio does not export its stored station list.',
-    );
+  it('moves session and legend notes into map help text', () => {
+    const input = {
+      plottedCount: 1,
+      heardPlottedCount: 0,
+      hasOwnBeacon: true,
+      unlocatedCount: 0,
+    };
+
+    expect(aprsMapCaption(input)).toBe('1 on the map.');
+    expect(aprsMapHelpText(input)).toContain('not heard this session');
+    expect(aprsMapHelpText(input)).toContain('does not export its stored station list');
+    expect(aprsMapHelpText(input)).toContain('digipeater that repeats without marking the path');
+
+    const heardOnly = aprsMapHelpText({
+      plottedCount: 3,
+      heardPlottedCount: 3,
+      hasOwnBeacon: false,
+      unlocatedCount: 0,
+    });
+    expect(heardOnly).toContain('Heard this session only');
+
+    const mixed = aprsMapHelpText({
+      plottedCount: 2,
+      heardPlottedCount: 1,
+      hasOwnBeacon: true,
+      unlocatedCount: 1,
+    });
+    expect(mixed).toContain('Other pins were heard this session only');
   });
 });
 
@@ -421,6 +435,8 @@ describe('APRS map click-only details wiring', () => {
     const radioAprs = readFileSync(new URL('../../app/components/RadioAprs.vue', import.meta.url), 'utf8');
 
     expect(radioAprs).toContain('aprsMapCaption');
+    expect(radioAprs).toContain('aprsMapHelpText');
+    expect(radioAprs).toContain('<HelpTooltip :text="mapHelp" />');
     expect(radioAprs).toContain(':own-beacon="ownMapBeacon"');
     expect(radioAprs).toContain(':details-call="detailsCall"');
     expect(radioAprs).toContain('@dismiss="dismissMapDetails"');
@@ -430,7 +446,7 @@ describe('APRS map click-only details wiring', () => {
     expect(radioAprs).toMatch(/function dismissMapDetails\(\)[\s\S]*selectedCall\.value = next\.selectedCall/);
     expect(radioAprs).toMatch(/detailsCall\.value = aprsMapDetailsCall[\s\S]*type: 'retain'/);
     expect(radioAprs).toContain('Direct only');
-    expect(radioAprs).toContain('APRS_MAP_HEARD_LEGEND_FOOTNOTE');
+    expect(radioAprs).not.toContain('APRS_MAP_HEARD_LEGEND_FOOTNOTE');
     expect(radioAprs).toContain('aprsHeardBadgeText');
     expect(radioAprs).toContain(':now-ms="aprsNowMs"');
   });
