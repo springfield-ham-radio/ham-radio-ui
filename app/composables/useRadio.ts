@@ -3386,6 +3386,7 @@ export function useRadio() {
     directReadOpen,
     writeOpen,
     progressOpen,
+    progressCardId,
     progressKind,
     progress,
     progressError,

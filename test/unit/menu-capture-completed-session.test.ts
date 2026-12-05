@@ -25,6 +25,15 @@ describe('menu capture completed session handling', () => {
     expect(
       menuCaptureSessionShouldResume(
         minimalSession({
+          baselineByteLength: 0,
+          baselineSha256: '',
+          baselineReadAt: '',
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      menuCaptureSessionShouldResume(
+        minimalSession({
           completedAt: '2026-11-24T02:00:00.000Z',
           export: { savedAt: '2026-11-24T02:00:00.000Z', path: '/Downloads/foo.hmenucap' },
         }),
@@ -38,7 +47,7 @@ describe('menu capture completed session handling', () => {
     expect(wizard).toContain('async function onDone');
     expect(wizard).toContain('await discardSession()');
     expect(wizard).toMatch(/onDone[\s\S]*exportSavedPath\.value = undefined/);
-    expect(wizard).toMatch(/onDone[\s\S]*phase\.value = 'intro'/);
+    expect(wizard).toMatch(/onDone[\s\S]*phase\.value = 'baseline'/);
     expect(wizard).not.toMatch(/function onDone[\s\S]*releasePortHold\(\)/);
   });
 

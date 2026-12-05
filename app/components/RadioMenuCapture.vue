@@ -7,30 +7,42 @@ import {
   menuCaptureRestoreIsVerified,
   menuCaptureWizardResumePhase,
 } from '~/utils/menu-capture-restore';
+import {
+  MENU_CAPTURE_STOP_DIALOG_IMAGES_ITEMS,
+  MENU_CAPTURE_STOP_DIALOG_RADIO_ITEMS,
+  openMenuCaptureStopDialogAfterWrite,
+  openMenuCaptureStopDialogIfRequested,
+  requestMenuCaptureStopSession,
+  runMenuCaptureStopDialogActions,
+  type MenuCaptureStopDialogImagesChoice,
+  type MenuCaptureStopDialogRadioChoice,
+  useMenuCaptureStopSessionState,
+} from '~/utils/menu-capture-stop-session';
 import { savedRadioModelLabel } from '~/utils/saved-radios';
 
-type WizardPhase = 'intro' | 'baseline' | 'change' | 'review' | 'more' | 'restore' | 'export';
+type WizardPhase = 'baseline' | 'change' | 'review' | 'more' | 'restore' | 'export';
+
+const menuCaptureIntroCopy =
+  'HamBench will read a baseline image, you change one front-panel menu at a time, then HamBench writes the original image back. Save the capture file and send it to your driver maintainer. Nothing is uploaded.';
 
 const emit = defineEmits<{
   close: [];
 }>();
 
 const toast = useToast();
-const { cancelTransfer } = useRadio();
+const { cancelTransfer, progressOpen, progressKind } = useRadio();
 
 const {
   session,
   loadingSession,
   captureBusy,
   canPersist,
-  hasBaseline,
   isCaptureActive,
   savedRadio,
   cardRadio,
   activeConfig,
   wizardGate,
   configurations,
-  startSession,
   readBaseline,
   readStepImage,
   recordCapturedStep,
@@ -39,6 +51,7 @@ const {
   restoreBaseline,
   verifyRestoredBaseline,
   exportCapture,
+  exportCaptureToDownloads,
   completeExportedSession,
   discardSession,
   defaultCallsign,
@@ -49,7 +62,11 @@ const {
   ignoreEntries,
 } = useMenuCapture();
 
-const phase = ref<WizardPhase>('intro');
+const menuCaptureSavedRadioId = computed(() => savedRadio.value?.id);
+const { dialogOpen: stopDialogOpen, stopAfterTransfer, openDialogWhenIdle } =
+  useMenuCaptureStopSessionState(menuCaptureSavedRadioId);
+
+const phase = ref<WizardPhase>('baseline');
 const menuNumber = ref<number | undefined>();
 const menuName = ref('');
 const menuNameSource = ref<'map' | 'operator'>('operator');
@@ -67,11 +84,16 @@ const restoring = ref(false);
 const verifying = ref(false);
 const exportSavedPath = ref<string | undefined>();
 const exportCompleted = ref(false);
-const discardConfirmOpen = ref(false);
 const exporting = ref(false);
+const stopDialogRadioChoice = ref<MenuCaptureStopDialogRadioChoice>('leave');
+const stopDialogImagesChoice = ref<MenuCaptureStopDialogImagesChoice>('save');
+const stopDialogError = ref('');
+const stopSessionConfirming = ref(false);
+const lastSavedToDownloadsPath = ref<string | undefined>();
+
+const stopDialogConfirmColor = computed(() => (stopDialogImagesChoice.value === 'discard' ? 'error' : 'primary'));
 
 const stepperItems = [
-  { title: 'Start', value: 'intro' },
   { title: 'Baseline', value: 'baseline' },
   { title: 'Capture', value: 'change' },
   { title: 'Restore', value: 'restore' },
@@ -79,8 +101,6 @@ const stepperItems = [
 ];
 
 const phaseInstructions: Record<WizardPhase, string | undefined> = {
-  intro:
-    'HamBench will read a baseline image, you change one front-panel menu at a time, then HamBench writes the original image back. Save the capture file and send it to your driver maintainer. Nothing is uploaded.',
   baseline: 'Put the radio in clone mode. Do not change any menus. When you are ready, read the baseline image.',
   change:
     'On the radio, change exactly one menu and save it on the radio (use the confirm key if the manual requires it). Enter the menu number and what changed, then read the radio.',
@@ -92,6 +112,10 @@ const phaseInstructions: Record<WizardPhase, string | undefined> = {
 };
 
 const activePhaseInstruction = computed(() => {
+  if (phase.value === 'baseline') {
+    return undefined;
+  }
+
   const resolved = phase.value === 'more' ? 'more' : phase.value === 'review' ? 'review' : phase.value;
 
   return phaseInstructions[resolved];
@@ -154,7 +178,7 @@ watch(
   session,
   (value) => {
     if (!value) {
-      phase.value = 'intro';
+      phase.value = 'baseline';
       return;
     }
 
@@ -177,12 +201,31 @@ watch(
       return;
     }
 
-    if (phase.value === 'intro' || phase.value === 'baseline') {
+    if (phase.value === 'baseline') {
       phase.value = resume;
     }
   },
   { immediate: true },
 );
+
+watch(captureBusy, (busy, wasBusy) => {
+  openMenuCaptureStopDialogIfRequested({
+    wasBusy: Boolean(wasBusy),
+    captureBusy: busy,
+    openDialogWhenIdle,
+    dialogOpen: stopDialogOpen,
+  });
+});
+
+watch(stopDialogOpen, (open) => {
+  if (!open) {
+    return;
+  }
+
+  stopDialogRadioChoice.value = 'leave';
+  stopDialogImagesChoice.value = 'save';
+  stopDialogError.value = '';
+});
 
 onMounted(() => {
   callsign.value = defaultCallsign() ?? '';
@@ -193,11 +236,6 @@ onBeforeUnmount(() => {
     cancelTransfer();
   }
 });
-
-async function onStart(): Promise<void> {
-  await startSession();
-  phase.value = 'baseline';
-}
 
 async function onReadBaseline(): Promise<void> {
   const ok = await readBaseline();
@@ -337,6 +375,7 @@ async function onRestore(): Promise<void> {
     }
   } finally {
     restoring.value = false;
+    openMenuCaptureStopDialogAfterWrite({ stopAfterTransfer, dialogOpen: stopDialogOpen });
   }
 }
 
@@ -365,7 +404,7 @@ async function onStartNewCapture(): Promise<void> {
   exportCompleted.value = false;
   operatorNotes.value = '';
   firmware.value = '';
-  phase.value = 'intro';
+  phase.value = 'baseline';
 }
 
 async function onDone(): Promise<void> {
@@ -374,16 +413,88 @@ async function onDone(): Promise<void> {
   exportCompleted.value = false;
   operatorNotes.value = '';
   firmware.value = '';
-  phase.value = 'intro';
+  phase.value = 'baseline';
   emit('close');
 }
 
-async function onConfirmDiscardSession(): Promise<void> {
-  discardConfirmOpen.value = false;
-  await discardSession();
+function resetWizardAfterStop(): void {
+  pendingBeforeImage.value = undefined;
+  pendingAfterImage.value = undefined;
+  pendingAnalysis.value = undefined;
+  menuNumber.value = undefined;
+  menuName.value = '';
+  changeFrom.value = '';
+  changeTo.value = '';
+  changeNote.value = '';
+  restoreConfirmed.value = false;
   exportSavedPath.value = undefined;
   exportCompleted.value = false;
-  phase.value = 'intro';
+  operatorNotes.value = '';
+  firmware.value = '';
+  lastSavedToDownloadsPath.value = undefined;
+  phase.value = 'baseline';
+}
+
+function onStopSessionClick(): void {
+  requestMenuCaptureStopSession({
+    captureBusy: captureBusy.value,
+    progressOpen: progressOpen.value,
+    progressKind: progressKind.value,
+    cancelTransfer,
+    dialogOpen: stopDialogOpen,
+    stopAfterTransfer,
+    openDialogWhenIdle,
+  });
+}
+
+async function discardStopSession(): Promise<void> {
+  await discardSession();
+  resetWizardAfterStop();
+}
+
+async function saveStopSessionToDownloads(): Promise<void> {
+  const path = await exportCaptureToDownloads({
+    callsign: callsign.value,
+    notes: operatorNotes.value,
+    firmware: firmware.value.trim() || null,
+  });
+
+  lastSavedToDownloadsPath.value = path;
+  resetWizardAfterStop();
+  toast.add({
+    title: 'Capture saved to Downloads',
+    description: path,
+    color: 'success',
+    icon: 'i-lucide-circle-check',
+  });
+}
+
+async function onStopDialogConfirm(): Promise<void> {
+  stopSessionConfirming.value = true;
+  stopDialogError.value = '';
+
+  try {
+    const result = await runMenuCaptureStopDialogActions({
+      radio: stopDialogRadioChoice.value,
+      images: stopDialogImagesChoice.value,
+      restoreBaseline,
+      saveToDownloads: saveStopSessionToDownloads,
+      discardEverything: discardStopSession,
+    });
+
+    if (!result.ok) {
+      stopDialogError.value =
+        'Could not restore and verify the baseline. Check the cable and programming port, or choose Leave the radio as it is.';
+      return;
+    }
+
+    stopDialogOpen.value = false;
+  } catch (cause) {
+    stopDialogError.value = cause instanceof Error ? cause.message : String(cause);
+  } finally {
+    stopSessionConfirming.value = false;
+    openMenuCaptureStopDialogAfterWrite({ stopAfterTransfer, dialogOpen: stopDialogOpen });
+  }
 }
 </script>
 
@@ -417,19 +528,25 @@ async function onConfirmDiscardSession(): Promise<void> {
     />
 
     <template v-else-if="wizardGate === 'ready' && !loadingSession">
-      <p v-if="isCaptureActive" class="text-xs text-muted">
-        This programming port stays reserved for menu capture until you restore the radio and export, or discard the session.
-        Read and Write on this card are paused.
-      </p>
+      <div
+        v-if="isCaptureActive || session"
+        class="flex items-start gap-3"
+        :class="isCaptureActive ? 'justify-between' : 'justify-end'"
+      >
+        <p v-if="isCaptureActive" class="min-w-0 text-xs text-muted">
+          This programming port stays reserved for menu capture until you restore the radio and export, or stop the session.
+          Read and Write on this card are paused.
+        </p>
 
-      <div v-if="session" class="flex flex-wrap gap-2">
         <UButton
-          label="Discard session"
+          v-if="session"
+          class="shrink-0"
+          label="Stop session"
           color="neutral"
-          variant="ghost"
+          variant="outline"
+          icon="i-lucide-circle-stop"
           size="sm"
-          :disabled="captureBusy || restoring || verifying"
-          @click="discardConfirmOpen = true"
+          @click="onStopSessionClick"
         />
       </div>
 
@@ -445,20 +562,13 @@ async function onConfirmDiscardSession(): Promise<void> {
         {{ activePhaseInstruction }}
       </p>
 
-      <section v-if="phase === 'intro'" class="space-y-3">
-        <div class="flex flex-wrap gap-2">
-          <UButton v-if="!session" label="Start menu capture" color="primary" :disabled="captureBusy" @click="onStart" />
-          <UButton
-            v-else
-            label="Resume session"
-            color="primary"
-            variant="outline"
-            @click="phase = hasBaseline ? 'change' : 'baseline'"
-          />
-        </div>
-      </section>
-
-      <section v-else-if="phase === 'baseline'" class="space-y-3">
+      <section v-if="phase === 'baseline'" class="space-y-3">
+        <p class="text-sm text-muted">
+          {{ menuCaptureIntroCopy }}
+        </p>
+        <p class="text-sm text-muted">
+          {{ phaseInstructions.baseline }}
+        </p>
         <UButton label="Read baseline" icon="i-hambench-radio-read" color="primary" :loading="captureBusy" @click="onReadBaseline" />
       </section>
 
@@ -577,7 +687,7 @@ async function onConfirmDiscardSession(): Promise<void> {
           export the capture for your maintainer.
         </p>
         <p v-else-if="session?.restore?.status === 'write-failed'" class="text-sm text-error">
-          The baseline image was not written. Confirm the checkbox and use Write original image to radio, or discard the session.
+          The baseline image was not written. Confirm the checkbox and use Write original image to radio, or stop the session.
         </p>
         <p
           v-else-if="session?.restore?.matchesBaseline === false && !session?.restore?.status"
@@ -626,15 +736,41 @@ async function onConfirmDiscardSession(): Promise<void> {
       </section>
     </template>
 
-    <UModal v-model:open="discardConfirmOpen" :ui="{ content: 'sm:max-w-md' }">
+    <UModal v-model:open="stopDialogOpen" :ui="{ content: 'sm:max-w-lg' }">
       <template #content>
         <div class="space-y-4 p-4">
-          <p class="text-sm text-toned">
-            Discard this menu capture session? Baseline and step images on this card will be deleted and the programming port will be released.
+          <h3 class="text-base font-semibold text-highlighted">Stop menu capture session?</h3>
+          <p class="text-sm text-muted">
+            This ends the menu capture session. Nothing is written to the radio unless you choose to restore the baseline
+            first.
           </p>
-          <div class="flex justify-end gap-2">
-            <UButton label="Cancel" color="neutral" variant="ghost" @click="discardConfirmOpen = false" />
-            <UButton label="Discard session" color="error" @click="onConfirmDiscardSession" />
+          <UFormField label="Radio">
+            <URadioGroup v-model="stopDialogRadioChoice" :items="MENU_CAPTURE_STOP_DIALOG_RADIO_ITEMS" :disabled="stopSessionConfirming" />
+          </UFormField>
+          <UFormField label="Images">
+            <URadioGroup v-model="stopDialogImagesChoice" :items="MENU_CAPTURE_STOP_DIALOG_IMAGES_ITEMS" :disabled="stopSessionConfirming" />
+          </UFormField>
+          <UAlert
+            v-if="stopDialogError"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-circle-alert"
+            :description="stopDialogError"
+          />
+          <div class="flex w-full justify-end gap-2">
+            <UButton
+              label="Cancel"
+              color="neutral"
+              variant="ghost"
+              :disabled="stopSessionConfirming"
+              @click="stopDialogOpen = false"
+            />
+            <UButton
+              label="Stop session"
+              :color="stopDialogConfirmColor"
+              :loading="stopSessionConfirming"
+              @click="onStopDialogConfirm"
+            />
           </div>
         </div>
       </template>

@@ -12,9 +12,8 @@ import {
   removeMenuCaptureSessionStepFrom,
   sha256Hex,
   type MenuCaptureSessionState,
-  MENU_CAPTURE_FILE_EXTENSION,
 } from '~/utils/menu-capture';
-import { buildMenuCaptureExportDocument } from '~/utils/menu-capture-export';
+import { buildMenuCaptureExportDocument, menuCaptureExportFileName } from '~/utils/menu-capture-export';
 import {
   deleteMenuCaptureImages,
   discardMenuCaptureSession,
@@ -22,6 +21,7 @@ import {
   loadMenuCaptureSession,
   loadMenuCaptureStepImage,
   saveBinaryFileWithPicker,
+  saveMenuCaptureToDownloads,
   saveMenuCaptureBaseline,
   saveMenuCaptureSession,
   saveMenuCaptureStepImage,
@@ -164,41 +164,17 @@ export function useMenuCapture() {
     await saveMenuCaptureSession(savedRadioId, next);
   }
 
-  async function startSession(): Promise<void> {
-    const savedRadioId = savedRadio.value?.id;
-    const port = savedRadio.value?.serialPort;
-
-    if (!canStartMenuCaptureSession({ savedRadioId, serialPort: port, config: activeConfig.value })) {
-      toast.add({
-        title: 'Radio not ready',
-        description: !port
-          ? 'Save this radio with a programming port before starting menu capture.'
-          : !activeConfig.value
-            ? 'Install the driver for this radio under Preferences → Drivers.'
-            : 'This radio cannot be restored from HamBench because its driver has no memory write.',
-        color: 'warning',
-        icon: 'i-lucide-triangle-alert',
-      });
-      return;
-    }
-
-    await refreshIgnoreList();
-    const now = new Date().toISOString();
-    const next: MenuCaptureSessionState = {
-      sessionId: crypto.randomUUID(),
-      savedRadioId,
-      createdAt: now,
-      updatedAt: now,
-      baselineReadAt: '',
-      baselineSha256: '',
-      baselineByteLength: 0,
-      serialPort: port,
-      baudRate: savedRadio.value.baudRate,
-      steps: [],
-    };
-
-    await persistSession(next);
-    setMenuCapturePortHold(savedRadioId, port);
+  function warnMenuCaptureNotReady(port: string | undefined): void {
+    toast.add({
+      title: 'Radio not ready',
+      description: !port
+        ? 'Save this radio with a programming port before starting menu capture.'
+        : !activeConfig.value
+          ? 'Install the driver for this radio under Preferences → Drivers.'
+          : 'This radio cannot be restored from HamBench because its driver has no memory write.',
+      color: 'warning',
+      icon: 'i-lucide-triangle-alert',
+    });
   }
 
   async function readBaseline(): Promise<boolean> {
@@ -206,18 +182,29 @@ export function useMenuCapture() {
     const savedRadioId = savedRadio.value?.id;
     const port = session.value?.serialPort ?? savedRadio.value?.serialPort;
 
-    if (!id || !savedRadioId || !port || !session.value) {
+    if (!id || !savedRadioId || !port) {
+      return false;
+    }
+
+    if (
+      !canStartMenuCaptureSession({ savedRadioId, serialPort: port, config: activeConfig.value }) &&
+      !session.value
+    ) {
+      warnMenuCaptureNotReady(port);
       return false;
     }
 
     working.value = true;
 
     try {
-      const image = await readRadioImageForMenuCapture(id, port, session.value.baudRate);
+      const baudRate = session.value?.baudRate ?? savedRadio.value?.baudRate;
+      const image = await readRadioImageForMenuCapture(id, port, baudRate);
 
       if (!image) {
         return false;
       }
+
+      await refreshIgnoreList();
 
       let stored = image;
 
@@ -240,13 +227,32 @@ export function useMenuCapture() {
       }
 
       const hash = await sha256Hex(stored);
-      await persistSession({
-        ...session.value,
-        updatedAt: new Date().toISOString(),
-        baselineReadAt: session.value.baselineReadAt || new Date().toISOString(),
-        baselineSha256: hash,
-        baselineByteLength: stored.length,
-      });
+      const now = new Date().toISOString();
+      const current = session.value;
+      const next: MenuCaptureSessionState = current
+        ? {
+            ...current,
+            updatedAt: now,
+            baselineReadAt: current.baselineReadAt || now,
+            baselineSha256: hash,
+            baselineByteLength: stored.length,
+            serialPort: current.serialPort ?? port,
+            baudRate: current.baudRate ?? savedRadio.value?.baudRate,
+          }
+        : {
+            sessionId: crypto.randomUUID(),
+            savedRadioId,
+            createdAt: now,
+            updatedAt: now,
+            baselineReadAt: now,
+            baselineSha256: hash,
+            baselineByteLength: stored.length,
+            serialPort: port,
+            baudRate: savedRadio.value?.baudRate,
+            steps: [],
+          };
+
+      await persistSession(next);
       setMenuCapturePortHold(savedRadioId, port);
       return true;
     } finally {
@@ -516,7 +522,11 @@ export function useMenuCapture() {
     }
   }
 
-  async function exportCapture(input: { callsign?: string; notes?: string; firmware?: string | null }): Promise<string | undefined> {
+  async function buildMenuCaptureExportBundle(input: {
+    callsign?: string;
+    notes?: string;
+    firmware?: string | null;
+  }): Promise<{ zip: Uint8Array; fileName: string } | undefined> {
     const savedRadioId = savedRadio.value?.id;
     const current = session.value;
     const radioId = catalogRadioId.value;
@@ -554,10 +564,21 @@ export function useMenuCapture() {
     const zip = buildMenuCaptureZip(document, images);
     const vendor = backupFileSegment(radioId.manufacturer);
     const model = backupFileSegment(String(radioId.model));
-    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
-    const defaultPath = `${vendor}_${model}_${stamp}.${MENU_CAPTURE_FILE_EXTENSION}`;
+    const fileName = menuCaptureExportFileName(vendor, model);
 
-    const savedPath = await saveBinaryFileWithPicker(zip, defaultPath, 'Save menu capture');
+    return { zip, fileName };
+  }
+
+  async function exportCapture(input: { callsign?: string; notes?: string; firmware?: string | null }): Promise<string | undefined> {
+    const savedRadioId = savedRadio.value?.id;
+    const current = session.value;
+    const bundle = await buildMenuCaptureExportBundle(input);
+
+    if (!savedRadioId || !current || !bundle) {
+      return undefined;
+    }
+
+    const savedPath = await saveBinaryFileWithPicker(bundle.zip, bundle.fileName, 'Save menu capture');
 
     if (savedPath) {
       const completedAt = new Date().toISOString();
@@ -571,6 +592,31 @@ export function useMenuCapture() {
     }
 
     return savedPath;
+  }
+
+  /**
+   * Writes `.hmenucap` to the user Downloads folder without marking the session completed.
+   * On success the on-disk session is discarded and the port hold is released.
+   */
+  async function exportCaptureToDownloads(input: {
+    callsign?: string;
+    notes?: string;
+    firmware?: string | null;
+  }): Promise<string> {
+    const bundle = await buildMenuCaptureExportBundle(input);
+
+    if (!bundle) {
+      throw new Error('Menu capture is not ready to export yet.');
+    }
+
+    try {
+      const path = await saveMenuCaptureToDownloads(bundle.zip, bundle.fileName);
+      await discardSession();
+      return path;
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      throw new Error(message || 'Could not save the capture file to Downloads.');
+    }
   }
 
   function releasePortHold(): void {
@@ -640,7 +686,6 @@ export function useMenuCapture() {
     configurations,
     activeConfig: activeConfig as ComputedRef<LoadedRadioConfig | undefined>,
     ignoreEntries,
-    startSession,
     readBaseline,
     readStepImage,
     recordCapturedStep,
@@ -650,6 +695,7 @@ export function useMenuCapture() {
     restoreBaseline,
     verifyRestoredBaseline,
     exportCapture,
+    exportCaptureToDownloads,
     completeExportedSession,
     releasePortHold,
     discardSession,
