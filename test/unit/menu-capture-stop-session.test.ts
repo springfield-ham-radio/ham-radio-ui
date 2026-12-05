@@ -172,10 +172,16 @@ describe('menu capture stop session UI', () => {
   it('exposes one global Stop session control without captureBusy gate', () => {
     expect(wizard.match(/@click="onStopSessionClick"/g) ?? []).toHaveLength(1);
     const headerStop = wizard.match(
-      /<UButton\s+label="Stop session"[\s\S]*?@click="onStopSessionClick"\s*\/>/,
+      /<UButton[\s\S]*?label="Stop session"[\s\S]*?@click="onStopSessionClick"\s*\/>/,
     )?.[0];
     expect(headerStop).toBeDefined();
     expect(headerStop).not.toMatch(/:disabled/);
+    expect(headerStop).toContain('variant="outline"');
+    expect(headerStop).toContain('icon="i-lucide-circle-stop"');
+    expect(headerStop).toContain('color="neutral"');
+    expect(wizard).toMatch(
+      /v-if="isCaptureActive \|\| session"[\s\S]*?justify-between[\s\S]*?programming port stays reserved[\s\S]*?v-if="session"[\s\S]*?onStopSessionClick/,
+    );
   });
 
   it('keys stop session state per saved radio', () => {

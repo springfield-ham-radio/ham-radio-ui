@@ -524,16 +524,23 @@ async function onStopDialogRestore(): Promise<void> {
     />
 
     <template v-else-if="wizardGate === 'ready' && !loadingSession">
-      <p v-if="isCaptureActive" class="text-xs text-muted">
-        This programming port stays reserved for menu capture until you restore the radio and export, or stop the session.
-        Read and Write on this card are paused.
-      </p>
+      <div
+        v-if="isCaptureActive || session"
+        class="flex items-start gap-3"
+        :class="isCaptureActive ? 'justify-between' : 'justify-end'"
+      >
+        <p v-if="isCaptureActive" class="min-w-0 text-xs text-muted">
+          This programming port stays reserved for menu capture until you restore the radio and export, or stop the session.
+          Read and Write on this card are paused.
+        </p>
 
-      <div v-if="session" class="flex flex-wrap gap-2">
         <UButton
+          v-if="session"
+          class="shrink-0"
           label="Stop session"
           color="neutral"
-          variant="ghost"
+          variant="outline"
+          icon="i-lucide-circle-stop"
           size="sm"
           @click="onStopSessionClick"
         />
