@@ -1556,7 +1556,7 @@ mod tests {
         remote_capture_file_name, remote_capture_read_script, remote_directory_assignment_rhs,
         remote_launch_command, remote_start_script, remote_status_script,
         parse_remote_stop_outcome, remote_stop_command_ok, remote_stop_message_from_stdout,
-        remote_sniffer_port_cleanup_probe_script, remote_stop_script, remote_stop_script_body,
+        remote_stop_script, remote_stop_script_body,
         run_host_command, scp_upload_args,
         should_replace_local_sniffer, sniffer_version_matches, ssh_base_args,
         ssh_hostname_cache_segment, started_sniffer_message, suggested_sniffer_url, validate_config,
