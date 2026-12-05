@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps<{
   text?: string;
@@ -13,11 +13,20 @@ const ariaLabel = computed(() => {
     .map((part) => part.replace(/\.+$/, ''))
     .join('. ');
 });
+
+const open = ref(false);
+
+function onTriggerClick(event: MouseEvent): void {
+  event.stopPropagation();
+  open.value = !open.value;
+}
 </script>
 
 <template>
   <UTooltip
+    v-model:open="open"
     :delay-duration="200"
+    :disable-closing-trigger="true"
     :content="{ side: 'top', sideOffset: 8, collisionPadding: 8 }"
     :ui="{
       content:
@@ -29,7 +38,7 @@ const ariaLabel = computed(() => {
       tabindex="-1"
       class="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted hover:text-highlighted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       :aria-label="ariaLabel"
-      @click.stop
+      @click="onTriggerClick"
     >
       <UIcon name="i-lucide-circle-help" class="size-3.5" />
     </button>
