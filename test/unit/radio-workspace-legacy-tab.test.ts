@@ -11,12 +11,11 @@ describe('healLegacyWorkspaceActiveTab', () => {
     });
   });
 
-  it('maps saved hex to Debug → Hex Dump when radioDebug is off but radioHex is on', () => {
+  it('opens Debug without a pill when radioHex is off but other pills are visible', () => {
     expect(
-      healLegacyWorkspaceActiveTab(LEGACY_HEX_WORKSPACE_TAB, { radioHex: true, showDebugTab: true }),
+      healLegacyWorkspaceActiveTab(LEGACY_HEX_WORKSPACE_TAB, { radioHex: false, showDebugTab: true }),
     ).toEqual({
       tab: 'debug',
-      debugPill: 'hex',
     });
   });
 

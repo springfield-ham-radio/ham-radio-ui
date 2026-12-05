@@ -62,34 +62,12 @@ export function cardDebugTabVisible(options: CardDebugSubTabOptions): boolean {
   return options.showSerial || options.showCatDebug || options.showHexDump;
 }
 
-export function cardDebugPillValues(options: CardDebugSubTabOptions): string[] {
-  return cardDebugSubTabs(options)
-    .map((tab) => tab.value)
-    .filter((value): value is string => typeof value === 'string');
-}
-
-/** First visible pill in Serial → CAT → Hex Dump order. */
-export function defaultCardDebugPill(options: CardDebugSubTabOptions): string | undefined {
-  return cardDebugPillValues(options)[0];
-}
-
 export function driverEditorTabItems(showDebugTabs: boolean): TabsItem[] {
   if (!showDebugTabs) {
     return [...DRIVER_EDITOR_BASE_SECTIONS];
   }
 
   return [...DRIVER_EDITOR_BASE_SECTIONS, DRIVER_EDITOR_DEBUG_SECTION];
-}
-
-/** When the active Debug pill is hidden, fall back to the first visible pill. */
-export function cardDebugSubTabWhenHidden(activePill: string, options: CardDebugSubTabOptions): string | undefined {
-  const available = cardDebugPillValues(options);
-
-  if (available.length === 0 || available.includes(activePill)) {
-    return undefined;
-  }
-
-  return available[0];
 }
 
 /** When debug sub-tabs are hidden, leave Control (or setup) selected. */

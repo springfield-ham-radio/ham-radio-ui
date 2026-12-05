@@ -29,7 +29,7 @@ export function healLegacyWorkspaceActiveTab(
       return { tab: 'channels' };
     }
 
-    return { tab: 'channels' };
+    return { tab: 'debug' };
   }
 
   return { tab };

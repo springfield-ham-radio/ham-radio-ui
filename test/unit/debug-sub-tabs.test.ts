@@ -4,12 +4,11 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { describe, expect, it } from 'vitest';
 import { createCatSerialLog } from '../../app/utils/cat-serial-log.ts';
 import {
-  cardDebugSubTabWhenHidden,
   cardDebugSubTabs,
   cardDebugTabVisible,
-  defaultCardDebugPill,
   driverEditorTabItems,
 } from '../../app/utils/debug-sub-tabs.ts';
+import { healRadioTabModel } from '../../app/utils/radio-tab-header.ts';
 import { defaultDeveloperPanels } from '../../app/utils/developer-panels.ts';
 
 describe('debug sub-tabs', () => {
@@ -44,17 +43,15 @@ describe('debug sub-tabs', () => {
     expect(cardDebugTabVisible({ showSerial: true, showCatDebug: false, showHexDump: false })).toBe(true);
   });
 
-  it('picks the first visible pill as the default and heal target', () => {
-    expect(defaultCardDebugPill({ showSerial: false, showCatDebug: false, showHexDump: true })).toBe('hex');
-    expect(cardDebugSubTabWhenHidden('serial', { showSerial: false, showCatDebug: false, showHexDump: true })).toBe(
-      'hex',
-    );
-    expect(cardDebugSubTabWhenHidden('cat', { showSerial: true, showCatDebug: false, showHexDump: false })).toBe(
-      'serial',
-    );
-    expect(
-      cardDebugSubTabWhenHidden('serial', { showSerial: true, showCatDebug: true, showHexDump: false }),
-    ).toBeUndefined();
+  it('heals the active pill to the first visible pill in tab order', () => {
+    const hexOnly = cardDebugSubTabs({ showSerial: false, showCatDebug: false, showHexDump: true });
+    const serialOnly = cardDebugSubTabs({ showSerial: true, showCatDebug: false, showHexDump: false });
+    const serialAndCat = cardDebugSubTabs({ showSerial: true, showCatDebug: true, showHexDump: false });
+
+    expect(healRadioTabModel(undefined, hexOnly)).toBe('hex');
+    expect(healRadioTabModel('serial', hexOnly)).toBe('hex');
+    expect(healRadioTabModel('cat', serialOnly)).toBe('serial');
+    expect(healRadioTabModel('serial', serialAndCat)).toBe('serial');
   });
 
   it('omits Debug from Driver editor tabs when showDebugTabs is off', () => {
@@ -81,10 +78,10 @@ describe('debug sub-tabs', () => {
     watch(
       gates,
       (options) => {
-        const next = cardDebugSubTabWhenHidden(activeTab.value, options);
+        const healed = healRadioTabModel(activeTab.value, cardDebugSubTabs(options));
 
-        if (next) {
-          activeTab.value = next;
+        if (healed !== undefined && healed !== activeTab.value) {
+          activeTab.value = healed;
         }
       },
       { immediate: true, deep: true },
