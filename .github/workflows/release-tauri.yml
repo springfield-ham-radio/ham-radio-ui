@@ -55,9 +55,10 @@ jobs:
       - id: lookup
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          TAG="${{ inputs.tag }}"
-          ID=$(gh release view "$TAG" --json databaseId --jq .databaseId)
+          ID=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)
           echo "id=$ID" >> "$GITHUB_OUTPUT"
 
   sniffer-linux-arm64:
@@ -296,11 +297,12 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          gh release edit "${{ inputs.tag }}" \
+          gh release edit "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --draft=false \
-            --title "HamBench ${{ inputs.tag }}"
+            --title "HamBench $RELEASE_TAG"
 
       # tauri-action updates the release without make_latest, and the API
       # default marks that release as latest. Point releases/latest at the

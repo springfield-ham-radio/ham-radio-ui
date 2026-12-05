@@ -2,12 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, beta]
+    branches: [main]
   pull_request:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Superseded pull requests cancel. A push to main or beta runs to completion
+  # Superseded pull requests cancel. A push to main runs to completion
   # so release-please and the installer build are not dropped mid-release.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
