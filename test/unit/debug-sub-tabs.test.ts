@@ -61,23 +61,25 @@ describe('debug sub-tabs', () => {
 });
 
 describe('debug sub-tabs wiring', () => {
-  it('hides the CAT tab bar when showDebugTabs is off', () => {
+  it('hides the CAT sub-tab row when showDebugTabs is off', () => {
     const source = readFileSync('app/components/RadioCat.vue', 'utf8');
 
     expect(source).toContain('developerPanels.value.showDebugTabs');
-    expect(source).toContain('v-if="showDebugTabs"');
+    expect(source).toContain('RadioTabHeader');
+    expect(source).toContain('catSubTabs(showDebugTabs.value)');
     expect(source).toContain('v-show="showControlContent"');
     expect(source).toContain('v-show="showDebugContent"');
     expect(source).not.toMatch(/showDebugTabs[\s\S]{0,200}setDebugLogging/);
   });
 
-  it('renders the CAT connection badge beside Disconnect in the panel header', () => {
+  it('renders the CAT connection badge beside Disconnect for guest sessions', () => {
     const panel = readFileSync('app/components/CatSessionPanel.vue', 'utf8');
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
 
     expect(panel).toContain('connectionBadge?:');
-    expect(radioCat).toContain(':connection-badge="sessionConnectionBadge"');
+    expect(radioCat).toContain(':connection-badge="savedRadioId ? undefined : sessionConnectionBadge"');
     expect(panel).toMatch(/UBadge[\s\S]*Disconnect/);
+    expect(radioCat).toContain(':badge="connectionBadge"');
     expect(radioCat).not.toContain('connectionBadge.label');
   });
 
