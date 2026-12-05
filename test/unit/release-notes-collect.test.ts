@@ -43,6 +43,7 @@ describe('findReleasePullRequest', () => {
 
     expect(findReleasePullRequest(pullRequests)?.number).toBe(298);
     expect(findReleasePullRequest([])).toBeUndefined();
+    expect(findReleasePullRequest([{ ...pullRequests[1], baseRefName: 'next' }])).toBeUndefined();
     expect(() =>
       findReleasePullRequest([
         pullRequests[1],

@@ -151,7 +151,8 @@ describe('validateReleaseNotes', () => {
       expect(bullet(text)).toEqual([expect.stringMatching(/^line 7: bullet must not start a line/)]);
     }
     expect(bullet('Press <kbd>Enter</kbd>.')).toEqual([expect.stringMatching(/HTML tags/)]);
-    expect(bullet('See ![logo](x.png).')).toEqual([expect.stringMatching(/images or links/)]);
+    expect(bullet('Press <kbd>Enter.')).toEqual([expect.stringMatching(/HTML tags/)]);
+    expect(bullet('See ![logo] here.')).toEqual([expect.stringMatching(/images or links/)]);
     expect(bullet('See [docs](https://example.com).')).toEqual([expect.stringMatching(/images or links/)]);
     expect(bullet('Run ```yarn``` now.')).toEqual([expect.stringMatching(/code fences/)]);
     expect(bullet('x'.repeat(401))).toEqual([expect.stringMatching(/at most 400 characters/)]);
@@ -362,8 +363,9 @@ describe('validatePullRequestReleaseNote', () => {
 
   it('rejects HTML tags, images, links, and code fences', () => {
     expect(lint('A <b>bold</b> change.')).toEqual([expect.stringMatching(/HTML tags/)]);
+    expect(lint('A line<br> break.')).toEqual([expect.stringMatching(/HTML tags/)]);
     expect(lint('A change</b>.')).toEqual([expect.stringMatching(/HTML tags/)]);
-    expect(lint('See ![logo](x.png).')).toEqual([expect.stringMatching(/images or links/)]);
+    expect(lint('See ![logo] here.')).toEqual([expect.stringMatching(/images or links/)]);
     expect(lint('See [link](https://example.com).')).toEqual([expect.stringMatching(/images or links/)]);
     expect(lint('Run ```yarn``` now.')).toEqual([expect.stringMatching(/code fences/)]);
   });
