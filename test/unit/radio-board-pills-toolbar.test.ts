@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
-import { mount } from '@vue/test-utils';
+import { computed, defineComponent, nextTick, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RadioBoardLayout } from '../../app/utils/radio-board.ts';
 import type { SavedRadio } from '../../app/utils/saved-radios.ts';
@@ -50,20 +50,65 @@ const savedC: SavedRadio = {
   updatedAt: 0,
 };
 
+function textOutsideAriaHidden(element: Element): string {
+  let text = '';
+
+  for (const node of element.childNodes) {
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const child = node as Element;
+
+      if (child.getAttribute('aria-hidden') === 'true') {
+        continue;
+      }
+
+      text += textOutsideAriaHidden(child);
+    } else if (node.nodeType === Node.TEXT_NODE) {
+      text += node.textContent ?? '';
+    }
+  }
+
+  return text;
+}
+
+function subtitleText(wrapper: VueWrapper): string {
+  const subtitle = wrapper.find('[data-slot="subtitle"], .line-clamp-1');
+
+  return subtitle.exists() ? subtitle.text() : wrapper.text();
+}
+
 describe('RadioBoard open-radio pills toolbar', () => {
   const layout = ref<RadioBoardLayout>('tabs');
   const cards = ref([
-    { savedRadioId: 'a' },
-    { savedRadioId: 'b' },
+    { id: 'a', savedRadioId: 'a', catPort: '/dev/a' },
+    { id: 'b', savedRadioId: 'b', catPort: '/dev/b' },
   ]);
   const focusedCardId = ref('a');
   const radios = ref([savedA, savedB]);
+  const liveRadios = ref<{ port: string }[]>([]);
+  const aprsSnapshots = ref<Record<string, { connected: boolean; path: string; log: unknown[] }>>({});
+  const aprsHostSnapshots = ref<
+    Record<
+      string,
+      {
+        connected: boolean;
+        kissConfirmed: boolean;
+        detectPhase: string;
+        commandPhase: string;
+      }
+    >
+  >({});
 
   beforeEach(() => {
     layout.value = 'tabs';
-    cards.value = [{ savedRadioId: 'a' }, { savedRadioId: 'b' }];
+    cards.value = [
+      { id: 'a', savedRadioId: 'a', catPort: '/dev/a' },
+      { id: 'b', savedRadioId: 'b', catPort: '/dev/b' },
+    ];
     focusedCardId.value = 'a';
     radios.value = [savedA, savedB];
+    liveRadios.value = [];
+    aprsSnapshots.value = {};
+    aprsHostSnapshots.value = {};
 
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
@@ -77,7 +122,9 @@ describe('RadioBoard open-radio pills toolbar', () => {
     vi.stubGlobal('onBeforeUnmount', () => {});
     vi.stubGlobal('requiredToggleGroupModel', requiredToggleGroupModel);
     vi.stubGlobal('useRoute', () => ({ query: {} }));
-    vi.stubGlobal('useState', (key: string, init?: () => unknown) => ref(typeof init === 'function' ? init() : undefined));
+    vi.stubGlobal('useState', (key: string, init?: () => unknown) =>
+      ref(typeof init === 'function' ? init() : undefined),
+    );
     vi.stubGlobal('useOnboarding', () => ({ close: vi.fn(), settled: ref(true) }));
     vi.stubGlobal('useSavedRadios', () => ({ radios }));
     vi.stubGlobal('useRadioBoard', () => ({
@@ -95,10 +142,12 @@ describe('RadioBoard open-radio pills toolbar', () => {
       setLayout: (next: RadioBoardLayout) => {
         layout.value = next;
       },
-      cardById: (id: string | undefined) => cards.value.find((card) => 'savedRadioId' in card && card.savedRadioId === id),
+      cardById: (id: string | undefined) => cards.value.find((card) => card.id === id),
     }));
     vi.stubGlobal('useRadio', () => ({
-      configurations: ref([{ id: { model: 'tm-d710a', name: 'Kenwood TM-D710' } }]),
+      configurations: ref([{ id: { model: 'tm-d710a', name: 'Kenwood TM-D710' }, host: true }]),
+      cardMemoryUnsaved: () => false,
+      menuCaptureActive: () => false,
       clearCardSession: vi.fn(),
       modulesInstallOpen: ref(false),
       openModulesInstall: vi.fn(),
@@ -114,9 +163,22 @@ describe('RadioBoard open-radio pills toolbar', () => {
       seedChannelPrintDevFixture: vi.fn(),
       seedThD74SettingsDevFixture: vi.fn(),
     }));
+    vi.stubGlobal('useUnsavedMemoryConfirm', () => ({
+      confirmCloseDiscard: vi.fn().mockResolvedValue(true),
+    }));
     vi.stubGlobal('useCat', () => ({
       disconnect: vi.fn(),
-      liveRadios: ref([]),
+      liveRadios,
+      connecting: ref(false),
+      error: ref(undefined),
+    }));
+    vi.stubGlobal('useAprs', () => ({
+      snapshots: aprsSnapshots,
+      connecting: ref({}),
+    }));
+    vi.stubGlobal('useAprsHost', () => ({
+      snapshots: aprsHostSnapshots,
+      connecting: ref({}),
     }));
     vi.stubGlobal('useAddSavedRadio', () => ({ addSavedRadio: vi.fn() }));
     vi.stubGlobal('useImportExportRunner', () => ({
@@ -127,6 +189,7 @@ describe('RadioBoard open-radio pills toolbar', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   function mountBoard() {
@@ -150,13 +213,20 @@ describe('RadioBoard open-radio pills toolbar', () => {
                   type="button"
                   :data-state="item.value === modelValue ? 'active' : 'inactive'"
                   @click="$emit('update:modelValue', item.value)"
-                >{{ item.label }}</button>
+                >
+                  <slot name="default" :item="item">{{ item.label }}</slot>
+                  <slot name="trailing" :item="item" />
+                </button>
               </div>
             `,
           },
           UIcon: true,
           HelpTooltip: true,
-          ConnectionStatusBadge: true,
+          ConnectionStatusBadge: defineComponent({
+            props: ['status', 'variant', 'size', 'live'],
+            template:
+              '<span data-test="pill-connection-badge" :data-state="status.state" :data-tooltip="status.tooltip" />',
+          }),
           UBadge: true,
           UTooltip: { template: '<span><slot /></span>' },
         },
@@ -205,11 +275,71 @@ describe('RadioBoard open-radio pills toolbar', () => {
     await nextTick();
 
     const active = wrapper.find('[data-test="radio-open-pills-toolbar"] button[data-state="active"]');
-    expect(active.text()).toBe('Truck');
+    expect(active.text()).toContain('Truck');
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
     expect(scrollIntoView.mock.instances.at(-1)).toBe(active.element);
     wrapper.unmount();
     scrollIntoView.mockRestore();
+  });
+
+  it('should update the status line for CAT, CAT plus APRS, and disconnected cards', async () => {
+    const wrapper = mountBoard();
+
+    expect(subtitleText(wrapper)).toContain('2 open · 0 connected');
+
+    liveRadios.value = [{ port: '/dev/a' }];
+    await nextTick();
+    expect(subtitleText(wrapper)).toContain('2 open · 1 connected');
+
+    aprsHostSnapshots.value = {
+      b: {
+        connected: true,
+        kissConfirmed: true,
+        detectPhase: 'waiting-traffic',
+        commandPhase: 'restart-sent',
+      },
+    };
+    await nextTick();
+    expect(subtitleText(wrapper)).toContain('2 open · 2 connected');
+
+    liveRadios.value = [];
+    aprsHostSnapshots.value = {};
+    await nextTick();
+    expect(subtitleText(wrapper)).toContain('2 open · 0 connected');
+    wrapper.unmount();
+  });
+
+  it('should show pill badges, tooltip, accessible text, and APRS detecting state', async () => {
+    const wrapper = mountBoard();
+
+    expect(wrapper.findAll('[data-test="pill-connection-badge"]').length).toBe(0);
+
+    liveRadios.value = [{ port: '/dev/a' }];
+    await nextTick();
+
+    const badges = wrapper.findAll('[data-test="pill-connection-badge"]');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]!.attributes('data-state')).toBe('connected');
+    expect(badges[0]!.attributes('data-tooltip')).toBe('CAT: Connected');
+
+    const homeButton = wrapper.find('[data-test="radio-open-pills-toolbar"] button[data-state="active"]');
+    expect(textOutsideAriaHidden(homeButton.element)).toBe('Home, connected');
+
+    aprsHostSnapshots.value = {
+      b: {
+        connected: true,
+        kissConfirmed: false,
+        detectPhase: 'listening',
+        commandPhase: 'idle',
+      },
+    };
+    await nextTick();
+
+    const truckBadge = wrapper.find(
+      '[data-test="radio-open-pills-toolbar"] button[data-state="inactive"] [data-test="pill-connection-badge"]',
+    );
+    expect(truckBadge.attributes('data-state')).toBe('connecting');
+    wrapper.unmount();
   });
 
   it('should scroll a newly opened radio pill into view', async () => {
@@ -222,14 +352,18 @@ describe('RadioBoard open-radio pills toolbar', () => {
     const wrapper = mountBoard();
     scrollIntoView.mockClear();
 
-    cards.value = [{ savedRadioId: 'a' }, { savedRadioId: 'b' }, { savedRadioId: 'c' }];
+    cards.value = [
+      { id: 'a', savedRadioId: 'a', catPort: '/dev/a' },
+      { id: 'b', savedRadioId: 'b', catPort: '/dev/b' },
+      { id: 'c', savedRadioId: 'c', catPort: '/dev/c' },
+    ];
     radios.value = [savedA, savedB, savedC];
     focusedCardId.value = 'c';
     await nextTick();
     await nextTick();
 
     const active = wrapper.find('[data-test="radio-open-pills-toolbar"] button[data-state="active"]');
-    expect(active.text()).toBe('Bench');
+    expect(active.text()).toContain('Bench');
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
     expect(scrollIntoView.mock.instances.at(-1)).toBe(active.element);
     wrapper.unmount();

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  radioBoardConnectedCount,
-  radioCardCatConnected,
-  radioPageStatusLine,
-} from '../../app/utils/radio-page-status.ts';
+import type { ConnectionStatus } from '../../app/utils/connection-status.ts';
+import { radioBoardConnectedCount, radioPageStatusLine } from '../../app/utils/radio-page-status.ts';
 
 describe('radio page status', () => {
   it('should format the empty and open status lines', () => {
@@ -12,21 +9,28 @@ describe('radio page status', () => {
     expect(radioPageStatusLine(3, 0)).toBe('3 open · 0 connected');
   });
 
-  it('should count connected cards by live CAT port', () => {
+  it('should count cards whose aggregate status is connected or degraded', () => {
     const cards = [
       { id: 'a', catPort: '/dev/ttyUSB0' },
-      { id: 'b', catPort: '/dev/ttyUSB1' },
+      { id: 'b' },
       { id: 'c' },
     ];
+    const resolve = (card: (typeof cards)[number]): ConnectionStatus => {
+      if (card.id === 'a') {
+        return { state: 'connected', detail: 'CAT' };
+      }
 
-    expect(radioBoardConnectedCount(cards, ['/dev/ttyUSB0'])).toBe(1);
-    expect(radioBoardConnectedCount(cards, ['/dev/ttyUSB0', '/dev/ttyUSB1'])).toBe(2);
-    expect(radioBoardConnectedCount(cards, [])).toBe(0);
-  });
+      if (card.id === 'b') {
+        return { state: 'connected', detail: 'Monitor' };
+      }
 
-  it('should report whether one card has a live CAT session', () => {
-    expect(radioCardCatConnected({ id: 'a', catPort: '/dev/ttyUSB0' }, ['/dev/ttyUSB0'])).toBe(true);
-    expect(radioCardCatConnected({ id: 'a', catPort: '/dev/ttyUSB0' }, ['/dev/ttyUSB1'])).toBe(false);
-    expect(radioCardCatConnected(undefined, ['/dev/ttyUSB0'])).toBe(false);
+      return { state: 'disconnected' };
+    };
+
+    expect(radioBoardConnectedCount(cards, resolve)).toBe(2);
+    expect(radioBoardConnectedCount(cards, () => ({ state: 'connecting' }))).toBe(0);
+    expect(radioBoardConnectedCount(cards, () => ({ state: 'degraded', label: 'KISS waiting' }))).toBe(
+      cards.length,
+    );
   });
 });
