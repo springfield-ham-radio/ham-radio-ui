@@ -150,10 +150,6 @@ export function parseAprsHostLineState(value: unknown): boolean | undefined | nu
   return null;
 }
 
-function lineState(value: unknown): boolean | undefined | null {
-  return parseAprsHostLineState(value);
-}
-
 function parseManualHost(value: Record<string, unknown>): AprsHostProfile | undefined {
   if (value.entry !== 'manual') {
     return undefined;
@@ -185,13 +181,13 @@ function parseManualHost(value: Record<string, unknown>): AprsHostProfile | unde
     flowControl = value.flowControl;
   }
 
-  const dtr = lineState(value.dtr);
+  const dtr = parseAprsHostLineState(value.dtr);
 
   if (dtr === null) {
     return undefined;
   }
 
-  const rts = lineState(value.rts);
+  const rts = parseAprsHostLineState(value.rts);
 
   if (rts === null) {
     return undefined;
@@ -346,13 +342,13 @@ function parseCommandHost(value: Record<string, unknown>): AprsHostProfile | und
     flowControl = value.flowControl;
   }
 
-  const dtr = lineState(value.dtr);
+  const dtr = parseAprsHostLineState(value.dtr);
 
   if (dtr === null) {
     return undefined;
   }
 
-  const rts = lineState(value.rts);
+  const rts = parseAprsHostLineState(value.rts);
 
   if (rts === null) {
     return undefined;

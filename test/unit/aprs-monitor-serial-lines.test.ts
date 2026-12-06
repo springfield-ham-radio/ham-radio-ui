@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { aprsReceiveProfile } from '../../app/utils/aprs-capability.ts';
 import { openAprsReceivePort } from '../../app/utils/aprs-serial.ts';
-import { aprsSerialOpenOptions } from '../../app/utils/aprs-serial-options.ts';
+import { aprsHostSerialOpenOptions, aprsSerialOpenOptions } from '../../app/utils/aprs-serial-options.ts';
 
 const openedPortOptions = vi.hoisted(() => [] as Record<string, unknown>[]);
 
@@ -49,7 +49,7 @@ describe('passive monitor serial lines from the driver aprs block', () => {
 
   it('passes driver-asserted lines into passive open options', () => {
     const profile = monitorProfileWithLines('asserted', 'asserted');
-    const options = aprsSerialOpenOptions('/dev/cu.radio', 9600, {
+    const options = aprsHostSerialOpenOptions('/dev/cu.radio', 9600, 'none', {
       dtr: profile?.dtr,
       rts: profile?.rts,
     });
@@ -57,6 +57,10 @@ describe('passive monitor serial lines from the driver aprs block', () => {
     expect(options).toMatchObject({
       dtr: true,
       rts: true,
+    });
+    expect(aprsSerialOpenOptions('/dev/cu.radio', 9600)).toMatchObject({
+      dtr: false,
+      rts: false,
     });
   });
 
@@ -87,13 +91,13 @@ describe('passive monitor serial lines from the driver aprs block', () => {
 
     expect(profile).toMatchObject({ dtr: true });
     expect(profile?.rts).toBeUndefined();
-    expect(aprsSerialOpenOptions('/dev/cu.radio', 9600, { dtr: profile?.dtr, rts: profile?.rts })).toMatchObject({
+    expect(aprsHostSerialOpenOptions('/dev/cu.radio', 9600, 'none', { dtr: profile?.dtr, rts: profile?.rts })).toMatchObject({
       dtr: true,
       rts: false,
     });
   });
 
-  it('rejects an invalid line value the same way as aprs.host', () => {
+  it('rejects invalid aprs line fields instead of the bare-driver fallback', () => {
     expect(monitorProfileWithLines('asserted', 'bogus')).toBeUndefined();
     expect(aprsReceiveProfile({
       model: 'kenwood-th-d74',

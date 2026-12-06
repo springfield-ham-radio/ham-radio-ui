@@ -115,6 +115,16 @@ describe('APRS receive capability', () => {
     expect(aprsReceiveProfile({ model: 'baofeng-uv5r' })).toBeUndefined();
   });
 
+  it('does not substitute the bare driver profile when aprs line fields are unusable', () => {
+    expect(aprsReceiveProfile({
+      model: 'example-tnc',
+      config: {
+        capabilities: { aprsReceive: true },
+        aprs: { mode: 'monitor', baudRate: 9600, baudRates: [9600], dtr: 'asserted', rts: 'bogus' },
+      },
+    })).toBeUndefined();
+  });
+
   it('does not add the TM-D710 procedure to a module that only declares a monitor', () => {
     const profile = aprsReceiveProfile({
       model: 'example-tnc',

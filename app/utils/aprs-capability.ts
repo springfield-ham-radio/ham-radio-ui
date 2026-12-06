@@ -134,6 +134,7 @@ export function aprsReceiveProfile(input: { config?: unknown; model?: string; na
   };
 }
 
+/** Blocks the bare-driver fallback when baud parses but aprs line fields do not. */
 function unusableAprsLineFields(block: Record<string, unknown>): boolean {
   for (const key of ['dtr', 'rts'] as const) {
     if (key in block && parseAprsHostLineState(block[key]) === null) {
