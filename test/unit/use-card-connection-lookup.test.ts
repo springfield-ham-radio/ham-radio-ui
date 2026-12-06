@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { CardConnectionLookup } from '../../app/composables/useCardConnectionStatus.ts';
+import type { CardConnectionLookup } from '../../app/composables/useCardConnectionLookup.ts';
 import {
+  activeConnectionSourceTooltip,
   buildCardConnectionParts,
   buildCardConnectionStatus,
   buildCardOpenPillStatus,
-  radioOpenPillAccessibleName,
-  radioOpenPillTooltip,
-} from '../../app/composables/useCardConnectionStatus.ts';
+  pillStateSuffixFromAggregate,
+} from '../../app/composables/useCardConnectionLookup.ts';
 
 function lookup(partial: Partial<CardConnectionLookup> = {}): CardConnectionLookup {
   return {
@@ -21,11 +21,12 @@ function lookup(partial: Partial<CardConnectionLookup> = {}): CardConnectionLook
     aprsHostSnapshots: {},
     aprsMonitorConnecting: {},
     aprsHostConnecting: {},
+    aprsSelectedModes: {},
     ...partial,
   };
 }
 
-describe('useCardConnectionStatus helpers', () => {
+describe('card connection lookup helpers', () => {
   it('should aggregate CAT and APRS, preferring the worse state', () => {
     const status = buildCardConnectionStatus(
       'home',
@@ -41,13 +42,14 @@ describe('useCardConnectionStatus helpers', () => {
             commandPhase: 'idle',
           } as import('../../app/utils/aprs-host-session.ts').AprsHostSnapshot,
         },
+        aprsSelectedModes: { home: 'host' },
       }),
     );
 
     expect(status.state).toBe('connecting');
   });
 
-  it('should list both sources in the open-radio pill tooltip', () => {
+  it('should build the open-radio pill badge and suffix from the aggregate', () => {
     const { entries } = buildCardConnectionParts(
       'home',
       lookup({
@@ -56,11 +58,20 @@ describe('useCardConnectionStatus helpers', () => {
       }),
     );
 
-    expect(radioOpenPillTooltip('Home', entries)).toBe('Home. CAT: Connected');
-    expect(radioOpenPillAccessibleName('Home', buildCardOpenPillStatus('home', 'Home', lookup({
+    expect(activeConnectionSourceTooltip(entries)).toBe('CAT: Connected');
+
+    const pill = buildCardOpenPillStatus('home', 'Home', lookup({
       cards: [{ id: 'home', catPort: '/dev/cat' }],
       livePorts: ['/dev/cat'],
-    })))).toBe('Home, connected');
+    }));
+
+    expect(pill.badge).toEqual({
+      state: 'connected',
+      label: 'Home',
+      tooltip: 'CAT: Connected',
+    });
+    expect(pill.suffix).toBe(pillStateSuffixFromAggregate({ state: 'connected', detail: 'CAT' }));
+    expect(pill.suffix).toBe(', connected');
   });
 
   it('should report APRS monitor sessions as connected', () => {
@@ -75,6 +86,7 @@ describe('useCardConnectionStatus helpers', () => {
             log: [],
           },
         },
+        aprsSelectedModes: { mobile: 'passive' },
       }),
     );
 

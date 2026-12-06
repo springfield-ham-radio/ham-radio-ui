@@ -10,21 +10,12 @@ export function radioPageStatusLine(openCount: number, connectedCount: number): 
   return `${openCount} open · ${connectedCount} connected`;
 }
 
-export function cardConnectionCountsAsConnected(status: ConnectionStatus): boolean {
-  return status.state === 'connected' || status.state === 'degraded';
-}
-
 export function radioBoardConnectedCount(
   cards: readonly RadioBoardCard[],
   resolveStatus: (card: RadioBoardCard) => ConnectionStatus,
 ): number {
-  return cards.filter((card) => cardConnectionCountsAsConnected(resolveStatus(card))).length;
-}
-
-export function radioCardCatConnected(card: RadioBoardCard | undefined, livePorts: readonly string[]): boolean {
-  if (!card?.catPort || livePorts.length === 0) {
-    return false;
-  }
-
-  return livePorts.includes(card.catPort);
+  return cards.filter((card) => {
+    const status = resolveStatus(card);
+    return status.state === 'connected' || status.state === 'degraded';
+  }).length;
 }

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ConnectionStatus } from '../../app/utils/connection-status.ts';
-import {
-  cardConnectionCountsAsConnected,
-  radioBoardConnectedCount,
-  radioCardCatConnected,
-  radioPageStatusLine,
-} from '../../app/utils/radio-page-status.ts';
+import { radioBoardConnectedCount, radioPageStatusLine } from '../../app/utils/radio-page-status.ts';
 
 describe('radio page status', () => {
   it('should format the empty and open status lines', () => {
@@ -33,13 +28,9 @@ describe('radio page status', () => {
     };
 
     expect(radioBoardConnectedCount(cards, resolve)).toBe(2);
-    expect(cardConnectionCountsAsConnected({ state: 'degraded', label: 'KISS waiting' })).toBe(true);
-    expect(cardConnectionCountsAsConnected({ state: 'connecting' })).toBe(false);
-  });
-
-  it('should report whether one card has a live CAT session', () => {
-    expect(radioCardCatConnected({ id: 'a', catPort: '/dev/ttyUSB0' }, ['/dev/ttyUSB0'])).toBe(true);
-    expect(radioCardCatConnected({ id: 'a', catPort: '/dev/ttyUSB0' }, ['/dev/ttyUSB1'])).toBe(false);
-    expect(radioCardCatConnected(undefined, ['/dev/ttyUSB0'])).toBe(false);
+    expect(radioBoardConnectedCount(cards, () => ({ state: 'connecting' }))).toBe(0);
+    expect(radioBoardConnectedCount(cards, () => ({ state: 'degraded', label: 'KISS waiting' }))).toBe(
+      cards.length,
+    );
   });
 });

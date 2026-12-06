@@ -517,6 +517,49 @@ export function aprsHostShouldExitKiss(input: AprsTncModeInput): boolean {
   return label === 'KISS confirmed' || label === 'KISS · waiting';
 }
 
+export interface AprsCardStatusInput {
+  selectedMode: AprsConnectionMode;
+  passiveOpen: boolean;
+  hostOpen: boolean;
+  passiveConnecting: boolean;
+  hostConnecting: boolean;
+  kissConfirmed?: boolean;
+  host?: Pick<AprsTncModeInput, 'kissConfirmed' | 'detectPhase' | 'commandPhase'>;
+}
+
+/** Shared APRS connection view, TNC input, and badge for a card or pill. */
+export function aprsCardStatus(input: AprsCardStatusInput): {
+  connection: AprsConnectionView;
+  tnc: AprsTncModeInput;
+  status: ConnectionStatus;
+} {
+  const activeMode: AprsConnectionMode = input.hostOpen
+    ? 'host'
+    : input.passiveOpen
+      ? 'passive'
+      : input.selectedMode;
+
+  const connection = aprsConnectionView({
+    mode: activeMode,
+    passiveOpen: input.passiveOpen,
+    hostOpen: input.hostOpen,
+    passiveConnecting: input.passiveConnecting,
+    hostConnecting: input.hostConnecting,
+    kissConfirmed: input.kissConfirmed ?? input.host?.kissConfirmed === true,
+  });
+
+  const tnc: AprsTncModeInput = {
+    open: connection.open,
+    kissConfirmed: input.host?.kissConfirmed === true,
+    detectPhase: input.host?.detectPhase,
+    commandPhase: input.host?.commandPhase,
+  };
+
+  const status = aprsStatusBadge({ connection: connection.badge, tnc });
+
+  return { connection, tnc, status };
+}
+
 /** Card and toolbar connection badge for the APRS COM hold. It does not write. */
 export function aprsStatusBadge(input: {
   connection: AprsConnectionView['badge'];

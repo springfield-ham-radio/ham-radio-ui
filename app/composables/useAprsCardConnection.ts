@@ -1,13 +1,13 @@
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import { aprsPortMissingMessage, d710AprsFamily } from '~/utils/aprs-d710';
 import {
+  aprsCardStatus,
   aprsConnectAction,
   aprsConnectDisabledReason,
   aprsConnectionHeaderHelp,
   aprsConnectionModeMenuVisible,
   aprsConnectionStatusHelp,
   aprsConnectionStatusLine,
-  aprsConnectionView,
   aprsDisconnectAction,
   aprsHostAprsModeHint,
   aprsHostEntryGuidance,
@@ -107,26 +107,31 @@ export function useAprsCardConnection(
     return selectedMode.value;
   });
 
-  const connection = computed(() => aprsConnectionView({
-    mode: activeMode.value,
-    passiveOpen: isConnected.value,
-    hostOpen: kissListening.value,
-    passiveConnecting: isConnecting.value && !tncPreview.value,
-    hostConnecting: hostConnecting.value && !tncPreview.value,
-    kissConfirmed: tncPreview.value === 'confirmed' || hostSnapshot.value?.kissConfirmed === true,
-  }));
+  const aprsCard = computed(() =>
+    aprsCardStatus({
+      selectedMode: selectedMode.value,
+      passiveOpen: isConnected.value,
+      hostOpen: kissListening.value,
+      passiveConnecting: isConnecting.value && !tncPreview.value,
+      hostConnecting: hostConnecting.value && !tncPreview.value,
+      kissConfirmed: tncPreview.value === 'confirmed' || hostSnapshot.value?.kissConfirmed === true,
+      host: hostSnapshot.value
+        ? {
+            kissConfirmed: hostSnapshot.value.kissConfirmed,
+            detectPhase: hostSnapshot.value.detectPhase,
+            commandPhase: hostSnapshot.value.commandPhase,
+          }
+        : undefined,
+    }),
+  );
+
+  const connection = computed(() => aprsCard.value.connection);
 
   const tncInput = computed<AprsTncModeInput>(() => {
     const preview = tncPreview.value;
-    const live: AprsTncModeInput = {
-      open: connection.value.open,
-      kissConfirmed: hostSnapshot.value?.kissConfirmed === true,
-      detectPhase: hostSnapshot.value?.detectPhase,
-      commandPhase: hostSnapshot.value?.commandPhase,
-    };
 
     if (!preview) {
-      return live;
+      return aprsCard.value.tnc;
     }
 
     const shown: Record<string, AprsTncModeInput> = {
@@ -139,13 +144,14 @@ export function useAprsCardConnection(
       aprs: { open: 'host', kissConfirmed: false, detectPhase: 'failed', commandPhase: 'waiting-prompt' },
     };
 
-    return shown[preview] ?? shown.confirmed ?? live;
+    return shown[preview] ?? shown.confirmed ?? aprsCard.value.tnc;
   });
 
-  const connectionStatus = computed(() => aprsStatusBadge({
-    connection: connection.value.badge,
-    tnc: tncInput.value,
-  }));
+  const connectionStatus = computed(() =>
+    tncPreview.value
+      ? aprsStatusBadge({ connection: connection.value.badge, tnc: tncInput.value })
+      : aprsCard.value.status,
+  );
 
   const aprsSerialPort = computed(() => effectiveAprsSerialPort({
     profile: profile.value,

@@ -9,12 +9,12 @@ import { LANDING_TM_D710_FIXTURE_MODEL } from '~/utils/landing-tm-d710-dev-fixtu
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
 import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
+import type { ConnectionStatus } from '~/utils/connection-status';
 import {
   buildCardConnectionStatus,
   buildCardOpenPillStatus,
-  radioOpenPillStateSuffix,
   useCardConnectionLookup,
-} from '~/composables/useCardConnectionStatus';
+} from '~/composables/useCardConnectionLookup';
 import { radioBoardConnectedCount, radioPageStatusLine } from '~/utils/radio-page-status';
 
 const RADIO_PAGE_HELP =
@@ -48,7 +48,7 @@ const {
   setLayout,
   cardById,
 } = useRadioBoard();
-const { disconnect, liveRadios } = useCat();
+const { disconnect } = useCat();
 const pageBody = useTemplateRef<HTMLElement>('pageBody');
 const { scrolled, onScroll } = useScrolledShadow(pageBody);
 const radioPillsNav = useTemplateRef<HTMLElement>('radioPillsNav');
@@ -375,13 +375,13 @@ const activeTabId = computed({
 });
 
 type RadioOpenPillItem = TabsItem & {
-  connectionStatus: ReturnType<typeof buildCardOpenPillStatus>;
-  pillStateSuffix: ReturnType<typeof radioOpenPillStateSuffix>;
+  pillBadge: ConnectionStatus;
+  pillStateSuffix: string | undefined;
 };
 
 const pillItems = computed<RadioOpenPillItem[]>(() =>
   openRadios.value.map((radio) => {
-    const connectionStatus = buildCardOpenPillStatus(
+    const { badge, suffix } = buildCardOpenPillStatus(
       radio.id,
       radio.name,
       cardConnectionLookup.value,
@@ -390,8 +390,8 @@ const pillItems = computed<RadioOpenPillItem[]>(() =>
     return {
       label: radio.name,
       value: radio.id,
-      connectionStatus,
-      pillStateSuffix: radioOpenPillStateSuffix(connectionStatus),
+      pillBadge: badge,
+      pillStateSuffix: suffix,
     };
   }),
 );
@@ -490,20 +490,15 @@ async function closeRadio(id: string): Promise<void> {
             :items="pillItems"
             :ui="pageNavPillsUi"
           >
-            <template #default="{ item }">
-              <span class="truncate">
-                {{ item.label }}
-                <span v-if="item.pillStateSuffix" class="sr-only">{{ item.pillStateSuffix }}</span>
-              </span>
-            </template>
+            <template #default="{ item }">{{ item.label }}<span v-if="item.pillStateSuffix" class="sr-only">{{ item.pillStateSuffix }}</span></template>
             <template #trailing="{ item }">
               <span
-                v-if="item.connectionStatus.state !== 'disconnected'"
+                v-if="item.pillBadge.state !== 'disconnected'"
                 aria-hidden="true"
-                class="inline-flex"
+                class="inline-flex shrink-0"
               >
                 <ConnectionStatusBadge
-                  :status="item.connectionStatus"
+                  :status="item.pillBadge"
                   variant="compact"
                   size="xs"
                   :live="false"
