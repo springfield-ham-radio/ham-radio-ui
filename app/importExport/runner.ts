@@ -4,7 +4,6 @@ import { channelImportExport, importExportEntry, reportUnknownImportExport, runI
 import type { ImportExportDefinition, ImportExportHandlerInput, ImportExportHandlerResult } from '~/importExport/types';
 
 export interface ImportExportSessionContext {
-  injectedCardId?: string;
   transferCardId?: string;
   focusedCardId?: string;
   openCardIds?: readonly string[];
@@ -19,19 +18,27 @@ export function resolveImportExportSessionId(
     return input.sessionId;
   }
 
-  return (
-    context.injectedCardId ??
-    context.transferCardId ??
-    context.focusedCardId ??
-    context.openCardIds?.[0]
-  );
+  if (context.transferCardId) {
+    return context.transferCardId;
+  }
+
+  if (context.focusedCardId) {
+    return context.focusedCardId;
+  }
+
+  const open = context.openCardIds;
+
+  if (open?.length === 1) {
+    return open[0];
+  }
+
+  return undefined;
 }
 
-function boardSessionContext(injectedCardId?: string): ImportExportSessionContext {
+function boardSessionContext(): ImportExportSessionContext {
   const { transferCardId, focusedCardId, cards } = useRadioBoard();
 
   return {
-    injectedCardId,
     transferCardId: transferCardId.value,
     focusedCardId: focusedCardId.value,
     openCardIds: cards.value.map((card) => card.id),
@@ -90,9 +97,11 @@ export function useImportExportRunner(): {
         return Promise.resolve({ cancelled: true });
       }
 
-      const sessionId = resolveImportExportSessionId(input, boardSessionContext(injected?.value));
+      if (input.sessionId === undefined && injected?.value) {
+        return runImportExport(id, { ...input, sessionId: injected.value });
+      }
 
-      return runImportExport(id, sessionId === undefined ? input : { ...input, sessionId });
+      return runImportExport(id, input);
     },
   };
 }

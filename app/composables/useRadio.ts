@@ -2701,7 +2701,7 @@ export function useRadio() {
   }
 
   async function saveMemory(saveAs: boolean, preferredSessionId?: string): Promise<void> {
-    const sessionId = preferredSessionId ?? actingCardId() ?? cards.value[0]?.id;
+    const sessionId = preferredSessionId ?? cardId.value;
     const session = readSession(sessionId);
 
     if (!sessionId || !session?.memory || !session.activeRadioId) {

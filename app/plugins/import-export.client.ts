@@ -1,7 +1,5 @@
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { bindImportExportAction, importExportEntry } from '~/importExport/registry';
-import { resolveImportExportSessionId } from '~/importExport/runner';
-import type { ImportExportHandlerInput } from '~/importExport/types';
 
 /**
  * Point registry ids at the existing radio and library flows.
@@ -10,15 +8,6 @@ import type { ImportExportHandlerInput } from '~/importExport/types';
 export default defineNuxtPlugin(() => {
   const radio = useRadio();
   const channels = useSavedChannels();
-  const board = useRadioBoard();
-
-  function sessionIdFor(input: ImportExportHandlerInput): string | undefined {
-    return resolveImportExportSessionId(input, {
-      transferCardId: board.transferCardId.value,
-      focusedCardId: board.focusedCardId.value,
-      openCardIds: board.cards.value.map((card) => card.id),
-    });
-  }
 
   bindImportExportAction(IMPORT_EXPORT_IDS.readFromRadio, (input) => {
     radio.openReadFromRadio(input.sessionId);
@@ -29,8 +18,8 @@ export default defineNuxtPlugin(() => {
     return {};
   });
   bindImportExportAction(IMPORT_EXPORT_IDS.openMemory, (input) => radio.openMemoryFile(input.sessionId));
-  bindImportExportAction(IMPORT_EXPORT_IDS.saveMemory, (input) => radio.saveMemoryFile(sessionIdFor(input)));
-  bindImportExportAction(IMPORT_EXPORT_IDS.saveMemoryAs, (input) => radio.saveMemoryFileAs(sessionIdFor(input)));
+  bindImportExportAction(IMPORT_EXPORT_IDS.saveMemory, (input) => radio.saveMemoryFile(input.sessionId));
+  bindImportExportAction(IMPORT_EXPORT_IDS.saveMemoryAs, (input) => radio.saveMemoryFileAs(input.sessionId));
   bindImportExportAction(IMPORT_EXPORT_IDS.saveToLibrary, async (input) => ({
     count: await channels.saveChannels([...(input.channels ?? [])]),
   }));
