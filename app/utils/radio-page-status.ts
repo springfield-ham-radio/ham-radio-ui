@@ -1,4 +1,5 @@
 import type { RadioBoardCard } from '~/composables/useRadioBoard';
+import type { ConnectionStatus } from '~/utils/connection-status';
 
 /** Status line under the Radio page title in AppPageHeader. */
 export function radioPageStatusLine(openCount: number, connectedCount: number): string {
@@ -9,14 +10,15 @@ export function radioPageStatusLine(openCount: number, connectedCount: number): 
   return `${openCount} open · ${connectedCount} connected`;
 }
 
-export function radioBoardConnectedCount(cards: readonly RadioBoardCard[], livePorts: readonly string[]): number {
-  if (cards.length === 0 || livePorts.length === 0) {
-    return 0;
-  }
+export function cardConnectionCountsAsConnected(status: ConnectionStatus): boolean {
+  return status.state === 'connected' || status.state === 'degraded';
+}
 
-  const ports = new Set(livePorts);
-
-  return cards.filter((card) => card.catPort !== undefined && ports.has(card.catPort)).length;
+export function radioBoardConnectedCount(
+  cards: readonly RadioBoardCard[],
+  resolveStatus: (card: RadioBoardCard) => ConnectionStatus,
+): number {
+  return cards.filter((card) => cardConnectionCountsAsConnected(resolveStatus(card))).length;
 }
 
 export function radioCardCatConnected(card: RadioBoardCard | undefined, livePorts: readonly string[]): boolean {

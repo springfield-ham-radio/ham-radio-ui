@@ -10,10 +10,12 @@ import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
 import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
 import {
-  radioBoardConnectedCount,
-  radioCardCatConnected,
-  radioPageStatusLine,
-} from '~/utils/radio-page-status';
+  buildCardConnectionStatus,
+  buildCardOpenPillStatus,
+  radioOpenPillStateSuffix,
+  useCardConnectionLookup,
+} from '~/composables/useCardConnectionStatus';
+import { radioBoardConnectedCount, radioPageStatusLine } from '~/utils/radio-page-status';
 
 const RADIO_PAGE_HELP =
   'Open a saved radio to read, write, or control it. Each card keeps its own memory.';
@@ -346,10 +348,15 @@ const addRadioItems = computed<DropdownMenuItem[][]>(() =>
 
 const tabbed = computed(() => layout.value === 'tabs' && openRadios.value.length > 1);
 
-const liveCatPorts = computed(() => liveRadios.value.map((radio) => radio.port));
+const cardConnectionLookup = useCardConnectionLookup();
 
 const pageSubtitle = computed(() =>
-  radioPageStatusLine(openRadios.value.length, radioBoardConnectedCount(cards.value, liveCatPorts.value)),
+  radioPageStatusLine(
+    openRadios.value.length,
+    radioBoardConnectedCount(cards.value, (card) =>
+      buildCardConnectionStatus(card.id, cardConnectionLookup.value),
+    ),
+  ),
 );
 
 const activeTabId = computed({
@@ -367,19 +374,25 @@ const activeTabId = computed({
   },
 });
 
-const pillItems = computed<TabsItem[]>(() =>
+type RadioOpenPillItem = TabsItem & {
+  connectionStatus: ReturnType<typeof buildCardOpenPillStatus>;
+  pillStateSuffix: ReturnType<typeof radioOpenPillStateSuffix>;
+};
+
+const pillItems = computed<RadioOpenPillItem[]>(() =>
   openRadios.value.map((radio) => {
-    const connected = radioCardCatConnected(cardById(radio.id), liveCatPorts.value);
-    const item: TabsItem = {
+    const connectionStatus = buildCardOpenPillStatus(
+      radio.id,
+      radio.name,
+      cardConnectionLookup.value,
+    );
+
+    return {
       label: radio.name,
       value: radio.id,
+      connectionStatus,
+      pillStateSuffix: radioOpenPillStateSuffix(connectionStatus),
     };
-
-    if (connected) {
-      item.badge = '●';
-    }
-
-    return item;
   }),
 );
 
@@ -476,7 +489,28 @@ async function closeRadio(id: string): Promise<void> {
             v-bind="pageNavPillsProps"
             :items="pillItems"
             :ui="pageNavPillsUi"
-          />
+          >
+            <template #default="{ item }">
+              <span class="truncate">
+                {{ item.label }}
+                <span v-if="item.pillStateSuffix" class="sr-only">{{ item.pillStateSuffix }}</span>
+              </span>
+            </template>
+            <template #trailing="{ item }">
+              <span
+                v-if="item.connectionStatus.state !== 'disconnected'"
+                aria-hidden="true"
+                class="inline-flex"
+              >
+                <ConnectionStatusBadge
+                  :status="item.connectionStatus"
+                  variant="compact"
+                  size="xs"
+                  :live="false"
+                />
+              </span>
+            </template>
+          </UTabs>
         </div>
       </ContentToolbar>
 

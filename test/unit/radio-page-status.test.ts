@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { ConnectionStatus } from '../../app/utils/connection-status.ts';
 import {
+  cardConnectionCountsAsConnected,
   radioBoardConnectedCount,
   radioCardCatConnected,
   radioPageStatusLine,
@@ -12,16 +14,27 @@ describe('radio page status', () => {
     expect(radioPageStatusLine(3, 0)).toBe('3 open · 0 connected');
   });
 
-  it('should count connected cards by live CAT port', () => {
+  it('should count cards whose aggregate status is connected or degraded', () => {
     const cards = [
       { id: 'a', catPort: '/dev/ttyUSB0' },
-      { id: 'b', catPort: '/dev/ttyUSB1' },
+      { id: 'b' },
       { id: 'c' },
     ];
+    const resolve = (card: (typeof cards)[number]): ConnectionStatus => {
+      if (card.id === 'a') {
+        return { state: 'connected', detail: 'CAT' };
+      }
 
-    expect(radioBoardConnectedCount(cards, ['/dev/ttyUSB0'])).toBe(1);
-    expect(radioBoardConnectedCount(cards, ['/dev/ttyUSB0', '/dev/ttyUSB1'])).toBe(2);
-    expect(radioBoardConnectedCount(cards, [])).toBe(0);
+      if (card.id === 'b') {
+        return { state: 'connected', detail: 'Monitor' };
+      }
+
+      return { state: 'disconnected' };
+    };
+
+    expect(radioBoardConnectedCount(cards, resolve)).toBe(2);
+    expect(cardConnectionCountsAsConnected({ state: 'degraded', label: 'KISS waiting' })).toBe(true);
+    expect(cardConnectionCountsAsConnected({ state: 'connecting' })).toBe(false);
   });
 
   it('should report whether one card has a live CAT session', () => {

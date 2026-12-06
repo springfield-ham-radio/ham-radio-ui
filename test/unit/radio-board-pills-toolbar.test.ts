@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, defineComponent, nextTick, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RadioBoardLayout } from '../../app/utils/radio-board.ts';
@@ -53,15 +53,18 @@ const savedC: SavedRadio = {
 describe('RadioBoard open-radio pills toolbar', () => {
   const layout = ref<RadioBoardLayout>('tabs');
   const cards = ref([
-    { savedRadioId: 'a' },
-    { savedRadioId: 'b' },
+    { id: 'a', savedRadioId: 'a' },
+    { id: 'b', savedRadioId: 'b' },
   ]);
   const focusedCardId = ref('a');
   const radios = ref([savedA, savedB]);
 
   beforeEach(() => {
     layout.value = 'tabs';
-    cards.value = [{ savedRadioId: 'a' }, { savedRadioId: 'b' }];
+    cards.value = [
+      { id: 'a', savedRadioId: 'a' },
+      { id: 'b', savedRadioId: 'b' },
+    ];
     focusedCardId.value = 'a';
     radios.value = [savedA, savedB];
 
@@ -77,7 +80,6 @@ describe('RadioBoard open-radio pills toolbar', () => {
     vi.stubGlobal('onBeforeUnmount', () => {});
     vi.stubGlobal('requiredToggleGroupModel', requiredToggleGroupModel);
     vi.stubGlobal('useRoute', () => ({ query: {} }));
-    vi.stubGlobal('useState', (key: string, init?: () => unknown) => ref(typeof init === 'function' ? init() : undefined));
     vi.stubGlobal('useOnboarding', () => ({ close: vi.fn(), settled: ref(true) }));
     vi.stubGlobal('useSavedRadios', () => ({ radios }));
     vi.stubGlobal('useRadioBoard', () => ({
@@ -95,10 +97,11 @@ describe('RadioBoard open-radio pills toolbar', () => {
       setLayout: (next: RadioBoardLayout) => {
         layout.value = next;
       },
-      cardById: (id: string | undefined) => cards.value.find((card) => 'savedRadioId' in card && card.savedRadioId === id),
+      cardById: (id: string | undefined) => cards.value.find((card) => card.id === id),
     }));
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([{ id: { model: 'tm-d710a', name: 'Kenwood TM-D710' } }]),
+      menuCaptureActive: () => false,
       clearCardSession: vi.fn(),
       modulesInstallOpen: ref(false),
       openModulesInstall: vi.fn(),
@@ -117,6 +120,23 @@ describe('RadioBoard open-radio pills toolbar', () => {
     vi.stubGlobal('useCat', () => ({
       disconnect: vi.fn(),
       liveRadios: ref([]),
+      connecting: ref(false),
+      error: ref(undefined),
+    }));
+    vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
+      if (key === 'cat-connecting-card-id' || key === 'cat-failed-connect-card-id') {
+        return ref(undefined);
+      }
+
+      return ref(typeof init === 'function' ? init() : undefined);
+    });
+    vi.stubGlobal('useAprs', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
+    }));
+    vi.stubGlobal('useAprsHost', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
     }));
     vi.stubGlobal('useAddSavedRadio', () => ({ addSavedRadio: vi.fn() }));
     vi.stubGlobal('useImportExportRunner', () => ({
@@ -151,13 +171,19 @@ describe('RadioBoard open-radio pills toolbar', () => {
                   type="button"
                   :data-state="item.value === modelValue ? 'active' : 'inactive'"
                   @click="$emit('update:modelValue', item.value)"
-                >{{ item.label }}</button>
+                >
+                  <slot name="default" :item="item">{{ item.label }}</slot>
+                  <slot name="trailing" :item="item" />
+                </button>
               </div>
             `,
           },
           UIcon: true,
           HelpTooltip: true,
-          ConnectionStatusBadge: true,
+          ConnectionStatusBadge: defineComponent({
+            props: ['status', 'variant', 'size', 'live'],
+            template: '<span data-test="pill-connection-badge" :data-state="status.state" />',
+          }),
           UBadge: true,
           UTooltip: { template: '<span><slot /></span>' },
         },
@@ -213,6 +239,52 @@ describe('RadioBoard open-radio pills toolbar', () => {
     scrollIntoView.mockRestore();
   });
 
+  it('should show a compact badge only when the card aggregate is not disconnected', async () => {
+  const liveRadios = ref<{ port: string }[]>([]);
+  vi.stubGlobal('useCat', () => ({
+    disconnect: vi.fn(),
+    liveRadios,
+    connecting: ref(false),
+    error: ref(undefined),
+  }));
+  vi.stubGlobal('useRadioBoard', () => ({
+    cards: ref([
+      { id: 'a', savedRadioId: 'a', catPort: '/dev/a' },
+      { id: 'b', savedRadioId: 'b', catPort: '/dev/b' },
+    ]),
+    layout,
+    focusedCardId,
+    hydrate: vi.fn(),
+    focusCard: (id: string) => {
+      focusedCardId.value = id;
+    },
+    openCard: vi.fn(),
+    openGuestCard: vi.fn(),
+    promoteGuestCard: vi.fn(),
+    closeCard: vi.fn(),
+    setLayout: (next: RadioBoardLayout) => {
+      layout.value = next;
+    },
+    cardById: (id: string | undefined) =>
+      [
+        { id: 'a', savedRadioId: 'a', catPort: '/dev/a' },
+        { id: 'b', savedRadioId: 'b', catPort: '/dev/b' },
+      ].find((card) => card.id === id),
+  }));
+
+  const wrapper = mountBoard();
+  expect(wrapper.findAll('[data-test="pill-connection-badge"]').length).toBe(0);
+
+  liveRadios.value = [{ port: '/dev/a' }];
+  await nextTick();
+
+  const badges = wrapper.findAll('[data-test="pill-connection-badge"]');
+  expect(badges).toHaveLength(1);
+  expect(badges[0]!.attributes('data-state')).toBe('connected');
+  expect(wrapper.find('button[data-state="active"] .sr-only').text()).toBe(', connected');
+  wrapper.unmount();
+  });
+
   it('should scroll a newly opened radio pill into view', async () => {
     const scrollIntoView = vi
       .spyOn(Element.prototype, 'scrollIntoView')
@@ -223,7 +295,11 @@ describe('RadioBoard open-radio pills toolbar', () => {
     const wrapper = mountBoard();
     scrollIntoView.mockClear();
 
-    cards.value = [{ savedRadioId: 'a' }, { savedRadioId: 'b' }, { savedRadioId: 'c' }];
+    cards.value = [
+      { id: 'a', savedRadioId: 'a' },
+      { id: 'b', savedRadioId: 'b' },
+      { id: 'c', savedRadioId: 'c' },
+    ];
     radios.value = [savedA, savedB, savedC];
     focusedCardId.value = 'c';
     await nextTick();
