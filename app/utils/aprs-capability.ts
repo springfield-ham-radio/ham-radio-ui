@@ -6,13 +6,13 @@ import {
   type AprsComBaudRate,
 } from '~/utils/aprs-d710';
 import { d710AprsHostProfile } from '~/utils/aprs-d710-host';
-import { parseAprsHostProfile, type AprsHostProfile } from '~/utils/aprs-host-profile';
+import { parseAprsHostLineState, parseAprsHostProfile, type AprsHostProfile } from '~/utils/aprs-host-profile';
 
 /**
  * Receive-only TNC feed declared by a radio module.
  *
  * User port and baud are not part of this block. Those stay on the saved radio.
- * HamBench opens 8N1 with RTS and DTR deasserted even if a module says otherwise.
+ * HamBench opens 8N1 with RTS and DTR deasserted unless the driver's aprs block asserts them.
  */
 export interface RadioAprsReceiveConfig {
   mode?: unknown;
@@ -37,6 +37,10 @@ export interface AprsReceiveProfile {
   passive: boolean;
   /** Present only when this radio's module, or the D710 compatibility fallback, supplies one. */
   host?: AprsHostProfile;
+  /** Passive monitor DTR after open. Omitted means deasserted. */
+  dtr?: boolean;
+  /** Passive monitor RTS after open when flow is not hardware. Omitted means deasserted. */
+  rts?: boolean;
 }
 
 const DRIVER_HELP = 'Receive-only TNC port from this radio\'s driver. It is not the memory or CAT port. HamBench does not change radio menus.';
@@ -93,6 +97,10 @@ export function aprsReceiveProfile(input: { config?: unknown; model?: string; na
       return profile;
     }
 
+    if (isRecord(block) && unusableAprsLineFields(block)) {
+      return undefined;
+    }
+
     if (isRecord(block) && block.mode === 'kiss') {
       return undefined;
     }
@@ -126,6 +134,17 @@ export function aprsReceiveProfile(input: { config?: unknown; model?: string; na
   };
 }
 
+/** Blocks the bare-driver fallback when baud parses but aprs line fields do not. */
+function unusableAprsLineFields(block: Record<string, unknown>): boolean {
+  for (const key of ['dtr', 'rts'] as const) {
+    if (key in block && parseAprsHostLineState(block[key]) === null) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function profileFromDriver(value: unknown): AprsReceiveProfile | undefined {
   if (!isRecord(value)) {
     return undefined;
@@ -151,6 +170,18 @@ function profileFromDriver(value: unknown): AprsReceiveProfile | undefined {
     return undefined;
   }
 
+  const dtr = parseAprsHostLineState(value.dtr);
+
+  if (dtr === null) {
+    return undefined;
+  }
+
+  const rts = parseAprsHostLineState(value.rts);
+
+  if (rts === null) {
+    return undefined;
+  }
+
   const help = typeof value.help === 'string' && value.help.trim().length > 0 ? value.help.trim() : DRIVER_HELP;
 
   return {
@@ -161,5 +192,7 @@ function profileFromDriver(value: unknown): AprsReceiveProfile | undefined {
     monitorNote: typeof value.monitorNote === 'string' && value.monitorNote.trim().length > 0 ? value.monitorNote.trim() : DRIVER_MONITOR,
     passive: !kissOnly,
     host,
+    dtr,
+    rts,
   };
 }
