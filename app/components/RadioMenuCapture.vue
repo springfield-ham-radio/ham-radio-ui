@@ -8,6 +8,11 @@ import {
   menuCaptureWizardResumePhase,
 } from '~/utils/menu-capture-restore';
 import {
+  buildMenuCaptureStepperItems,
+  menuCaptureStepperModelValue,
+  type MenuCaptureStepperWizardPhase,
+} from '~/utils/menu-capture-stepper';
+import {
   openMenuCaptureStopDialogAfterWrite,
   openMenuCaptureStopDialogIfRequested,
   requestMenuCaptureStopSession,
@@ -15,7 +20,7 @@ import {
 } from '~/utils/menu-capture-stop-session';
 import { savedRadioModelLabel } from '~/utils/saved-radios';
 
-type WizardPhase = 'baseline' | 'change' | 'review' | 'more' | 'restore' | 'export';
+type WizardPhase = MenuCaptureStepperWizardPhase;
 
 const menuCaptureIntroCopy =
   'HamBench will read a baseline image, you change one front-panel menu at a time, then HamBench writes the original image back. Save the capture file and send it to your driver maintainer. Nothing is uploaded.';
@@ -80,12 +85,18 @@ const exportCompleted = ref(false);
 const exporting = ref(false);
 const lastSavedToDownloadsPath = ref<string | undefined>();
 
-const stepperItems = [
-  { title: 'Baseline', value: 'baseline' },
-  { title: 'Capture', value: 'change' },
-  { title: 'Restore', value: 'restore' },
-  { title: 'Export', value: 'export' },
-];
+const stepperItems = computed(() =>
+  buildMenuCaptureStepperItems({
+    session: session.value,
+    phase: phase.value,
+  }),
+);
+
+const stepperModelValue = computed(() => menuCaptureStepperModelValue(phase.value));
+
+const showCapturedStepsAside = computed(
+  () => Boolean(session.value?.steps.length) && phase.value !== 'more',
+);
 
 const phaseInstructions: Record<WizardPhase, string | undefined> = {
   baseline: 'Put the radio in clone mode. Do not change any menus. When you are ready, read the baseline image.',
@@ -476,27 +487,47 @@ function onStopSessionClick(): void {
 
       <UStepper
         :items="stepperItems"
-        :model-value="phase === 'more' || phase === 'review' ? 'change' : phase"
-        size="xs"
+        :model-value="stepperModelValue"
+        orientation="vertical"
+        size="sm"
+        color="primary"
         :linear="true"
-        class="w-full"
-      />
+        disabled
+        class="@container w-full"
+        :ui="{
+          root: 'flex gap-4 @max-[720px]:flex-col',
+          header: 'w-60 shrink-0 border-e border-default pe-4 @max-[720px]:w-full @max-[720px]:border-e-0 @max-[720px]:border-b @max-[720px]:pb-4',
+          content: 'min-w-0 flex-1',
+        }"
+      >
+        <template #indicator="{ item }">
+          <UIcon
+            v-if="item.showsAsComplete"
+            name="i-lucide-check"
+            class="size-4"
+          />
+          <template v-else>
+            {{ item.stepIndex }}
+          </template>
+        </template>
 
-      <p v-if="activePhaseInstruction" class="text-sm text-muted">
-        {{ activePhaseInstruction }}
-      </p>
+        <template #content>
+          <div class="flex flex-col gap-4">
+            <p v-if="activePhaseInstruction" class="text-sm text-muted">
+              {{ activePhaseInstruction }}
+            </p>
 
-      <section v-if="phase === 'baseline'" class="space-y-3">
+            <section v-if="phase === 'baseline'" class="space-y-3">
         <p class="text-sm text-muted">
           {{ menuCaptureIntroCopy }}
         </p>
         <p class="text-sm text-muted">
           {{ phaseInstructions.baseline }}
         </p>
-        <UButton label="Read baseline" icon="i-hambench-radio-read" color="primary" :loading="captureBusy" @click="onReadBaseline" />
-      </section>
+              <UButton label="Read baseline" icon="i-hambench-radio-read" color="primary" :loading="captureBusy" @click="onReadBaseline" />
+            </section>
 
-      <section v-else-if="phase === 'change'" class="space-y-3">
+            <section v-else-if="phase === 'change'" class="space-y-3">
         <MenuCaptureStepFields
           v-model:menu-number="menuNumber"
           v-model:menu-name="menuName"
@@ -508,10 +539,10 @@ function onStopSessionClick(): void {
         <p v-if="menuPrefill && menuPrefill.fields.length > 1" class="text-xs text-muted">
           Menu {{ menuPrefill.menuNumber }} also maps to: {{ menuPrefill.fields.map((field) => field.label).join(', ') }}.
         </p>
-        <UButton label="Read after change" icon="i-hambench-radio-read" color="primary" :loading="captureBusy" @click="onReadStep" />
-      </section>
+              <UButton label="Read after change" icon="i-hambench-radio-read" color="primary" :loading="captureBusy" @click="onReadStep" />
+            </section>
 
-      <section v-else-if="phase === 'review' && pendingAnalysis && pendingBeforeImage && pendingAfterImage" class="space-y-3">
+            <section v-else-if="phase === 'review' && pendingAnalysis && pendingBeforeImage && pendingAfterImage" class="space-y-3">
         <MenuCaptureStepFields
           v-model:menu-number="menuNumber"
           v-model:menu-name="menuName"
@@ -550,25 +581,25 @@ function onStopSessionClick(): void {
           before-label="Previous read"
           after-label="This read"
         />
-        <div class="flex flex-wrap gap-2">
-          <UButton label="Keep and continue" color="primary" @click="onKeepAndContinueReview" />
-          <UButton label="Redo this step" color="neutral" variant="outline" @click="onRedoReviewStep" />
-        </div>
-      </section>
+              <div class="flex flex-wrap gap-2">
+                <UButton label="Keep and continue" color="primary" @click="onKeepAndContinueReview" />
+                <UButton label="Redo this step" color="neutral" variant="outline" @click="onRedoReviewStep" />
+              </div>
+            </section>
 
-      <section v-else-if="phase === 'more'" class="space-y-3">
-        <p class="text-sm font-medium text-toned">
-          {{ session?.steps.length ?? 0 }} menu{{ (session?.steps.length ?? 0) === 1 ? '' : 's' }} captured.
-        </p>
-        <MenuCaptureCapturedStepsList v-if="session?.steps.length" :steps="session.steps" />
-        <div class="flex flex-wrap gap-2">
-          <UButton label="Capture another menu" color="primary" @click="phase = 'change'" />
-          <UButton label="Restore original radio image" color="neutral" variant="outline" @click="phase = 'restore'" />
-          <UButton label="Redo last step" color="neutral" variant="ghost" :disabled="!session?.steps.length" @click="redoLastStep" />
-        </div>
-      </section>
+            <section v-else-if="phase === 'more'" class="space-y-3">
+              <p class="text-sm font-medium text-toned">
+                {{ session?.steps.length ?? 0 }} menu{{ (session?.steps.length ?? 0) === 1 ? '' : 's' }} captured.
+              </p>
+              <MenuCaptureCapturedStepsList v-if="session?.steps.length" :steps="session.steps" />
+              <div class="flex flex-wrap gap-2">
+                <UButton label="Capture another menu" color="primary" @click="phase = 'change'" />
+                <UButton label="Restore original radio image" color="neutral" variant="outline" @click="phase = 'restore'" />
+                <UButton label="Redo last step" color="neutral" variant="ghost" :disabled="!session?.steps.length" @click="redoLastStep" />
+              </div>
+            </section>
 
-      <section v-else-if="phase === 'restore'" class="space-y-3">
+            <section v-else-if="phase === 'restore'" class="space-y-3">
         <UAlert
           color="error"
           variant="subtle"
@@ -620,44 +651,52 @@ function onStopSessionClick(): void {
           Verification read did not match the baseline, or the read failed before this build recorded a status. Use Verify
           again or export the capture for your maintainer.
         </p>
-        <p v-else-if="menuCaptureRestoreIsVerified(session?.restore)" class="text-sm text-success">
-          Radio matches the baseline read.
-        </p>
-      </section>
+              <p v-else-if="menuCaptureRestoreIsVerified(session?.restore)" class="text-sm text-success">
+                Radio matches the baseline read.
+              </p>
+            </section>
 
-      <section v-else-if="phase === 'export'" class="space-y-3">
-        <div class="grid gap-3 sm:grid-cols-2">
-          <UFormField label="Callsign">
-            <UInput v-model="callsign" class="w-full uppercase" />
-          </UFormField>
-          <UFormField label="Firmware">
-            <UInput v-model="firmware" class="w-full font-mono" placeholder="If you know it" />
-          </UFormField>
-        </div>
-        <UFormField label="Notes for the driver maintainer">
-          <UTextarea v-model="operatorNotes" :rows="3" class="w-full" :readonly="exportCompleted" :disabled="exportCompleted" />
-        </UFormField>
-        <div class="flex flex-wrap gap-2">
-          <UButton
-            v-if="!exportCompleted"
-            label="Save capture file"
-            icon="i-lucide-download"
-            color="primary"
-            :loading="exporting"
-            @click="onExport"
-          />
-          <UButton v-else label="Start new capture" color="primary" @click="onStartNewCapture" />
-          <UButton label="Done" color="neutral" variant="outline" :disabled="!exportCompleted" @click="onDone" />
-        </div>
-        <UAlert
-          v-if="exportSavedPath"
-          color="success"
-          variant="subtle"
-          icon="i-lucide-circle-check"
-          title="Capture saved"
-          :description="exportSavedPath"
-        />
-      </section>
+            <section v-else-if="phase === 'export'" class="space-y-3">
+              <div class="grid gap-3 sm:grid-cols-2">
+                <UFormField label="Callsign">
+                  <UInput v-model="callsign" class="w-full uppercase" />
+                </UFormField>
+                <UFormField label="Firmware">
+                  <UInput v-model="firmware" class="w-full font-mono" placeholder="If you know it" />
+                </UFormField>
+              </div>
+              <UFormField label="Notes for the driver maintainer">
+                <UTextarea v-model="operatorNotes" :rows="3" class="w-full" :readonly="exportCompleted" :disabled="exportCompleted" />
+              </UFormField>
+              <div class="flex flex-wrap gap-2">
+                <UButton
+                  v-if="!exportCompleted"
+                  label="Save capture file"
+                  icon="i-lucide-download"
+                  color="primary"
+                  :loading="exporting"
+                  @click="onExport"
+                />
+                <UButton v-else label="Start new capture" color="primary" @click="onStartNewCapture" />
+                <UButton label="Done" color="neutral" variant="outline" :disabled="!exportCompleted" @click="onDone" />
+              </div>
+              <UAlert
+                v-if="exportSavedPath"
+                color="success"
+                variant="subtle"
+                icon="i-lucide-circle-check"
+                title="Capture saved"
+                :description="exportSavedPath"
+              />
+            </section>
+
+            <MenuCaptureCapturedStepsList
+              v-if="showCapturedStepsAside"
+              :steps="session!.steps"
+            />
+          </div>
+        </template>
+      </UStepper>
     </template>
 
   </div>
