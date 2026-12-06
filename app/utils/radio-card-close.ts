@@ -22,4 +22,3 @@ export async function closeOpenRadioCard(
   deps.clearCardSession(id);
   deps.closeCard(id);
 }
-

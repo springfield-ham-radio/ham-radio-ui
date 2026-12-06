@@ -58,4 +58,3 @@ describe('closeOpenRadioCard', () => {
     expect(closeCard).toHaveBeenCalledWith('card-a');
   });
 });
-
