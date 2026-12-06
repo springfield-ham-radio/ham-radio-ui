@@ -192,7 +192,6 @@ export class KenwoodCatSession {
     if (this.profile.wakeCr) {
       await this.transport.write(Uint8Array.of(0x0d));
       await sleep(this.delayMs === 0 ? 0 : Math.max(this.delayMs, 150));
-      this.transport.discardBuffered();
     }
 
     this.transport.discardBuffered();
