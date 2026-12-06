@@ -22,6 +22,7 @@ const MAX_NOTE_LENGTH = 400;
 // Complete HTML comments are stripped before this runs, so <!-- only matches an
 // unclosed comment. <div and <details cover footers that tools append to PR bodies.
 const SECTION_END = /^(#|---$|<!--|<div|<details)/i;
+const RELEASE_NOTE_OPT_OUT = /^(none|n\/a)$/i;
 
 interface SectionScan {
   version: string;
@@ -314,7 +315,8 @@ function releaseNoteLines(body: string): string[] | undefined {
   }
 
   const note = joinNoteLines(section);
-  return note === '' || /^(none|n\/a)$/i.test(note) ? undefined : section;
+  const firstWord = note.trim().split(/\s+/)[0] ?? '';
+  return note === '' || RELEASE_NOTE_OPT_OUT.test(firstWord) ? undefined : section;
 }
 
 export function collectNoteFromPullRequestBody(body: string): string | undefined {
