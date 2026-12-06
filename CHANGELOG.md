@@ -1,5 +1,46 @@
 # Changelog
 
+## [3.34.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.33.0...v3.34.0) (2026-12-06)
+
+
+### Features
+
+* **aprs:** APRS and Packet use card session control and a content toolbar ([#313](https://github.com/springfield-ham-radio/ham-radio-ui/issues/313)) ([a3b33b8](https://github.com/springfield-ham-radio/ham-radio-ui/commit/a3b33b81c520876d21481a010b222dfdbcaf6637))
+* bump engine to 18.9.1 and show firmware gate outcome after read ([#326](https://github.com/springfield-ham-radio/ham-radio-ui/issues/326)) ([b1c3647](https://github.com/springfield-ham-radio/ham-radio-ui/commit/b1c36476a436b71bcba5afd3ae3ba1b0580056b8))
+* **cat:** status beside Disconnect and a Show debug tabs preference ([#311](https://github.com/springfield-ham-radio/ham-radio-ui/issues/311)) ([0a368d5](https://github.com/springfield-ham-radio/ham-radio-ui/commit/0a368d50639fabcf8e0441fa30ce110f06b5ab94))
+* confirm before discarding unsaved memory edits ([#295](https://github.com/springfield-ham-radio/ham-radio-ui/issues/295)) ([#320](https://github.com/springfield-ham-radio/ham-radio-ui/issues/320)) ([2450974](https://github.com/springfield-ham-radio/ham-radio-ui/commit/245097451470ad86e8841ae640b28fb0ba9b36a1))
+* **driver:** lay out menu capture steps in a vertical rail ([#328](https://github.com/springfield-ham-radio/ham-radio-ui/issues/328)) ([44bf971](https://github.com/springfield-ham-radio/ham-radio-ui/commit/44bf971ceb839f72013ee242a3ddd0b0648e44a6))
+* **drivers:** support beta drivers from the beta catalog ([#307](https://github.com/springfield-ham-radio/ham-radio-ui/issues/307)) ([8c8a971](https://github.com/springfield-ham-radio/ham-radio-ui/commit/8c8a97197614c746a357d2ba91bd1da35ed6a3eb))
+* **radio:** add New radio… to the Add radio menu ([#299](https://github.com/springfield-ham-radio/ham-radio-ui/issues/299)) ([63436db](https://github.com/springfield-ham-radio/ham-radio-ui/commit/63436db36ba87895e6475e58baa600a0383e4b46))
+* **radio:** add RadioTabHeader and use it on the CAT tab ([#312](https://github.com/springfield-ham-radio/ham-radio-ui/issues/312)) ([e7d8de6](https://github.com/springfield-ham-radio/ham-radio-ui/commit/e7d8de6a367a319a95e8d6ee2d79b0b07b5cc893))
+* **radio:** card-level session control, ConnectionStatusBadge, and CAT content pills ([#316](https://github.com/springfield-ham-radio/ham-radio-ui/issues/316)) ([e5327c8](https://github.com/springfield-ham-radio/ham-radio-ui/commit/e5327c8978cf89ee7d86e7ae309853db62928381))
+* **radio:** move open-radio pills to the content toolbar ([#318](https://github.com/springfield-ham-radio/ham-radio-ui/issues/318)) ([0d4e8fe](https://github.com/springfield-ham-radio/ham-radio-ui/commit/0d4e8fe0052bea4b787ab543f512f6a805ac688d))
+* **radio:** save a guest card as a radio ([#308](https://github.com/springfield-ham-radio/ham-radio-ui/issues/308)) ([05b800c](https://github.com/springfield-ham-radio/ham-radio-ui/commit/05b800cfd879414c4eb0a41d370f5ca1dfbe9515))
+* **radio:** show connection state on open-radio pills ([#319](https://github.com/springfield-ham-radio/ham-radio-ui/issues/319)) ([0474972](https://github.com/springfield-ham-radio/ham-radio-ui/commit/0474972a827ff87caa83ff75e9726384ff25033a))
+* stop a menu capture session without writing the radio ([#276](https://github.com/springfield-ham-radio/ham-radio-ui/issues/276)) ([f211a2d](https://github.com/springfield-ham-radio/ham-radio-ui/commit/f211a2dc4b51425d8000dc04b037d7d11a7628da))
+* **ui:** add AppPage and AppPageHeader, use them on the Radio page ([#314](https://github.com/springfield-ham-radio/ham-radio-ui/issues/314)) ([50db1ae](https://github.com/springfield-ham-radio/ham-radio-ui/commit/50db1aea2f946714143cde4023e3c7021f91ae00))
+* **ui:** every main page uses AppPage ([#315](https://github.com/springfield-ham-radio/ham-radio-ui/issues/315)) ([553b079](https://github.com/springfield-ham-radio/ham-radio-ui/commit/553b079a435ac161ba047b6a65fb83a5a260ddc8))
+* What's new page, once-per-version announcement, and menu entry ([#304](https://github.com/springfield-ham-radio/ham-radio-ui/issues/304)) ([#322](https://github.com/springfield-ham-radio/ham-radio-ui/issues/322)) ([b2e0cf3](https://github.com/springfield-ham-radio/ham-radio-ui/commit/b2e0cf3a8563500d8286b6012b7ff5c6f1d94bf4))
+
+
+### Bug Fixes
+
+* **aprs:** let a driver assert DTR/RTS for Monitor only ([#323](https://github.com/springfield-ham-radio/ham-radio-ui/issues/323)) ([7622bb1](https://github.com/springfield-ham-radio/ham-radio-ui/commit/7622bb19af0cd147461bf98f233e048985824dc5))
+* **aprs:** move APRS tab details into help icons ([#310](https://github.com/springfield-ham-radio/ham-radio-ui/issues/310)) ([41fd8f9](https://github.com/springfield-ham-radio/ham-radio-ui/commit/41fd8f9bb61f94b4f4daf8b2c21c82d08688d7e6))
+* **cat:** first connect after KISS exit no longer fails ID ([#329](https://github.com/springfield-ham-radio/ham-radio-ui/issues/329)) ([91fc38a](https://github.com/springfield-ham-radio/ham-radio-ui/commit/91fc38a5f21daebd3047a2f4f89d187dc8f9a941))
+* **ci:** repair dependabot auto-merge workflow startup ([#291](https://github.com/springfield-ham-radio/ham-radio-ui/issues/291)) ([094d24c](https://github.com/springfield-ham-radio/ham-radio-ui/commit/094d24c676bc79edbd09ada3ccd3c82c9b87cf52))
+* **deps:** align Tauri Rust crates with JS 2.13 ([#292](https://github.com/springfield-ham-radio/ham-radio-ui/issues/292)) ([6f6d7e2](https://github.com/springfield-ham-radio/ham-radio-ui/commit/6f6d7e2c524e666acfe0d481a64e7c809888c943))
+* **deps:** bump ip-address from 10.7.3 to 10.7.7 ([#287](https://github.com/springfield-ham-radio/ham-radio-ui/issues/287)) ([731b48f](https://github.com/springfield-ham-radio/ham-radio-ui/commit/731b48f01692d1b8d181cc70c85a14c73f9ea30b))
+* **deps:** bump the production-npm group across 1 directory with 4 updates ([#297](https://github.com/springfield-ham-radio/ham-radio-ui/issues/297)) ([fe518d5](https://github.com/springfield-ham-radio/ham-radio-ui/commit/fe518d500582d272aeafe7d3d4b42a9ddddecfb3))
+* **deps:** bump the rust-crates group across 1 directory with 4 updates ([#296](https://github.com/springfield-ham-radio/ham-radio-ui/issues/296)) ([f355fa0](https://github.com/springfield-ham-radio/ham-radio-ui/commit/f355fa010ffeb2d5bba30707320f90ff83598ab5))
+* let native menu handle Save shortcuts in Tauri ([#325](https://github.com/springfield-ham-radio/ham-radio-ui/issues/325)) ([a96eba9](https://github.com/springfield-ham-radio/ham-radio-ui/commit/a96eba9499fee7adf10d9c9012e1825aca531309))
+* **radio:** tidy the radio card header and tab bar ([#309](https://github.com/springfield-ham-radio/ham-radio-ui/issues/309)) ([fa4a7f2](https://github.com/springfield-ham-radio/ham-radio-ui/commit/fa4a7f2813144dec50e958bd1b1bf4e3945a4015))
+* release notes CI test and none opt-out parsing ([#330](https://github.com/springfield-ham-radio/ham-radio-ui/issues/330)) ([6fb195d](https://github.com/springfield-ham-radio/ham-radio-ui/commit/6fb195d6dfdda8e6461ac3d906efced2e7978913))
+* **release:** collect release notes from merged PRs into RELEASE_NOTES.md ([#306](https://github.com/springfield-ham-radio/ham-radio-ui/issues/306)) ([e3ac26f](https://github.com/springfield-ham-radio/ham-radio-ui/commit/e3ac26fcf6018e6d4fd8514aff30c0b8a03539ba))
+* **release:** publish RELEASE_NOTES.md as release body and updater notes ([#303](https://github.com/springfield-ham-radio/ham-radio-ui/issues/303)) ([#321](https://github.com/springfield-ham-radio/ham-radio-ui/issues/321)) ([ad27775](https://github.com/springfield-ham-radio/ham-radio-ui/commit/ad27775780195fdd11987712a1f17e1752a3ebf2))
+* remove duplicate useMenuCaptureSessionVisible auto-import ([#324](https://github.com/springfield-ham-radio/ham-radio-ui/issues/324)) ([f1f07e4](https://github.com/springfield-ham-radio/ham-radio-ui/commit/f1f07e453eb9a67db3749adb29d361eef4d5d8c8))
+* **sniffer:** remove dead-code warnings in src-tauri ([#301](https://github.com/springfield-ham-radio/ham-radio-ui/issues/301)) ([1dedafb](https://github.com/springfield-ham-radio/ham-radio-ui/commit/1dedafb4e734efea2e2a6009eec3a14c452f2816))
+
 ## [3.33.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.32.2...v3.33.0) (2026-12-05)
 
 ### Features
