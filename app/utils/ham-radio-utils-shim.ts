@@ -37,6 +37,33 @@ export {
   memoryImageSize,
   MemoryMapRadioCodec,
 } from '../../node_modules/@springfield/ham-radio-utils/dist/memory/memory-map-radio-codec.js';
+export { applyExtracts } from '../../node_modules/@springfield/ham-radio-utils/dist/framing/extract.js';
+export {
+  numberToBytes,
+  parseLiteralByte,
+} from '../../node_modules/@springfield/ham-radio-utils/dist/framing/byte-tokens.js';
+export {
+  decodeInteger,
+  encodeInteger,
+  integerTypeWidth,
+  parsePlaceholderToken,
+} from '../../node_modules/@springfield/ham-radio-utils/dist/framing/placeholders.js';
+export {
+  applyTransformsDecode,
+  applyTransformsEncode,
+} from '../../node_modules/@springfield/ham-radio-utils/dist/framing/transforms.js';
+export {
+  computeChecksum,
+  crcRocksoft,
+  createFrameCodec,
+  selfTestAllPresets,
+} from '../../node_modules/@springfield/ham-radio-utils/dist/framing/index.js';
+export {
+  checksumByteSize,
+  resolveCrcParameters,
+  selfTestChecksum,
+} from '../../node_modules/@springfield/ham-radio-utils/dist/framing/checksums.js';
+export { FrameDecodeError, PlaceholderRangeError } from '../../node_modules/@springfield/ham-radio-utils/dist/framing/errors.js';
 export { default as licenseClasses } from '../../node_modules/@springfield/ham-radio-utils/dist/db/license-classes.json' with { type: 'json' };
 export { default as bands } from '../../node_modules/@springfield/ham-radio-utils/dist/db/bands.json' with { type: 'json' };
 
