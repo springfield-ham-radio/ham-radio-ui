@@ -34,10 +34,10 @@
   },
   "dependencies": {
     "@nuxt/ui": "4.13.1",
-    "@springfield/ham-radio-api": "18.7.0",
-    "@springfield/ham-radio-driver": "^3.8.2",
+    "@springfield/ham-radio-api": "18.9.1",
+    "@springfield/ham-radio-driver": "^3.9.1",
     "@springfield/ham-radio-registry": "2.3.0",
-    "@springfield/ham-radio-utils": "^4.22.0",
+    "@springfield/ham-radio-utils": "^4.25.0",
     "@tanstack/vue-virtual": "^3.13.57",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
@@ -74,7 +74,7 @@
     "vue-tsc": "^3.3.14"
   },
   "resolutions": {
-    "@springfield/ham-radio-api": "18.7.0",
+    "@springfield/ham-radio-api": "18.9.1",
     "esbuild@npm:^0.27.0": "0.28.2",
     "glob": "14.0.3",
     "minimatch": "11.0.3",

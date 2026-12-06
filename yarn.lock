@@ -2607,25 +2607,26 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-api@npm:18.7.0":
-  version: 18.7.0
-  resolution: "@springfield/ham-radio-api@npm:18.7.0"
+"@springfield/ham-radio-api@npm:18.9.1":
+  version: 18.9.1
+  resolution: "@springfield/ham-radio-api@npm:18.9.1"
   dependencies:
     loglayer: "npm:^9.4.0"
     ts-brand: "npm:^0.2.0"
-  checksum: 10c0/f1b0fc7bf474e68e03c7be6f494b05dce4e29bab691ed681155794a3b56eb3ec0e6c69b6e202befb7dd6d38b315245d4e2baa389eb15f722c2c6a1df1817f02e
+  checksum: 10c0/2ce9ea2288ec6daf472e29c53e5227f83a324ce70697960b18213a75405ee53b6ed2f7ff72ed8e8700830eea4972bb51c14b9f20e1fcdca38800749a74fd317a
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-driver@npm:^3.8.2":
-  version: 3.8.2
-  resolution: "@springfield/ham-radio-driver@npm:3.8.2"
+"@springfield/ham-radio-driver@npm:^3.9.1":
+  version: 3.9.1
+  resolution: "@springfield/ham-radio-driver@npm:3.9.1"
   dependencies:
-    "@springfield/ham-radio-api": "npm:^18.5.0"
-    "@springfield/ham-radio-utils": "npm:^4.19.0"
+    "@springfield/ham-radio-api": "npm:^18.8.0"
+    "@springfield/ham-radio-utils": "npm:^4.19.1"
     loglayer: "npm:^9.4.0"
+    semver: "npm:^7.8.6"
     serialport: "npm:^13.0.0"
-  checksum: 10c0/2067ccb91fd1a02af0473ba44775a5bc37c15f9c2799d41763b2685cf1ad3bb200dc375407d43369563d3c0edc2f7087db3a40ebab41afc103b79b491e638e44
+  checksum: 10c0/2e721b732b8f81d4c6e7e62c0edc9944883d119131f6b35515ad3afa23c5c41002a4d400e00bec6c926a2c02c21e0876d99544bb5630f0032715f43db81e5f31
   languageName: node
   linkType: hard
 
@@ -2646,10 +2647,10 @@ __metadata:
   dependencies:
     "@iconify-json/lucide": "npm:^1.2.163"
     "@nuxt/ui": "npm:4.13.1"
-    "@springfield/ham-radio-api": "npm:18.7.0"
-    "@springfield/ham-radio-driver": "npm:^3.8.2"
+    "@springfield/ham-radio-api": "npm:18.9.1"
+    "@springfield/ham-radio-driver": "npm:^3.9.1"
     "@springfield/ham-radio-registry": "npm:2.3.0"
-    "@springfield/ham-radio-utils": "npm:^4.22.0"
+    "@springfield/ham-radio-utils": "npm:^4.25.0"
     "@springfield/radio-module-baofeng": "npm:^3.1.0"
     "@tanstack/vue-virtual": "npm:^3.13.57"
     "@tauri-apps/api": "npm:^2.13.0"
@@ -2684,23 +2685,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@springfield/ham-radio-utils@npm:^4.19.0":
-  version: 4.19.0
-  resolution: "@springfield/ham-radio-utils@npm:4.19.0"
-  dependencies:
-    "@springfield/ham-radio-api": "npm:^18.3.0"
-    ajv: "npm:^8.20.0"
-    ajv-formats: "npm:^3.0.1"
-    fishery: "npm:^2.4.0"
-    loglayer: "npm:^9.4.0"
-    sprintf-js: "npm:^1.1.3"
-  bin:
-    ham-radio-pack-beta: dist/pack/pack-beta-cli.js
-  checksum: 10c0/31964aca1b7108cb691891f1e1fd1cbdcb2d22ab0e8449ea17131141949e24a3cd957fd3e98572a8ba25d88842acea8f8274e67478bb88309ca9c24b1c7909cb
-  languageName: node
-  linkType: hard
-
-"@springfield/ham-radio-utils@npm:^4.19.1, @springfield/ham-radio-utils@npm:^4.22.0":
+"@springfield/ham-radio-utils@npm:^4.19.1":
   version: 4.22.0
   resolution: "@springfield/ham-radio-utils@npm:4.22.0"
   dependencies:
@@ -2713,6 +2698,22 @@ __metadata:
   bin:
     ham-radio-pack-beta: dist/pack/pack-beta-cli.js
   checksum: 10c0/0136ec8baddc70dd52b7c4b3fb6b0ae42e8238d44cf40fde86a8189c8d2b872e53a8f6cbcfbd758328698e63d41c826630343f44ff5ecf6273b27cc47d8913fb
+  languageName: node
+  linkType: hard
+
+"@springfield/ham-radio-utils@npm:^4.25.0":
+  version: 4.25.0
+  resolution: "@springfield/ham-radio-utils@npm:4.25.0"
+  dependencies:
+    "@springfield/ham-radio-api": "npm:^18.9.0"
+    ajv: "npm:^8.20.0"
+    ajv-formats: "npm:^3.0.1"
+    fishery: "npm:^2.4.0"
+    loglayer: "npm:^9.4.0"
+    sprintf-js: "npm:^1.1.3"
+  bin:
+    ham-radio-pack-beta: dist/pack/pack-beta-cli.js
+  checksum: 10c0/7bcf94dcaf71911ec2dfd169243ee8b179b564eec654520aecd343ddf4f111f0172c31c5c6c91aa3e93720348c9d98cf8e6d8a957b1f4207c234d71ba1ba1617
   languageName: node
   linkType: hard
 
