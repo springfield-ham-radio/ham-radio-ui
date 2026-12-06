@@ -43,7 +43,7 @@ The heading matches in any case. HTML comments are removed first, so the templat
 
 ### `RELEASE_NOTES.md`
 
-One markdown file, newest release first. Each version is `## X.Y.Z (YYYY-MM-DD)` with one plain-text bullet per note. An optional `(#123)` at the end of a bullet links back to the pull request. Every release has an entry. When nothing user-facing landed, the entry has exactly one bullet: `No user-visible changes in this release.` History starts with the first release after this process; older 3.x releases are not backfilled.
+One markdown file, newest release first. Each version is `## X.Y.Z (YYYY-MM-DD)` with one plain-text bullet per note. An optional `(#123)` at the end of a bullet links back to the pull request. Every release has an entry. When nothing user-facing landed, the entry has exactly one bullet: `No user-visible changes in this release.` History starts with the first release after this process; older 3.x releases are not backfilled. The desktop app bundles this file at build time and lists it on the **What's new** page (header version badge, **Preferences → Updates**, and the app menu). Hand edits to older entries on `main` reach installed builds only in the next release that ships an updated bundle.
 
 ### What the collector does
 

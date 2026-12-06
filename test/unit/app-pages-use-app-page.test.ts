@@ -32,7 +32,7 @@ const PENDING_APP_PAGE: readonly AppSectionId[] = [
 ];
 
 /** Routes that are not main AppPage sections. */
-const EXEMPT_PAGE_FILES = ['preferences', 'cat'] as const;
+const EXEMPT_PAGE_FILES = ['preferences', 'cat', 'whats-new'] as const;
 
 /** Every Nuxt page file under app/pages maps to a section id (or is exempt). */
 const PAGE_FILE_SECTION: Record<string, AppSectionId> = {
