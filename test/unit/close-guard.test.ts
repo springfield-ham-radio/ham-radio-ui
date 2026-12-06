@@ -117,3 +117,4 @@ describe('close-guard helpers', () => {
     expect(event.returnValue).toBe('');
   });
 });
+

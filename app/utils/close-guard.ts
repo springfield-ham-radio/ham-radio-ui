@@ -54,3 +54,4 @@ export async function handleAppQuitRequested(options: {
     await options.exitApp(0);
   }
 }
+

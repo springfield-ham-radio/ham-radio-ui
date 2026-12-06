@@ -36,3 +36,4 @@ export function quitUnsavedMemoryDescription(cardNames: string[]): string {
 
   return `Unsaved memory edits on ${cardNames.join(', ')}.`;
 }
+

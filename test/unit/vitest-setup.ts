@@ -9,3 +9,4 @@ vi.stubGlobal('useUnsavedMemoryConfirm', () => ({
   cancel: vi.fn(),
   discard: vi.fn(),
 }));
+
