@@ -14,7 +14,6 @@ describe('APRS receive capability', () => {
           baudRate: 19200,
           baudRates: [9600, 19200],
           help: 'COM menu 528',
-          rts: true,
         },
       },
     });

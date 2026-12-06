@@ -133,7 +133,8 @@ function lines(value: unknown, max: number): string[] | undefined {
   return copy.slice(0, max);
 }
 
-function lineState(value: unknown): boolean | undefined | null {
+/** `asserted` or `low`. Undefined when omitted. Null when unusable. */
+export function parseAprsHostLineState(value: unknown): boolean | undefined | null {
   if (value === undefined) {
     return undefined;
   }
@@ -147,6 +148,10 @@ function lineState(value: unknown): boolean | undefined | null {
   }
 
   return null;
+}
+
+function lineState(value: unknown): boolean | undefined | null {
+  return parseAprsHostLineState(value);
 }
 
 function parseManualHost(value: Record<string, unknown>): AprsHostProfile | undefined {

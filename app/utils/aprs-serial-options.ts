@@ -3,9 +3,10 @@ import { isAprsComBaudRate, type AprsComBaudRate } from '~/utils/aprs-d710';
 /**
  * Line state for the passive menu 604 monitor.
  *
- * RTS and DTR stay deasserted. Flow control stays off because that is the
- * session Bryan already verified. The host listener uses software flow
- * control instead, matching the TNC `XFLOW` default.
+ * RTS and DTR stay deasserted unless the driver's aprs block asserts them.
+ * Flow control stays off because that is the session Bryan already verified.
+ * The host listener uses software flow control instead, matching the TNC
+ * `XFLOW` default.
  */
 export interface AprsSerialOpenOptions {
   path: string;
@@ -19,7 +20,7 @@ export interface AprsSerialOpenOptions {
   dtr: false;
 }
 
-export function aprsSerialOpenOptions(path: string, baudRate: number): AprsSerialOpenOptions {
+export function aprsSerialOpenOptions(path: string, baudRate: number, lines?: AprsHostSerialLines): AprsSerialOpenOptions {
   if (!isAprsComBaudRate(baudRate)) {
     throw new Error('COM port baud must be 9600, 19200, 38400, or 57600');
   }
@@ -32,8 +33,8 @@ export function aprsSerialOpenOptions(path: string, baudRate: number): AprsSeria
     parity: 'none',
     rtscts: false,
     flowControl: 'none',
-    rts: false,
-    dtr: false,
+    rts: lines?.rts ?? false,
+    dtr: lines?.dtr ?? false,
   };
 }
 
