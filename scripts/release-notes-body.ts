@@ -18,6 +18,15 @@ export function stripReleaseTagPrefix(tag: string): string {
   return trimmed.startsWith('v') ? trimmed.slice(1) : trimmed;
 }
 
+function isEnoent(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as NodeJS.ErrnoException).code === 'ENOENT'
+  );
+}
+
 export function releaseNotesBodyForTag(
   tag: string,
   readMarkdown: () => string,
@@ -32,8 +41,12 @@ export function releaseNotesBodyForTag(
 
   try {
     markdown = readMarkdown();
-  } catch {
-    return { ok: true, body: PRE_ADR_STATIC_RELEASE_BODY };
+  } catch (error) {
+    if (isEnoent(error)) {
+      return { ok: true, body: PRE_ADR_STATIC_RELEASE_BODY };
+    }
+
+    throw error;
   }
 
   const entry = parseReleaseNotes(markdown).find((candidate) => candidate.version === version);

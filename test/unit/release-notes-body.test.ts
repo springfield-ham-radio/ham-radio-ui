@@ -53,11 +53,24 @@ describe('releaseNotesBodyForTag', () => {
   });
 
   it('uses the static string when the file is missing', () => {
+    const enoent = Object.assign(new Error('ENOENT: no such file or directory'), {
+      code: 'ENOENT',
+    });
     const result = releaseNotesBodyForTag('v3.33.0', () => {
-      throw new Error('ENOENT');
+      throw enoent;
     });
 
     expect(result).toEqual({ ok: true, body: PRE_ADR_STATIC_RELEASE_BODY });
+  });
+
+  it('rethrows non-ENOENT read errors', () => {
+    const error = Object.assign(new Error('permission denied'), { code: 'EACCES' });
+
+    expect(() =>
+      releaseNotesBodyForTag('v3.33.0', () => {
+        throw error;
+      }),
+    ).toThrow('permission denied');
   });
 
   it('accepts a tag without the v prefix', () => {
