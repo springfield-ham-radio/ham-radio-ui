@@ -195,6 +195,8 @@ export class KenwoodCatSession {
       this.transport.discardBuffered();
     }
 
+    this.transport.discardBuffered();
+
     const identity = await this.command('ID');
     const radioIdentity = identity.fields.join(' ') || identity.raw.replace(/^ID\s+/i, '') || 'Kenwood';
 
