@@ -9,7 +9,7 @@ Equations in the sidebar are typeset with [KaTeX](https://katex.org).
 
 ## Open the page
 
-Use the **WaveBench** tab in the header, after Log. Switch experiments with the **Filters** / **AM / FM** pills in the page header nav row; the **?** help icon describes the active experiment.
+Use the **WaveBench** tab in the header, after Log. **Filters** / **AM / FM** experiment pills and the **RC / LC** network switch (on the Filters experiment) sit in the content toolbar under the page header; the **?** help icon describes the active experiment.
 
 ## Oscilloscope
 

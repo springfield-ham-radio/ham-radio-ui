@@ -30,11 +30,6 @@ const kindItems: TabsItem[] = [
   { label: 'Band-pass', value: 'band-pass', icon: 'i-lucide-audio-waveform' },
 ];
 
-const topologyItems: TabsItem[] = [
-  { label: 'RC · 1st order', value: 'rc' },
-  { label: 'LC · Butterworth', value: 'lc' },
-];
-
 const stimulusItems: TabsItem[] = [
   { label: 'Sine', value: 'sine' },
   { label: 'Square', value: 'square' },
@@ -59,8 +54,8 @@ const frequencyUnitItems = [
 
 const defaultPreset = FILTER_PRESETS[0]!;
 
-const kind = ref<FilterKind>(defaultPreset.parameters.kind);
-const topology = ref<FilterNetwork>(defaultPreset.parameters.topology);
+const kind = defineModel<FilterKind>('kind', { default: defaultPreset.parameters.kind });
+const topology = defineModel<FilterNetwork>('topology', { default: defaultPreset.parameters.topology });
 const cutoffHz = ref(defaultPreset.parameters.cutoffHz);
 const centerHz = ref(defaultPreset.parameters.centerHz);
 const bandwidthHz = ref(defaultPreset.parameters.bandwidthHz);
@@ -378,19 +373,8 @@ function sliderToHz(slider: number, minHz: number, maxHz: number): number {
         class="w-auto"
         :ui="{ list: 'w-auto', trigger: 'grow-0' }"
       />
-      <UTabs
-        v-if="kind !== 'band-pass'"
-        v-model="topology"
-        :items="topologyItems"
-        :content="false"
-        color="neutral"
-        variant="pill"
-        size="sm"
-        class="w-auto"
-        :ui="{ list: 'w-auto', trigger: 'grow-0' }"
-      />
       <UBadge
-        v-else
+        v-if="kind === 'band-pass'"
         label="Series RLC"
         color="neutral"
         variant="subtle"
