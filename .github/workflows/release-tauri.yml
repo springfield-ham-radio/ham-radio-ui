@@ -46,7 +46,23 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       id: ${{ steps.lookup.outputs.id }}
+      notes: ${{ steps.release_notes.outputs.notes }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: release_notes
+        run: |
+          NOTES="$(node scripts/release-notes-body.ts "${{ inputs.tag }}")"
+          delimiter="$(openssl rand -hex 16)"
+          {
+            echo "notes<<${delimiter}"
+            printf '%s\n' "$NOTES"
+            echo "${delimiter}"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/create-github-app-token@v3
         id: app-token
         with:
@@ -251,11 +267,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ steps.updater_signing.outputs.private_key_password }}
         with:
           releaseId: ${{ needs.release.outputs.id }}
-          releaseBody: See the assets to download this version and install.
+          releaseBody: ${{ needs.release.outputs.notes }}
           args: ${{ matrix.args }}
 
   rename-downloads:
-    needs: publish-tauri
+    needs: [publish-tauri, release]
     if: always() && (needs.publish-tauri.result == 'success' || needs.publish-tauri.result == 'failure')
     runs-on: ubuntu-latest
     steps:
@@ -298,11 +314,13 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.tag }}
+          NOTES: ${{ needs.release.outputs.notes }}
         run: |
           gh release edit "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --draft=false \
-            --title "HamBench $RELEASE_TAG"
+            --title "HamBench $RELEASE_TAG" \
+            --notes "$NOTES"
 
       # tauri-action updates the release without make_latest, and the API
       # default marks that release as latest. Point releases/latest at the

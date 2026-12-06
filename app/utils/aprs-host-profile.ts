@@ -133,7 +133,8 @@ function lines(value: unknown, max: number): string[] | undefined {
   return copy.slice(0, max);
 }
 
-function lineState(value: unknown): boolean | undefined | null {
+/** `asserted` or `low`. Undefined when omitted. Null when unusable. */
+export function parseAprsHostLineState(value: unknown): boolean | undefined | null {
   if (value === undefined) {
     return undefined;
   }
@@ -180,13 +181,13 @@ function parseManualHost(value: Record<string, unknown>): AprsHostProfile | unde
     flowControl = value.flowControl;
   }
 
-  const dtr = lineState(value.dtr);
+  const dtr = parseAprsHostLineState(value.dtr);
 
   if (dtr === null) {
     return undefined;
   }
 
-  const rts = lineState(value.rts);
+  const rts = parseAprsHostLineState(value.rts);
 
   if (rts === null) {
     return undefined;
@@ -341,13 +342,13 @@ function parseCommandHost(value: Record<string, unknown>): AprsHostProfile | und
     flowControl = value.flowControl;
   }
 
-  const dtr = lineState(value.dtr);
+  const dtr = parseAprsHostLineState(value.dtr);
 
   if (dtr === null) {
     return undefined;
   }
 
-  const rts = lineState(value.rts);
+  const rts = parseAprsHostLineState(value.rts);
 
   if (rts === null) {
     return undefined;

@@ -18,6 +18,7 @@
     />
     <ChannelPrintDialog />
     <OnboardingStepper />
+    <UnsavedMemoryConfirmModal />
   </UApp>
 </template>
 

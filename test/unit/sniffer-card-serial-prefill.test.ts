@@ -57,6 +57,14 @@ describe('sniffer card serial prefill', () => {
       setLayout: vi.fn(),
     }));
     vi.stubGlobal('useSavedRadios', () => ({ radios: ref([]) }));
+    vi.stubGlobal('useUnsavedMemoryConfirm', () => ({
+      confirmReplaceUnsaved: vi.fn(async () => true),
+      confirmCloseDiscard: vi.fn(async () => true),
+      confirmQuitUnsaved: vi.fn(async () => true),
+      pending: ref(undefined),
+      cancel: vi.fn(),
+      discard: vi.fn(),
+    }));
     vi.stubGlobal('useSnifferCapture', () => ({
       markCaptureActive: vi.fn(),
       syncCapturingFromBridgeStatus: vi.fn(),

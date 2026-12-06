@@ -7,7 +7,7 @@ const OPEN_TIMEOUT_MS = 5000;
 /**
  * Open the COM-port feed for receive only.
  *
- * The returned port cannot write. RTS and DTR are passed as false.
+ * The returned port cannot write. RTS and DTR follow the driver's aprs block.
  * Hardware flow control does not ioctl RTS; the serial driver owns that pin.
  * The default is flow control off, which is the passive open used when the
  * module omits `flowControl`.
@@ -16,8 +16,9 @@ export async function openAprsReceivePort(
   path: string,
   baudRate: number,
   flowControl: AprsHostFlowControl = 'none',
+  lines?: AprsHostSerialLines,
 ): Promise<AprsBytePort> {
-  const options = aprsHostSerialOpenOptions(path, baudRate, flowControl);
+  const options = aprsHostSerialOpenOptions(path, baudRate, flowControl, lines);
   const port = new TauriNodeSerialPort({
     path: options.path,
     baudRate: options.baudRate,
@@ -25,8 +26,8 @@ export async function openAprsReceivePort(
     stopBits: options.stopBits,
     parity: options.parity,
     flowControl: options.flowControl,
-    rts: false,
-    dtr: false,
+    rts: options.rts,
+    dtr: options.dtr,
     rtsManagedByDriver: options.rtsManagedByDriver,
   });
   const queued: Uint8Array[] = [];
