@@ -1770,16 +1770,18 @@ watch(usingEmptyStyle, () => {
       </ContentToolbar>
 
       <section class="relative min-h-0 flex-1" aria-label="Map">
-        <MapCanvas
-          ref="mapCanvas"
-          offline-fallback
-          v-model:load-error="loadError"
-          v-model:using-empty-style="usingEmptyStyle"
-          class="absolute inset-0 overflow-hidden"
-          @ready="onMapReady"
-          @style-load="onCanvasStyleLoad"
-          @connectivity-change="onConnectivityChange"
-        />
+        <div class="absolute inset-0">
+          <MapCanvas
+            ref="mapCanvas"
+            offline-fallback
+            v-model:load-error="loadError"
+            v-model:using-empty-style="usingEmptyStyle"
+            class="h-full w-full overflow-hidden"
+            @ready="onMapReady"
+            @style-load="onCanvasStyleLoad"
+            @connectivity-change="onConnectivityChange"
+          />
+        </div>
 
         <UAlert
           v-if="loadError"
