@@ -8,7 +8,7 @@ Memory protocol is separate: TH-F6 programs memories with live CAT (`catRead` / 
 
 ## Open the page
 
-On the Radio page, the page header band above the cards shows how many radios are open and how many have a live CAT session. Open the **CAT** tab on a card (after Channels and Settings). The card name row shows `Connected · CAT` (or **Connect** / **Disconnect**) beside the radio title; the subtitle still shows **model · serial port**. Hover the session **?** in the name row for how Connect picks the saved port. The page **?** explains opening radios.
+On the Radio page, the page header shows how many radios are open and how many have a live CAT session. When several cards are open in Tabs layout, neutral pills on the first content row under the header switch which card is active. Open the **CAT** tab on a card (after Channels and Settings). The card name row shows `Connected · CAT` (or **Connect** / **Disconnect**) beside the radio title; the subtitle still shows **model · serial port**. Hover the session **?** in the name row for how Connect picks the saved port. The page **?** explains opening radios.
 
 When **Radio Debug tab** is on in Preferences → Developer, the card **Debug** tab shows **Serial**, **CAT** (on radios that support CAT), **APRS** (on radios that support APRS), and **Hex Dump** pills. The CAT tab itself has no sub-tabs. With **Radio Debug tab** off, the Debug tab and hex view are hidden on the card.
 

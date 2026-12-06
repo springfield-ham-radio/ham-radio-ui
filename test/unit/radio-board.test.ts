@@ -155,7 +155,9 @@ describe('radio board', () => {
     expect(board).toContain(':scrolled="!tabbed && scrolled"');
     expect(board).not.toContain('<AppPageHeader');
     expect(board).toContain('radioPageStatusLine');
-    expect(board).toContain('pageNavPillsUi');
+    expect(board).toContain(':ui="pageNavPillsUi"');
+    expect(board).toContain('<ContentToolbar');
+    expect(board).not.toContain('#nav');
     expect(board).toContain('RADIO_PAGE_HELP');
     expect(board).toContain(':help="RADIO_PAGE_HELP"');
     expect(board).not.toMatch(/<p[^>]*>[^<]*Open a saved radio to read/);
