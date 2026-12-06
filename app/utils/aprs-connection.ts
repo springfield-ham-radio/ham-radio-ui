@@ -523,6 +523,7 @@ export interface AprsCardStatusInput {
   hostOpen: boolean;
   passiveConnecting: boolean;
   hostConnecting: boolean;
+  /** ?fixture=aprs-tnc-badge preview when the host snapshot is not kiss-confirmed yet. */
   kissConfirmed?: boolean;
   host?: Pick<AprsTncModeInput, 'kissConfirmed' | 'detectPhase' | 'commandPhase'>;
 }
@@ -545,7 +546,7 @@ export function aprsCardStatus(input: AprsCardStatusInput): {
     hostOpen: input.hostOpen,
     passiveConnecting: input.passiveConnecting,
     hostConnecting: input.hostConnecting,
-    kissConfirmed: input.kissConfirmed ?? input.host?.kissConfirmed === true,
+    kissConfirmed: input.kissConfirmed === true || input.host?.kissConfirmed === true,
   });
 
   const tnc: AprsTncModeInput = {

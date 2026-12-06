@@ -176,9 +176,6 @@ describe('RadioBoard open-radio pills toolbar', () => {
       snapshots: aprsHostSnapshots,
       connecting: ref({}),
     }));
-    vi.stubGlobal('useAprsTncMode', () => ({
-      requestedModes: ref({}),
-    }));
     vi.stubGlobal('useAddSavedRadio', () => ({ addSavedRadio: vi.fn() }));
     vi.stubGlobal('useImportExportRunner', () => ({
       entry: () => ({ label: 'Read', icon: 'i-lucide', id: 'read' }),

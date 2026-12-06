@@ -21,7 +21,6 @@ function lookup(partial: Partial<CardConnectionLookup> = {}): CardConnectionLook
     aprsHostSnapshots: {},
     aprsMonitorConnecting: {},
     aprsHostConnecting: {},
-    aprsSelectedModes: {},
     ...partial,
   };
 }
@@ -42,7 +41,6 @@ describe('card connection lookup helpers', () => {
             commandPhase: 'idle',
           } as import('../../app/utils/aprs-host-session.ts').AprsHostSnapshot,
         },
-        aprsSelectedModes: { home: 'host' },
       }),
     );
 
@@ -86,7 +84,6 @@ describe('card connection lookup helpers', () => {
             log: [],
           },
         },
-        aprsSelectedModes: { mobile: 'passive' },
       }),
     );
 

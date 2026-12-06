@@ -114,7 +114,7 @@ export function useAprsCardConnection(
       hostOpen: kissListening.value,
       passiveConnecting: isConnecting.value && !tncPreview.value,
       hostConnecting: hostConnecting.value && !tncPreview.value,
-      kissConfirmed: tncPreview.value === 'confirmed' || hostSnapshot.value?.kissConfirmed === true,
+      kissConfirmed: tncPreview.value === 'confirmed' ? true : undefined,
       host: hostSnapshot.value
         ? {
             kissConfirmed: hostSnapshot.value.kissConfirmed,
