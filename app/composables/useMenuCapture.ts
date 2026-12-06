@@ -123,8 +123,6 @@ function wizardExportDraftField(
   });
 }
 
-export { useMenuCaptureSessionVisible } from '~/utils/menu-capture-shared-state';
-
 export function useMenuCapture() {
   const toast = useToast();
   const injectedCardId = inject(radioCardIdKey);
