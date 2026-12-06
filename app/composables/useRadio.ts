@@ -732,6 +732,14 @@ export function useRadio() {
     return false;
   }
 
+  function cardMemoryUnsaved(id: string): boolean {
+    return isRadioMemoryHistoryUnsaved(sessions.value[id]?.memoryHistory);
+  }
+
+  const anyMemoryUnsaved = computed(() =>
+    Object.keys(sessions.value).some((id) => cardMemoryUnsaved(id)),
+  );
+
   function modelHasUnsavedOpenCard(modelId: string): boolean {
     for (const [id, session] of Object.entries(sessions.value)) {
       const model = cardModelId(id);
@@ -2651,6 +2659,12 @@ export function useRadio() {
       return;
     }
 
+    const { confirmReplaceUnsaved } = useUnsavedMemoryConfirm();
+
+    if (cardMemoryUnsaved(sessionId) && !(await confirmReplaceUnsaved())) {
+      return;
+    }
+
     try {
       const picked = await readTextFileWithPicker();
 
@@ -3416,6 +3430,8 @@ export function useRadio() {
     seedErrorReportDevFixture,
     seedWriteFailedDevFixture,
     memoryUnsaved,
+    cardMemoryUnsaved,
+    anyMemoryUnsaved,
     memoryUndoLabel,
     memoryRedoLabel,
     canUndoMemory,

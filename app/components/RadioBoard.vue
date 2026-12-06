@@ -21,6 +21,7 @@ const RADIO_PAGE_HELP =
 const { radios } = useSavedRadios();
 const {
   configurations,
+  cardMemoryUnsaved,
   clearCardSession,
   modulesInstallOpen,
   openModulesInstall,
@@ -47,6 +48,7 @@ const {
   cardById,
 } = useRadioBoard();
 const { disconnect, liveRadios } = useCat();
+const { confirmCloseDiscard } = useUnsavedMemoryConfirm();
 const pageBody = useTemplateRef<HTMLElement>('pageBody');
 const { scrolled, onScroll } = useScrolledShadow(pageBody);
 const radioPillsNav = useTemplateRef<HTMLElement>('radioPillsNav');
@@ -426,6 +428,10 @@ const layoutToggle = requiredToggleGroupModel(
 );
 
 async function closeRadio(id: string): Promise<void> {
+  if (cardMemoryUnsaved(id) && !(await confirmCloseDiscard())) {
+    return;
+  }
+
   const port = cardById(id)?.catPort;
 
   if (port) {
