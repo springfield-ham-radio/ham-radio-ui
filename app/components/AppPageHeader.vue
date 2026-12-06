@@ -90,61 +90,59 @@ watch(width, () => refreshSubtitleTruncation());
     :class="[pageHeaderBandClass, scrolled ? headerShadowClass : '']"
   >
     <div class="relative z-10 flex gap-3 px-4">
-      <div class="min-w-0 flex-1">
-        <div class="flex min-h-[72px] min-w-0 items-center gap-3 py-2.5">
-          <div
-            v-if="icon"
-            class="flex size-[42px] shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/25"
-          >
-            <UIcon :name="icon" class="size-5" />
+      <div class="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 py-2.5">
+        <div
+          v-if="icon"
+          class="flex size-[42px] shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/25"
+        >
+          <UIcon :name="icon" class="size-5" />
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <div class="flex min-w-0 items-center gap-1.5">
+            <h2 class="truncate text-xl font-semibold tracking-tight text-highlighted">
+              {{ title }}
+            </h2>
+            <slot name="help">
+              <HelpTooltip v-if="help" v-bind="typeof help === 'string' ? { text: help } : help" />
+            </slot>
+            <slot name="badge" :compact="compactConnectionBadge">
+              <ConnectionStatusBadge
+                v-if="connection"
+                :status="connection"
+                :variant="compactConnectionBadge ? 'compact' : 'default'"
+                size="md"
+              />
+              <span v-else-if="badge" class="inline-flex items-center">
+                <UTooltip :text="badgeTooltipText" :disabled="badgeTooltipDisabled">
+                  <UBadge
+                    :label="compactConnectionBadge ? undefined : badge.label"
+                    :color="badge.color"
+                    variant="subtle"
+                    size="md"
+                    :icon="badge.icon"
+                    :aria-label="badgeAriaLabel"
+                  />
+                </UTooltip>
+              </span>
+            </slot>
           </div>
 
-          <div class="min-w-0 flex-1">
-            <div class="flex min-w-0 items-center gap-1.5">
-              <h2 class="truncate text-xl font-semibold tracking-tight text-highlighted">
-                {{ title }}
-              </h2>
-              <slot name="help">
-                <HelpTooltip v-if="help" v-bind="typeof help === 'string' ? { text: help } : help" />
-              </slot>
-              <slot name="badge" :compact="compactConnectionBadge">
-                <ConnectionStatusBadge
-                  v-if="connection"
-                  :status="connection"
-                  :variant="compactConnectionBadge ? 'compact' : 'default'"
-                  size="md"
-                />
-                <span v-else-if="badge" class="inline-flex items-center">
-                  <UTooltip :text="badgeTooltipText" :disabled="badgeTooltipDisabled">
-                    <UBadge
-                      :label="compactConnectionBadge ? undefined : badge.label"
-                      :color="badge.color"
-                      variant="subtle"
-                      size="md"
-                      :icon="badge.icon"
-                      :aria-label="badgeAriaLabel"
-                    />
-                  </UTooltip>
-                </span>
-              </slot>
-            </div>
-
-            <div
-              v-if="subtitle || $slots.subtitle"
-              class="mt-0.5 min-w-0"
-            >
-              <slot name="subtitle">
-                <UTooltip :text="subtitle ?? ''" :disabled="!subtitleTruncated">
-                  <p
-                    ref="subtitleEl"
-                    class="truncate text-sm text-muted"
-                    aria-live="polite"
-                  >
-                    {{ subtitle }}
-                  </p>
-                </UTooltip>
-              </slot>
-            </div>
+          <div
+            v-if="subtitle || $slots.subtitle"
+            class="mt-0.5 min-w-0"
+          >
+            <slot name="subtitle">
+              <UTooltip :text="subtitle ?? ''" :disabled="!subtitleTruncated">
+                <p
+                  ref="subtitleEl"
+                  class="truncate text-sm text-muted"
+                  aria-live="polite"
+                >
+                  {{ subtitle }}
+                </p>
+              </UTooltip>
+            </slot>
           </div>
         </div>
       </div>

@@ -40,6 +40,16 @@ const savedB: SavedRadio = {
   updatedAt: 0,
 };
 
+const savedC: SavedRadio = {
+  id: 'c',
+  name: 'Bench',
+  manufacturer: 'Kenwood',
+  model: 'th-d74',
+  serialPort: '/dev/c',
+  createdAt: 0,
+  updatedAt: 0,
+};
+
 describe('RadioBoard open-radio pills toolbar', () => {
   const layout = ref<RadioBoardLayout>('tabs');
   const cards = ref([
@@ -88,7 +98,7 @@ describe('RadioBoard open-radio pills toolbar', () => {
       cardById: (id: string | undefined) => cards.value.find((card) => 'savedRadioId' in card && card.savedRadioId === id),
     }));
     vi.stubGlobal('useRadio', () => ({
-      configurations: ref([{}]),
+      configurations: ref([{ id: { model: 'tm-d710a', name: 'Kenwood TM-D710' } }]),
       clearCardSession: vi.fn(),
       modulesInstallOpen: ref(false),
       openModulesInstall: vi.fn(),
@@ -116,13 +126,14 @@ describe('RadioBoard open-radio pills toolbar', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
   function mountBoard() {
     return mount(RadioBoard, {
       global: {
-        components: { AppPage, ContentToolbar },
+        components: { AppPage, AppPageHeader, ContentToolbar },
         stubs: {
           RadioCard: true,
           SavedRadioEditor: true,
@@ -146,6 +157,9 @@ describe('RadioBoard open-radio pills toolbar', () => {
           },
           UIcon: true,
           HelpTooltip: true,
+          ConnectionStatusBadge: true,
+          UBadge: true,
+          UTooltip: { template: '<span><slot /></span>' },
         },
       },
     });
@@ -154,8 +168,9 @@ describe('RadioBoard open-radio pills toolbar', () => {
   it('should show the content toolbar with pills in Tabs when several radios are open', () => {
     const wrapper = mountBoard();
 
-    expect(wrapper.find('[data-test="radio-open-pills-toolbar"]').exists()).toBe(true);
-    expect(wrapper.find('[data-test="radio-pills"]').exists()).toBe(true);
+    const toolbar = wrapper.find('[data-test="radio-open-pills-toolbar"]');
+    expect(toolbar.exists()).toBe(true);
+    expect(toolbar.find('[data-test="radio-pills"]').exists()).toBe(true);
     expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
   });
 
@@ -177,28 +192,12 @@ describe('RadioBoard open-radio pills toolbar', () => {
     expect(wrapper.find('[data-test="radio-open-pills-toolbar"]').exists()).toBe(false);
   });
 
-  it('should keep AppPageHeader without a page-nav row', () => {
-    const header = mount(AppPageHeader, {
-      props: {
-        title: 'Radio',
-        icon: 'i-lucide-radio',
-        subtitle: '2 open · 0 connected',
-      },
-      global: {
-        stubs: {
-          UIcon: true,
-          UTooltip: { template: '<span><slot /></span>' },
-          HelpTooltip: true,
-          ConnectionStatusBadge: true,
-        },
-      },
-    });
-
-    expect(header.find('[data-test="page-nav-row"]').exists()).toBe(false);
-  });
-
   it('should scroll the active pill into view when focus changes', async () => {
-    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, 'scrollIntoView')
+      .mockImplementation(function scrollIntoView(this: Element) {
+        return undefined;
+      });
 
     const wrapper = mountBoard();
 
@@ -206,7 +205,34 @@ describe('RadioBoard open-radio pills toolbar', () => {
     await nextTick();
     await nextTick();
 
+    const active = wrapper.find('[data-test="radio-open-pills-toolbar"] button[data-state="active"]');
+    expect(active.text()).toBe('Truck');
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+    expect(scrollIntoView.mock.instances.at(-1)).toBe(active.element);
+    wrapper.unmount();
+    scrollIntoView.mockRestore();
+  });
+
+  it('should scroll a newly opened radio pill into view', async () => {
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, 'scrollIntoView')
+      .mockImplementation(function scrollIntoView(this: Element) {
+        return undefined;
+      });
+
+    const wrapper = mountBoard();
+    scrollIntoView.mockClear();
+
+    cards.value = [{ savedRadioId: 'a' }, { savedRadioId: 'b' }, { savedRadioId: 'c' }];
+    radios.value = [savedA, savedB, savedC];
+    focusedCardId.value = 'c';
+    await nextTick();
+    await nextTick();
+
+    const active = wrapper.find('[data-test="radio-open-pills-toolbar"] button[data-state="active"]');
+    expect(active.text()).toBe('Bench');
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+    expect(scrollIntoView.mock.instances.at(-1)).toBe(active.element);
     wrapper.unmount();
     scrollIntoView.mockRestore();
   });

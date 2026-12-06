@@ -93,10 +93,13 @@ describe('AppPage', () => {
     expect(wrapper.find('[data-test="header"]').attributes('data-scrolled')).toBe('true');
   });
 
-  it('should not expose a page-nav row in the header', () => {
+  it('should not expose a page-nav row in the header when a nav slot is passed', () => {
     const wrapper = mount(AppPage, {
       props: { page: 'radio' },
-      slots: { default: '<p>Body</p>' },
+      slots: {
+        default: '<p>Body</p>',
+        nav: '<nav data-test="page-nav">x</nav>',
+      },
       global: {
         components: { AppPageHeader },
         stubs: {
@@ -110,5 +113,6 @@ describe('AppPage', () => {
     });
 
     expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="page-nav"]').exists()).toBe(false);
   });
 });

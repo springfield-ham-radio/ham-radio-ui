@@ -18,9 +18,9 @@ Introduce two stacked header components in `ham-radio-ui`:
 
 1. **`AppPageHeader`** — full-bleed under the app nav on each main page. The header is one row: icon, title, status, help, and actions. It has no nav row and no `#nav` slot. Title matches the nav label; subtitle is live status; help holds instructions; at most one primary and a few secondary actions. Pages render it through **`AppPage`** (see Page frame).
 
-2. **`ContentToolbar`** — the shared plain first content row: no elevated background, no border, `bg-default` (same as the pane or canvas), `shrink-0`, horizontal scroll, no wrap. The default slot holds pills, chips, or groups on the left; the `#end` slot holds optional actions, leftover status, or help on the right.
+2. **`ContentToolbar`** — the shared plain first content row: no elevated background, no border, `shrink-0`, horizontal scroll, no wrap. Background matches its surface: `bg-default` inside a card, `bg-muted` on the page canvas (`background="canvas"`). The default slot holds pills, chips, or groups on the left; the `#end` slot holds optional actions, leftover status, or help on the right.
 
-3. **`RadioTabToolbar`** — not a header band. A thin wrapper around `ContentToolbar` for radio-card tabs that have sub-tabs or leftover status: soft-primary pill sub-tabs on the left, an optional one-line status and `HelpTooltip` on the right. No connection badge, no Connect or Stop (those live in the **radio card name row**). The toolbar does not render when a tab has neither pills nor leftover status (for example Debug with only one pill visible).
+3. **`RadioTabToolbar`** (rewrite of `RadioTabHeader`) — not a header band. A thin wrapper around `ContentToolbar` for radio-card tabs that have sub-tabs or leftover status: soft-primary pill sub-tabs on the left, an optional one-line status and `HelpTooltip` on the right. No connection badge, no Connect or Stop (those live in the **radio card name row**). The toolbar does not render when a tab has neither pills nor leftover status (for example Debug with only one pill visible).
 
 ### Ranking (page header above the card)
 
@@ -33,14 +33,14 @@ The in-card tinted tab header is gone. Hierarchy inside an open card is: page he
 | Title | `text-xl font-semibold` with 42px icon tile | Radio name in the card header (`text-sm font-medium`); top-level tabs are underline |
 | Session | Optional `ConnectionStatusBadge` (`md`) for page-level links (Sniffer) | `ConnectionStatusBadge` (`sm`) plus Connect, Disconnect, Switch, or Stop session in the name row |
 | Sub-nav | Neutral `md` pills in a `ContentToolbar` at the top of the page body (not in `AppPageHeader`; Bryan, 2026-12-05, option A) | Soft-primary `sm` pills in `RadioTabToolbar` / `ContentToolbar`, only when a tab has two or more sub-tabs |
-| Height | 72px title row (+ page-body `ContentToolbar` when sub-nav is present) | Name row is the existing card header; the content toolbar is one slim row when present |
+| Height | 72px, one row | Name row is the existing card header; the content toolbar is one slim row when present |
 
 Structural markers:
 
 - **Page header tint** — A very faint primary tint on the page header band (`bg-primary/5` over `bg-default`). Only page headers have it.
 - **Card border** — The card keeps its 2px border (amber when focused) and canvas gutter. The page header never sits inside the card; session control lives in the card name row.
 
-The content toolbar uses `bg-default`, the same as the pane, so it does not read as a second header.
+The content toolbar matches its surface (`bg-default` in a card, `bg-muted` on the page canvas), so it does not read as a second header.
 
 **Amber budget:** Amber marks focus and active position inside the page (focused card border, active top-level card tab underline, content-toolbar sub-tabs, primary buttons). Page-level pills stay neutral so an open card does not stack three rows of amber pills. The page header band uses a very faint primary tint instead of an accent rule or pill-level amber. App nav keeps `bg-primary/35` on the active pill as the global level.
 
@@ -85,7 +85,7 @@ Shared mechanics:
 - **Enforcement is a unit test**, `app-pages-use-app-page.test.ts`: every section's host file must contain `<AppPage` with its `page` id, and no other file may contain `<AppPageHeader`. Preferences (it keeps the back-button header in `AppHeader`) and the `/cat` redirect are exempt.
 - **`app.vue` is unchanged.** Preferences needs no opt-out. Map needs no layout variant.
 
-**Why not a layout.** Header content is live page state: counts, badges, Map's layer chips, buttons that call page functions. `definePageMeta` is compile-time and static, so it can carry neither. A layout receives the page only as its default slot, so the content would have to travel up through Teleport targets or a shared store. Teleport loses the "no slot, no row" behavior and the `compact` slot prop. A store would hold VNodes and needs an owner token because the next page can set up before the previous one unmounts. Putting `<NuxtLayout name="page">` inside each page gives real slots, but it is the same component with `layout: false` on every page added. A layout's one real advantage, a header that persists across navigation, is not needed: the header changes on every navigation.
+**Why not a layout.** Header content is live page state: counts, badges, buttons that call page functions. `definePageMeta` is compile-time and static, so it can carry neither. A layout receives the page only as its default slot, so the content would have to travel up through Teleport targets or a shared store. Teleport loses the `compact` slot prop behavior. A store would hold VNodes and needs an owner token because the next page can set up before the previous one unmounts. Putting `<NuxtLayout name="page">` inside each page gives real slots, but it is the same component with `layout: false` on every page added. A layout's one real advantage, a header that persists across navigation, is not needed: the header changes on every navigation.
 
 **Revisit when** a main page needs chrome that must survive navigation, or when more than two chrome regions (not just the header) need page-supplied content.
 

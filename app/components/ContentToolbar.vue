@@ -16,7 +16,7 @@ withDefaults(
     :class="background === 'canvas' ? 'bg-muted' : 'bg-default'"
   >
     <div
-      class="flex min-h-10 flex-nowrap items-center gap-2 overflow-x-auto px-4 py-2"
+      class="flex min-h-10 flex-nowrap items-center gap-2 overflow-x-auto px-4 py-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <div class="flex min-w-0 shrink-0 items-center gap-2">
         <slot />

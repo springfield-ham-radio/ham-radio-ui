@@ -70,10 +70,15 @@ describe('AppPageHeader', () => {
     expect(wrapper.find('[data-test="primary"]').exists()).toBe(true);
   });
 
-  it('should not render a page-nav row', () => {
-    const wrapper = mountHeader();
+  it('should not render a page-nav row even when a nav slot is passed', () => {
+    const wrapper = mountHeader({
+      slots: {
+        nav: '<nav data-test="page-nav">x</nav>',
+      },
+    });
 
     expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="page-nav"]').exists()).toBe(false);
   });
 
   it('should use the faint page header tint and not the old accent rule', () => {
