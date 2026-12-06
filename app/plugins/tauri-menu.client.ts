@@ -21,6 +21,9 @@ export default defineNuxtPlugin(() => {
       await listen('check-for-updates', () => {
         void checkForUpdate('manual');
       });
+      await listen('open-whats-new', () => {
+        void router.push('/whats-new');
+      });
       await listen('open-memory', () => {
         void router.push('/');
         void runImportExport(IMPORT_EXPORT_IDS.openMemory);

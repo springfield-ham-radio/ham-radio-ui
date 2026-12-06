@@ -54,6 +54,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
         true,
         None::<&str>,
     )?;
+    let whats_new = MenuItem::with_id(app, "whats-new", "What's New...", true, None::<&str>)?;
     // Menu ids and accelerators match the import/export registry
     // (`app/importExport/ids.ts`). The webview looks the entry up by id.
     let open_memory = MenuItem::with_id(
@@ -174,6 +175,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
                 &PredefinedMenuItem::separator(app)?,
                 &preferences,
                 &check_updates,
+                &whats_new,
                 &PredefinedMenuItem::separator(app)?,
                 &PredefinedMenuItem::hide(app, None)?,
                 &PredefinedMenuItem::hide_others(app, None)?,
@@ -243,6 +245,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
                 &PredefinedMenuItem::separator(app)?,
                 &preferences,
                 &check_updates,
+                &whats_new,
                 &PredefinedMenuItem::separator(app)?,
                 &PredefinedMenuItem::quit(app, None)?,
             ],
@@ -689,6 +692,7 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
         .on_menu_event(|app, event| match event.id().as_ref() {
             "preferences" => emit_menu_event(app, "open-preferences"),
             "check-for-updates" => emit_menu_event(app, "check-for-updates"),
+            "whats-new" => emit_menu_event(app, "open-whats-new"),
             "open-memory" => emit_menu_event(app, "open-memory"),
             "save-memory" => emit_menu_event(app, "save-memory"),
             "save-memory-as" => emit_menu_event(app, "save-memory-as"),

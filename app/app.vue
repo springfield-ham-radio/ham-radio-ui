@@ -36,6 +36,7 @@ const {
   readIntoGuestCard,
 } = useRadio();
 const { settle: settleOnboarding, shellOpen: onboardingOpen, blocksModuleInstall } = useOnboarding();
+const { announceIfNeeded } = useWhatsNew();
 const { start: startAppUpdater } = useAppUpdater();
 const router = useRouter();
 const route = useRoute();
@@ -87,6 +88,12 @@ watch(blocksModuleInstall, (block) => {
   }
 });
 
+watch(onboardingOpen, (open, wasOpen) => {
+  if (wasOpen && !open) {
+    announceIfNeeded();
+  }
+});
+
 useHead({
   titleTemplate: (title) => (title && title !== APP_NAME ? `${title} · ${APP_NAME}` : APP_NAME),
   title: computed(() => {
@@ -113,7 +120,7 @@ async function onModulesInstalled(): Promise<void> {
 }
 
 onMounted(() => {
-  void initialize().then(() => settleOnboarding());
+  void initialize().then(() => settleOnboarding().then(() => announceIfNeeded()));
   startAppUpdater();
 });
 </script>

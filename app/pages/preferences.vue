@@ -183,6 +183,16 @@
                   @click="applyUpdateAndRelaunch"
                 />
               </div>
+
+              <div class="flex justify-end border-t border-default pt-4">
+                <UButton
+                  label="What's new"
+                  color="neutral"
+                  variant="outline"
+                  icon="i-lucide-sparkles"
+                  to="/whats-new"
+                />
+              </div>
             </div>
           </div>
         </section>

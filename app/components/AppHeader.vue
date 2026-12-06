@@ -98,14 +98,19 @@ defineShortcuts(memoryShortcuts);
       <h1 class="truncate px-1 text-sm font-semibold text-highlighted">
         {{ isPreferences ? 'Preferences' : APP_NAME }}
       </h1>
-      <UBadge
-        v-if="!isPreferences"
-        :label="`v${APP_VERSION}`"
-        color="neutral"
-        variant="subtle"
-        size="sm"
-        class="shrink-0"
-      />
+      <UTooltip v-if="!isPreferences" text="What's new">
+        <NuxtLink
+          to="/whats-new"
+          class="inline-flex shrink-0 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <UBadge
+            :label="`v${APP_VERSION}`"
+            color="neutral"
+            variant="subtle"
+            size="sm"
+          />
+        </NuxtLink>
+      </UTooltip>
       <UTooltip v-if="isRadioPage && currentFileName" :text="memoryFilePath">
         <UBadge
           :label="currentFileName"

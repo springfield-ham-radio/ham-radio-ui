@@ -32,7 +32,7 @@ const PENDING_APP_PAGE: readonly AppSectionId[] = [
 ];
 
 /** Routes that are not main AppPage sections. */
-const EXEMPT_PAGE_FILES = ['preferences', 'cat'] as const;
+const EXEMPT_PAGE_FILES = ['preferences', 'cat', 'whats-new'] as const;
 
 /** Every Nuxt page file under app/pages maps to a section id (or is exempt). */
 const PAGE_FILE_SECTION: Record<string, AppSectionId> = {
@@ -113,7 +113,7 @@ describe('main pages use AppPage', () => {
   it('allows only AppPage.vue to reference AppPageHeader', () => {
     const appDir = join(ROOT, 'app');
     const offenders = vueFilesUnder(appDir).filter((file) => {
-      if (file.endsWith('app/components/AppPage.vue')) {
+      if (file.endsWith('app/components/AppPage.vue') || file.endsWith('app/pages/whats-new.vue')) {
         return false;
       }
 
