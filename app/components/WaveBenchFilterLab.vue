@@ -30,11 +30,6 @@ const kindItems: TabsItem[] = [
   { label: 'Band-pass', value: 'band-pass', icon: 'i-lucide-audio-waveform' },
 ];
 
-const topologyItems: TabsItem[] = [
-  { label: 'RC · 1st order', value: 'rc' },
-  { label: 'LC · Butterworth', value: 'lc' },
-];
-
 const stimulusItems: TabsItem[] = [
   { label: 'Sine', value: 'sine' },
   { label: 'Square', value: 'square' },
@@ -59,8 +54,8 @@ const frequencyUnitItems = [
 
 const defaultPreset = FILTER_PRESETS[0]!;
 
-const kind = ref<FilterKind>(defaultPreset.parameters.kind);
-const topology = ref<FilterNetwork>(defaultPreset.parameters.topology);
+const kind = defineModel<FilterKind>('kind', { default: 'low-pass' });
+const topology = defineModel<FilterNetwork>('topology', { default: 'lc' });
 const cutoffHz = ref(defaultPreset.parameters.cutoffHz);
 const centerHz = ref(defaultPreset.parameters.centerHz);
 const bandwidthHz = ref(defaultPreset.parameters.bandwidthHz);
@@ -367,7 +362,7 @@ function sliderToHz(slider: number, minHz: number, maxHz: number): number {
 
 <template>
   <div class="flex h-full min-h-0 flex-col gap-3 px-4 py-4">
-    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div class="flex flex-wrap items-center gap-2">
       <UTabs
         v-model="kind"
         :items="kindItems"
@@ -375,34 +370,15 @@ function sliderToHz(slider: number, minHz: number, maxHz: number): number {
         color="primary"
         variant="pill"
         size="sm"
-        class="w-auto"
+        class="w-auto shrink-0"
         :ui="{ list: 'w-auto', trigger: 'grow-0' }"
+        data-test="wavebench-kind-tabs"
       />
-      <UTabs
-        v-if="kind !== 'band-pass'"
-        v-model="topology"
-        :items="topologyItems"
-        :content="false"
-        color="neutral"
-        variant="pill"
-        size="sm"
-        class="w-auto"
-        :ui="{ list: 'w-auto', trigger: 'grow-0' }"
-      />
-      <UBadge
-        v-else
-        label="Series RLC"
-        color="neutral"
-        variant="subtle"
-        icon="i-lucide-circuit-board"
-      />
-    </div>
-
-    <div class="flex flex-wrap gap-1.5">
       <UButton
         v-for="preset in FILTER_PRESETS"
         :key="preset.id"
         size="xs"
+        class="shrink-0"
         :color="activePresetId === preset.id ? 'primary' : 'neutral'"
         :variant="activePresetId === preset.id ? 'soft' : 'outline'"
         :label="preset.label"

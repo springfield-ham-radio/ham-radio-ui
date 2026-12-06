@@ -11,6 +11,8 @@ import {
   WINDOWS_COM_SNIFFER_PORT_PLACEHOLDER,
   localCaptureStatusLine,
   localSnifferConnectionBadge,
+  snifferHeaderConnection,
+  snifferHeaderSubtitle,
   pickDefaultSnifferRadioPort,
   readSnifferCaptureSerialPrefs,
   shouldShowLocalUnreachableBanner,
@@ -202,22 +204,101 @@ describe('sniffer local capture', () => {
     ).toBe('Wait for the current action to finish.');
   });
 
-  it('should show idle and ready local status badges', () => {
+  it('should map local capture to connection status states', () => {
     expect(
       localSnifferConnectionBadge({
-        bridgeRunning: false,
-        reachable: false,
-        radioPortSelected: false,
+        bridgeRunning: true,
+        reachable: true,
       }),
-    ).toEqual({ label: 'Idle', color: 'neutral' });
+    ).toEqual({ state: 'connected', label: 'Capturing' });
+
+    expect(
+      localSnifferConnectionBadge({
+        bridgeRunning: true,
+        reachable: false,
+      }),
+    ).toEqual({
+      state: 'error',
+      label: 'Capture fault',
+      tooltip: 'Capture started but the sniffer API is not responding.',
+    });
 
     expect(
       localSnifferConnectionBadge({
         bridgeRunning: false,
         reachable: false,
-        radioPortSelected: true,
       }),
-    ).toEqual({ label: 'Ready', color: 'neutral' });
+    ).toEqual({ state: 'disconnected' });
+  });
+
+  it('should map sniffer header connection for local, remote, and fault states', () => {
+    expect(
+      snifferHeaderConnection({
+        mode: 'local',
+        running: true,
+        reachable: true,
+        version: '1.4.2',
+      }),
+    ).toEqual({
+      state: 'connected',
+      label: 'Capturing',
+      tooltip: 'Sniffer v1.4.2',
+    });
+
+    expect(
+      snifferHeaderConnection({
+        mode: 'local',
+        running: true,
+        reachable: false,
+        version: '1.4.2',
+      }),
+    ).toEqual({
+      state: 'error',
+      label: 'Capture fault',
+      tooltip: 'Capture started but the sniffer API is not responding. · Sniffer v1.4.2',
+    });
+
+    expect(
+      snifferHeaderConnection({
+        mode: 'remote',
+        running: true,
+        reachable: true,
+      }),
+    ).toEqual({ state: 'connected', label: 'Capturing', tooltip: undefined });
+
+    expect(
+      snifferHeaderConnection({
+        mode: 'remote',
+        running: false,
+        reachable: false,
+      }),
+    ).toEqual({ state: 'disconnected', tooltip: undefined });
+  });
+
+  it('should format sniffer header subtitle from packet count while capturing', () => {
+    expect(
+      snifferHeaderSubtitle({
+        running: true,
+        reachable: true,
+        packetCount: 412,
+      }),
+    ).toBe('412 packets');
+
+    expect(
+      snifferHeaderSubtitle({
+        running: true,
+        reachable: true,
+        packetCount: 1,
+      }),
+    ).toBe('1 packet');
+
+    expect(
+      snifferHeaderSubtitle({
+        running: false,
+        reachable: true,
+        packetCount: 9,
+      }),
+    ).toBeUndefined();
   });
 
   it('should not show unreachable banner before capture is attempted', () => {

@@ -4,7 +4,7 @@ HamBench can record serial traffic between the app and your radio while you clon
 
 For install paths, screenshots, and troubleshooting beyond this page, use the [HamBench user guide](https://springfield-ham-radio.github.io/ham-radio-docs/guide/).
 
-Turn on the header **Sniffer** tab under **Preferences → Developer**. You do not need an open radio card to use it.
+Turn on the header **Sniffer** tab under **Preferences → Developer**. You do not need an open radio card to use it. The page header shows capture connection status: green **Capturing** while a bridge is running and reachable, red **Capture fault** when capture is running but the API is not responding (the fault tooltip is kept; sniffer version is appended there when known), and neutral **Disconnected** when idle or stopped. Packet count appears in the header subtitle while capturing, not in the tooltip. Mode help is on **?**; **Save capture** is a secondary header action. Bridge **Running** / **Stopped** in the body uses the same connection badge styling as the header.
 
 ## Local sniffer vs remote sniffer
 

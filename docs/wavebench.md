@@ -9,7 +9,7 @@ Equations in the sidebar are typeset with [KaTeX](https://katex.org).
 
 ## Open the page
 
-Use the **WaveBench** tab in the header, after Log. Switch experiments with the **Filters** / **AM / FM** pills in the page header.
+Use the **WaveBench** tab in the header, after Log. The content toolbar under the page header puts **Filters** / **AM / FM** on the left and **RC / LC** (or a **Series RLC** badge for band-pass) on the right. On the Filters experiment, **Low-pass** / **High-pass** / **Band-pass** and the preset chips share the next row in the lab. The **?** help icon describes the active experiment.
 
 ## Oscilloscope
 

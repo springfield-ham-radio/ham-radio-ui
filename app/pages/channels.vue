@@ -15,6 +15,7 @@ import { ALL_CHANNELS_TAB_ID, isTripChannelGroup } from '~/utils/channel-groups'
 import type { ChannelPackDocument, ChannelPackMetadata } from '~/utils/channel-pack';
 import {
   CHANNEL_PACK_FIXTURE_URL,
+  isChannelPackSourceUrl,
   isHttpsSourceUrl,
 } from '~/utils/channel-pack-fetch';
 import { formatChannelPackUpdated } from '~/utils/format-date';
@@ -23,7 +24,7 @@ import {
   applyMacRowSelection,
   type MacSelectionModifiers,
 } from '~/utils/mac-row-selection';
-import { isPredefinedChannelId } from '~/utils/predefined-channel-groups';
+import { isPredefinedChannelId, predefinedChannelsForGroup } from '~/utils/predefined-channel-groups';
 import { channelHasLinkedNode, linkedNodeBadges } from '~/utils/linked-nodes';
 import { formatSavedTone, type RepeaterUse, type SavedChannel } from '~/utils/saved-channels-db';
 import { bandNameForFrequency } from '~/utils/transmit-privileges';
@@ -74,12 +75,18 @@ import {
 import { landingDevFixture, LANDING_STATION_BUCKMAN_ID } from '~/utils/landing-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
+import {
+  CHANNELS_PAGE_HELP,
+  channelsPageLibraryChannelCount,
+  channelsPageStatusLine,
+} from '~/utils/channels-page-status';
 
 useHead({ title: 'Channels' });
 
 const UCheckbox = resolveComponent('UCheckbox');
 
 const {
+  channels,
   filteredChannels,
   channelsForGroup,
   isLoading,
@@ -208,6 +215,20 @@ const activePackMetadataLine = computed(() => {
 
   return `${version} · ${updated}`;
 });
+const channelsPageSubtitle = computed(() =>
+  channelsPageStatusLine({
+    channelCount: channelsPageLibraryChannelCount(
+      channels.value.length,
+      groups.value
+        .filter((group) => group.builtin)
+        .map((group) => predefinedChannelsForGroup(group.id)?.length ?? 0),
+    ),
+    groupCount: groups.value.length,
+    packMetadata: activePackMetadataLine.value,
+  }),
+);
+const channelTableScroll = useTemplateRef<HTMLElement>('channelTableScroll');
+const { scrolled, onScroll } = useScrolledShadow(channelTableScroll);
 const packImportSourceUrlNotice = computed(() => {
   const next = packImportSourceUrl.value?.trim();
   const preview = packImportPreview.value;
@@ -462,6 +483,10 @@ const addToRadioTooltip = computed(() => {
 });
 
 const builtinGroup = computed(() => activeGroup.value?.builtin === true);
+const canEditActiveGroup = computed(() => Boolean(activeGroup.value) && activeGroup.value?.builtin !== true);
+const canCheckActivePackUpdates = computed(
+  () => canEditActiveGroup.value && isChannelPackSourceUrl(activeGroup.value?.packSourceUrl),
+);
 const newGroupTooltip = computed(() => {
   if (builtinGroup.value) {
     return 'Built-in groups cannot be changed';
@@ -1492,60 +1517,97 @@ async function onPackImportApply(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex h-full flex-col gap-3 px-4 py-3">
-    <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0">
-        <h2 class="text-sm font-semibold text-highlighted">Channel library</h2>
-        <p class="text-xs text-muted">
-          Portable channels and imported repeaters. Weather, FRS, and GMRS are built-in groups. Turn them off in Preferences.
-        </p>
-      </div>
-      <div class="flex shrink-0 items-center gap-1.5">
-        <UButton
-          icon="i-lucide-arrow-left-right"
-          color="neutral"
-          variant="outline"
-          size="sm"
-          label="Import / Export"
-          aria-label="Import or export channel library files"
-          :loading="Boolean(importExportPendingId)"
-          @click="importExportOpen = true"
-        />
-        <UFieldGroup size="sm" role="group" aria-label="Create channel or group">
-          <UTooltip :text="channelCreatePrimaryTooltip">
-            <UButton
-              :icon="channelCreatePrimaryIcon"
-              color="primary"
-              size="sm"
-              :label="channelCreatePrimaryLabel"
-              :disabled="channelCreatePrimaryDisabled"
-              @click="runChannelCreateAction(channelCreateAction)"
-            />
-          </UTooltip>
-          <UDropdownMenu :items="channelCreateMenuItems" :content="{ align: 'end' }">
-            <UButton
-              color="primary"
-              size="sm"
-              square
-              icon="i-lucide-chevron-down"
-              aria-label="Choose create action"
-              :ui="{ base: 'border-s border-white/20' }"
-            />
-          </UDropdownMenu>
-        </UFieldGroup>
-      </div>
-    </div>
+  <AppPage
+    page="channels"
+    body="fill"
+    :subtitle="channelsPageSubtitle"
+    :help="CHANNELS_PAGE_HELP"
+    :scrolled="scrolled"
+  >
+    <template #secondary="{ compact }">
+      <UButton
+        icon="i-lucide-arrow-left-right"
+        color="neutral"
+        variant="outline"
+        size="md"
+        :label="compact ? undefined : 'Import / Export'"
+        aria-label="Import or export channel library files"
+        :loading="Boolean(importExportPendingId)"
+        @click="importExportOpen = true"
+      />
+    </template>
+    <template #primary>
+      <UFieldGroup size="md" role="group" aria-label="Create channel or group">
+        <UTooltip :text="channelCreatePrimaryTooltip">
+          <UButton
+            :icon="channelCreatePrimaryIcon"
+            color="primary"
+            size="md"
+            :label="channelCreatePrimaryLabel"
+            :disabled="channelCreatePrimaryDisabled"
+            @click="runChannelCreateAction(channelCreateAction)"
+          />
+        </UTooltip>
+        <UDropdownMenu :items="channelCreateMenuItems" :content="{ align: 'end' }">
+          <UButton
+            color="primary"
+            size="md"
+            square
+            icon="i-lucide-chevron-down"
+            aria-label="Choose create action"
+            :ui="{ base: 'border-s border-white/20' }"
+          />
+        </UDropdownMenu>
+      </UFieldGroup>
+    </template>
 
-    <ChannelGroupTabs
-      v-model:active-id="activeGroupId"
-      :groups="groups"
-      @rename="openRenameGroup"
-      @remove="removeGroupOpen = true"
-      @check-updates="packUpdateOpen = true"
-    />
-    <p v-if="activePackMetadataLine" class="text-xs text-muted">{{ activePackMetadataLine }}</p>
+    <div class="flex h-full min-h-0 flex-col gap-3">
+      <ContentToolbar background="canvas" data-test="channels-group-toolbar">
+        <ChannelGroupTabs v-model:active-id="activeGroupId" appearance="toolbar" :groups="groups" />
+        <template #end>
+          <div
+            v-if="canCheckActivePackUpdates || canEditActiveGroup"
+            class="flex shrink-0 items-center gap-1.5"
+            data-test="channels-group-actions"
+          >
+            <UTooltip
+              v-if="canCheckActivePackUpdates"
+              text="Download the pack from this group’s source URL and compare versions"
+            >
+              <UButton
+                icon="i-lucide-refresh-cw"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                label="Check for updates"
+                @click="packUpdateOpen = true"
+              />
+            </UTooltip>
+            <UTooltip v-if="canEditActiveGroup" text="Rename this group">
+              <UButton
+                icon="i-lucide-folder-pen"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                label="Rename"
+                @click="openRenameGroup"
+              />
+            </UTooltip>
+            <UTooltip v-if="canEditActiveGroup" text="Remove this group. Channels stay in All.">
+              <UButton
+                icon="i-lucide-folder-minus"
+                color="error"
+                variant="outline"
+                size="sm"
+                label="Remove group"
+                @click="removeGroupOpen = true"
+              />
+            </UTooltip>
+          </div>
+        </template>
+      </ContentToolbar>
 
-    <div class="flex flex-col gap-1">
+    <div class="flex flex-col gap-1 px-4">
       <div class="flex flex-wrap items-end gap-x-3 gap-y-2">
         <UInput
           v-model="search"
@@ -1727,37 +1789,43 @@ async function onPackImportApply(): Promise<void> {
       </div>
     </div>
 
-    <UAlert
-      v-if="error"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      title="Could not load channel library"
-      :description="error"
-    />
+    <div class="flex min-h-0 flex-1 flex-col gap-3 px-4">
+      <UAlert
+        v-if="error"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-circle-alert"
+        title="Could not load channel library"
+        :description="error"
+      />
 
-    <USplitter
-      :key="showMap ? 'map' : 'table'"
-      orientation="vertical"
-      :items="splitterItems"
-      :auto-save-id="showMap ? 'ham-radio-channels' : undefined"
-      class="min-h-0 w-full flex-1"
-      :ui="{ handle: 'h-3' }"
-    >
-      <template #map>
-        <ChannelMap
-          class="h-full min-h-0"
-          :channels="displayChannels"
-          :highlighted-channel-id="highlightedChannelId"
-          :hovered-channel-id="hoveredChannelId"
-          :distance-start-point="distanceStartPoint"
-          :range-radius-km="mapRangeRadiusKm"
-          :distance-unit="distanceUnit"
-          @highlight="onMapHighlight"
-        />
-      </template>
-      <template #channels>
-        <div class="h-full min-h-0 w-full overflow-auto" @mousedown="onChannelTableMouseDown">
+      <USplitter
+        :key="showMap ? 'map' : 'table'"
+        orientation="vertical"
+        :items="splitterItems"
+        :auto-save-id="showMap ? 'ham-radio-channels' : undefined"
+        class="min-h-0 w-full flex-1"
+        :ui="{ handle: 'h-3' }"
+      >
+        <template #map>
+          <ChannelMap
+            class="h-full min-h-0"
+            :channels="displayChannels"
+            :highlighted-channel-id="highlightedChannelId"
+            :hovered-channel-id="hoveredChannelId"
+            :distance-start-point="distanceStartPoint"
+            :range-radius-km="mapRangeRadiusKm"
+            :distance-unit="distanceUnit"
+            @highlight="onMapHighlight"
+          />
+        </template>
+        <template #channels>
+        <div
+          ref="channelTableScroll"
+          class="h-full min-h-0 w-full overflow-auto"
+          @scroll.passive="onScroll"
+          @mousedown="onChannelTableMouseDown"
+        >
           <UTable
             ref="table"
             v-model:row-selection="rowSelection"
@@ -1879,7 +1947,8 @@ async function onPackImportApply(): Promise<void> {
         />
         <span class="sr-only">Resize map</span>
       </template>
-    </USplitter>
+      </USplitter>
+    </div>
 
     <SavedChannelEditor v-model:open="editorOpen" :channel="editingChannel" @save="onSave" />
     <ChannelGroupNameDialog
@@ -1963,5 +2032,6 @@ async function onPackImportApply(): Promise<void> {
       :source-url-notice="packImportSourceUrlNotice"
       @apply="onPackImportApply"
     />
-  </div>
+    </div>
+  </AppPage>
 </template>

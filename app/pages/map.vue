@@ -34,7 +34,9 @@ import {
   mapRepeaterUnlocatedMessage,
   mapStationAntennas,
   mapStationFeatures,
+  mapStationHomeUnlocated,
   mapStationHomeUnlocatedMessage,
+  mapStationOtherUnlocatedCount,
   mapStationOtherUnlocatedMessage,
   MAP_TRIP_FEATURE_LINE,
   MAP_TRIP_LINE_CAPTION,
@@ -63,7 +65,6 @@ import { antennaTypeById } from '~/utils/antenna-types';
 import { formatStationLocation, type RadioStation } from '~/utils/antenna-station';
 import {
   MAP_PAGE_ALL_STORED_GROUPS,
-  MAP_PAGE_LAYER_CONTROLS,
   mapTripSelectorVisible,
   nextMapPageGroupSelection,
   DEFAULT_MAP_PAGE_SETTINGS,
@@ -82,6 +83,13 @@ import {
 } from '~/utils/station-log-map';
 import type { SavedChannel } from '~/utils/saved-channels-db';
 import { useLandingReady } from '~/composables/useLandingReady';
+import {
+  MAP_PAGE_HELP,
+  mapNotPlottedBadge,
+  mapNotPlottedItemCount,
+  mapPageStatusLine,
+  mapPlottedContactCount,
+} from '~/utils/map-page-status';
 
 const MAP_CONTACT_POPUP_MAX_CALLS = 20;
 
@@ -1575,13 +1583,60 @@ function onFitClick(): void {
   fitVisible(instance);
 }
 
-function onLayerToggle(key: MapPageLayerControlKey, enabled: boolean | 'indeterminate'): void {
+function onLayerToggle(key: MapPageLayerControlKey, enabled: boolean): void {
   pageSettings.value = {
     ...pageSettings.value,
-    [key]: enabled === true,
+    [key]: enabled,
   };
   persistSettings();
 }
+
+const plottedRepeaterCount = computed(() =>
+  pageSettings.value.repeaters ? repeaterFeatureCollection.value.features.length : 0,
+);
+
+const plottedChannelCount = computed(() =>
+  pageSettings.value.channels ? channelFeatureCollection.value.features.length : 0,
+);
+
+const plottedContactCount = computed(() =>
+  pageSettings.value.log ? mapPlottedContactCount(contactFeatureCollection.value.features) : 0,
+);
+
+const pageSubtitle = computed(() =>
+  mapPageStatusLine(plottedRepeaterCount.value, plottedChannelCount.value, plottedContactCount.value),
+);
+
+const notPlottedMessages = computed(() =>
+  [
+    stationHomeUnlocatedMessage.value,
+    stationOtherUnlocatedMessage.value,
+    tripNeedsStartMessage.value,
+    repeaterUnlocatedMessage.value,
+    channelUnlocatedMessage.value,
+    contactUnmappedMessage.value,
+  ].filter((message): message is string => Boolean(message)),
+);
+
+const notPlottedItemCount = computed(() =>
+  mapNotPlottedItemCount({
+    repeaterUnlocated: repeaterUnlocatedCount.value,
+    channelUnlocated: channelUnlocatedCount.value,
+    contactUnmapped: contactUnmappedCount.value,
+    stationHomeUnlocated: mapStationHomeUnlocated(mapStations.value),
+    stationOtherUnlocated: mapStationOtherUnlocatedCount(mapStations.value),
+  }),
+);
+
+const notPlottedHeaderBadge = computed(() =>
+  mapNotPlottedBadge(notPlottedMessages.value, notPlottedItemCount.value),
+);
+
+const legendCollapsed = ref(true);
+
+onMounted(() => {
+  legendCollapsed.value = window.innerWidth <= 900;
+});
 
 function flushCameraSave(): void {
   if (!cameraSaveTimer) {
@@ -1676,164 +1731,171 @@ watch(usingEmptyStyle, () => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-3 px-4 py-3">
-    <section class="flex flex-col gap-3 rounded-xl bg-default p-3 shadow-sm ring-1 ring-default" aria-label="Map layers">
-      <div class="flex flex-wrap items-center gap-3">
-        <UCheckbox
-          v-for="control in MAP_PAGE_LAYER_CONTROLS"
-          :key="control.key"
-          :model-value="pageSettings[control.key]"
-          :label="control.label"
-          @update:model-value="onLayerToggle(control.key, $event)"
-        />
-        <div v-show="mapTripSelectorVisible(pageSettings.trips)" class="min-w-48 flex-1 sm:max-w-md">
+  <AppPage
+    page="map"
+    body="fill"
+    :subtitle="pageSubtitle"
+    :help="MAP_PAGE_HELP"
+    :badge="notPlottedHeaderBadge"
+  >
+    <template #secondary="{ compact }">
+      <UButton
+        :label="compact ? undefined : 'Fit'"
+        color="neutral"
+        variant="outline"
+        size="md"
+        icon="i-lucide-scan"
+        aria-label="Fit map to data"
+        @click="onFitClick"
+      />
+    </template>
+
+    <div class="flex h-full min-h-0 flex-col">
+      <ContentToolbar background="canvas" data-test="map-layer-toolbar">
+        <MapLayerChips :settings="pageSettings" @toggle="onLayerToggle" />
+        <template #end>
           <USelectMenu
+            v-show="mapTripSelectorVisible(pageSettings.trips)"
             v-model="selectedGroupIds"
             :items="groupItems"
             value-key="id"
             multiple
             placeholder="Library groups"
             color="neutral"
-            class="w-full"
+            class="min-w-48 w-full sm:max-w-md"
             :disabled="groupItems.length === 0"
             :search-input="groupItems.length > 8"
           />
+        </template>
+      </ContentToolbar>
+
+      <section class="relative min-h-0 flex-1" aria-label="Map">
+        <div class="absolute inset-0">
+          <MapCanvas
+            ref="mapCanvas"
+            offline-fallback
+            v-model:load-error="loadError"
+            v-model:using-empty-style="usingEmptyStyle"
+            class="h-full w-full overflow-hidden"
+            @ready="onMapReady"
+            @style-load="onCanvasStyleLoad"
+            @connectivity-change="onConnectivityChange"
+          />
         </div>
-        <UButton label="Fit" color="neutral" variant="outline" size="sm" icon="i-lucide-scan" @click="onFitClick" />
-      </div>
 
-      <div v-if="repeaterLegend.length > 0" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span class="text-xs font-medium text-muted">Repeaters</span>
-        <span
-          v-for="item in repeaterLegend"
-          :key="`repeater-${item.band}`"
-          class="inline-flex items-center gap-1.5 text-xs text-muted"
-        >
-          <span class="map-page__swatch" :style="{ backgroundColor: item.color }" />
-          {{ item.band }}
-        </span>
-      </div>
+        <UAlert
+          v-if="loadError"
+          class="absolute left-4 top-4 z-10 max-w-[min(100%-6rem,28rem)]"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-circle-alert"
+          title="Map unavailable"
+          :description="loadError"
+        />
 
-      <div v-if="channelLegend.length > 0" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span class="text-xs font-medium text-muted">Channels</span>
-        <span
-          v-for="item in channelLegend"
-          :key="`channel-${item.band}`"
-          class="inline-flex items-center gap-1.5 text-xs text-muted"
-        >
-          <span class="map-page__swatch" :style="{ backgroundColor: item.color }" />
-          {{ item.band }}
-        </span>
-      </div>
+        <div class="pointer-events-none absolute bottom-4 left-4 z-10 max-h-[40%] max-w-[min(100%-2rem,28rem)]">
+          <div
+            class="pointer-events-auto flex max-h-full flex-col overflow-hidden rounded-lg border border-default bg-default/95 shadow-sm backdrop-blur-sm"
+          >
+            <button
+              type="button"
+              class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium text-highlighted"
+              :aria-expanded="!legendCollapsed"
+              @click="legendCollapsed = !legendCollapsed"
+            >
+              Legend
+              <UIcon :name="legendCollapsed ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-4 shrink-0 text-muted" aria-hidden="true" />
+            </button>
+            <div
+              v-show="!legendCollapsed"
+              class="flex max-h-full flex-col gap-2 overflow-y-auto border-t border-default px-3 py-2"
+            >
+              <div v-if="repeaterLegend.length > 0" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="text-xs font-medium text-muted">Repeaters</span>
+                <span
+                  v-for="item in repeaterLegend"
+                  :key="`repeater-${item.band}`"
+                  class="inline-flex items-center gap-1.5 text-xs text-muted"
+                >
+                  <span class="map-page__swatch" :style="{ backgroundColor: item.color }" />
+                  {{ item.band }}
+                </span>
+              </div>
 
-      <div v-if="pageSettings.log && contactLegend.length > 0" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span class="text-xs font-medium text-muted">Contacts</span>
-        <span
-          v-for="item in contactLegend"
-          :key="`contact-${item.key}`"
-          class="inline-flex items-center gap-1.5 text-xs text-muted"
-        >
-          <span class="map-page__swatch" :style="{ backgroundColor: item.color }" />
-          {{ item.label }}
-        </span>
-      </div>
+              <div v-if="channelLegend.length > 0" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="text-xs font-medium text-muted">Channels</span>
+                <span
+                  v-for="item in channelLegend"
+                  :key="`channel-${item.band}`"
+                  class="inline-flex items-center gap-1.5 text-xs text-muted"
+                >
+                  <span class="map-page__swatch" :style="{ backgroundColor: item.color }" />
+                  {{ item.band }}
+                </span>
+              </div>
 
-      <p v-if="pageSettings.log" class="text-xs text-muted">
-        {{ MAP_QSO_GRID_CENTER_NOTE }}
-      </p>
+              <div v-if="pageSettings.log && contactLegend.length > 0" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="text-xs font-medium text-muted">Contacts</span>
+                <span
+                  v-for="item in contactLegend"
+                  :key="`contact-${item.key}`"
+                  class="inline-flex items-center gap-1.5 text-xs text-muted"
+                >
+                  <span class="map-page__swatch" :style="{ backgroundColor: item.color }" />
+                  {{ item.label }}
+                </span>
+              </div>
 
-      <div v-if="pageSettings.stations" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span class="text-xs font-medium text-muted">Stations</span>
-        <span class="inline-flex items-center gap-1.5 text-xs text-muted">
-          <span
-            class="map-page__swatch map-page__swatch--pin"
-            :style="{ backgroundColor: STATION_PIN_COLOR }"
-          />
-          Home
-        </span>
-        <span class="inline-flex items-center gap-1.5 text-xs text-muted">
-          <span
-            class="map-page__swatch map-page__swatch--pin"
-            :style="{ backgroundColor: MAP_STATION_OTHER_PIN_COLOR }"
-          />
-          Other stations
-        </span>
-      </div>
+              <p v-if="pageSettings.log" class="text-xs text-muted">
+                {{ MAP_QSO_GRID_CENTER_NOTE }}
+              </p>
 
-      <p v-if="stationHomeUnlocatedMessage" class="text-xs text-muted">
-        {{ stationHomeUnlocatedMessage }}
-      </p>
+              <div v-if="pageSettings.stations" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="text-xs font-medium text-muted">Stations</span>
+                <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+                  <span
+                    class="map-page__swatch map-page__swatch--pin"
+                    :style="{ backgroundColor: STATION_PIN_COLOR }"
+                  />
+                  Home
+                </span>
+                <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+                  <span
+                    class="map-page__swatch map-page__swatch--pin"
+                    :style="{ backgroundColor: MAP_STATION_OTHER_PIN_COLOR }"
+                  />
+                  Other stations
+                </span>
+              </div>
 
-      <p v-if="stationOtherUnlocatedMessage" class="text-xs text-muted">
-        {{ stationOtherUnlocatedMessage }}
-      </p>
+              <p v-if="showTripCaption" class="text-xs text-muted">
+                {{ MAP_TRIP_LINE_CAPTION }}
+              </p>
 
-      <p v-if="showTripCaption" class="text-xs text-muted">
-        {{ MAP_TRIP_LINE_CAPTION }}
-      </p>
-
-      <p v-if="tripNeedsStartMessage" class="text-xs text-muted">
-        {{ tripNeedsStartMessage }}
-      </p>
-
-      <p v-if="repeaterUnlocatedMessage" class="text-xs text-muted">
-        {{ repeaterUnlocatedMessage }}
-      </p>
-
-      <p v-if="channelUnlocatedMessage" class="text-xs text-muted">
-        {{ channelUnlocatedMessage }}
-      </p>
-
-      <p v-if="contactUnmappedMessage" class="text-xs text-muted">
-        {{ contactUnmappedMessage }}
-      </p>
-
-      <div v-if="pageSettings.aprs" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span class="text-xs font-medium text-muted">APRS</span>
-        <span class="inline-flex items-center gap-1.5 text-xs text-muted">
-          <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_DIRECT_MARKER_COLOR }" />
-          Direct
-        </span>
-        <span class="inline-flex items-center gap-1.5 text-xs text-muted">
-          <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_DIGI_MARKER_COLOR }" />
-          Via digipeater
-        </span>
-        <span class="inline-flex items-center gap-1.5 text-xs text-muted">
-          <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_SENT_MARKER_COLOR }" />
-          Sent
-        </span>
-      </div>
-    </section>
-
-    <section class="flex min-h-0 flex-1 flex-col gap-2" aria-label="Map">
-      <MapCanvas
-        ref="mapCanvas"
-        offline-fallback
-        v-model:load-error="loadError"
-        v-model:using-empty-style="usingEmptyStyle"
-        class="map-page__canvas min-h-0 w-full flex-1 overflow-hidden rounded-md border border-default"
-        @ready="onMapReady"
-        @style-load="onCanvasStyleLoad"
-        @connectivity-change="onConnectivityChange"
-      />
-
-      <UAlert
-        v-if="loadError"
-        color="warning"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        title="Map unavailable"
-        :description="loadError"
-      />
-    </section>
-  </div>
+              <div v-if="pageSettings.aprs" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="text-xs font-medium text-muted">APRS</span>
+                <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+                  <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_DIRECT_MARKER_COLOR }" />
+                  Direct
+                </span>
+                <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+                  <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_DIGI_MARKER_COLOR }" />
+                  Via digipeater
+                </span>
+                <span class="inline-flex items-center gap-1.5 text-xs text-muted">
+                  <span class="map-page__swatch" :style="{ backgroundColor: APRS_STATION_SENT_MARKER_COLOR }" />
+                  Sent
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </AppPage>
 </template>
 
 <style scoped>
-.map-page__canvas {
-  min-height: 16rem;
-}
-
 .map-page__swatch {
   width: 0.625rem;
   height: 0.625rem;
