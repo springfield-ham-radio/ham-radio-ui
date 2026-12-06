@@ -5,8 +5,9 @@ import {
 } from '../../app/utils/channels-page-status.ts';
 
 describe('channels page status', () => {
-  it('should format the default status line', () => {
+  it('should format the default status line with singular forms', () => {
     expect(channelsPageStatusLine({ channelCount: 12, groupCount: 3 })).toBe('12 channels · 3 groups');
+    expect(channelsPageStatusLine({ channelCount: 1, groupCount: 1 })).toBe('1 channel · 1 group');
   });
 
   it('should prefer pack metadata when provided', () => {

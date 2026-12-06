@@ -37,26 +37,21 @@ const items = computed<TabsItem[]>(() => [
   })),
 ]);
 
-const toolbarWrapperClass = 'flex min-w-0 flex-1 items-center gap-2';
-const manageActionsClass = computed(() =>
-  props.appearance === 'toolbar' ? 'ml-auto flex shrink-0 items-center gap-1.5' : 'flex shrink-0 items-center gap-1.5',
-);
-const rootClass = computed(() =>
-  props.appearance === 'toolbar' ? toolbarWrapperClass : 'flex min-w-0 items-center gap-1.5',
-);
+const toolbarTabsProps = computed(() => ({ ...pageNavPillsProps }));
 </script>
 
 <template>
-  <div :class="rootClass">
+  <div :class="appearance === 'toolbar' ? 'min-w-0 flex-1' : 'flex min-w-0 items-center gap-1.5'">
     <UTabs
       v-model="activeId"
       :items="items"
       :content="false"
-      :class="appearance === 'toolbar' ? 'min-w-0 flex-1' : 'min-w-0'"
-      v-bind="appearance === 'toolbar' ? pageNavPillsProps : {}"
-      :color="appearance === 'toolbar' ? undefined : 'primary'"
-      :variant="appearance === 'toolbar' ? undefined : 'link'"
-      :size="appearance === 'toolbar' ? undefined : 'sm'"
+      class="min-w-0"
+      v-bind="
+        appearance === 'toolbar'
+          ? toolbarTabsProps
+          : { color: 'primary', variant: 'link', size: 'sm' }
+      "
       :ui="
         appearance === 'toolbar'
           ? pageNavPillsUi
@@ -69,8 +64,8 @@ const rootClass = computed(() =>
       "
     />
     <div
-      v-if="canCheckPackUpdates || (manage && canEditGroup)"
-      :class="manageActionsClass"
+      v-if="appearance === 'inline' && (canCheckPackUpdates || (manage && canEditGroup))"
+      class="flex shrink-0 items-center gap-1.5"
     >
       <UTooltip v-if="canCheckPackUpdates" text="Download the pack from this group’s source URL and compare versions">
         <UButton

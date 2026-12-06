@@ -217,7 +217,11 @@ describe('sniffer local capture', () => {
         reachable: false,
         radioPortSelected: true,
       }),
-    ).toEqual({ state: 'error', label: 'Capture fault' });
+    ).toEqual({
+      state: 'error',
+      label: 'Capture fault',
+      tooltip: 'Capture started but the sniffer API is not responding.',
+    });
 
     expect(
       localSnifferConnectionBadge({
@@ -225,7 +229,7 @@ describe('sniffer local capture', () => {
         reachable: false,
         radioPortSelected: false,
       }),
-    ).toEqual({ state: 'disconnected', label: 'Idle' });
+    ).toEqual({ state: 'disconnected' });
 
     expect(
       localSnifferConnectionBadge({
@@ -233,7 +237,7 @@ describe('sniffer local capture', () => {
         reachable: false,
         radioPortSelected: true,
       }),
-    ).toEqual({ state: 'disconnected', label: 'Ready' });
+    ).toEqual({ state: 'disconnected' });
   });
 
   it('should not show unreachable banner before capture is attempted', () => {

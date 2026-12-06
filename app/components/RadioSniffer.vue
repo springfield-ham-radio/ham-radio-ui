@@ -152,31 +152,52 @@ const snifferPageHelp = computed(() =>
     : 'Bridges the computer and radio serial ports so you can watch clone-protocol traffic from a 3rd party application.',
 );
 
-const snifferConnection = computed((): ConnectionStatus => {
-  const tooltipParts: string[] = [];
+function snifferVersionTooltip(existing?: string): string | undefined {
+  const versionPart = snifferVersion.value ? `Sniffer v${snifferVersion.value}` : undefined;
 
-  if (snifferVersion.value) {
-    tooltipParts.push(`Sniffer v${snifferVersion.value}`);
+  if (existing && versionPart) {
+    return `${existing} · ${versionPart}`;
   }
 
+  return existing ?? versionPart;
+}
+
+const snifferPageSubtitle = computed(() => {
   if (reachable.value && status.value.running) {
-    tooltipParts.push(`${status.value.packetCount} packets`);
+    const count = status.value.packetCount;
+
+    return count === 1 ? '1 packet' : `${count} packets`;
   }
 
-  const tooltip = tooltipParts.length > 0 ? tooltipParts.join(' · ') : undefined;
+  return undefined;
+});
 
+const snifferConnection = computed((): ConnectionStatus => {
   if (isLocalCapture.value) {
+    const base = localSnifferConnectionBadge({
+      bridgeRunning: status.value.running,
+      reachable: reachable.value,
+      radioPortSelected: Boolean(radioPort.value?.trim()),
+    });
+
     return {
-      ...localSnifferConnectionBadge({
-        bridgeRunning: status.value.running,
-        reachable: reachable.value,
-        radioPortSelected: Boolean(radioPort.value?.trim()),
-      }),
-      tooltip,
+      ...base,
+      tooltip: snifferVersionTooltip(base.tooltip),
     };
   }
 
-  return reachable.value ? { state: 'connected', tooltip } : { state: 'disconnected', tooltip };
+  if (status.value.running && reachable.value) {
+    return {
+      state: 'connected',
+      label: 'Capturing',
+      tooltip: snifferVersionTooltip(),
+    };
+  }
+
+  return {
+    state: 'disconnected',
+    tooltip: snifferVersionTooltip(),
+  };
 });
 
 const bridgeConnection = computed((): ConnectionStatus => ({
@@ -787,11 +808,12 @@ onBeforeUnmount(() => {
   <AppPage
     page="sniffer"
     body="fill"
+    :subtitle="snifferPageSubtitle"
     :connection="snifferConnection"
     :help="snifferPageHelp"
     :scrolled="scrolled"
   >
-    <template #primary="{ compact }">
+    <template #secondary="{ compact }">
       <UButton
         color="neutral"
         variant="outline"

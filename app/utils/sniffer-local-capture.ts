@@ -243,12 +243,14 @@ export function localSnifferConnectionBadge(input: {
   if (input.bridgeRunning) {
     return input.reachable
       ? { state: 'connected', label: 'Capturing' }
-      : { state: 'error', label: 'Capture fault' };
+      : {
+          state: 'error',
+          label: 'Capture fault',
+          tooltip: 'Capture started but the sniffer API is not responding.',
+        };
   }
 
-  return input.radioPortSelected
-    ? { state: 'disconnected', label: 'Ready' }
-    : { state: 'disconnected', label: 'Idle' };
+  return { state: 'disconnected' };
 }
 
 export function localCaptureStatusLine(input: {

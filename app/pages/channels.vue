@@ -15,6 +15,7 @@ import { ALL_CHANNELS_TAB_ID, isTripChannelGroup } from '~/utils/channel-groups'
 import type { ChannelPackDocument, ChannelPackMetadata } from '~/utils/channel-pack';
 import {
   CHANNEL_PACK_FIXTURE_URL,
+  isChannelPackSourceUrl,
   isHttpsSourceUrl,
 } from '~/utils/channel-pack-fetch';
 import { formatChannelPackUpdated } from '~/utils/format-date';
@@ -213,7 +214,7 @@ const activePackMetadataLine = computed(() => {
 const channelsPageSubtitle = computed(() =>
   channelsPageStatusLine({
     channelCount: channels.value.length,
-    groupCount: groups.value.length,
+    groupCount: groups.value.length + 1,
     packMetadata: activePackMetadataLine.value,
   }),
 );
@@ -473,6 +474,10 @@ const addToRadioTooltip = computed(() => {
 });
 
 const builtinGroup = computed(() => activeGroup.value?.builtin === true);
+const canEditActiveGroup = computed(() => Boolean(activeGroup.value) && activeGroup.value?.builtin !== true);
+const canCheckActivePackUpdates = computed(
+  () => canEditActiveGroup.value && isChannelPackSourceUrl(activeGroup.value?.packSourceUrl),
+);
 const newGroupTooltip = computed(() => {
   if (builtinGroup.value) {
     return 'Built-in groups cannot be changed';
@@ -1552,11 +1557,50 @@ async function onPackImportApply(): Promise<void> {
         <ChannelGroupTabs
           v-model:active-id="activeGroupId"
           appearance="toolbar"
+          :manage="false"
           :groups="groups"
-          @rename="openRenameGroup"
-          @remove="removeGroupOpen = true"
-          @check-updates="packUpdateOpen = true"
         />
+        <template #end>
+          <div
+            v-if="canCheckActivePackUpdates || canEditActiveGroup"
+            class="flex shrink-0 items-center gap-1.5"
+            data-test="channels-group-actions"
+          >
+            <UTooltip
+              v-if="canCheckActivePackUpdates"
+              text="Download the pack from this group’s source URL and compare versions"
+            >
+              <UButton
+                icon="i-lucide-refresh-cw"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                label="Check for updates"
+                @click="packUpdateOpen = true"
+              />
+            </UTooltip>
+            <UTooltip v-if="canEditActiveGroup" text="Rename this group">
+              <UButton
+                icon="i-lucide-folder-pen"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                label="Rename"
+                @click="openRenameGroup"
+              />
+            </UTooltip>
+            <UTooltip v-if="canEditActiveGroup" text="Remove this group. Channels stay in All.">
+              <UButton
+                icon="i-lucide-folder-minus"
+                color="error"
+                variant="outline"
+                size="sm"
+                label="Remove group"
+                @click="removeGroupOpen = true"
+              />
+            </UTooltip>
+          </div>
+        </template>
       </ContentToolbar>
 
     <div class="flex flex-col gap-1 px-4">
@@ -1741,16 +1785,17 @@ async function onPackImportApply(): Promise<void> {
       </div>
     </div>
 
-    <UAlert
-      v-if="error"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      title="Could not load channel library"
-      :description="error"
-    />
+    <div class="flex min-h-0 flex-1 flex-col gap-3 px-4">
+      <UAlert
+        v-if="error"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-circle-alert"
+        title="Could not load channel library"
+        :description="error"
+      />
 
-    <USplitter
+      <USplitter
       :key="showMap ? 'map' : 'table'"
       orientation="vertical"
       :items="splitterItems"
@@ -1898,7 +1943,8 @@ async function onPackImportApply(): Promise<void> {
         />
         <span class="sr-only">Resize map</span>
       </template>
-    </USplitter>
+      </USplitter>
+    </div>
 
     <SavedChannelEditor v-model:open="editorOpen" :channel="editingChannel" @save="onSave" />
     <ChannelGroupNameDialog

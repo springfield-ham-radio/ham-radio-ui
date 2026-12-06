@@ -1,63 +1,61 @@
 <template>
-  <div class="flex h-full min-h-0">
-    <StationLogSummary :summary="summary" :scoped-to-search="search.trim().length > 0" />
-    <AppPage
-      page="log"
-      body="fill"
-      class="min-h-0 min-w-0 flex-1"
-      :subtitle="logPageSubtitle"
-      :help="LOG_PAGE_HELP"
-      :scrolled="scrolled"
-    >
-      <template #secondary="{ compact }">
-        <UTooltip text="Export ADIF">
-          <UButton
-            icon="i-lucide-file-down"
-            color="neutral"
-            variant="outline"
-            size="md"
-            :label="compact ? undefined : 'Export'"
-            aria-label="Export station log to ADIF"
-            :loading="isExporting"
-            @click="onExportAdif"
-          />
-        </UTooltip>
-        <UTooltip text="Import ADIF">
-          <UButton
-            icon="i-lucide-file-up"
-            color="neutral"
-            variant="outline"
-            size="md"
-            :label="compact ? undefined : 'Import'"
-            aria-label="Import station log from ADIF"
-            :loading="isImporting"
-            @click="onImportAdif"
-          />
-        </UTooltip>
+  <AppPage
+    page="log"
+    body="fill"
+    class="h-full min-h-0"
+    :subtitle="logPageSubtitle"
+    :help="LOG_PAGE_HELP"
+    :scrolled="scrolled"
+  >
+    <template #secondary="{ compact }">
+      <UTooltip text="Export ADIF">
         <UButton
-          icon="i-lucide-map"
+          icon="i-lucide-file-down"
           color="neutral"
-          :variant="showMap ? 'soft' : 'outline'"
+          variant="outline"
           size="md"
-          :label="compact ? undefined : 'Map'"
-          aria-label="Map"
-          :aria-pressed="showMap"
-          @click="showMap = !showMap"
+          aria-label="Export station log to ADIF"
+          :loading="isExporting"
+          @click="onExportAdif"
         />
-      </template>
-      <template #primary="{ compact }">
+      </UTooltip>
+      <UTooltip text="Import ADIF">
         <UButton
-          icon="i-lucide-plus"
-          color="primary"
+          icon="i-lucide-file-up"
+          color="neutral"
+          variant="outline"
           size="md"
-          :label="compact ? undefined : 'Add contact'"
-          aria-label="Add contact"
-          @click="openCreate"
+          aria-label="Import station log from ADIF"
+          :loading="isImporting"
+          @click="onImportAdif"
         />
-      </template>
+      </UTooltip>
+      <UButton
+        icon="i-lucide-map"
+        color="neutral"
+        :variant="showMap ? 'soft' : 'outline'"
+        size="md"
+        :label="compact ? undefined : 'Map'"
+        aria-label="Map"
+        :aria-pressed="showMap"
+        @click="showMap = !showMap"
+      />
+    </template>
+    <template #primary="{ compact }">
+      <UButton
+        icon="i-lucide-plus"
+        color="primary"
+        size="md"
+        :label="compact ? undefined : 'Add contact'"
+        aria-label="Add contact"
+        @click="openCreate"
+      />
+    </template>
 
-      <div class="flex h-full min-h-0 flex-col gap-3 px-4 py-3">
-    <UInput
+    <div class="flex min-h-0 flex-1">
+      <StationLogSummary :summary="summary" :scoped-to-search="search.trim().length > 0" />
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 py-3">
+        <UInput
       v-model="search"
       icon="i-lucide-search"
       placeholder="Search by callsign, name, band, radio, antenna, notes, or park"
@@ -180,10 +178,10 @@
       </template>
     </USplitter>
 
-    <StationLogEditor v-model:open="editorOpen" :qso="editingQso" :defaults="logDefaults" @save="onSave" />
+        <StationLogEditor v-model:open="editorOpen" :qso="editingQso" :defaults="logDefaults" @save="onSave" />
       </div>
-    </AppPage>
-  </div>
+    </div>
+  </AppPage>
 </template>
 
 <script setup lang="ts">

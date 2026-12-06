@@ -20,5 +20,7 @@ export function logPageStatusLine(options: {
     return `${options.visibleCount.toLocaleString()} of ${options.totalCount.toLocaleString()} match the search`;
   }
 
-  return `${options.totalCount.toLocaleString()} contacts`;
+  const total = options.totalCount;
+
+  return total === 1 ? '1 contact' : `${total.toLocaleString()} contacts`;
 }

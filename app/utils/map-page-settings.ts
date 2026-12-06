@@ -1,3 +1,7 @@
+import { APRS_STATION_SENT_MARKER_COLOR } from '~/utils/aprs-map';
+import { channelMapBandColor } from '~/utils/channel-map';
+import { QSL_MARKER_COLOR, STATION_PIN_COLOR } from '~/utils/station-log-map';
+
 export const MAP_PAGE_SETTINGS_STORAGE_KEY = 'ham-radio-map';
 
 /** Select every stored library group (not built-in Weather, FRS, or GMRS). */
@@ -44,6 +48,28 @@ export const MAP_PAGE_LAYER_CONTROLS = [
 ] as const;
 
 export type MapPageLayerControlKey = (typeof MAP_PAGE_LAYER_CONTROLS)[number]['key'];
+
+const MAP_TRIP_CHIP_SWATCH = '#2563eb';
+
+/** One swatch colour per layer chip (matches the dominant map symbology for that layer). */
+export function mapLayerChipSwatch(key: MapPageLayerControlKey): string {
+  switch (key) {
+    case 'repeaters':
+      return channelMapBandColor('2m');
+    case 'channels':
+      return channelMapBandColor('70cm');
+    case 'log':
+      return QSL_MARKER_COLOR.sent;
+    case 'aprs':
+      return APRS_STATION_SENT_MARKER_COLOR;
+    case 'stations':
+      return STATION_PIN_COLOR;
+    case 'trips':
+      return MAP_TRIP_CHIP_SWATCH;
+    default:
+      return '#64748b';
+  }
+}
 
 /** The group menu chooses which trip is drawn. It is shown only while Trips is on. */
 export function mapTripSelectorVisible(tripsEnabled: boolean): boolean {

@@ -34,7 +34,9 @@ import {
   mapRepeaterUnlocatedMessage,
   mapStationAntennas,
   mapStationFeatures,
+  mapStationHomeUnlocated,
   mapStationHomeUnlocatedMessage,
+  mapStationOtherUnlocatedCount,
   mapStationOtherUnlocatedMessage,
   MAP_TRIP_FEATURE_LINE,
   MAP_TRIP_LINE_CAPTION,
@@ -64,6 +66,7 @@ import { formatStationLocation, type RadioStation } from '~/utils/antenna-statio
 import {
   MAP_PAGE_ALL_STORED_GROUPS,
   MAP_PAGE_LAYER_CONTROLS,
+  mapLayerChipSwatch,
   mapTripSelectorVisible,
   nextMapPageGroupSelection,
   DEFAULT_MAP_PAGE_SETTINGS,
@@ -82,7 +85,12 @@ import {
 } from '~/utils/station-log-map';
 import type { SavedChannel } from '~/utils/saved-channels-db';
 import { useLandingReady } from '~/composables/useLandingReady';
-import { MAP_PAGE_HELP, mapNotPlottedBadge, mapPageStatusLine } from '~/utils/map-page-status';
+import {
+  MAP_PAGE_HELP,
+  mapNotPlottedBadge,
+  mapNotPlottedItemCount,
+  mapPageStatusLine,
+} from '~/utils/map-page-status';
 
 const MAP_CONTACT_POPUP_MAX_CALLS = 20;
 
@@ -1576,16 +1584,28 @@ function onFitClick(): void {
   fitVisible(instance);
 }
 
-function onLayerToggle(key: MapPageLayerControlKey, enabled: boolean | 'indeterminate'): void {
+function onLayerToggle(key: MapPageLayerControlKey, enabled: boolean): void {
   pageSettings.value = {
     ...pageSettings.value,
-    [key]: enabled === true,
+    [key]: enabled,
   };
   persistSettings();
 }
 
+const plottedRepeaterCount = computed(() =>
+  pageSettings.value.repeaters ? repeaterFeatureCollection.value.features.length : 0,
+);
+
+const plottedChannelCount = computed(() =>
+  pageSettings.value.channels ? channelFeatureCollection.value.features.length : 0,
+);
+
+const plottedContactCount = computed(() =>
+  pageSettings.value.log ? contactFeatureCollection.value.features.length : 0,
+);
+
 const pageSubtitle = computed(() =>
-  mapPageStatusLine(repeaterRows.value.length, channelRows.value.length, contactPoints.value.length),
+  mapPageStatusLine(plottedRepeaterCount.value, plottedChannelCount.value, plottedContactCount.value),
 );
 
 const notPlottedMessages = computed(() =>
@@ -1599,7 +1619,49 @@ const notPlottedMessages = computed(() =>
   ].filter((message): message is string => Boolean(message)),
 );
 
-const notPlottedHeaderBadge = computed(() => mapNotPlottedBadge(notPlottedMessages.value));
+const notPlottedItemCount = computed(() =>
+  mapNotPlottedItemCount({
+    repeaterUnlocated: repeaterUnlocatedCount.value,
+    channelUnlocated: channelUnlocatedCount.value,
+    contactUnmapped: contactUnmappedCount.value,
+    stationHomeUnlocated: mapStationHomeUnlocated(mapStations.value),
+    stationOtherUnlocated: mapStationOtherUnlocatedCount(mapStations.value),
+  }),
+);
+
+const notPlottedHeaderBadge = computed(() =>
+  mapNotPlottedBadge(notPlottedMessages.value, notPlottedItemCount.value),
+);
+
+const layerChipFocusIndex = ref(0);
+
+function onLayerChipFocus(index: number): void {
+  layerChipFocusIndex.value = index;
+}
+
+function onLayerToolbarKeydown(event: KeyboardEvent): void {
+  const count = MAP_PAGE_LAYER_CONTROLS.length;
+
+  if (count === 0) {
+    return;
+  }
+
+  let next = layerChipFocusIndex.value;
+
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+    next = (next + 1) % count;
+  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+    next = (next - 1 + count) % count;
+  } else {
+    return;
+  }
+
+  event.preventDefault();
+  layerChipFocusIndex.value = next;
+  layerChipButtonRef.value?.[next]?.focus();
+}
+
+const layerChipButtonRef = useTemplateRef<HTMLButtonElement[]>('layerChipButton');
 
 const legendCollapsed = ref(true);
 
@@ -1709,27 +1771,46 @@ watch(usingEmptyStyle, () => {
   >
     <template #secondary="{ compact }">
       <UButton
-        label="Fit"
+        :label="compact ? undefined : 'Fit'"
         color="neutral"
         variant="outline"
         size="md"
         icon="i-lucide-scan"
-        :aria-label="compact ? 'Fit map to data' : undefined"
+        aria-label="Fit map to data"
         @click="onFitClick"
       />
     </template>
 
     <div class="flex h-full min-h-0 flex-col">
       <ContentToolbar background="canvas" data-test="map-layer-toolbar">
-        <UButton
-          v-for="control in MAP_PAGE_LAYER_CONTROLS"
-          :key="control.key"
-          color="neutral"
-          size="sm"
-          :variant="pageSettings[control.key] ? 'soft' : 'outline'"
-          :label="control.label"
-          @click="onLayerToggle(control.key, !pageSettings[control.key])"
-        />
+        <div
+          role="toolbar"
+          aria-label="Map layers"
+          class="flex flex-wrap items-center gap-1"
+          @keydown="onLayerToolbarKeydown"
+        >
+          <UButton
+            v-for="(control, index) in MAP_PAGE_LAYER_CONTROLS"
+            :key="control.key"
+            ref="layerChipButton"
+            color="neutral"
+            size="sm"
+            :variant="pageSettings[control.key] ? 'soft' : 'outline'"
+            :label="control.label"
+            :aria-pressed="pageSettings[control.key]"
+            :tabindex="layerChipFocusIndex === index ? 0 : -1"
+            @focus="onLayerChipFocus(index)"
+            @click="onLayerToggle(control.key, !pageSettings[control.key])"
+          >
+            <template #leading>
+              <span
+                class="map-page__swatch size-2.5 shrink-0 rounded-sm ring-1 ring-default"
+                :style="{ backgroundColor: mapLayerChipSwatch(control.key) }"
+                aria-hidden="true"
+              />
+            </template>
+          </UButton>
+        </div>
         <template #end>
           <USelectMenu
             v-show="mapTripSelectorVisible(pageSettings.trips)"
@@ -1760,7 +1841,7 @@ watch(usingEmptyStyle, () => {
 
         <UAlert
           v-if="loadError"
-          class="absolute inset-x-4 top-4 z-10"
+          class="absolute left-4 top-4 z-10 max-w-[min(100%-6rem,28rem)]"
           color="warning"
           variant="subtle"
           icon="i-lucide-circle-alert"
@@ -1768,8 +1849,10 @@ watch(usingEmptyStyle, () => {
           :description="loadError"
         />
 
-        <div class="pointer-events-none absolute bottom-4 left-4 z-10 max-w-[min(100%-2rem,28rem)]">
-          <div class="pointer-events-auto rounded-lg border border-default bg-default/95 shadow-sm backdrop-blur-sm">
+        <div class="pointer-events-none absolute bottom-4 left-4 z-10 max-h-[40%] max-w-[min(100%-2rem,28rem)]">
+          <div
+            class="pointer-events-auto flex max-h-full flex-col overflow-hidden rounded-lg border border-default bg-default/95 shadow-sm backdrop-blur-sm"
+          >
             <button
               type="button"
               class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium text-highlighted"
@@ -1779,7 +1862,10 @@ watch(usingEmptyStyle, () => {
               Legend
               <UIcon :name="legendCollapsed ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-4 shrink-0 text-muted" aria-hidden="true" />
             </button>
-            <div v-show="!legendCollapsed" class="flex flex-col gap-2 border-t border-default px-3 py-2">
+            <div
+              v-show="!legendCollapsed"
+              class="flex max-h-full flex-col gap-2 overflow-y-auto border-t border-default px-3 py-2"
+            >
               <div v-if="repeaterLegend.length > 0" class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span class="text-xs font-medium text-muted">Repeaters</span>
                 <span
