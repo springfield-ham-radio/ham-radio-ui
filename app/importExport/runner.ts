@@ -3,6 +3,54 @@ import { radioCardIdKey } from '~/composables/radio-card-context';
 import { channelImportExport, importExportEntry, reportUnknownImportExport, runImportExport } from '~/importExport/registry';
 import type { ImportExportDefinition, ImportExportHandlerInput, ImportExportHandlerResult } from '~/importExport/types';
 
+export interface ImportExportSessionContext {
+  injectedCardId?: string;
+  transferCardId?: string;
+  focusedCardId?: string;
+  openCardIds?: readonly string[];
+}
+
+/** Card id for import/export work started outside a radio card (menu, shortcuts). */
+export function resolveImportExportSessionId(
+  input: ImportExportHandlerInput,
+  context: ImportExportSessionContext,
+): string | undefined {
+  if (input.sessionId !== undefined) {
+    return input.sessionId;
+  }
+
+  return (
+    context.injectedCardId ??
+    context.transferCardId ??
+    context.focusedCardId ??
+    context.openCardIds?.[0]
+  );
+}
+
+function boardSessionContext(injectedCardId?: string): ImportExportSessionContext {
+  const { transferCardId, focusedCardId, cards } = useRadioBoard();
+
+  return {
+    injectedCardId,
+    transferCardId: transferCardId.value,
+    focusedCardId: focusedCardId.value,
+    openCardIds: cards.value.map((card) => card.id),
+  };
+}
+
+/**
+ * Run import/export from the desktop menu or another global entry point.
+ * Resolves the radio card session when the caller did not pass one.
+ */
+export function runGlobalImportExport(
+  id: string,
+  input: ImportExportHandlerInput = {},
+): Promise<ImportExportHandlerResult> {
+  const sessionId = resolveImportExportSessionId(input, boardSessionContext());
+
+  return runImportExport(id, sessionId === undefined ? input : { ...input, sessionId });
+}
+
 function toastUnknownImportExport(id: string): void {
   reportUnknownImportExport(id);
 
@@ -42,11 +90,9 @@ export function useImportExportRunner(): {
         return Promise.resolve({ cancelled: true });
       }
 
-      if (input.sessionId === undefined && injected?.value) {
-        return runImportExport(id, { ...input, sessionId: injected.value });
-      }
+      const sessionId = resolveImportExportSessionId(input, boardSessionContext(injected?.value));
 
-      return runImportExport(id, input);
+      return runImportExport(id, sessionId === undefined ? input : { ...input, sessionId });
     },
   };
 }

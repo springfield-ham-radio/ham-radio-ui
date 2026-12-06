@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { runImportExport } from '~/importExport/registry';
+import { runGlobalImportExport } from '~/importExport/runner';
 import { showRadioImageBackups } from '~/utils/radio-image-backup-io';
 import { CHANNEL_PRINT_ERROR_EVENT } from '~/utils/channel-print-window';
 import { ZOOM_BY_COMMAND, wheelZoomMultiplier, zoomCommandForKey } from '~/utils/zoom';
@@ -26,10 +27,10 @@ export default defineNuxtPlugin(() => {
         void runImportExport(IMPORT_EXPORT_IDS.openMemory);
       });
       await listen('save-memory', () => {
-        void runImportExport(IMPORT_EXPORT_IDS.saveMemory);
+        void runGlobalImportExport(IMPORT_EXPORT_IDS.saveMemory);
       });
       await listen('save-memory-as', () => {
-        void runImportExport(IMPORT_EXPORT_IDS.saveMemoryAs);
+        void runGlobalImportExport(IMPORT_EXPORT_IDS.saveMemoryAs);
       });
       await listen('read-from-radio', () => {
         void router.push('/');
