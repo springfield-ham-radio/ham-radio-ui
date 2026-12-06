@@ -4,7 +4,7 @@ import type { ConnectionStatus } from '~/utils/connection-status';
 import type { AppSectionId } from '~/utils/app-sections';
 import { sectionDefinition } from '~/utils/app-sections';
 
-const HEADER_SLOT_NAMES = ['subtitle', 'help', 'badge', 'secondary', 'primary', 'nav'] as const;
+const HEADER_SLOT_NAMES = ['subtitle', 'help', 'badge', 'secondary', 'primary'] as const;
 
 const props = withDefaults(
   defineProps<{

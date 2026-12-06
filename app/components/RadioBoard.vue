@@ -470,21 +470,23 @@ async function closeRadio(id: string): Promise<void> {
         />
       </UDropdownMenu>
     </template>
-    <template v-if="tabbed" #nav>
-      <div ref="radioPillsNav" class="min-w-0">
-        <UTabs
-          v-model="activeTabId"
-          v-bind="pageNavPillsProps"
-          :items="pillItems"
-          :ui="pageNavPillsUi"
-        />
-      </div>
-    </template>
 
-    <div
-      v-if="openRadios.length === 0 && radios.length === 0"
-      class="flex h-full min-h-0 flex-col items-center justify-center gap-3 px-4"
-    >
+    <div class="flex h-full min-h-0 flex-col">
+      <ContentToolbar v-if="tabbed" background="canvas" data-test="radio-open-pills-toolbar">
+        <div ref="radioPillsNav" class="min-w-0">
+          <UTabs
+            v-model="activeTabId"
+            v-bind="pageNavPillsProps"
+            :items="pillItems"
+            :ui="pageNavPillsUi"
+          />
+        </div>
+      </ContentToolbar>
+
+      <div
+        v-if="openRadios.length === 0 && radios.length === 0"
+        class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
+      >
       <p class="max-w-md text-center text-sm text-muted">
         Read from a connected radio, or add a radio you use. Each saved radio keeps a name, model, baud rate, and default serial port.
       </p>
@@ -503,12 +505,12 @@ async function closeRadio(id: string): Promise<void> {
           @click="openNewRadio"
         />
       </div>
-    </div>
+      </div>
 
-    <div
-      v-else-if="openRadios.length === 0"
-      class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
-    >
+      <div
+        v-else-if="openRadios.length === 0"
+        class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
+      >
       <p class="max-w-md text-center text-sm text-muted">
         Read from a connected radio, or open one you already saved. Tabs shows one radio at a time. Tile places them side by side.
       </p>
@@ -536,27 +538,28 @@ async function closeRadio(id: string): Promise<void> {
           @click="openNewRadio"
         />
       </div>
-    </div>
+      </div>
 
-    <div v-else class="flex h-full min-h-0 flex-col overflow-hidden px-4 pt-2 pb-4">
-      <div
-        ref="pageBody"
-        class="grid min-h-0 min-w-0 flex-1 gap-3"
-        :class="panelClass"
-        @scroll.passive="onScroll"
-      >
-        <RadioCard
-          v-for="radio in openRadios"
-          v-show="!tabbed || radio.id === activeTabId"
-          :key="radio.id"
-          :radio="radio"
-          :guest="cardById(radio.id)?.guest !== undefined"
-          :focused="focusedCardId === radio.id"
-          :fill="tabbed || openRadios.length === 1"
-          @focus="focusCard(radio.id)"
-          @close="closeRadio(radio.id)"
-          @save-radio="savingGuestCardId = radio.id"
-        />
+      <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-4">
+        <div
+          ref="pageBody"
+          class="grid min-h-0 min-w-0 flex-1 gap-3"
+          :class="panelClass"
+          @scroll.passive="onScroll"
+        >
+          <RadioCard
+            v-for="radio in openRadios"
+            v-show="!tabbed || radio.id === activeTabId"
+            :key="radio.id"
+            :radio="radio"
+            :guest="cardById(radio.id)?.guest !== undefined"
+            :focused="focusedCardId === radio.id"
+            :fill="tabbed || openRadios.length === 1"
+            @focus="focusCard(radio.id)"
+            @close="closeRadio(radio.id)"
+            @save-radio="savingGuestCardId = radio.id"
+          />
+        </div>
       </div>
     </div>
   </AppPage>
