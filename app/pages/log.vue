@@ -1,19 +1,22 @@
 <template>
   <div class="flex h-full min-h-0">
     <StationLogSummary :summary="summary" :scoped-to-search="search.trim().length > 0" />
-    <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 py-3">
-    <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0">
-        <h2 class="text-sm font-semibold text-highlighted">Station log</h2>
-        <p class="text-xs text-muted">QSO contacts stored in the app database. Import and export as ADIF.</p>
-      </div>
-      <div class="flex shrink-0 items-center gap-1.5">
+    <AppPage
+      page="log"
+      body="fill"
+      class="min-h-0 min-w-0 flex-1"
+      :subtitle="logPageSubtitle"
+      :help="LOG_PAGE_HELP"
+      :scrolled="scrolled"
+    >
+      <template #secondary="{ compact }">
         <UTooltip text="Export ADIF">
           <UButton
             icon="i-lucide-file-down"
             color="neutral"
             variant="outline"
-            size="sm"
+            size="md"
+            :label="compact ? undefined : 'Export'"
             aria-label="Export station log to ADIF"
             :loading="isExporting"
             @click="onExportAdif"
@@ -24,7 +27,8 @@
             icon="i-lucide-file-up"
             color="neutral"
             variant="outline"
-            size="sm"
+            size="md"
+            :label="compact ? undefined : 'Import'"
             aria-label="Import station log from ADIF"
             :loading="isImporting"
             @click="onImportAdif"
@@ -34,21 +38,25 @@
           icon="i-lucide-map"
           color="neutral"
           :variant="showMap ? 'soft' : 'outline'"
-          size="sm"
-          label="Map"
+          size="md"
+          :label="compact ? undefined : 'Map'"
+          aria-label="Map"
           :aria-pressed="showMap"
           @click="showMap = !showMap"
         />
+      </template>
+      <template #primary="{ compact }">
         <UButton
           icon="i-lucide-plus"
           color="primary"
-          size="sm"
-          label="Add contact"
+          size="md"
+          :label="compact ? undefined : 'Add contact'"
+          aria-label="Add contact"
           @click="openCreate"
         />
-      </div>
-    </div>
+      </template>
 
+      <div class="flex h-full min-h-0 flex-col gap-3 px-4 py-3">
     <UInput
       v-model="search"
       icon="i-lucide-search"
@@ -85,7 +93,11 @@
         />
       </template>
       <template #contacts>
-        <div class="h-full min-h-0 w-full overflow-auto">
+        <div
+          ref="contactsScroll"
+          class="h-full min-h-0 w-full overflow-auto"
+          @scroll.passive="onScroll"
+        >
           <UTable
             v-model:sorting="sorting"
             :data="displayQsos"
@@ -169,7 +181,8 @@
     </USplitter>
 
     <StationLogEditor v-model:open="editorOpen" :qso="editingQso" :defaults="logDefaults" @save="onSave" />
-    </div>
+      </div>
+    </AppPage>
   </div>
 </template>
 
@@ -187,10 +200,12 @@ import {
   stationLogQrzStatus,
   summarizeStationLog,
 } from '~/utils/station-log-summary';
+import { LOG_PAGE_HELP, logPageStatusLine } from '~/utils/log-page-status';
 
 useHead({ title: 'Log' });
 
 const {
+  qsos,
   filteredQsos,
   isLoading,
   error,
@@ -209,6 +224,19 @@ const { radios } = useSavedRadios();
 const isExporting = ref(false);
 const isImporting = ref(false);
 const showMap = ref(true);
+
+const contactsScroll = useTemplateRef<HTMLElement>('contactsScroll');
+const { scrolled, onScroll } = useScrolledShadow(contactsScroll);
+
+const logPageSubtitle = computed(() =>
+  logPageStatusLine({
+    totalCount: qsos.value.length,
+    visibleCount: filteredQsos.value.length,
+    searchActive: search.value.trim().length > 0,
+    loading: isLoading.value,
+    error: error.value ?? undefined,
+  }),
+);
 
 const mapPanes: SplitterItem[] = [
   { id: 'map', slot: 'map', defaultSize: 42, minSize: 18, maxSize: 85, class: 'h-full min-h-0 w-full flex-col overflow-hidden' },

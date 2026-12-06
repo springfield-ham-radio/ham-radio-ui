@@ -116,4 +116,22 @@ describe('AppPage content toolbars', () => {
     expect(wrapper.find('[data-test="wavebench-topology-tabs"]').exists()).toBe(true);
     expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
   });
+
+  it('should place Channels group pills in a canvas ContentToolbar', () => {
+    const channelsSource = readPage('app/pages/channels.vue');
+
+    expect(channelsSource).toMatch(/<AppPage[^>]*page="channels"/);
+    expect(channelsSource).toContain('data-test="channels-group-toolbar"');
+    expect(channelsSource).toContain('appearance="toolbar"');
+    expect(channelsSource).not.toContain('<AppPageHeader');
+  });
+
+  it('should place Driver section pills in a canvas ContentToolbar', () => {
+    const driverSource = readPage('app/components/driver/DriverEditor.vue');
+
+    expect(driverSource).toMatch(/<AppPage[^>]*page="driver"/);
+    expect(driverSource).toContain('data-test="driver-section-toolbar"');
+    expect(driverSource).toContain(':ui="pageNavPillsUi"');
+    expect(driverSource).not.toContain('<AppPageHeader');
+  });
 });

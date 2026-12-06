@@ -2,6 +2,7 @@
  * Shared state while the Sniffer tab runs local capture (virtual vendor port for Read/Write).
  */
 
+import type { ConnectionStatus } from '~/utils/connection-status';
 import type { SnifferCaptureMode } from '~/utils/sniffer-settings';
 
 export const WINDOWS_COM_APP_PORT_PLACEHOLDER = 'COM10';
@@ -238,16 +239,16 @@ export function localSnifferConnectionBadge(input: {
   bridgeRunning: boolean;
   reachable: boolean;
   radioPortSelected: boolean;
-}): { label: string; color: 'success' | 'warning' | 'neutral' } {
+}): ConnectionStatus {
   if (input.bridgeRunning) {
     return input.reachable
-      ? { label: 'Capturing', color: 'success' }
-      : { label: 'Capture fault', color: 'warning' };
+      ? { state: 'connected', label: 'Capturing' }
+      : { state: 'error', label: 'Capture fault' };
   }
 
   return input.radioPortSelected
-    ? { label: 'Ready', color: 'neutral' }
-    : { label: 'Idle', color: 'neutral' };
+    ? { state: 'disconnected', label: 'Ready' }
+    : { state: 'disconnected', label: 'Idle' };
 }
 
 export function localCaptureStatusLine(input: {

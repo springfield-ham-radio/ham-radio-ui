@@ -19,6 +19,10 @@ const props = withDefaults(
   },
 );
 
+const emit = defineEmits<{
+  scroll: [Event];
+}>();
+
 /** Matches `h-6` / `leading-6`. */
 const ROW_HEIGHT_PX = 24;
 
@@ -44,7 +48,11 @@ const contentMinWidth = computed(() => {
 </script>
 
 <template>
-  <div ref="scroller" class="min-h-0 flex-1 overflow-auto px-4 font-mono text-xs leading-6">
+  <div
+    ref="scroller"
+    class="min-h-0 flex-1 overflow-auto px-4 font-mono text-xs leading-6"
+    @scroll.passive="emit('scroll', $event)"
+  >
     <p v-if="trafficRows.length === 0" class="py-3 text-muted">{{ empty }}</p>
     <div
       v-else

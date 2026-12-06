@@ -2,7 +2,7 @@
 
 Enable **Radio Driver tab** in Preferences → Developer to open the **Radio → Driver** tab on each saved radio. Sub-tabs cover **Read**, **Write**, **Channels**, **Settings**, and **Menu capture** (guided capture for driver authors). Use **Stop session** to end capture: pick whether to leave the radio as-is or restore the baseline first, and whether to save a `.hmenucap` to Downloads or discard images on the card. Those **Read** / **Write** pills are protocol diagrams and JSON — not the clone actions. Use the card toolbar or **Radio → Read from Radio** / **Write to Radio** to read or program a radio, or **Open** / **Save** for a memory file. **Read from Radio** with no card open creates a guest card; **Save radio** in the header adds it under Preferences → Radios and keeps the open memory (use **Save memory file** on the toolbar to keep channels). Until a memory is loaded, Channels and Settings also offer **Read from Radio** and **Open Memory** via the empty state.
 
-Enable **Driver development** in the same preferences section for the main **Driver** tab in the app header and the module editor at `/driver`.
+Enable **Driver development** in the same preferences section for the main **Driver** tab in the app header and the module editor at `/driver`. The page header holds **Start from**, **Load installed**, **Import**, and **Export**; section pills (**Setup**, **Read**, **Write**, and so on) sit in the content toolbar below the caution alert.
 
 **Radio Debug tab** (off by default) adds the card **Debug** tab (Serial, CAT when supported, APRS raw and decoded logs when supported, and Hex Dump pills) and a **Debug** section tab to the module editor. When it is off, the card Debug tab and editor Debug section stay hidden.
 

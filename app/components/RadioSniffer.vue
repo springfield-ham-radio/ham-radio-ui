@@ -54,6 +54,7 @@ import {
   applyOptionalCardSerialPrefill,
   resolveActiveRadioConfiguration,
 } from '~/utils/sniffer-card-serial-prefill';
+import type { ConnectionStatus } from '~/utils/connection-status';
 
 const baudRateItems = [
   { label: '9600', value: 9600 },
@@ -145,39 +146,47 @@ const isWindows = ref(false);
 const localRadioPortsError = ref('');
 const localCaptureAttempted = ref(false);
 
-const connectionLabel = computed(() => {
-  if (isLocalCapture.value) {
-    return localSnifferConnectionBadge({
-      bridgeRunning: status.value.running,
-      reachable: reachable.value,
-      radioPortSelected: Boolean(radioPort.value?.trim()),
-    }).label;
+const snifferPageHelp = computed(() =>
+  isLocalCapture.value
+    ? 'Local capture runs the sniffer on this computer and bridges a virtual app port to the programming cable.'
+    : 'Bridges the computer and radio serial ports so you can watch clone-protocol traffic from a 3rd party application.',
+);
+
+const snifferConnection = computed((): ConnectionStatus => {
+  const tooltipParts: string[] = [];
+
+  if (snifferVersion.value) {
+    tooltipParts.push(`Sniffer v${snifferVersion.value}`);
   }
 
-  return reachable.value ? 'Connected' : 'Disconnected';
-});
-
-const connectionBadgeColor = computed(() => {
-  if (isLocalCapture.value) {
-    return localSnifferConnectionBadge({
-      bridgeRunning: status.value.running,
-      reachable: reachable.value,
-      radioPortSelected: Boolean(radioPort.value?.trim()),
-    }).color;
+  if (reachable.value && status.value.running) {
+    tooltipParts.push(`${status.value.packetCount} packets`);
   }
 
-  return reachable.value ? 'success' : 'warning';
+  const tooltip = tooltipParts.length > 0 ? tooltipParts.join(' · ') : undefined;
+
+  if (isLocalCapture.value) {
+    return {
+      ...localSnifferConnectionBadge({
+        bridgeRunning: status.value.running,
+        reachable: reachable.value,
+        radioPortSelected: Boolean(radioPort.value?.trim()),
+      }),
+      tooltip,
+    };
+  }
+
+  return reachable.value ? { state: 'connected', tooltip } : { state: 'disconnected', tooltip };
 });
 
-const bridgeLabel = computed(() => {
-  return status.value.running ? 'Running' : 'Stopped';
-});
-
-const bridgeBadgeColor = computed(() => {
-  return status.value.running ? 'success' : 'neutral';
-});
+const bridgeConnection = computed((): ConnectionStatus => ({
+  state: status.value.running ? 'connected' : 'disconnected',
+  label: status.value.running ? 'Running' : 'Stopped',
+}));
 
 const capturing = computed(() => isCapturingBridge(status.value));
+
+const { scrolled, onScroll } = useScrolledShadow();
 
 const showBridgeBadge = computed(() => reachable.value);
 
@@ -775,42 +784,28 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-3 pt-2">
-    <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-2">
-          <p class="text-sm font-medium text-highlighted">Sniffer</p>
-          <UBadge :color="connectionBadgeColor" variant="subtle" size="md">
-            {{ connectionLabel }}
-          </UBadge>
-          <UBadge v-if="reachable && snifferVersion" color="neutral" variant="subtle" size="sm">
-            v{{ snifferVersion }}
-          </UBadge>
-          <UBadge v-if="capturing" color="error" variant="subtle" size="sm">Capturing</UBadge>
-          <span v-if="reachable && status.running" class="text-xs text-muted">{{ status.packetCount }} packets</span>
-        </div>
-        <p class="mt-0.5 text-xs text-muted">
-          {{
-            isLocalCapture
-              ? 'Local capture runs the sniffer on this computer and bridges a virtual app port to the programming cable.'
-              : 'Bridges the computer and radio serial ports so you can watch clone-protocol traffic from a 3rd party application.'
-          }}
-        </p>
-      </div>
-      <div class="flex shrink-0 items-center gap-1.5">
-        <UButton
-          color="neutral"
-          variant="outline"
-          size="sm"
-          icon="i-lucide-file-down"
-          label="Save capture"
-          :loading="saving"
-          :disabled="!reachable || (packets.length === 0 && status.packetCount === 0)"
-          @click="saveCapture"
-        />
-      </div>
-    </div>
+  <AppPage
+    page="sniffer"
+    body="fill"
+    :connection="snifferConnection"
+    :help="snifferPageHelp"
+    :scrolled="scrolled"
+  >
+    <template #primary="{ compact }">
+      <UButton
+        color="neutral"
+        variant="outline"
+        size="md"
+        icon="i-lucide-file-down"
+        :label="compact ? undefined : 'Save capture'"
+        aria-label="Save capture"
+        :loading="saving"
+        :disabled="!reachable || (packets.length === 0 && status.packetCount === 0)"
+        @click="saveCapture"
+      />
+    </template>
 
+    <div class="flex h-full min-h-0 flex-col gap-3 px-4 pb-3 pt-1">
     <UAlert
       v-if="showSnifferUnreachableAlert"
       color="warning"
@@ -965,9 +960,7 @@ onBeforeUnmount(() => {
                 :disabled="status.running ? false : !canToggleBridge"
                 @click="status.running ? onStopCapture() : onStartCapture()"
               />
-              <UBadge v-if="showBridgeBadge" :color="bridgeBadgeColor" variant="subtle" size="sm">
-                {{ bridgeLabel }}
-              </UBadge>
+              <ConnectionStatusBadge v-if="showBridgeBadge" :status="bridgeConnection" size="sm" />
               <span v-if="!status.running && localCaptureDisabledReason" class="text-xs text-muted">
                 {{ localCaptureDisabledReason }}
               </span>
@@ -1037,9 +1030,7 @@ onBeforeUnmount(() => {
         <template v-else>
           <div class="flex min-w-0 items-center gap-2">
             <p class="text-sm font-medium text-highlighted">Bridge</p>
-            <UBadge v-if="showBridgeBadge" :color="bridgeBadgeColor" variant="subtle" size="sm">
-              {{ bridgeLabel }}
-            </UBadge>
+            <ConnectionStatusBadge v-if="showBridgeBadge" :status="bridgeConnection" size="sm" />
           </div>
 
           <div class="flex items-end gap-2">
@@ -1161,8 +1152,14 @@ onBeforeUnmount(() => {
           </div>
           <p v-if="status.running" class="text-xs text-muted">{{ bridgeDiagnostics }}</p>
         </div>
-        <SerialTrafficList :packets="packets" :markers="baudMarkers" :empty="emptyTrafficHint" />
+        <SerialTrafficList
+          :packets="packets"
+          :markers="baudMarkers"
+          :empty="emptyTrafficHint"
+          @scroll="onScroll"
+        />
       </div>
     </div>
-  </div>
+    </div>
+  </AppPage>
 </template>

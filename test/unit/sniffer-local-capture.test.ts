@@ -202,14 +202,30 @@ describe('sniffer local capture', () => {
     ).toBe('Wait for the current action to finish.');
   });
 
-  it('should show idle and ready local status badges', () => {
+  it('should map local capture to connection status states', () => {
+    expect(
+      localSnifferConnectionBadge({
+        bridgeRunning: true,
+        reachable: true,
+        radioPortSelected: true,
+      }),
+    ).toEqual({ state: 'connected', label: 'Capturing' });
+
+    expect(
+      localSnifferConnectionBadge({
+        bridgeRunning: true,
+        reachable: false,
+        radioPortSelected: true,
+      }),
+    ).toEqual({ state: 'error', label: 'Capture fault' });
+
     expect(
       localSnifferConnectionBadge({
         bridgeRunning: false,
         reachable: false,
         radioPortSelected: false,
       }),
-    ).toEqual({ label: 'Idle', color: 'neutral' });
+    ).toEqual({ state: 'disconnected', label: 'Idle' });
 
     expect(
       localSnifferConnectionBadge({
@@ -217,7 +233,7 @@ describe('sniffer local capture', () => {
         reachable: false,
         radioPortSelected: true,
       }),
-    ).toEqual({ label: 'Ready', color: 'neutral' });
+    ).toEqual({ state: 'disconnected', label: 'Ready' });
   });
 
   it('should not show unreachable banner before capture is attempted', () => {

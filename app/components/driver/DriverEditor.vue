@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { SplitterItem, TabsItem } from '@nuxt/ui';
+import type { DropdownMenuItem, SplitterItem, TabsItem } from '@nuxt/ui';
+import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
 import { controlSubTabWhenEditorDebugHidden, driverEditorTabItems } from '~/utils/debug-sub-tabs';
 import { openDriverJsonFile, saveDriverJsonFile } from '~/utils/driver-file-io';
 import { importDriverModule } from '~/utils/driver-import';
@@ -45,8 +46,18 @@ const fieldPanes: SplitterItem[] = [
   { id: 'guide', slot: 'guide', defaultSize: 50, minSize: 22, class: 'min-h-0 min-w-0' },
 ];
 
+const DRIVER_PAGE_HELP =
+  'Advanced tool for authoring radio memory read and write modules. A wrong protocol step can produce a driver that will not program the radio.';
+
 const installedModel = shallowRef<string | undefined>();
 const cautionDismissed = useState('driver-caution-dismissed', () => false);
+
+const startFromMenuItems = computed<DropdownMenuItem[][]>(() => [
+  [
+    { label: 'New', onSelect: () => startBlank() },
+    { label: 'Example', onSelect: () => startExample() },
+  ],
+]);
 const channelMounted = shallowRef(section.value === 'channel');
 const memoryMounted = shallowRef(section.value === 'memory');
 const protocolMounted = shallowRef(section.value === 'read' || section.value === 'write');
@@ -197,49 +208,74 @@ async function exportFile(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-3 p-3">
-    <UAlert
-      v-if="!cautionDismissed"
-      color="warning"
-      variant="subtle"
-      icon="i-lucide-triangle-alert"
-      title="This is an advanced tool"
-      description="You are editing the protocol a radio uses to read and write memory. A wrong step can produce a module that will not program the radio. Proceed with caution."
-      close
-      :ui="{ root: 'items-center', icon: 'size-12' }"
-      @update:open="dismissCaution"
-    />
-    <div class="flex flex-wrap items-center gap-2">
-      <UTabs
-        v-model="activeSection"
-        :items="sectionItems"
-        :content="false"
-        color="neutral"
-        variant="pill"
-        size="sm"
-        class="w-auto"
-        :ui="{ list: 'w-auto', trigger: 'grow-0' }"
+  <AppPage page="driver" body="scroll" :help="DRIVER_PAGE_HELP">
+    <template #secondary="{ compact }">
+      <USelectMenu
+        v-model="installedModel"
+        :items="installedItems"
+        value-key="value"
+        placeholder="Load installed"
+        :disabled="installedItems.length === 0"
+        class="w-44"
+        :ui="{
+          content: 'w-72 max-w-[var(--reka-combobox-content-available-width)]',
+          itemLabel: 'overflow-visible text-clip whitespace-nowrap',
+        }"
+        @update:model-value="loadInstalled"
       />
-      <div class="ml-auto flex flex-wrap items-center gap-1.5">
-        <UButton label="New" color="neutral" variant="ghost" size="xs" @click="startBlank" />
-        <UButton label="Example" color="neutral" variant="ghost" size="xs" @click="startExample" />
-        <USelectMenu
-          v-model="installedModel"
-          :items="installedItems"
-          value-key="value"
-          placeholder="Load installed"
-          :disabled="installedItems.length === 0"
-          class="w-44"
-          :ui="{
-            content: 'w-72 max-w-[var(--reka-combobox-content-available-width)]',
-            itemLabel: 'overflow-visible text-clip whitespace-nowrap',
-          }"
-          @update:model-value="loadInstalled"
+      <UButton
+        label="Import"
+        color="neutral"
+        variant="outline"
+        size="md"
+        icon="i-lucide-folder-open"
+        :aria-label="compact ? 'Import driver' : undefined"
+        @click="importFile"
+      />
+      <UButton
+        label="Export"
+        color="neutral"
+        variant="outline"
+        size="md"
+        icon="i-lucide-save"
+        :aria-label="compact ? 'Export driver' : undefined"
+        @click="exportFile"
+      />
+    </template>
+    <template #primary="{ compact }">
+      <UDropdownMenu :items="startFromMenuItems" :content="{ align: 'end' }">
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="md"
+          icon="i-lucide-file-plus"
+          :label="compact ? undefined : 'Start from'"
+          aria-label="Start from"
         />
-        <UButton label="Import" color="neutral" variant="outline" size="xs" icon="i-lucide-folder-open" @click="importFile" />
-        <UButton label="Export" color="neutral" variant="outline" size="xs" icon="i-lucide-save" @click="exportFile" />
-      </div>
-    </div>
+      </UDropdownMenu>
+    </template>
+
+    <div class="flex flex-col gap-3 px-4 py-3">
+      <UAlert
+        v-if="!cautionDismissed"
+        color="warning"
+        variant="subtle"
+        icon="i-lucide-triangle-alert"
+        title="This is an advanced tool"
+        description="You are editing the protocol a radio uses to read and write memory. A wrong step can produce a module that will not program the radio. Proceed with caution."
+        close
+        :ui="{ root: 'items-center', icon: 'size-12' }"
+        @update:open="dismissCaution"
+      />
+
+      <ContentToolbar background="canvas" data-test="driver-section-toolbar">
+        <UTabs
+          v-model="activeSection"
+          v-bind="pageNavPillsProps"
+          :items="sectionItems"
+          :ui="pageNavPillsUi"
+        />
+      </ContentToolbar>
 
     <USplitter
       v-show="section !== 'read' && section !== 'write'"
@@ -269,5 +305,6 @@ async function exportFile(): Promise<void> {
     <DriverProtocolEditor v-if="protocolMounted" v-show="section === 'read' || section === 'write'" class="min-h-0 flex-1">
       <DriverInspector />
     </DriverProtocolEditor>
-  </div>
+    </div>
+  </AppPage>
 </template>
