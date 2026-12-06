@@ -9,7 +9,7 @@ const props = defineProps<{
   modelId?: string;
 }>();
 
-const { configurations, activeRadioId } = useRadio();
+const { configurations, activeRadioId, driverFirmwareLine } = useRadio();
 const toast = useToast();
 
 const resolvedModelId = computed(() => props.modelId ?? activeRadioId.value?.model);
@@ -163,6 +163,7 @@ async function copyJson(): Promise<void> {
         :protocol="readSteps"
         :memory-config="selectedConfig.memoryConfig"
         :serial-summary="serialSummary"
+        :firmware-summary="driverFirmwareLine"
         :view-mode="viewMode"
       />
       <RadioDriverProtocolPanel

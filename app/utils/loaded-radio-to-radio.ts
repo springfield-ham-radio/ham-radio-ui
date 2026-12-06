@@ -14,5 +14,8 @@ export function loadedRadioToRadio(config: LoadedRadioConfig, baudRate?: number)
     writeMemory: config.writeMemory,
     memoryMap: config.memoryMap,
     onError: config.onError,
+    framing: config.framing,
+    session: config.session,
+    firmware: config.firmware,
   };
 }

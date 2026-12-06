@@ -4,6 +4,7 @@ import type { ProtocolDisplayMessage, ProtocolDisplayStep, ProtocolDisplayToken 
 const props = defineProps<{
   steps: ProtocolDisplayStep[];
   serialSummary?: string;
+  firmwareSummary?: string;
   /** When set, that step is highlighted and steps can be chosen. Omit it for a read-only diagram. */
   selectedIndex?: number;
   emptyLabel?: string;
@@ -86,6 +87,7 @@ function messageLabel(message: ProtocolDisplayMessage): string {
   <div ref="scroller" class="relative min-h-0 flex-1 overflow-auto">
     <div class="mx-auto w-full max-w-3xl px-2 py-3">
       <p v-if="serialSummary" class="mb-3 text-center text-xs text-muted">{{ serialSummary }}</p>
+      <p v-if="firmwareSummary" class="mb-3 text-center text-xs text-muted">{{ firmwareSummary }}</p>
 
       <div class="pb-4">
         <div class="mb-4 flex">

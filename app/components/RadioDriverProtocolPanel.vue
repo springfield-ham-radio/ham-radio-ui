@@ -6,6 +6,7 @@ const props = defineProps<{
   protocol: RadioProtocolStep[];
   memoryConfig?: RadioMemoryConfig;
   serialSummary?: string;
+  firmwareSummary?: string;
   viewMode: 'diagram' | 'json';
 }>();
 
@@ -19,6 +20,7 @@ const json = computed(() => formatProtocolJson(props.protocol));
       v-if="viewMode === 'diagram'"
       :steps="sequence"
       :serial-summary="serialSummary"
+      :firmware-summary="firmwareSummary"
     />
     <JsonCode
       v-else

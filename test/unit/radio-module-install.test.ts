@@ -287,6 +287,20 @@ describe('radio module install helpers', () => {
     ).toThrow(/requires ham-radio-api/);
   });
 
+  it('should accept minApiVersion 18.9.0 when the app bundles 18.9.x and refuse 18.10.0', () => {
+    if (!APP_HAM_RADIO_API_VERSION.startsWith('18.9.')) {
+      return;
+    }
+
+    expect(() =>
+      validatePackedConfigMinApiVersion('quansheng-uvk5', JSON.stringify({ minApiVersion: '18.9.0' })),
+    ).not.toThrow();
+
+    expect(() =>
+      validatePackedConfigMinApiVersion('quansheng-uvk5', JSON.stringify({ minApiVersion: '18.10.0' })),
+    ).toThrow(/requires ham-radio-api/);
+  });
+
   it('should export zip version parsing with beta suffix', () => {
     expect(versionFromZipName('radio-module-kenwood-th-d74-1.11.1-beta.1.zip')).toBe('1.11.1-beta.1');
   });
