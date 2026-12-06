@@ -138,6 +138,39 @@ describe('updater manifest repair', () => {
     expect(missingExpectedPlatformKeys(repaired.manifest, assets, '3.19.0')).toEqual([]);
   });
 
+  it('should preserve notes and pub_date when repairing platforms', () => {
+    const userFacingNotes = '- Choose an SSH port in Preferences. (#284)\n- Larger version badge. (#281)';
+    const current = manifest({
+      'darwin-aarch64': {
+        signature: signatureAarch64,
+        url: 'https://api.github.com/repos/example/releases/assets/1',
+      },
+    });
+    current.notes = userFacingNotes;
+    current.pub_date = '2026-12-10T12:00:00.000Z';
+
+    const repaired = repairUpdaterManifest(
+      current,
+      [
+        { name: 'HamBench_3.19.0_aarch64.app.tar.gz', apiUrl: 'https://api.github.com/repos/example/releases/assets/1' },
+        {
+          name: 'HamBench_3.19.0_aarch64.app.tar.gz.sig',
+          apiUrl: 'https://api.github.com/repos/example/releases/assets/2',
+        },
+        { name: 'HamBench_3.19.0_x64.app.tar.gz', apiUrl: 'https://api.github.com/repos/example/releases/assets/3' },
+        { name: 'HamBench_3.19.0_x64.app.tar.gz.sig', apiUrl: 'https://api.github.com/repos/example/releases/assets/4' },
+      ],
+      {
+        'HamBench_3.19.0_aarch64.app.tar.gz.sig': signatureAarch64,
+        'HamBench_3.19.0_x64.app.tar.gz.sig': signatureX64,
+      },
+    );
+
+    expect(repaired.manifest.notes).toBe(userFacingNotes);
+    expect(repaired.manifest.pub_date).toBe('2026-12-10T12:00:00.000Z');
+    expect(repaired.changed).toBe(true);
+  });
+
   it('should leave a manifest unchanged when all entries already match', () => {
     const assets = v319Assets();
     const signatures = v319Signatures();

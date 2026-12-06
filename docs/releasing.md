@@ -19,7 +19,7 @@ Release tags use the format `vX.Y.Z`. Published releases are named `HamBench vX.
 1. Merge PRs with conventional commits into `main` (`feat:`, `fix:`, `chore:`, `ci:`, and so on).
 2. After each push to `main`, once `build`, `rust-host`, and `rust-linux-aarch64` pass, CI runs **release-please**. It opens or updates a single standing **release PR** that collects unreleased changes: version bumps in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `.release-please-manifest.json`, and an updated `CHANGELOG.md`. CI then runs **collect-release-notes** to gather user-facing release notes onto that release PR (see [Release notes](#release-notes)).
 3. When you are ready to ship, merge the release PR. That merge triggers release-please again, which creates a **draft** GitHub Release and the `vX.Y.Z` tag, then CI calls the **Release Tauri** workflow.
-4. Release Tauri builds installers for every platform, uploads them to the draft release, renames downloads, repairs `latest.json`, **publishes** the release (title `HamBench vX.Y.Z`), and finally points `releases/latest` at the newest stable version.
+4. Release Tauri reads [`RELEASE_NOTES.md`](../RELEASE_NOTES.md) at the release tag and builds the GitHub release body and updater `notes` from that version's bullets. If the file exists but has no entry for the version, publish fails. Tags from before this file existed (for example `v3.33.0`) still use the static string `See the assets to download this version and install.` Release Tauri then builds installers for every platform, uploads them to the draft release, renames downloads, repairs `latest.json`, **publishes** the release (title `HamBench vX.Y.Z` and the same bullet text as the body), and finally points `releases/latest` at the newest stable version.
 
 Ordinary feature and fix merges do **not** create tags or installer builds. Only merging the release PR does.
 
@@ -120,7 +120,7 @@ Right-click → Open often does not dismiss this dialog. On Windows, choose **Mo
 
 ## Auto-update
 
-Packaged builds use the [Tauri updater](https://v2.tauri.app/plugin/updater/). They fetch [`latest.json`](https://github.com/springfield-ham-radio/ham-radio-ui/releases/latest/download/latest.json) from GitHub Releases, verify a minisign signature, download the matching installer, then ask the user to restart. The app does not relaunch by itself.
+Packaged builds use the [Tauri updater](https://v2.tauri.app/plugin/updater/). They fetch [`latest.json`](https://github.com/springfield-ham-radio/ham-radio-ui/releases/latest/download/latest.json) from GitHub Releases, verify a minisign signature, download the matching installer, then ask the user to restart. The app does not relaunch by itself. The `notes` field in `latest.json` matches the GitHub release body: both come from the entry in `RELEASE_NOTES.md` for that version (or the pre-ADR static string when the file was not present at the tag).
 
 `tauri-action` writes `latest.json` when `bundle.createUpdaterArtifacts` is true and the signing key is present. Artifacts are signed with a private key that must never be committed.
 
