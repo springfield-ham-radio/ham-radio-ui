@@ -42,44 +42,50 @@ onMounted(() => {
   showBrowserFileActions.value = !isTauriRuntime();
 });
 
-const memoryShortcuts = {
-  ...(openMemoryShortcut
-    ? {
-        [openMemoryShortcut]: {
-          usingInput: true,
-          handler: () => {
-            if (showBrowserFileActions.value && isRadioPage.value) {
-              void runImportExport(IMPORT_EXPORT_IDS.openMemory);
-            }
+const memoryShortcuts = computed(() => {
+  if (!showBrowserFileActions.value) {
+    return {};
+  }
+
+  return {
+    ...(openMemoryShortcut
+      ? {
+          [openMemoryShortcut]: {
+            usingInput: true,
+            handler: () => {
+              if (isRadioPage.value) {
+                void runImportExport(IMPORT_EXPORT_IDS.openMemory);
+              }
+            },
           },
-        },
-      }
-    : {}),
-  ...(saveMemoryShortcut
-    ? {
-        [saveMemoryShortcut]: {
-          usingInput: true,
-          handler: () => {
-            if (showBrowserFileActions.value && isRadioPage.value) {
-              void runImportExport(IMPORT_EXPORT_IDS.saveMemory);
-            }
+        }
+      : {}),
+    ...(saveMemoryShortcut
+      ? {
+          [saveMemoryShortcut]: {
+            usingInput: true,
+            handler: () => {
+              if (isRadioPage.value) {
+                void runImportExport(IMPORT_EXPORT_IDS.saveMemory);
+              }
+            },
           },
-        },
-      }
-    : {}),
-  ...(saveMemoryAsShortcut
-    ? {
-        [saveMemoryAsShortcut]: {
-          usingInput: true,
-          handler: () => {
-            if (showBrowserFileActions.value && isRadioPage.value) {
-              void runImportExport(IMPORT_EXPORT_IDS.saveMemoryAs);
-            }
+        }
+      : {}),
+    ...(saveMemoryAsShortcut
+      ? {
+          [saveMemoryAsShortcut]: {
+            usingInput: true,
+            handler: () => {
+              if (isRadioPage.value) {
+                void runImportExport(IMPORT_EXPORT_IDS.saveMemoryAs);
+              }
+            },
           },
-        },
-      }
-    : {}),
-};
+        }
+      : {}),
+  };
+});
 
 defineShortcuts(memoryShortcuts);
 </script>
