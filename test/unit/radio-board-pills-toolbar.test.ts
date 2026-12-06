@@ -146,6 +146,7 @@ describe('RadioBoard open-radio pills toolbar', () => {
     }));
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([{ id: { model: 'tm-d710a', name: 'Kenwood TM-D710' }, host: true }]),
+      cardMemoryUnsaved: () => false,
       menuCaptureActive: () => false,
       clearCardSession: vi.fn(),
       modulesInstallOpen: ref(false),
@@ -161,6 +162,9 @@ describe('RadioBoard open-radio pills toolbar', () => {
       seedWriteFailedDevFixture: vi.fn(),
       seedChannelPrintDevFixture: vi.fn(),
       seedThD74SettingsDevFixture: vi.fn(),
+    }));
+    vi.stubGlobal('useUnsavedMemoryConfirm', () => ({
+      confirmCloseDiscard: vi.fn().mockResolvedValue(true),
     }));
     vi.stubGlobal('useCat', () => ({
       disconnect: vi.fn(),

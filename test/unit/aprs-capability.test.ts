@@ -14,7 +14,6 @@ describe('APRS receive capability', () => {
           baudRate: 19200,
           baudRates: [9600, 19200],
           help: 'COM menu 528',
-          rts: true,
         },
       },
     });
@@ -114,6 +113,16 @@ describe('APRS receive capability', () => {
     expect(recovery).toContain('not proof of PACKET mode');
     expect([...APRS_HOST_SETUP, ...APRS_HOST_RECOVERY].join(' ')).toBe(recovery);
     expect(aprsReceiveProfile({ model: 'baofeng-uv5r' })).toBeUndefined();
+  });
+
+  it('does not substitute the bare driver profile when aprs line fields are unusable', () => {
+    expect(aprsReceiveProfile({
+      model: 'example-tnc',
+      config: {
+        capabilities: { aprsReceive: true },
+        aprs: { mode: 'monitor', baudRate: 9600, baudRates: [9600], dtr: 'asserted', rts: 'bogus' },
+      },
+    })).toBeUndefined();
   });
 
   it('does not add the TM-D710 procedure to a module that only declares a monitor', () => {

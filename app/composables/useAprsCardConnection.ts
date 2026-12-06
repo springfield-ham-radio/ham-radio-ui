@@ -248,6 +248,19 @@ export function useAprsCardConnection(
     };
   });
 
+  const monitorSerialLines = computed(() => {
+    const receive = profile.value;
+
+    if (!receive || (receive.dtr === undefined && receive.rts === undefined)) {
+      return undefined;
+    }
+
+    return {
+      dtr: receive.dtr,
+      rts: receive.rts,
+    };
+  });
+
   const entryGuidance = computed(() => aprsHostEntryGuidance({
     entryHint: profile.value?.host?.entryHint,
     setup: profile.value?.host?.setup,
@@ -449,7 +462,7 @@ export function useAprsCardConnection(
       return;
     }
 
-    await monitor.connect(currentId, path, aprsBaud.value, flow);
+    await monitor.connect(currentId, path, aprsBaud.value, flow, monitorSerialLines.value);
   }
 
   async function disconnectAprs(): Promise<void> {

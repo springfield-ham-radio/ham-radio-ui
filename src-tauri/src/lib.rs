@@ -155,6 +155,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
     let zoom_reset =
         MenuItem::with_id(app, "zoom-reset", "Zoom to 100%", true, Some("CmdOrCtrl+0"))?;
     let view_menu = Submenu::with_items(app, "View", true, &[&zoom_in, &zoom_out, &zoom_reset])?;
+    let app_quit = MenuItem::with_id(app, "app-quit", "Quit HamBench", true, Some("CmdOrCtrl+Q"))?;
 
     #[cfg(target_os = "macos")]
     {
@@ -179,7 +180,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
                 &PredefinedMenuItem::hide_others(app, None)?,
                 &PredefinedMenuItem::show_all(app, None)?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::quit(app, None)?,
+                &app_quit,
             ],
         )?;
 
@@ -244,7 +245,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
                 &preferences,
                 &check_updates,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::quit(app, None)?,
+                &app_quit,
             ],
         )?;
 
@@ -715,6 +716,7 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
                     log::error!("Failed to reset zoom: {error}");
                 }
             }
+            "app-quit" => emit_menu_event(app, "app-quit"),
             _ => {}
         })
         .setup(|app| {

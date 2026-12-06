@@ -16,6 +16,7 @@ import {
   useCardConnectionLookup,
 } from '~/composables/useCardConnectionLookup';
 import { radioBoardConnectedCount, radioPageStatusLine } from '~/utils/radio-page-status';
+import { closeOpenRadioCard } from '~/utils/radio-card-close';
 
 const RADIO_PAGE_HELP =
   'Open a saved radio to read, write, or control it. Each card keeps its own memory.';
@@ -23,6 +24,7 @@ const RADIO_PAGE_HELP =
 const { radios } = useSavedRadios();
 const {
   configurations,
+  cardMemoryUnsaved,
   clearCardSession,
   modulesInstallOpen,
   openModulesInstall,
@@ -49,6 +51,7 @@ const {
   cardById,
 } = useRadioBoard();
 const { disconnect } = useCat();
+const { confirmCloseDiscard } = useUnsavedMemoryConfirm();
 const pageBody = useTemplateRef<HTMLElement>('pageBody');
 const { scrolled, onScroll } = useScrolledShadow(pageBody);
 const radioPillsNav = useTemplateRef<HTMLElement>('radioPillsNav');
@@ -439,14 +442,14 @@ const layoutToggle = requiredToggleGroupModel(
 );
 
 async function closeRadio(id: string): Promise<void> {
-  const port = cardById(id)?.catPort;
-
-  if (port) {
-    await disconnect(port);
-  }
-
-  clearCardSession(id);
-  closeCard(id);
+  await closeOpenRadioCard(id, {
+    memoryUnsaved: cardMemoryUnsaved,
+    confirmDiscard: confirmCloseDiscard,
+    catPortForCard: (cardId) => cardById(cardId)?.catPort,
+    disconnect,
+    clearCardSession,
+    closeCard,
+  });
 }
 </script>
 
