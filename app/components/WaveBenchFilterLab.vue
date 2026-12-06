@@ -54,8 +54,8 @@ const frequencyUnitItems = [
 
 const defaultPreset = FILTER_PRESETS[0]!;
 
-const kind = defineModel<FilterKind>('kind', { default: defaultPreset.parameters.kind });
-const topology = defineModel<FilterNetwork>('topology', { default: defaultPreset.parameters.topology });
+const kind = defineModel<FilterKind>('kind', { default: 'low-pass' });
+const topology = defineModel<FilterNetwork>('topology', { default: 'lc' });
 const cutoffHz = ref(defaultPreset.parameters.cutoffHz);
 const centerHz = ref(defaultPreset.parameters.centerHz);
 const bandwidthHz = ref(defaultPreset.parameters.bandwidthHz);
