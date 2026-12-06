@@ -25,8 +25,6 @@ function session(overrides: Partial<MenuCaptureSessionState> = {}): MenuCaptureS
   };
 }
 
-const referenceNoonUtc = new Date('2026-11-24T12:00:00.000Z');
-
 describe('menuCaptureStepperModelValue', () => {
   it('keeps capture active for review and more', () => {
     expect(menuCaptureStepperModelValue('review')).toBe('change');
@@ -36,16 +34,9 @@ describe('menuCaptureStepperModelValue', () => {
 });
 
 describe('formatMenuCaptureStatusTimestamp', () => {
-  it('uses hours and minutes only on the reference day', () => {
-    expect(formatMenuCaptureStatusTimestamp('2026-11-24T14:02:00.000Z', referenceNoonUtc)).toMatch(
-      /^2:02/,
-    );
-  });
-
-  it('adds the date when the stamp is not today', () => {
-    const formatted = formatMenuCaptureStatusTimestamp('2026-11-23T14:02:00.000Z', referenceNoonUtc);
-    expect(formatted).toContain('11/23');
-    expect(formatted).toMatch(/2:02/);
+  it('formats local time as 24-hour HH:mm', () => {
+    expect(formatMenuCaptureStatusTimestamp('2026-11-24T14:02:00.000Z')).toBe('14:02');
+    expect(formatMenuCaptureStatusTimestamp('2026-11-23T09:05:00.000Z')).toBe('09:05');
   });
 });
 
@@ -55,7 +46,7 @@ describe('menu capture stepper descriptions', () => {
   });
 
   it('formats a baseline read time', () => {
-    expect(menuCaptureBaselineStepDescription(session(), referenceNoonUtc)).toBe('Baseline read 2:02 PM');
+    expect(menuCaptureBaselineStepDescription(session())).toBe('Baseline read 14:02');
   });
 
   it('shows review copy on the capture step', () => {
@@ -88,26 +79,20 @@ describe('menu capture stepper descriptions', () => {
         session({
           restore: {
             writtenAt: '2026-11-24T14:00:00.000Z',
-            verifiedAt: '2026-11-24T14:18:00.000Z',
+            verifiedAt: '2026-11-24T14:05:00.000Z',
             status: 'verified',
             matchesBaseline: true,
           },
         }),
-        referenceNoonUtc,
       ),
-    ).toBe('Verified 2:18 PM');
+    ).toBe('Verified 14:05');
   });
 
   it('formats export saved time from session export or completedAt', () => {
     expect(
-      menuCaptureExportStepDescription(
-        session({ export: { savedAt: '2026-11-24T14:20:00.000Z' } }),
-        referenceNoonUtc,
-      ),
-    ).toBe('Saved 2:20 PM');
-    expect(
-      menuCaptureExportStepDescription(session({ completedAt: '2026-11-24T15:00:00.000Z' }), referenceNoonUtc),
-    ).toBe('Saved 3:00 PM');
+      menuCaptureExportStepDescription(session({ export: { savedAt: '2026-11-24T14:10:00.000Z' } })),
+    ).toBe('Saved 14:10');
+    expect(menuCaptureExportStepDescription(session({ completedAt: '2026-11-24T14:10:00.000Z' }))).toBe('Saved 14:10');
   });
 });
 
@@ -134,11 +119,10 @@ describe('buildMenuCaptureStepperItems', () => {
     const items = buildMenuCaptureStepperItems({
       session: session({ steps: [{ index: 1 } as MenuCaptureSessionState['steps'][number]] }),
       phase: 'change',
-      referenceDate: referenceNoonUtc,
     });
 
     expect(items.map((item) => item.title)).toEqual(['Baseline', 'Capture', 'Restore', 'Export']);
-    expect(items[0]?.description).toBe('Baseline read 2:02 PM');
+    expect(items[0]?.description).toBe('Baseline read 14:02');
     expect(items[1]?.description).toBe('1 menu captured');
   });
 });
