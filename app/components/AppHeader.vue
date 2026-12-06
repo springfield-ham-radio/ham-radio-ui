@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { importExportShortcut, runImportExport } from '~/importExport/registry';
-import { runGlobalImportExport } from '~/importExport/runner';
 import { appSectionNavItems, sectionDefinition, sectionForPath, type AppSectionId } from '~/utils/app-sections';
 import { APP_NAME } from '~/utils/app-name';
 import { APP_VERSION } from '~/utils/app-version';
@@ -62,7 +61,7 @@ const memoryShortcuts = {
           usingInput: true,
           handler: () => {
             if (showBrowserFileActions.value && isRadioPage.value) {
-              void runGlobalImportExport(IMPORT_EXPORT_IDS.saveMemory);
+              void runImportExport(IMPORT_EXPORT_IDS.saveMemory);
             }
           },
         },
@@ -74,7 +73,7 @@ const memoryShortcuts = {
           usingInput: true,
           handler: () => {
             if (showBrowserFileActions.value && isRadioPage.value) {
-              void runGlobalImportExport(IMPORT_EXPORT_IDS.saveMemoryAs);
+              void runImportExport(IMPORT_EXPORT_IDS.saveMemoryAs);
             }
           },
         },
