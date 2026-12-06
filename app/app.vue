@@ -120,7 +120,7 @@ async function onModulesInstalled(): Promise<void> {
 }
 
 onMounted(() => {
-  void initialize().then(() => settleOnboarding().then(() => announceIfNeeded()));
+  void initialize().then(() => settleOnboarding()).then(() => announceIfNeeded());
   startAppUpdater();
 });
 </script>

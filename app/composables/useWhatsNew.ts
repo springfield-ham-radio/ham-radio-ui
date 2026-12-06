@@ -1,7 +1,10 @@
 import { APP_NAME } from '~/utils/app-name';
 import { APP_VERSION } from '~/utils/app-version';
-import { releaseNotesEntryHasUserFacingNotes } from '~/utils/release-notes-display';
-import { releaseNotesFor, releaseNotesHistory } from '~/utils/release-notes-history';
+import { compareReleaseVersions } from '~/utils/release-notes';
+import {
+  releaseNotesHaveUserFacingNotes,
+  releaseNotesHistory,
+} from '~/utils/release-notes-history';
 import { decideWhatsNewAnnouncement } from '~/utils/whats-new-announce';
 import { readWhatsNewSettings, writeWhatsNewSettings } from '~/utils/whats-new-settings';
 
@@ -12,16 +15,26 @@ export function useWhatsNew() {
   const router = useRouter();
   const { persisted, shellOpen: onboardingOpen } = useOnboarding();
 
-  const lastSeenVersion = useState<string | undefined>('whats-new-last-seen', () => undefined);
-  const hydrated = useState('whats-new-settings-hydrated', () => false);
+  const lastSeenVersion = useState<string | undefined>(
+    'whats-new-last-seen',
+    () => readWhatsNewSettings().lastSeenVersion,
+  );
+  const seenBeforeLaunch = useState<string | undefined>(
+    'whats-new-seen-before-launch',
+    () => readWhatsNewSettings().lastSeenVersion,
+  );
+  const onboardingDoneAtLaunch = useState<boolean | undefined>('whats-new-onboarding-done-at-launch', () => undefined);
 
   const entries = computed(() => releaseNotesHistory());
 
-  const onboardingDone = computed(() => persisted.value?.status === 'completed');
+  function isNew(version: string): boolean {
+    const baseline = seenBeforeLaunch.value;
 
-  function loadSettings(): void {
-    lastSeenVersion.value = readWhatsNewSettings().lastSeenVersion;
-    hydrated.value = true;
+    if (!baseline) {
+      return false;
+    }
+
+    return compareReleaseVersions(version, baseline) > 0;
   }
 
   function markSeen(version: string = APP_VERSION): void {
@@ -30,18 +43,15 @@ export function useWhatsNew() {
   }
 
   function announceIfNeeded(): void {
-    if (!import.meta.client || !hydrated.value) {
-      return;
-    }
+    onboardingDoneAtLaunch.value ??= persisted.value?.status === 'completed';
 
     const current = APP_VERSION;
-    const entry = releaseNotesFor(current);
     const decision = decideWhatsNewAnnouncement({
       current,
       lastSeen: lastSeenVersion.value,
-      onboardingDone: onboardingDone.value,
+      onboardingDone: onboardingDoneAtLaunch.value,
       onboardingOpen: onboardingOpen.value,
-      currentHasUserFacingNotes: releaseNotesEntryHasUserFacingNotes(entry),
+      currentHasUserFacingNotes: releaseNotesHaveUserFacingNotes(current),
     });
 
     if (decision.record) {
@@ -70,14 +80,11 @@ export function useWhatsNew() {
     });
   }
 
-  if (import.meta.client && !hydrated.value) {
-    loadSettings();
-  }
-
   return {
     entries,
     lastSeenVersion,
-    loadSettings,
+    seenBeforeLaunch,
+    isNew,
     announceIfNeeded,
     markSeen,
   };

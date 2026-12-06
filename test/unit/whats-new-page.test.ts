@@ -1,82 +1,152 @@
 // @vitest-environment happy-dom
-import { computed, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue';
 import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WHATS_NEW_STORAGE_KEY } from '../../app/utils/whats-new-settings.ts';
 
-const historyEntries = [
-  {
-    version: '3.34.0',
-    date: '2026-12-10',
-    items: ['Choose an SSH port for remote sniffer captures. (#284)'],
-  },
-  {
-    version: '3.33.1',
-    date: '2026-12-05',
-    items: ['Running version marker.'],
-  },
-];
+const historyFixture = vi.hoisted(() => ({
+  entries: [
+    {
+      version: '3.34.0',
+      date: '2026-12-10',
+      items: ['Choose an SSH port for remote sniffer captures. (#284)'],
+    },
+    {
+      version: '3.33.1',
+      date: '2026-12-05',
+      items: ['Earlier release note.'],
+    },
+    {
+      version: '3.33.0',
+      date: '2026-12-04',
+      items: ['Oldest listed note.'],
+    },
+  ] as Array<{ version: string; date: string; items: string[] }>,
+}));
 
 vi.mock('../../app/utils/app-version.ts', () => ({
-  APP_VERSION: '3.33.1',
+  APP_VERSION: '3.34.0',
 }));
 
 vi.mock('../../app/utils/release-notes-history.ts', () => ({
-  releaseNotesHistory: () => historyEntries,
-  releaseNotesFor: (version: string) => historyEntries.find((entry) => entry.version === version),
+  releaseNotesHistory: () => historyFixture.entries,
+  releaseNotesFor: (version: string) => historyFixture.entries.find((entry) => entry.version === version),
+  releaseNotesHaveUserFacingNotes: () => historyFixture.entries.length > 0,
 }));
 
-const lastSeen = ref('3.33.0');
-const markSeen = vi.fn();
+const stateStore = new Map<string, ReturnType<typeof ref>>();
 
 vi.stubGlobal('ref', ref);
-vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
-  if (key === 'whats-new-last-seen') {
-    return lastSeen;
-  }
-
-  if (key === 'whats-new-settings-hydrated') {
-    return ref(true);
-  }
-
-  return ref(typeof init === 'function' ? init() : undefined);
-});
 vi.stubGlobal('computed', computed);
+vi.stubGlobal('onMounted', onMounted);
+vi.stubGlobal('useTemplateRef', useTemplateRef);
 vi.stubGlobal('useHead', vi.fn());
-vi.stubGlobal('useTemplateRef', () => ref(null));
-vi.stubGlobal('onMounted', (handler: () => void) => handler());
-vi.stubGlobal('useWhatsNew', () => ({
-  entries: computed(() => historyEntries),
-  lastSeenVersion: lastSeen,
-  markSeen,
+vi.stubGlobal('useToast', () => ({ add: vi.fn() }));
+vi.stubGlobal('useRouter', () => ({ push: vi.fn() }));
+vi.stubGlobal('useOnboarding', () => ({
+  persisted: ref({ status: 'completed' }),
+  shellOpen: ref(false),
 }));
+vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
+  if (!stateStore.has(key)) {
+    stateStore.set(key, ref(typeof init === 'function' ? init() : undefined));
+  }
 
-import WhatsNewPage from '../../app/pages/whats-new.vue';
+  return stateStore.get(key)!;
+});
 
 describe("What's new page", () => {
   beforeEach(() => {
-    markSeen.mockClear();
-    lastSeen.value = '3.33.0';
+    stateStore.clear();
+    localStorage.setItem(WHATS_NEW_STORAGE_KEY, JSON.stringify({ lastSeenVersion: '3.33.0' }));
+    historyFixture.entries = [
+      {
+        version: '3.34.0',
+        date: '2026-12-10',
+        items: ['Choose an SSH port for remote sniffer captures. (#284)'],
+      },
+      {
+        version: '3.33.1',
+        date: '2026-12-05',
+        items: ['Earlier release note.'],
+      },
+      {
+        version: '3.33.0',
+        date: '2026-12-04',
+        items: ['Oldest listed note.'],
+      },
+    ];
   });
 
-  it('should label newer versions as New and the running version as Installed', () => {
+  afterEach(() => {
+    localStorage.clear();
+    vi.resetModules();
+  });
+
+  it('should keep New badges after marking the current version seen and wire the scroll indicator', async () => {
+    const { useWhatsNew } = await import('../../app/composables/useWhatsNew.ts');
+    vi.stubGlobal('useWhatsNew', useWhatsNew);
+
+    const indicator = ref<boolean | { container: unknown }>(false);
+
+    const ChangelogVersionsStub = {
+      props: ['indicator'],
+      setup(
+        props: { indicator: boolean | { container: unknown } },
+        { slots }: { slots: { default?: () => unknown } },
+      ) {
+        indicator.value = props.indicator;
+        return () => slots.default?.();
+      },
+    };
+
+    const { default: WhatsNewPage } = await import('../../app/pages/whats-new.vue');
+
     const wrapper = mount(WhatsNewPage, {
       global: {
         stubs: {
-          AppPageHeader: { template: '<div data-test="header" />' },
-          UChangelogVersions: { template: '<div><slot /></div>' },
+          UChangelogVersions: ChangelogVersionsStub,
           UChangelogVersion: {
-            props: ['title', 'date', 'badge'],
-            template: '<div data-test="version" :data-badge="badge?.label">{{ title }}</div>',
+            props: ['title', 'date', 'badge', 'ui'],
+            template:
+              '<div data-test="version" :data-badge="badge?.label" :data-container="ui?.container">{{ title }}</div>',
           },
-          UButton: true,
         },
       },
     });
 
+    await nextTick();
+
     const versions = wrapper.findAll('[data-test="version"]');
-    expect(versions).toHaveLength(2);
-    expect(versions[0]?.attributes('data-badge')).toBe('New');
-    expect(versions[1]?.attributes('data-badge')).toBe('Installed');
-    expect(markSeen).toHaveBeenCalled();
+    expect(versions).toHaveLength(3);
+    expect(versions[0]?.attributes('data-badge')).toBe('Installed');
+    expect(versions[1]?.attributes('data-badge')).toBe('New');
+    expect(versions[2]?.attributes('data-badge')).toBeUndefined();
+    expect(versions[0]?.attributes('data-container')).toBe('max-w-xl');
+    expect(localStorage.getItem(WHATS_NEW_STORAGE_KEY)).toBe(JSON.stringify({ lastSeenVersion: '3.34.0' }));
+
+    const indicatorValue = indicator.value;
+    expect(typeof indicatorValue).toBe('object');
+    expect(indicatorValue && typeof indicatorValue === 'object' && 'container' in indicatorValue).toBe(true);
+  });
+
+  it('should show the empty-state copy when no entries exist', async () => {
+    historyFixture.entries = [];
+
+    const { useWhatsNew } = await import('../../app/composables/useWhatsNew.ts');
+    vi.stubGlobal('useWhatsNew', useWhatsNew);
+
+    const { default: EmptyWhatsNewPage } = await import('../../app/pages/whats-new.vue');
+
+    const wrapper = mount(EmptyWhatsNewPage, {
+      global: {
+        stubs: {
+          UChangelogVersions: true,
+          UChangelogVersion: true,
+        },
+      },
+    });
+
+    expect(wrapper.text()).toContain('Release notes start with the next HamBench release.');
   });
 });

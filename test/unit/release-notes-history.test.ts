@@ -22,7 +22,9 @@ describe('release notes history', () => {
   it('should parse bundled markdown into newest-first entries', async () => {
     vi.doMock('../../RELEASE_NOTES.md?raw', () => ({ default: SAMPLE_MARKDOWN }));
 
-    const { releaseNotesHistory, releaseNotesFor } = await import('../../app/utils/release-notes-history.ts');
+    const { releaseNotesHistory, releaseNotesFor, releaseNotesHaveUserFacingNotes } = await import(
+      '../../app/utils/release-notes-history.ts'
+    );
 
     expect(releaseNotesHistory()).toEqual([
       {
@@ -38,6 +40,8 @@ describe('release notes history', () => {
     ]);
     expect(releaseNotesFor('3.34.0')?.version).toBe('3.34.0');
     expect(releaseNotesFor('9.9.9')).toBeUndefined();
+    expect(releaseNotesHaveUserFacingNotes('3.34.0')).toBe(true);
+    expect(releaseNotesHaveUserFacingNotes('3.33.1')).toBe(false);
   });
 
   it('should log and return an empty list when parsing fails', async () => {

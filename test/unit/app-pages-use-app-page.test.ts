@@ -113,7 +113,7 @@ describe('main pages use AppPage', () => {
   it('allows only AppPage.vue to reference AppPageHeader', () => {
     const appDir = join(ROOT, 'app');
     const offenders = vueFilesUnder(appDir).filter((file) => {
-      if (file.endsWith('app/components/AppPage.vue') || file.endsWith('app/pages/whats-new.vue')) {
+      if (file.endsWith('app/components/AppPage.vue')) {
         return false;
       }
 

@@ -73,7 +73,7 @@ Shared mechanics:
 
 - **One nav table.** `app-sections.ts` (id, label, icon, path) feeds both `AppHeader` and `AppPage`, so a page title always equals its nav label.
 - **Only `AppPage` renders `AppPageHeader`.**
-- **Enforcement is a unit test**, `app-pages-use-app-page.test.ts`: every section's host file must contain `<AppPage` with its `page` id, and no other file may contain `<AppPageHeader`. Preferences (it keeps the back-button header in `AppHeader`) and the `/cat` redirect are exempt.
+- **Enforcement is a unit test**, `app-pages-use-app-page.test.ts`: every section's host file must contain `<AppPage` with its `page` id, and no other file may contain `<AppPageHeader`. Preferences and What's new (each keeps the back-button header in `AppHeader`) and the `/cat` redirect are exempt.
 - **`app.vue` is unchanged.** Preferences needs no opt-out. Map needs no layout variant.
 
 **Why not a layout.** Header content is live page state: counts, badges, Map's layer chips, buttons that call page functions. `definePageMeta` is compile-time and static, so it can carry neither. A layout receives the page only as its default slot, so the content would have to travel up through Teleport targets or a shared store. Teleport loses the "no slot, no row" behavior and the `compact` slot prop. A store would hold VNodes and needs an owner token because the next page can set up before the previous one unmounts. Putting `<NuxtLayout name="page">` inside each page gives real slots, but it is the same component with `layout: false` on every page added. A layout's one real advantage, a header that persists across navigation, is not needed: the header changes on every navigation.

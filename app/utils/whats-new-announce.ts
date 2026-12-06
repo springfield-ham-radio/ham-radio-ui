@@ -1,4 +1,4 @@
-import { compareReleaseVersions, ReleaseNotesFormatError } from '~/utils/release-notes';
+import { compareReleaseVersions } from '~/utils/release-notes';
 
 export interface WhatsNewAnnounceInput {
   current: string;
@@ -10,29 +10,9 @@ export interface WhatsNewAnnounceInput {
 
 export type WhatsNewAnnounceResult = { announce: boolean; record: boolean };
 
-function compareVersionsSafe(left: string, right: string): number | undefined {
-  try {
-    return compareReleaseVersions(left, right);
-  } catch (error) {
-    if (error instanceof ReleaseNotesFormatError) {
-      return undefined;
-    }
-
-    throw error;
-  }
-}
-
 export function decideWhatsNewAnnouncement(input: WhatsNewAnnounceInput): WhatsNewAnnounceResult {
   if (input.onboardingOpen) {
     return { announce: false, record: false };
-  }
-
-  if (input.lastSeen !== undefined) {
-    const compared = compareVersionsSafe(input.current, input.lastSeen);
-
-    if (compared !== undefined && compared <= 0) {
-      return { announce: false, record: false };
-    }
   }
 
   if (input.lastSeen === undefined) {
@@ -42,9 +22,12 @@ export function decideWhatsNewAnnouncement(input: WhatsNewAnnounceInput): WhatsN
     };
   }
 
-  if (!input.currentHasUserFacingNotes) {
-    return { announce: false, record: true };
+  if (compareReleaseVersions(input.current, input.lastSeen) <= 0) {
+    return { announce: false, record: false };
   }
 
-  return { announce: true, record: true };
+  return {
+    announce: input.currentHasUserFacingNotes,
+    record: true,
+  };
 }

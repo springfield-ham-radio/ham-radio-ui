@@ -5,6 +5,9 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [vue()],
+  define: {
+    'import.meta.client': true,
+  },
   resolve: {
     alias: {
       '~': fileURLToPath(new URL('./app', import.meta.url)),

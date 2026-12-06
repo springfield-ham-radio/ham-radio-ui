@@ -1,3 +1,5 @@
+import { isStrictSemverVersion } from '~/utils/radio-module-semver';
+
 export const WHATS_NEW_STORAGE_KEY = 'ham-radio-whats-new';
 
 export interface WhatsNewSettings {
@@ -25,7 +27,9 @@ export function parseWhatsNewSettings(raw: string | null): WhatsNewSettings {
     }
 
     const record = parsed as Record<string, unknown>;
-    const lastSeenVersion = typeof record.lastSeenVersion === 'string' ? record.lastSeenVersion : undefined;
+    const rawLastSeen = record.lastSeenVersion;
+    const lastSeenVersion =
+      typeof rawLastSeen === 'string' && isStrictSemverVersion(rawLastSeen) ? rawLastSeen : undefined;
 
     return { lastSeenVersion };
   } catch {
@@ -44,11 +48,7 @@ export function readWhatsNewSettings(): WhatsNewSettings {
     return defaultWhatsNewSettings();
   }
 
-  try {
-    return parseWhatsNewSettings(localStorage.getItem(WHATS_NEW_STORAGE_KEY));
-  } catch {
-    return defaultWhatsNewSettings();
-  }
+  return parseWhatsNewSettings(localStorage.getItem(WHATS_NEW_STORAGE_KEY));
 }
 
 export function writeWhatsNewSettings(settings: WhatsNewSettings): void {
