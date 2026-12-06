@@ -2,7 +2,7 @@
 
 User-facing changes in each HamBench release. Newest first.
 
-## 3.34.0 (2026-12-05)
+## 3.34.0 (2026-12-06)
 
 - CAT connect on the same port right after an APRS KISS disconnect no longer fails the first time with Radio rejected ID on Kenwood radios such as the TH-D74. (#329)
 - Menu capture on the radio Driver tab uses a vertical step rail for Baseline, Capture, Restore, and Export. Each step shows a short status line when there is something to report. On narrow panes the rail stacks above the instructions while staying vertical. (#328)
@@ -23,6 +23,6 @@ User-facing changes in each HamBench release. Newest first.
 - CAT connection status now appears beside Disconnect on each connected radio panel. (#311)
 - APRS tab connection and map headers are shorter; port, monitor, and map legend details now live behind the help icons beside those lines. (#310)
 - Open radio cards no longer repeat the radio name on the tab bar or show baud rate in the header subtitle, since the title and model or port line already identify the card. (#309)
-- Menu capture’s **Stop session** dialog now uses two simple choices (radio and images) and one confirm button. The wizard starts at **Read baseline** with no separate Start step. (#276)
+- Menu capture’s Stop session dialog now uses two simple choices (radio and images) and one confirm button. The wizard starts at Read baseline with no separate Start step. (#276)
 - You can now turn on Show beta drivers in Preferences → Drivers to install beta drivers from the catalog, switch an installed radio to its beta and back to the stable driver, and get beta updates until the driver graduates. (#307)
 - You can add a new radio from the Radio page with Add radio → New radio…, without going to Preferences. (#299)
