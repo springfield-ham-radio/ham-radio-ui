@@ -175,7 +175,12 @@ describe('validateReleaseNotes', () => {
 describe('formatReleaseNotes', () => {
   it('formats the seed when empty', () => {
     expect(formatReleaseNotes([])).toBe(SEED);
-    expect(readFileSync(resolve('RELEASE_NOTES.md'), 'utf8')).toBe(SEED);
+  });
+
+  it('keeps RELEASE_NOTES.md valid and seeded', () => {
+    const content = readFileSync(resolve('RELEASE_NOTES.md'), 'utf8');
+    expect(validateReleaseNotes(content)).toEqual([]);
+    expect(content.startsWith(SEED)).toBe(true);
   });
 
   it('round-trips canonical input', () => {
@@ -298,6 +303,23 @@ describe('collectNoteFromPullRequestBody', () => {
     expect(collectNoteFromPullRequestBody('## Release note\n\nNone')).toBeUndefined();
     expect(collectNoteFromPullRequestBody('## Release note\n\n n/a ')).toBeUndefined();
     expect(collectNoteFromPullRequestBody('## Release note\n\nN/A')).toBeUndefined();
+    expect(
+      collectNoteFromPullRequestBody('## Release note\n\nnone\n\nCloses #303'),
+    ).toBeUndefined();
+    expect(
+      collectNoteFromPullRequestBody('## Release note\n\nN/A Closes #1'),
+    ).toBeUndefined();
+  });
+
+  it('collects notes whose first word is not an opt-out', () => {
+    expect(
+      collectNoteFromPullRequestBody(
+        '## Release note\n\nNonexistent channels no longer crash.',
+      ),
+    ).toBe('Nonexistent channels no longer crash.');
+    expect(
+      collectNoteFromPullRequestBody('## Release note\n\nFix none handling.'),
+    ).toBe('Fix none handling.');
   });
 
   it('joins lines with single spaces and strips HTML comments', () => {
