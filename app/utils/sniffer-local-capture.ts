@@ -2,6 +2,7 @@
  * Shared state while the Sniffer tab runs local capture (virtual vendor port for Read/Write).
  */
 
+import type { ConnectionStatus } from '~/utils/connection-status';
 import type { SnifferCaptureMode } from '~/utils/sniffer-settings';
 
 export const WINDOWS_COM_APP_PORT_PLACEHOLDER = 'COM10';
@@ -237,17 +238,76 @@ export function captureFileOpenState(input: {
 export function localSnifferConnectionBadge(input: {
   bridgeRunning: boolean;
   reachable: boolean;
-  radioPortSelected: boolean;
-}): { label: string; color: 'success' | 'warning' | 'neutral' } {
+}): ConnectionStatus {
   if (input.bridgeRunning) {
     return input.reachable
-      ? { label: 'Capturing', color: 'success' }
-      : { label: 'Capture fault', color: 'warning' };
+      ? { state: 'connected', label: 'Capturing' }
+      : {
+          state: 'error',
+          label: 'Capture fault',
+          tooltip: 'Capture started but the sniffer API is not responding.',
+        };
   }
 
-  return input.radioPortSelected
-    ? { label: 'Ready', color: 'neutral' }
-    : { label: 'Idle', color: 'neutral' };
+  return { state: 'disconnected' };
+}
+
+export type SnifferHeaderMode = 'local' | 'remote';
+
+function appendSnifferVersionTooltip(version: string | undefined, existing?: string): string | undefined {
+  const versionPart = version ? `Sniffer v${version}` : undefined;
+
+  if (existing && versionPart) {
+    return `${existing} · ${versionPart}`;
+  }
+
+  return existing ?? versionPart;
+}
+
+export function snifferHeaderSubtitle(input: {
+  running: boolean;
+  reachable: boolean;
+  packetCount: number;
+}): string | undefined {
+  if (!input.running || !input.reachable) {
+    return undefined;
+  }
+
+  const count = input.packetCount;
+
+  return count === 1 ? '1 packet' : `${count} packets`;
+}
+
+export function snifferHeaderConnection(input: {
+  mode: SnifferHeaderMode;
+  running: boolean;
+  reachable: boolean;
+  version?: string;
+}): ConnectionStatus {
+  if (input.mode === 'local') {
+    const base = localSnifferConnectionBadge({
+      bridgeRunning: input.running,
+      reachable: input.reachable,
+    });
+
+    return {
+      ...base,
+      tooltip: appendSnifferVersionTooltip(input.version, base.tooltip),
+    };
+  }
+
+  if (input.running && input.reachable) {
+    return {
+      state: 'connected',
+      label: 'Capturing',
+      tooltip: appendSnifferVersionTooltip(input.version),
+    };
+  }
+
+  return {
+    state: 'disconnected',
+    tooltip: appendSnifferVersionTooltip(input.version),
+  };
 }
 
 export function localCaptureStatusLine(input: {

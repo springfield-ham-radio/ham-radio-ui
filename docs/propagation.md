@@ -10,7 +10,7 @@ This is a WWV-style rule-of-thumb chart, **not** a VOACAP path forecast and **no
 
 ## Open the page
 
-Use the **Propagation** tab in the header, between Log and WaveBench.
+Use the **Propagation** tab in the header, between Log and WaveBench. The page header shows current SFI and K when NOAA data is loaded; **Refresh** in that band reloads the products.
 
 ## Data sources
 

@@ -184,11 +184,12 @@ describe('Channels page mount', () => {
     expect(createMenu).not.toContain("type: 'checkbox'");
     expect(source).toContain('aria-label="Bulk channel actions"');
     expect(source).toContain('Clear selection');
-    const headerToolbar = source.slice(source.indexOf('Channel library'), source.indexOf('<ChannelGroupTabs'));
+    const headerToolbar = source.slice(source.indexOf('<template #secondary'), source.indexOf('data-test="channels-group-toolbar"'));
     expect(headerToolbar).not.toContain('label="Delete"');
     expect(headerToolbar).not.toContain(':label="addToRadio.label"');
     expect(headerToolbar).not.toContain('label="New group"');
-    expect(headerToolbar).toContain('label="Import / Export"');
+    expect(headerToolbar).toContain('Import / Export');
+    expect(source).toContain('appearance="toolbar"');
     expect(headerToolbar).not.toContain('onImportCsv');
     expect(headerToolbar).not.toContain('onExportCsv');
     expect(headerToolbar).not.toContain('onExportChirpCsv');

@@ -16,7 +16,7 @@ watch(
 </script>
 
 <template>
-  <div v-if="panels.snifferTab" class="flex h-full min-h-0 flex-col px-4 pb-4">
+  <div v-if="panels.snifferTab" class="flex h-full min-h-0 flex-col">
     <RadioSniffer />
   </div>
 </template>

@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
+import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
+import type { FilterKind, FilterNetwork } from '~/utils/wavebench-filters';
+import { FILTER_PRESETS } from '~/utils/wavebench-filters';
+import { waveBenchPageHelp, type WaveBenchExperiment } from '~/utils/wavebench-page-help';
 
 useHead({ title: 'WaveBench' });
 
-type WaveBenchExperiment = 'filters' | 'modulation';
+const defaultPreset = FILTER_PRESETS[0]!;
 
 const experiment = ref<WaveBenchExperiment>('filters');
 const experimentItems: TabsItem[] = [
@@ -11,48 +15,63 @@ const experimentItems: TabsItem[] = [
   { label: 'AM / FM', value: 'modulation', icon: 'i-lucide-radio' },
 ];
 
-const subtitle = computed(() => {
-  if (experiment.value === 'modulation') {
-    return 'Start from the sine wave, pick a carrier, then write a tone into AM and FM on a CRT.';
-  }
+const filterKind = ref<FilterKind>(defaultPreset.parameters.kind);
+const filterTopology = ref<FilterNetwork>(defaultPreset.parameters.topology);
 
-  return 'Lumped filter design — schematic, equations, Bode plots, and the same oscilloscope time view.';
-});
+const topologyItems: TabsItem[] = [
+  { label: 'RC · 1st order', value: 'rc' },
+  { label: 'LC · Butterworth', value: 'lc' },
+];
+
+const pageHelp = computed(() => waveBenchPageHelp(experiment.value));
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col">
-    <div class="flex shrink-0 items-start justify-between gap-3 border-b border-default px-4 py-3">
-      <div class="min-w-0">
-        <h2 class="text-sm font-semibold text-highlighted">WaveBench</h2>
-        <p class="text-xs text-muted">
-          {{ subtitle }}
-        </p>
+  <AppPage page="wavebench" body="fill" :help="pageHelp">
+    <div class="flex h-full min-h-0 flex-col">
+      <ContentToolbar background="canvas" data-test="wavebench-toolbar">
+        <UTabs
+          v-model="experiment"
+          v-bind="pageNavPillsProps"
+          :items="experimentItems"
+          :ui="pageNavPillsUi"
+        />
+        <template #end>
+          <UTabs
+            v-if="experiment === 'filters' && filterKind !== 'band-pass'"
+            v-model="filterTopology"
+            v-bind="pageNavPillsProps"
+            :items="topologyItems"
+            :ui="pageNavPillsUi"
+            data-test="wavebench-topology-tabs"
+          />
+          <UBadge
+            v-else-if="experiment === 'filters'"
+            label="Series RLC"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-circuit-board"
+            data-test="wavebench-series-rlc-badge"
+          />
+        </template>
+      </ContentToolbar>
+
+      <div class="relative min-h-0 flex-1">
+        <KeepAlive>
+          <WaveBenchFilterLab
+            v-if="experiment === 'filters'"
+            :key="'filters'"
+            v-model:kind="filterKind"
+            v-model:topology="filterTopology"
+            class="absolute inset-0"
+          />
+          <WaveBenchModulationLab
+            v-else
+            :key="'modulation'"
+            class="absolute inset-0"
+          />
+        </KeepAlive>
       </div>
-      <UTabs
-        v-model="experiment"
-        :items="experimentItems"
-        :content="false"
-        color="primary"
-        variant="pill"
-        size="sm"
-        class="w-auto"
-        :ui="{ list: 'w-auto', trigger: 'grow-0' }"
-      />
     </div>
-    <div class="relative min-h-0 flex-1 overflow-hidden">
-      <KeepAlive>
-        <WaveBenchFilterLab
-          v-if="experiment === 'filters'"
-          :key="'filters'"
-          class="absolute inset-0"
-        />
-        <WaveBenchModulationLab
-          v-else
-          :key="'modulation'"
-          class="absolute inset-0"
-        />
-      </KeepAlive>
-    </div>
-  </div>
+  </AppPage>
 </template>

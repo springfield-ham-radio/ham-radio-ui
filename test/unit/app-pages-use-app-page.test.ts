@@ -15,21 +15,9 @@ const SECTION_HOSTS: Record<AppSectionId, string> = {
   propagation: 'app/pages/propagation.vue',
   wavebench: 'app/pages/wavebench.vue',
   reference: 'app/pages/reference.vue',
-  driver: 'app/components/DriverEditor.vue',
+  driver: 'app/components/driver/DriverEditor.vue',
   sniffer: 'app/components/RadioSniffer.vue',
 };
-
-/** P2–P6 remove their hosts from this list. */
-const PENDING_APP_PAGE: readonly AppSectionId[] = [
-  'channels',
-  'log',
-  'map',
-  'propagation',
-  'wavebench',
-  'reference',
-  'driver',
-  'sniffer',
-];
 
 /** Routes that are not main AppPage sections. */
 const EXEMPT_PAGE_FILES = ['preferences', 'cat', 'whats-new'] as const;
@@ -82,18 +70,14 @@ describe('main pages use AppPage', () => {
     }
   });
 
-  it('requires AppPage on every section host not in pending', () => {
+  it('requires AppPage on every section host', () => {
     for (const section of Object.keys(SECTION_HOSTS) as AppSectionId[]) {
-      if (PENDING_APP_PAGE.includes(section)) {
-        continue;
-      }
-
       const source = readHost(section);
       expect(source, SECTION_HOSTS[section]).toMatch(new RegExp(`<AppPage[^>]*page="${section}"`));
     }
   });
 
-  it('accounts for every app/pages file as host, exempt, or pending', () => {
+  it('accounts for every app/pages file as host or exempt', () => {
     const pagesDir = join(ROOT, 'app/pages');
     const pageFiles = readdirSync(pagesDir).filter((name) => name.endsWith('.vue'));
 
@@ -106,7 +90,6 @@ describe('main pages use AppPage', () => {
 
       const section = PAGE_FILE_SECTION[stem];
       expect(section, stem).toBeDefined();
-      expect(PENDING_APP_PAGE.includes(section) || section === 'radio', stem).toBe(true);
     }
   });
 
