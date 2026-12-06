@@ -10,7 +10,6 @@ import type {
   RadioSettings,
 } from '@springfield/ham-radio-api';
 import { RadioToneType } from '@springfield/ham-radio-api';
-import { FirmwareMismatchError } from '@springfield/ham-radio-driver';
 import { createMemoryMapCodec } from '@springfield/ham-radio-utils';
 import { isSpecialChannelIndex } from '@springfield/ham-radio-utils';
 import {
@@ -1113,14 +1112,6 @@ export function useRadio() {
           port: serialPortPath,
         });
         await assignProgressError(sessionId, context, cause, 'Failed to read radio', config);
-
-        if (cause instanceof FirmwareMismatchError) {
-          showRadioErrorToast(toast, logger, {
-            title: 'Could not read radio',
-            report: await createRadioErrorReport(context, cause),
-            logMessage: 'Firmware mismatch on read',
-          });
-        }
       }
     } finally {
       captureSerialLog(sessionId, driver, 'import', radioId, serialPortPath);

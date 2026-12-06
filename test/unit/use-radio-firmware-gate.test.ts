@@ -205,23 +205,22 @@ describe('useRadio firmware gate outcomes', () => {
     expect(radio.driverFirmwareLine.value).toBeUndefined();
   });
 
-  it('shows an error toast when the driver refuses the firmware', async () => {
+  it('records a main-read firmware refusal on the progress dialog only', async () => {
+    const refusalMessage = 'Unsupported firmware: expected stock firmware 2.01.x, radio reports bad.';
     const { FirmwareMismatchError } = await import('@springfield/ham-radio-driver');
     driver.readRadio.mockRejectedValue(
-      new FirmwareMismatchError(
-        'Unsupported firmware: expected stock firmware 2.01.x, radio reports bad.',
-        'bad',
-        'stock firmware 2.01.x',
-      ),
+      new FirmwareMismatchError(refusalMessage, 'bad', 'stock firmware 2.01.x'),
     );
 
     await readOnce();
 
-    expect(showRadioErrorToast).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.objectContaining({ title: 'Could not read radio' }),
-    );
+    expect(showRadioErrorToast).not.toHaveBeenCalled();
+    expect(toasts.some((toast) => toast.color === 'error' || toast.color === 'warning')).toBe(false);
+    const transfers = stateStore.get('radio-card-transfers')!.value as Record<
+      string,
+      { error?: { summary?: string } | null }
+    >;
+    expect(transfers['card-a']?.error?.summary).toBe(refusalMessage);
     const sessions = stateStore.get('radio-card-sessions')!.value as Record<string, { driverLastFirmware?: unknown }>;
     expect(sessions['card-a']?.driverLastFirmware).toBeUndefined();
   });

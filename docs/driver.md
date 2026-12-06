@@ -12,7 +12,7 @@ The diagram is a serial sequence: Computer on the left, Radio on the right. Yell
 
 Switch to **JSON** to inspect the raw `readMemory` or `writeMemory` steps from the radio configuration.
 
-After a successful driver read on that card (including **Read from Radio**, a write-review read, a pre-write backup read, or menu capture), configurations with a `firmware` gate may show a read-only line directly under the Driver sub-tabs on every sub-tab and in diagram or JSON view: `Firmware: <value> · matches (<label>)` or `Firmware: <value> · not tested (<label>)`. The line stays hidden until a read completes and when the driver has no gate. A matching version produces no extra toast. A mismatch that still reads memory shows a warning toast with the rule message (and a note that channels were read but not tested on that firmware). A refusal shows the driver error in the read progress dialog and in the usual error toast.
+After a successful driver read on that card (including **Read from Radio**, a write-review read, a pre-write backup read, or menu capture), configurations with a `firmware` gate may show a read-only line directly under the Driver sub-tabs on every sub-tab and in diagram or JSON view: `Firmware: <value> · matches (<label>)` or `Firmware: <value> · not tested (<label>)`. The line stays hidden until a read completes and when the driver has no gate. A matching version produces no extra toast. A mismatch that still reads memory shows a warning toast with the rule message (and a note that channels were read but not tested on that firmware). A refusal on a main **Read from Radio** shows the driver error only in the read progress dialog (no extra toast).
 
 ## Channels and settings
 
