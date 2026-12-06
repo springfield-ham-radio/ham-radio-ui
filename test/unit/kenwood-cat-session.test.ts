@@ -234,6 +234,33 @@ describe('KenwoodCatSession', () => {
     expect(status.radioIdentity).toBe('TM-D710');
   });
 
+  it('should ignore a stale command-mode rejection before the ID reply on connect', async () => {
+    const transport = new FakeCatTransport();
+    transport.prebuffered.push('?');
+    transport.enqueue(
+      'ID TH-D74',
+      'BC 0',
+      'FQ 0,0145470000',
+      'MD 0,7',
+      'PC 0,0',
+      'VM 0,3',
+      'FQ 1,0144390000',
+      'MD 1,0',
+      'PC 1,3',
+      'VM 1,0',
+    );
+
+    const session = new KenwoodCatSession({
+      transport,
+      profile: d74Profile,
+      delayMs: 0,
+    });
+    const status = await session.connect();
+
+    expect(status.radioIdentity).toBe('TH-D74');
+    expect(transport.prebuffered).toEqual([]);
+  });
+
   it('should poll a band-indexed dual-band radio without BC select or bare FQ', async () => {
     const transport = new FakeCatTransport();
     transport.enqueue(
