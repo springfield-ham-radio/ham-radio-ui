@@ -12,6 +12,8 @@ The diagram is a serial sequence: Computer on the left, Radio on the right. Yell
 
 Switch to **JSON** to inspect the raw `readMemory` or `writeMemory` steps from the radio configuration.
 
+After a successful driver read on that card (including **Read from Radio**, a write-review read, a pre-write backup read, or menu capture), configurations with a `firmware` gate may show a read-only line directly under the Driver sub-tabs on every sub-tab and in diagram or JSON view: `Firmware: <value> · matches (<label>)` or `Firmware: <value> · not tested (<label>)`. The line stays hidden until a read completes and when the driver has no gate. A matching version produces no extra toast. A mismatch that still reads memory shows a warning toast with the rule message (and a note that channels were read but not tested on that firmware). A refusal on a main **Read from Radio** shows the driver error only in the read progress dialog (no extra toast).
+
 ## Channels and settings
 
 These views are **memory maps**, not serial sequences. **Channels** shows structs bound onto portable channel records (and names/extras). **Settings** shows the remaining radio-wide structs, opening on the `settings` struct when one exists. An address bar shows where each struct lives in EEPROM. Select a struct chip to see one record’s packing: multi-byte fields as cells, bitfields as bits 7–0, plus a field table. JSON is the filtered memory-map document for that tab.

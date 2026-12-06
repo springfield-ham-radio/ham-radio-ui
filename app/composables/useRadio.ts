@@ -6,6 +6,7 @@ import type {
   RadioProgram,
   RadioProgrammedChannel,
   RadioProgressIndicator,
+  RadioSessionInfo,
   RadioSettings,
 } from '@springfield/ham-radio-api';
 import { RadioToneType } from '@springfield/ham-radio-api';
@@ -123,6 +124,11 @@ import {
   undoRadioMemoryHistory,
 } from '~/utils/radio-memory-history';
 import { loadedRadioToRadio } from '~/utils/loaded-radio-to-radio';
+import {
+  type DriverLastFirmware,
+  driverFirmwareLineText,
+  firmwareOutcomeFromSession,
+} from '~/utils/radio-firmware-gate-ui';
 import { showRadioErrorToast } from '~/composables/useRadioErrorToast';
 import { radioErrorContextFromRadio } from '~/utils/radio-error-context';
 import {
@@ -155,6 +161,7 @@ type CapturedSerialLog = CapturedSerialLogSnapshot;
 
 interface SerialLoggedDriver {
   getSerialLogData(): unknown;
+  getLastSessionInfo(): RadioSessionInfo | undefined;
 }
 
 interface RadioCardSession {
@@ -192,6 +199,8 @@ interface RadioCardSession {
   memoryFilePath?: string;
   serialLog?: CapturedSerialLog;
   memoryHistory?: RadioMemoryHistory;
+  /** Last firmware gate outcome from a successful read, for the card Driver tab. */
+  driverLastFirmware?: DriverLastFirmware;
 }
 
 function emptyRadioCardSession(): RadioCardSession {
@@ -466,6 +475,11 @@ export function useRadio() {
   );
 
   const memoryHistory = computed(() => readSession(cardId.value)?.memoryHistory);
+  const driverFirmwareLine = computed(() => {
+    const firmware = readSession(cardId.value)?.driverLastFirmware;
+
+    return firmware ? driverFirmwareLineText(firmware) : undefined;
+  });
   const memoryUnsaved = computed(() => isRadioMemoryHistoryUnsaved(memoryHistory.value));
   const memoryUndoLabel = computed(() => undoLabelForHistory(memoryHistory.value));
   const memoryRedoLabel = computed(() => redoLabelForHistory(memoryHistory.value));
@@ -834,6 +848,31 @@ export function useRadio() {
     );
   }
 
+  function clearDriverFirmwareBeforeRead(sessionId: string): void {
+    patchSession(sessionId, { driverLastFirmware: undefined });
+  }
+
+  function applyDriverFirmwareAfterRead(
+    sessionId: string,
+    config: LoadedRadioConfig,
+    driver: SerialLoggedDriver,
+  ): void {
+    const outcome = firmwareOutcomeFromSession(config, driver.getLastSessionInfo());
+
+    if (outcome.store) {
+      patchSession(sessionId, { driverLastFirmware: outcome.store });
+    }
+
+    if (outcome.warnDescription) {
+      toast.add({
+        title: 'Unsupported firmware',
+        description: outcome.warnDescription,
+        color: 'warning',
+        icon: 'i-lucide-triangle-alert',
+      });
+    }
+  }
+
   async function assignProgressError(
     cardId: string,
     context: ReturnType<typeof radioErrorContextFromRadio>,
@@ -1022,6 +1061,7 @@ export function useRadio() {
     config: LoadedRadioConfig,
     baudRate?: number,
   ): Promise<void> {
+    clearDriverFirmwareBeforeRead(sessionId);
     const progressIndicator = startProgress('import', sessionId, serialPortPath);
     const { RadioDriver } = await import('@springfield/ham-radio-driver');
     const driver = new RadioDriver(loadedRadioToRadio(config, baudRate), logger, undefined, true);
@@ -1056,6 +1096,8 @@ export function useRadio() {
             logMessage: 'Undo snapshot failed after read',
           });
         }
+
+        applyDriverFirmwareAfterRead(sessionId, config, driver);
       }
     } catch (cause) {
       if (isCancelledTransfer(sessionId, cause)) {
@@ -1063,18 +1105,13 @@ export function useRadio() {
       } else {
         outcome = 'error';
         console.error('Failed to read radio', cause);
-        await assignProgressError(
-          sessionId,
-          radioErrorContextFromRadio('read', 'read radio', {
-            radioId,
-            cardName: boundRadio(sessionId)?.name,
-            config,
-            port: serialPortPath,
-          }),
-          cause,
-          'Failed to read radio',
+        const context = radioErrorContextFromRadio('read', 'read radio', {
+          radioId,
+          cardName: boundRadio(sessionId)?.name,
           config,
-        );
+          port: serialPortPath,
+        });
+        await assignProgressError(sessionId, context, cause, 'Failed to read radio', config);
       }
     } finally {
       captureSerialLog(sessionId, driver, 'import', radioId, serialPortPath);
@@ -1440,6 +1477,7 @@ export function useRadio() {
 
     await sessionQueue(sessionId);
 
+    clearDriverFirmwareBeforeRead(sessionId);
     const progressIndicator = startProgress('import', sessionId, serialPortPath);
     const { RadioDriver } = await import('@springfield/ham-radio-driver');
     const driver = new RadioDriver(loadedRadioToRadio(config, baudRate), logger, undefined, true);
@@ -1481,6 +1519,7 @@ export function useRadio() {
         backupBaselineStale: false,
       });
       captureSerialLog(sessionId, driver, 'import', radioId, serialPortPath);
+      applyDriverFirmwareAfterRead(sessionId, config, driver);
       toast.add({
         title: 'Read radio',
         description: 'Review compares the loaded memory with this image.',
@@ -1502,15 +1541,13 @@ export function useRadio() {
       }
 
       captureSerialLog(sessionId, driver, 'import', radioId, serialPortPath);
-      const report = await createRadioErrorReport(
-        radioErrorContextFromRadio('write', 'read for review', {
-          radioId,
-          cardName: boundRadio(sessionId)?.name,
-          config,
-          port: serialPortPath,
-        }),
-        cause,
-      );
+      const context = radioErrorContextFromRadio('write', 'read for review', {
+        radioId,
+        cardName: boundRadio(sessionId)?.name,
+        config,
+        port: serialPortPath,
+      });
+      const report = await createRadioErrorReport(context, cause);
       showRadioErrorToast(toast, logger, {
         title: 'Could not read radio',
         report,
@@ -1561,6 +1598,7 @@ export function useRadio() {
       }
 
       captureSerialLog(sessionId, driver, 'import', radioId, serialPortPath);
+      applyDriverFirmwareAfterRead(sessionId, config, driver);
       return { ok: true, image: memoryData.slice() };
     } catch (cause) {
       captureSerialLog(sessionId, driver, 'import', radioId, serialPortPath);
@@ -1601,6 +1639,7 @@ export function useRadio() {
       return { ok: false, error: 'CAT is using this port', retryable: false };
     }
 
+    clearDriverFirmwareBeforeRead(sessionId);
     const progressIndicator = startProgress('capture', sessionId, serialPortPath);
 
     try {
@@ -1685,6 +1724,7 @@ export function useRadio() {
       return { error: 'CAT is using this port' };
     }
 
+    clearDriverFirmwareBeforeRead(sessionId);
     const progressIndicator = startProgress('capture', sessionId, serialPortPath);
     const { waitForProgrammingPortAfterCloneExit } = await import('~/utils/serial-port-reconnect');
     const { retryMenuCaptureRestoreRead } = await import('~/utils/menu-capture-restore');
@@ -2021,6 +2061,7 @@ export function useRadio() {
     config: LoadedRadioConfig,
     baudRate?: number,
   ): Promise<Uint8Array | 'skip' | 'abort'> {
+    clearDriverFirmwareBeforeRead(sessionId);
     const progressIndicator = startProgress('backup', sessionId, serialPortPath);
     const { RadioDriver } = await import('@springfield/ham-radio-driver');
     const driver = new RadioDriver(loadedRadioToRadio(config, baudRate), logger, undefined, true);
@@ -2064,6 +2105,7 @@ export function useRadio() {
       }
 
       captureSerialLog(sessionId, driver, 'import', radioId, serialPortPath);
+      applyDriverFirmwareAfterRead(sessionId, config, driver);
       closeProgress(sessionId);
       return memoryData.slice();
     } catch (cause) {
@@ -3439,6 +3481,7 @@ export function useRadio() {
     redoMemoryEdit,
     memoryFilePath,
     serialLog,
+    driverFirmwareLine,
     transferSerialLog,
     progressSerialLog,
     savedRadio,

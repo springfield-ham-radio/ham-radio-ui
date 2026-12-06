@@ -70,7 +70,13 @@ export default defineNuxtConfig({
     },
     optimizeDeps: {
       exclude: ['@springfield/ham-radio-driver', 'maplibre-gl'],
-      include: ['@tauri-apps/api/core', '@tauri-apps/plugin-dialog', '@tauri-apps/plugin-sql'],
+      include: [
+        '@tauri-apps/api/core',
+        '@tauri-apps/plugin-dialog',
+        '@tauri-apps/plugin-sql',
+        '@springfield/ham-radio-driver > semver/functions/satisfies.js',
+        '@springfield/ham-radio-driver > semver/functions/valid.js',
+      ],
     },
     json: {
       stringify: true,

@@ -9,7 +9,7 @@ const props = defineProps<{
   modelId?: string;
 }>();
 
-const { configurations, activeRadioId } = useRadio();
+const { configurations, activeRadioId, driverFirmwareLine } = useRadio();
 const toast = useToast();
 
 const resolvedModelId = computed(() => props.modelId ?? activeRadioId.value?.model);
@@ -156,6 +156,10 @@ async function copyJson(): Promise<void> {
           />
         </div>
       </div>
+
+      <p v-if="driverFirmwareLine" class="shrink-0 pt-2 text-center text-xs text-muted">
+        {{ driverFirmwareLine }}
+      </p>
 
       <RadioMenuCapture v-if="driverTab === 'menu-capture'" @close="driverTab = 'read'" />
       <RadioDriverProtocolPanel
