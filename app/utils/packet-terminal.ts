@@ -5,6 +5,7 @@
 
 import { canonicalAx25Call, type Ax25Call } from '~/utils/aprs-ax25';
 import { formatTraceClock } from '~/utils/aprs-serial-trace';
+import type { ConnectionStatus } from '~/utils/connection-status';
 import type { PacketLinkPhase } from '~/utils/packet-link';
 import type { PacketDetectPhase } from '~/utils/packet-port';
 import { packetLinkBlockReason } from '~/utils/packet-port';
@@ -24,42 +25,72 @@ export interface PacketTerminalInput {
 }
 
 export interface PacketTerminalView {
-  linkLabel: string;
   canConnect: boolean;
   canSend: boolean;
   canDisconnect: boolean;
   connectBlocked?: string;
 }
 
-const LABELS: Record<PacketLinkPhase | 'none', string> = {
-  none: 'Disconnected',
-  disconnected: 'Disconnected',
-  connecting: 'Connecting',
-  connected: 'Connected',
-  'timer-recovery': 'Retrying',
-  disconnecting: 'Disconnecting',
-};
-
-export function packetLinkBadgeLabel(input: {
+export function packetLinkStatus(input: {
   phase: PacketLinkPhase | 'none';
   peer?: string;
   connectAttempt?: number;
   n2?: number;
   noAnswer?: string;
-}): string {
+}): ConnectionStatus {
   if (input.noAnswer && input.phase === 'disconnected') {
-    return input.noAnswer;
+    return { state: 'error', label: 'No answer', tooltip: input.noAnswer };
   }
 
-  if (input.phase === 'connecting' && input.peer && input.connectAttempt && input.n2) {
-    return `Calling ${input.peer}, attempt ${input.connectAttempt} of ${input.n2}`;
+  if (input.phase === 'connecting' && input.peer) {
+    const attempt = input.connectAttempt && input.n2
+      ? `Attempt ${input.connectAttempt} of ${input.n2}`
+      : undefined;
+
+    return {
+      state: 'connecting',
+      label: 'Calling',
+      detail: input.peer,
+      tooltip: attempt,
+    };
   }
 
   if (input.phase === 'connected' && input.peer) {
-    return `Connected to ${input.peer}`;
+    return { state: 'connected', detail: input.peer };
   }
 
-  return LABELS[input.phase];
+  if (input.phase === 'timer-recovery' && input.peer) {
+    return { state: 'degraded', label: 'Retrying', detail: input.peer };
+  }
+
+  if (input.phase === 'disconnecting') {
+    return { state: 'connecting', label: 'Disconnecting' };
+  }
+
+  return { state: 'disconnected' };
+}
+
+/** One-line status for the Packet tab toolbar. */
+export function packetToolbarStatusLine(input: {
+  portOpen: boolean;
+  myCall?: string;
+  frameCount?: number;
+}): string | undefined {
+  if (!input.portOpen) {
+    return undefined;
+  }
+
+  const parts = ['KISS'];
+
+  if (input.myCall) {
+    parts.push(input.myCall);
+  }
+
+  if (input.frameCount !== undefined) {
+    parts.push(`${input.frameCount} frames`);
+  }
+
+  return parts.join(' · ');
 }
 
 export function packetCallTransmitNote(t1Ms: number, n2: number): string {
@@ -161,13 +192,6 @@ export function packetTerminalView(input: PacketTerminalInput): PacketTerminalVi
   const call = input.myCall ? undefined : 'Set a callsign in Preferences. Nothing will be sent.';
 
   return {
-    linkLabel: packetLinkBadgeLabel({
-      phase,
-      peer: input.peer,
-      connectAttempt: input.connectAttempt,
-      n2: input.n2,
-      noAnswer: input.noAnswer,
-    }),
     canConnect: !open && !block && !call,
     canSend: phase === 'connected' && !block,
     canDisconnect: open,

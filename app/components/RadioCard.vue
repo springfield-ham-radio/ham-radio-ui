@@ -1,5 +1,15 @@
 <script setup lang="ts">
+import { computed, provide, reactive } from 'vue';
+import { useElementSize } from '@vueuse/core';
+import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
+import { useAprsCardConnection } from '~/composables/useAprsCardConnection';
 import { radioCardIdKey } from '~/composables/radio-card-context';
+import {
+  CONNECTION_BADGE_COMPACT_BELOW_PX,
+  HEADER_ACTION_COMPACT_BELOW_PX,
+} from '~/utils/connection-status';
+import { useMenuCaptureSessionVisible } from '~/utils/menu-capture-shared-state';
+import { useMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
 import { serialPortLabel } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import { savedRadioAntennaDetailNames } from '~/utils/antenna-station';
@@ -28,6 +38,13 @@ const canSaveRadio = computed(
 
 const cardId = computed(() => props.radio.id);
 provide(radioCardIdKey, cardId);
+
+const aprsCardConnection = reactive(useAprsCardConnection(
+  () => cardId.value,
+  () => props.radio.model,
+  () => props.radio.name,
+));
+provide(aprsCardConnectionKey, aprsCardConnection);
 
 const { configurations, memoryUnsaved } = useRadio();
 const catalogRecords = useState<RadioCatalogRecord[]>(RADIO_MODULE_CATALOG_RECORDS_KEY, () => []);
@@ -74,6 +91,25 @@ const cardClass = computed(() => ({
   'h-full min-h-0 flex-1': props.fill,
   'min-h-[36rem]': !props.fill,
 }));
+
+const { menuCaptureActive } = useRadio();
+const menuCaptureOnCard = computed(() => menuCaptureActive(cardId.value));
+const menuCaptureSessionVisible = useMenuCaptureSessionVisible(() => cardId.value);
+const { dialogOpen: menuCaptureStopDialogOpen } = useMenuCaptureStopSessionState(cardId);
+
+const showMenuCaptureStopDialog = computed(
+  () => menuCaptureOnCard.value || menuCaptureSessionVisible.value || menuCaptureStopDialogOpen.value,
+);
+
+const cardHeaderEl = useTemplateRef<HTMLElement>('cardHeaderEl');
+const { width: cardHeaderWidth } = useElementSize(cardHeaderEl);
+
+const compactCardBadge = computed(
+  () => cardHeaderWidth.value > 0 && cardHeaderWidth.value < CONNECTION_BADGE_COMPACT_BELOW_PX,
+);
+const compactCardAction = computed(
+  () => cardHeaderWidth.value > 0 && cardHeaderWidth.value < HEADER_ACTION_COMPACT_BELOW_PX,
+);
 </script>
 
 <template>
@@ -82,7 +118,7 @@ const cardClass = computed(() => ({
     :class="cardClass"
     @pointerdown="emit('focus')"
   >
-    <header class="flex shrink-0 items-center gap-3 border-b border-default px-3 py-2">
+    <header ref="cardHeaderEl" class="flex shrink-0 items-center gap-3 border-b border-default px-3 py-2">
       <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-elevated">
         <UIcon name="i-lucide-radio" class="size-4 text-highlighted" />
       </div>
@@ -105,6 +141,13 @@ const cardClass = computed(() => ({
           @click="emit('saveRadio')"
         />
       </div>
+      <RadioCardSessionControl
+        :radio-id="radio.id"
+        :radio-model="radio.model"
+        :guest="guest"
+        :compact-badge="compactCardBadge"
+        :compact-action="compactCardAction"
+      />
       <DriverTrustBadges v-if="cardDriverBadges.length > 0" :badges="cardDriverBadges" />
       <UButton
         icon="i-lucide-x"
@@ -128,5 +171,6 @@ const cardClass = computed(() => ({
       <RadioWorkspace />
     </div>
     <RadioProgressDialog />
+    <MenuCaptureStopSessionDialog v-if="showMenuCaptureStopDialog" />
   </section>
 </template>

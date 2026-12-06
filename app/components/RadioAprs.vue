@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
 import { useFixedVirtualRows } from '~/composables/useFixedVirtualRows';
-import { aprsPanelTabs } from '~/utils/aprs-panels';
+import { APRS_PANEL_TABS } from '~/utils/aprs-panels';
 import { canonicalAx25Call, encodeAx25Ui, formatAx25Call } from '~/utils/aprs-ax25';
 import { APRS_MAP_EXAMPLE_TEXT } from '~/utils/aprs-map-example';
 import {
@@ -31,11 +31,12 @@ import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import { aprsWeatherLines, formatAprsHeardAt } from '~/utils/aprs-display';
 import { callsignError } from '~/utils/aprs-message';
 import type { AprsConnectionMode } from '~/utils/aprs-connection';
-import { APRS_HOST_TRACE_FIXTURE, formatTrace, serialEventHeadline, serialTranscript } from '~/utils/aprs-serial-trace';
+import { serialEventHeadline } from '~/utils/aprs-serial-trace';
 import { aprsMyCallField } from '~/utils/aprs-my-call';
 import { landingDevFixture } from '~/utils/landing-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
+import { useScrolledShadow } from '~/composables/useScrolledShadow';
 
 const props = defineProps<{
   cardId?: string;
@@ -43,8 +44,7 @@ const props = defineProps<{
   radioName?: string;
 }>();
 
-const { snapshots, watchCard, receiveText, ingestAx25Ui, clear } = useAprs();
-const { panels: developerPanels } = useDeveloperPanels();
+const { snapshots, watchCard, receiveText, ingestAx25Ui } = useAprs();
 const host = useAprsHost();
 const { requestedModes } = useAprsTncMode();
 const { radioById, rememberAprsMyCall } = useSavedRadios();
@@ -56,7 +56,6 @@ const landingFixture = computed(() => landingFixtureEnabled(import.meta.dev, rou
 const examplePackets = computed(() => import.meta.dev && route.query.fixture === 'aprs-map');
 const landingPackets = computed(() => landingFixture.value);
 const kissFixture = computed(() => import.meta.dev && route.query.fixture === 'aprs-kiss-feed');
-const traceFixture = computed(() => import.meta.dev && route.query.fixture === 'aprs-host-trace');
 const tncPreview = computed(() => {
   if (!import.meta.dev || route.query.fixture !== 'aprs-tnc-badge') {
     return undefined;
@@ -69,7 +68,8 @@ const aprsMap = useTemplateRef('aprsMap');
 const selectedCall = ref<string | undefined>();
 const detailsCall = ref<string | undefined>();
 const stationScroller = useTemplateRef<HTMLElement>('stationScroller');
-const logScroller = useTemplateRef<HTMLElement>('logScroller');
+const contentPane = useTemplateRef<HTMLElement>('contentPane');
+const { scrolled, onScroll } = useScrolledShadow(contentPane);
 
 if (props.cardId) {
   watchCard(props.cardId);
@@ -85,10 +85,6 @@ const profile = computed(() => {
 
 const snapshot = computed(() => (props.cardId ? snapshots.value[props.cardId] : undefined));
 const hostSnapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
-const traceLines = computed(() => (traceFixture.value ? APRS_HOST_TRACE_FIXTURE : (hostSnapshot.value?.trace ?? [])));
-const traceText = computed(() => formatTrace(traceLines.value));
-const transcript = computed(() => serialTranscript(traceLines.value));
-const showTraceHex = ref(false);
 const isConnected = computed(() => snapshot.value?.connected === true || tncPreview.value === 'monitor');
 const kissListening = computed(() => hostSnapshot.value?.connected === true || (tncPreview.value !== undefined && tncPreview.value !== 'monitor'));
 const operatorCall = computed(() => identityFor(choiceForRadio(savedRadio.value)).callSign);
@@ -166,7 +162,6 @@ const activeMode = computed<AprsConnectionMode>(() => {
   return selectedMode.value;
 });
 const stations = computed(() => snapshot.value?.stations ?? []);
-const log = computed(() => snapshot.value?.log ?? []);
 const aprsNowMs = ref(Date.now());
 const directOnlyFilter = ref(false);
 
@@ -198,24 +193,16 @@ const selected = computed(() => {
 const stationCount = computed(() => filteredStations.value.length);
 const heardDetailPrimary = computed(() => (selected.value ? aprsHeardDetailPrimary(selected.value, aprsNowMs.value) : undefined));
 const heardDetailSecondary = computed(() => (selected.value ? aprsHeardDetailSecondary(selected.value, aprsNowMs.value) : undefined));
-const logCount = computed(() => log.value.length);
 const { virtualRows: stationRows, paddingTop: stationPadTop, paddingBottom: stationPadBottom } = useFixedVirtualRows(
   stationCount,
   stationScroller,
   56,
 );
-const { virtualRows: logRows, paddingTop: logPadTop, paddingBottom: logPadBottom } = useFixedVirtualRows(logCount, logScroller, 24);
+const tabs = computed<TabsItem[]>(() => APRS_PANEL_TABS.map((tab) => ({ ...tab })));
 
-const tabs = computed<TabsItem[]>(() => aprsPanelTabs(developerPanels.value.aprsRawLog).map((tab) => ({ ...tab })));
-
-watch(
-  () => developerPanels.value.aprsRawLog,
-  (showRawLog) => {
-    if (!showRawLog && activeTab.value === 'log') {
-      activeTab.value = 'stations';
-    }
-  },
-);
+watch(activeTab, () => {
+  void nextTick(onScroll);
+});
 
 watch(
   () => route.query.aprs,
@@ -292,18 +279,6 @@ const detectFailure = computed(() => {
   return [detail, ...setup, ...recovery].filter((line) => line.length > 0).join(' ');
 });
 const failureHeadline = computed(() => serialEventHeadline(hostSnapshot.value?.detectDetail ?? 'The TNC is not answering'));
-const traceCounters = computed(() => {
-  const snap = hostSnapshot.value;
-
-  if (!snap) {
-    return '';
-  }
-
-  const dropped = snap.traceDropped > 0 ? ` · dropped ${snap.traceDropped}` : '';
-
-  return `RX ${snap.rxBytes} B in ${snap.rxChunks} · text ${snap.commandTextBytes} · KISS ${snap.frames} · written ${snap.bytesWritten} · held ${snap.incompleteBytes} · invalid ${snap.invalidBytes}${dropped}`;
-});
-
 const weather = computed(() => (selected.value?.weather ? aprsWeatherLines(selected.value.weather.value) : []));
 
 watch(
@@ -397,39 +372,22 @@ function dismissMapDetails(): void {
   detailsCall.value = next.detailsCall;
 }
 
-async function onCopyTrace(): Promise<void> {
-  const body = traceText.value;
-
-  if (!body || !import.meta.client) {
-    return;
-  }
-
-  await navigator.clipboard.writeText(body);
-}
-
-function onClearTrace(): void {
-  if (!props.cardId || traceFixture.value) {
-    return;
-  }
-
-  host.clearTrace(props.cardId);
-}
-
-function onClear(): void {
-  if (!props.cardId) {
-    return;
-  }
-
-  clear(props.cardId);
-  selectedCall.value = undefined;
-  detailsCall.value = undefined;
-}
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
-    <AprsConnectionBar :card-id="cardId" :model="model" :radio-name="radioName" />
-    <div v-if="activeMode === 'host'" class="mb-2 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+  <!-- -mx-4 and -mt-2 cancel the workspace tab content padding and UTabs gap. -->
+  <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
+    <AprsConnectionBar
+      v-model:tab="activeTab"
+      :tabs="tabs"
+      :scrolled="scrolled"
+    />
+    <div
+      ref="contentPane"
+      class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3"
+      @scroll.passive="onScroll"
+    >
+      <div v-if="activeMode === 'host'" class="mb-2 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
       <UFormField label="My callsign" :error="mineError" class="w-40">
         <UInput ref="mineInput" :model-value="mine" class="w-full" placeholder="N0CALL" autocapitalize="characters" @update:model-value="onMine" />
       </UFormField>
@@ -439,10 +397,10 @@ function onClear(): void {
         :description="ackDetail"
         @update:model-value="onAck"
       />
-    </div>
-    <AprsBeacon v-if="activeMode === 'host'" :card-id="cardId" :mine="mine" class="mb-2 shrink-0" />
+      </div>
+      <AprsBeacon v-if="activeMode === 'host'" :card-id="cardId" :mine="mine" class="mb-2 shrink-0" />
 
-    <UAlert
+      <UAlert
       v-if="tncPreview"
       color="neutral"
       variant="subtle"
@@ -450,9 +408,9 @@ function onClear(): void {
       title="Fixture TNC mode"
       description="The mode pill is sample detection state. No port was opened and nothing was written."
       class="mb-2 shrink-0"
-    />
+      />
 
-    <UAlert
+      <UAlert
       v-if="examplePackets"
       color="neutral"
       variant="subtle"
@@ -460,16 +418,16 @@ function onClear(): void {
       title="Example packets"
       :description="`These stations are sample monitor lines for the map layout, not a live radio. ${profile?.monitorNote ?? ''}`"
       class="mb-2 shrink-0"
-    />
+      />
 
-    <UAlert
+      <UAlert
       v-if="hostSnapshot?.detectPhase === 'failed'"
       color="warning"
       variant="subtle"
       icon="i-lucide-radio"
       :title="failureHeadline"
       class="mb-2 shrink-0"
-    >
+      >
       <template #description>
         <UCollapsible :unmount-on-hide="false">
           <UButton color="neutral" variant="ghost" size="xs" label="Details" trailing-icon="i-lucide-chevron-down" />
@@ -478,9 +436,9 @@ function onClear(): void {
           </template>
         </UCollapsible>
       </template>
-    </UAlert>
+      </UAlert>
 
-    <UAlert
+      <UAlert
       v-if="snapshot?.error || hostSnapshot?.error"
       color="error"
       variant="subtle"
@@ -488,26 +446,16 @@ function onClear(): void {
       title="APRS COM"
       :description="hostSnapshot?.error ?? snapshot?.error"
       class="mb-2 shrink-0"
-    />
+      />
 
-    <UTabs
-      v-model="activeTab"
-      color="primary"
-      variant="link"
-      :items="tabs"
-      class="flex min-h-0 flex-1 flex-col overflow-hidden"
-      :ui="{
-        list: 'w-full shrink-0 items-center gap-0.5 border-b border-default',
-        trigger: 'grow-0 px-3 data-[state=inactive]:text-muted data-[state=active]:text-primary',
-        leadingIcon: 'text-current',
-        indicator: 'bg-primary h-0.5 rounded-full',
-        content: 'flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none',
-      }"
-    >
-      <template #stations>
-        <div class="@container flex min-h-0 flex-1 flex-col overflow-hidden py-2">
+      <div v-show="activeTab === 'stations'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div class="@container flex min-h-0 flex-1 flex-col overflow-hidden pb-2">
           <div class="flex min-h-0 flex-1 flex-col @min-[42rem]:flex-row">
-            <div ref="stationScroller" class="max-h-72 min-h-0 shrink-0 overflow-auto border-b border-default @min-[42rem]:max-h-none @min-[42rem]:w-80 @min-[42rem]:self-stretch @min-[42rem]:border-r @min-[42rem]:border-b-0">
+            <div
+              ref="stationScroller"
+              class="max-h-72 min-h-0 shrink-0 overflow-auto border-b border-default @min-[42rem]:max-h-none @min-[42rem]:w-80 @min-[42rem]:self-stretch @min-[42rem]:border-r @min-[42rem]:border-b-0"
+              @scroll.passive="onScroll"
+            >
               <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2">
                 <UCheckbox v-model="directOnlyFilter" label="Direct only" />
               </div>
@@ -632,10 +580,9 @@ function onClear(): void {
             </div>
           </div>
         </div>
-      </template>
+      </div>
 
-      <template #map>
-        <div class="flex min-h-0 flex-1 flex-col gap-2 py-2">
+      <div v-show="activeTab === 'map'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden pb-2">
           <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
             <p class="flex min-w-0 items-center gap-1 text-xs text-muted">
               <span>{{ mapCaption }}</span>
@@ -678,7 +625,6 @@ function onClear(): void {
             </span>
           </div>
           <AprsMap
-            v-if="activeTab === 'map'"
             ref="aprsMap"
             class="min-h-64 flex-1"
             :stations="filteredStations"
@@ -692,77 +638,13 @@ function onClear(): void {
           <p v-if="plottedCount === 0" class="shrink-0 text-sm text-muted">
             No decoded positions yet. Stations without a position stay in the list.
           </p>
-        </div>
-      </template>
+      </div>
 
-      <template #messages>
+      <div v-show="activeTab === 'messages'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <AprsMessages :card-id="cardId" :mine="mine" @focus-mine="focusMineCallsign" />
-      </template>
+      </div>
 
-      <template #log>
-        <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden py-2">
-        <section class="flex min-h-48 min-w-0 flex-1 flex-col gap-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-medium text-highlighted">Serial reply</h3>
-            <div class="flex items-center gap-1.5">
-              <UButton size="xs" color="neutral" variant="outline" :label="showTraceHex ? 'Hide hex' : 'Show hex'" @click="showTraceHex = !showTraceHex" />
-              <UButton size="xs" color="neutral" variant="outline" label="Copy" :disabled="traceText.length === 0" @click="onCopyTrace" />
-              <UButton size="xs" color="neutral" variant="outline" label="Clear serial reply" :disabled="!cardId || traceFixture || traceLines.length === 0" @click="onClearTrace" />
-            </div>
-          </div>
-          <p class="text-xs text-muted">
-            <template v-if="kissListening">Host session. {{ traceCounters }}</template>
-            <template v-else-if="isConnected">Passive monitor. The byte log fills on a host session.</template>
-            <template v-else>No Listen is open. ← radio, → HamBench. Copy includes hex. Clear keeps the counters and does not write.</template>
-          </p>
-          <div class="min-h-0 flex-1 overflow-auto font-mono text-xs leading-5">
-            <p v-if="transcript.length === 0" class="text-muted">No serial bytes yet.</p>
-            <div v-for="row in transcript" :key="row.key" class="py-0.5" :class="row.echo ? 'opacity-60' : ''">
-              <div class="flex gap-2">
-                <span class="w-16 shrink-0 text-muted">{{ row.time }}</span>
-                <span class="w-4 shrink-0 text-muted" :title="row.who === 'radio' ? 'radio' : row.who === 'HamBench' ? 'HamBench' : 'note'">{{ row.arrow }}</span>
-                <span class="min-w-0 whitespace-pre-wrap break-all" :class="row.echo ? 'text-muted' : 'text-highlighted'">{{ row.text }}</span>
-                <span v-if="row.echo" class="shrink-0 text-muted">echo</span>
-              </div>
-              <p v-if="showTraceHex && row.hex" class="ps-20 break-all text-muted">{{ row.hex }}</p>
-              <UCollapsible v-if="row.detail" :unmount-on-hide="false" class="ps-20">
-                <UButton color="neutral" variant="link" size="xs" label="Details" trailing-icon="i-lucide-chevron-down" class="px-0" />
-                <template #content>
-                  <p class="pb-1 whitespace-pre-wrap text-muted">{{ row.detail }}</p>
-                </template>
-              </UCollapsible>
-            </div>
-          </div>
-        </section>
-        <div class="flex shrink-0 items-center justify-between gap-2">
-          <h3 class="text-sm font-medium text-highlighted">Decoded lines</h3>
-          <UButton
-            icon="i-lucide-eraser"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            label="Clear decoded lines"
-            :disabled="log.length === 0 && stations.length === 0"
-            @click="onClear"
-          />
-        </div>
-        <p class="shrink-0 text-xs text-muted">Passive text and KISS UI frames land here. Clear decoded lines also clears the station list. It does not write.</p>
-        <div ref="logScroller" class="max-h-36 shrink-0 overflow-auto font-mono text-xs leading-6">
-          <p v-if="log.length === 0" class="py-3 text-muted">Raw lines stay here even when the packet is malformed or not decoded.</p>
-          <div v-else :style="{ paddingTop: `${logPadTop}px`, paddingBottom: `${logPadBottom}px` }">
-            <div v-for="row in logRows" :key="log[row.index]?.id ?? row.key" class="flex h-6 gap-3 whitespace-nowrap">
-              <template v-if="log[row.index]">
-                <span class="text-muted">{{ formatAprsHeardAt(log[row.index]!.receivedAt) }}</span>
-                <span class="w-24 shrink-0 uppercase text-muted">{{ log[row.index]!.disposition }}</span>
-                <span class="text-highlighted">{{ log[row.index]!.text }}</span>
-                <span v-if="log[row.index]!.note" class="text-muted">{{ log[row.index]!.note }}</span>
-              </template>
-            </div>
-          </div>
-        </div>
-        </div>
-      </template>
-    </UTabs>
+    </div>
   </div>
 </template>
 

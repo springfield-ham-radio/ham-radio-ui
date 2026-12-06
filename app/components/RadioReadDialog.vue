@@ -12,7 +12,15 @@ import { savedRadioModelLabel } from '~/utils/saved-radios';
 
 const readEntry = importExportEntry(IMPORT_EXPORT_IDS.readFromRadio);
 
-const { readFromRadio, readOpen, configurations, transferInFlight, transferBusyPorts } = useRadio();
+const {
+  readFromRadio,
+  readOpen,
+  configurations,
+  transferInFlight,
+  transferBusyPorts,
+  cardMemoryUnsaved,
+} = useRadio();
+const { confirmReplaceUnsaved } = useUnsavedMemoryConfirm();
 const { transferCardId, clearTransfer, cardById } = useRadioBoard();
 const { radioById, rememberSavedRadioPort } = useSavedRadios();
 const { lockedPorts } = useCatPortLock();
@@ -45,8 +53,6 @@ watch(readOpen, (open) => {
 });
 
 async function importRadio(serialPortPath: string): Promise<void> {
-  rememberSavedRadioPort(cardById(transferCardId.value)?.savedRadioId, serialPortPath);
-
   const radio = saved.value;
 
   if (!radio) {
@@ -64,6 +70,14 @@ async function importRadio(serialPortPath: string): Promise<void> {
     });
     return;
   }
+
+  const sessionId = transferCardId.value;
+
+  if (sessionId && cardMemoryUnsaved(sessionId) && !(await confirmReplaceUnsaved())) {
+    return;
+  }
+
+  rememberSavedRadioPort(cardById(transferCardId.value)?.savedRadioId, serialPortPath);
 
   await readFromRadio(
     serialPortPath,

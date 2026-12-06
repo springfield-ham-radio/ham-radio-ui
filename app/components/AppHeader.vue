@@ -17,6 +17,19 @@ const { panels: developerPanels } = useDeveloperPanels();
 const { capturing: snifferCapturing } = useSnifferLocalCaptureState();
 
 const isPreferences = computed(() => route.path.startsWith('/preferences'));
+const isWhatsNew = computed(() => route.path === '/whats-new');
+const standalonePage = computed(() => isPreferences.value || isWhatsNew.value);
+const standaloneTitle = computed(() => {
+  if (isPreferences.value) {
+    return 'Preferences';
+  }
+
+  if (isWhatsNew.value) {
+    return "What's new";
+  }
+
+  return APP_NAME;
+});
 const isRadioPage = computed(() => route.path === '/');
 const showBrowserFileActions = ref(false);
 const currentFileName = computed(() => {
@@ -42,44 +55,50 @@ onMounted(() => {
   showBrowserFileActions.value = !isTauriRuntime();
 });
 
-const memoryShortcuts = {
-  ...(openMemoryShortcut
-    ? {
-        [openMemoryShortcut]: {
-          usingInput: true,
-          handler: () => {
-            if (showBrowserFileActions.value && isRadioPage.value) {
-              void runImportExport(IMPORT_EXPORT_IDS.openMemory);
-            }
+const memoryShortcuts = computed(() => {
+  if (!showBrowserFileActions.value) {
+    return {};
+  }
+
+  return {
+    ...(openMemoryShortcut
+      ? {
+          [openMemoryShortcut]: {
+            usingInput: true,
+            handler: () => {
+              if (isRadioPage.value) {
+                void runImportExport(IMPORT_EXPORT_IDS.openMemory);
+              }
+            },
           },
-        },
-      }
-    : {}),
-  ...(saveMemoryShortcut
-    ? {
-        [saveMemoryShortcut]: {
-          usingInput: true,
-          handler: () => {
-            if (showBrowserFileActions.value && isRadioPage.value) {
-              void runImportExport(IMPORT_EXPORT_IDS.saveMemory);
-            }
+        }
+      : {}),
+    ...(saveMemoryShortcut
+      ? {
+          [saveMemoryShortcut]: {
+            usingInput: true,
+            handler: () => {
+              if (isRadioPage.value) {
+                void runImportExport(IMPORT_EXPORT_IDS.saveMemory);
+              }
+            },
           },
-        },
-      }
-    : {}),
-  ...(saveMemoryAsShortcut
-    ? {
-        [saveMemoryAsShortcut]: {
-          usingInput: true,
-          handler: () => {
-            if (showBrowserFileActions.value && isRadioPage.value) {
-              void runImportExport(IMPORT_EXPORT_IDS.saveMemoryAs);
-            }
+        }
+      : {}),
+    ...(saveMemoryAsShortcut
+      ? {
+          [saveMemoryAsShortcut]: {
+            usingInput: true,
+            handler: () => {
+              if (isRadioPage.value) {
+                void runImportExport(IMPORT_EXPORT_IDS.saveMemoryAs);
+              }
+            },
           },
-        },
-      }
-    : {}),
-};
+        }
+      : {}),
+  };
+});
 
 defineShortcuts(memoryShortcuts);
 </script>
@@ -88,7 +107,7 @@ defineShortcuts(memoryShortcuts);
   <header class="relative flex shrink-0 items-center justify-between border-b border-default bg-default px-3 py-2">
     <div class="flex min-w-0 flex-1 items-center gap-2">
       <UButton
-        v-if="isPreferences"
+        v-if="standalonePage"
         icon="i-lucide-chevron-left"
         color="neutral"
         variant="ghost"
@@ -96,16 +115,21 @@ defineShortcuts(memoryShortcuts);
         aria-label="Back"
       />
       <h1 class="truncate px-1 text-sm font-semibold text-highlighted">
-        {{ isPreferences ? 'Preferences' : APP_NAME }}
+        {{ standaloneTitle }}
       </h1>
-      <UBadge
-        v-if="!isPreferences"
-        :label="`v${APP_VERSION}`"
-        color="neutral"
-        variant="subtle"
-        size="sm"
-        class="shrink-0"
-      />
+      <UTooltip v-if="!standalonePage" text="What's new">
+        <NuxtLink
+          to="/whats-new"
+          class="inline-flex shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <UBadge
+            :label="`v${APP_VERSION}`"
+            color="neutral"
+            variant="subtle"
+            size="sm"
+          />
+        </NuxtLink>
+      </UTooltip>
       <UTooltip v-if="isRadioPage && currentFileName" :text="memoryFilePath">
         <UBadge
           :label="currentFileName"
@@ -119,7 +143,7 @@ defineShortcuts(memoryShortcuts);
     </div>
 
     <div
-      v-if="!isPreferences"
+      v-if="!standalonePage"
       class="pointer-events-none absolute inset-x-0 flex justify-center"
     >
       <UTabs
@@ -139,7 +163,7 @@ defineShortcuts(memoryShortcuts);
       />
     </div>
 
-    <div v-if="!isPreferences" class="flex flex-1 items-center justify-end gap-1.5">
+    <div v-if="!standalonePage" class="flex flex-1 items-center justify-end gap-1.5">
       <UTooltip text="Preferences">
         <UButton icon="i-lucide-settings" color="neutral" variant="ghost" to="/preferences" aria-label="Preferences" />
       </UTooltip>

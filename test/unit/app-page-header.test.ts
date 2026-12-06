@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { computed, defineComponent, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch, watchEffect } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -26,6 +26,7 @@ describe('AppPageHeader', () => {
     vi.stubGlobal('watch', watch);
     vi.stubGlobal('nextTick', nextTick);
     vi.stubGlobal('useTemplateRef', useTemplateRef);
+    vi.stubGlobal('watchEffect', watchEffect);
   });
 
   afterEach(() => {
@@ -49,6 +50,7 @@ describe('AppPageHeader', () => {
           UButton: true,
           UTooltip: { template: '<span><slot /></span>' },
           HelpTooltip: true,
+          ConnectionStatusBadge: true,
         },
       },
     });
@@ -68,21 +70,15 @@ describe('AppPageHeader', () => {
     expect(wrapper.find('[data-test="primary"]').exists()).toBe(true);
   });
 
-  it('should hide the nav row when the nav slot is empty', () => {
-    const wrapper = mountHeader();
-
-    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
-  });
-
-  it('should render the nav row when the nav slot has content', () => {
+  it('should not render a page-nav row even when a nav slot is passed', () => {
     const wrapper = mountHeader({
       slots: {
-        nav: '<nav data-test="page-nav">Pills</nav>',
+        nav: '<nav data-test="page-nav">x</nav>',
       },
     });
 
-    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(true);
-    expect(wrapper.find('[data-test="page-nav"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="page-nav"]').exists()).toBe(false);
   });
 
   it('should use the faint page header tint and not the old accent rule', () => {
@@ -96,37 +92,4 @@ describe('AppPageHeader', () => {
     expect(wrapper.find('header').classes().join(' ')).toContain('isolate');
   });
 
-  it('should drop the nav row when the nav slot is removed after mount', async () => {
-    const showNav = ref(true);
-    const wrapper = mount(
-      defineComponent({
-        components: { AppPageHeader },
-        setup() {
-          return { showNav };
-        },
-        template: `
-          <AppPageHeader title="Radio" icon="i-lucide-radio">
-            <template v-if="showNav" #nav><nav data-test="page-nav">Pills</nav></template>
-          </AppPageHeader>
-        `,
-      }),
-      {
-        global: {
-          stubs: {
-            UIcon: true,
-            UBadge: true,
-            UTooltip: { template: '<span><slot /></span>' },
-            HelpTooltip: true,
-          },
-        },
-      },
-    );
-
-    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(true);
-
-    showNav.value = false;
-    await nextTick();
-
-    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
-  });
 });

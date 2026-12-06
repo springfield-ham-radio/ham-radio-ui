@@ -54,4 +54,25 @@ describe('CatSessionPanel header actions', () => {
 
     expect(wrapper.findComponent({ name: 'UButton' }).exists()).toBe(false);
   });
+
+  it('should use the unplug icon on panel Disconnect', () => {
+    const wrapper = mount(CatSessionPanel, {
+      props: {
+        radio: liveRadio,
+        showDisconnect: true,
+      },
+      global: {
+        stubs: {
+          UAlert: true,
+          UButton: {
+            props: ['icon'],
+            template: '<button data-test="disconnect" :data-icon="icon" />',
+          },
+          CatVfoCard: true,
+        },
+      },
+    });
+
+    expect(wrapper.find('[data-test="disconnect"]').attributes('data-icon')).toBe('i-lucide-unplug');
+  });
 });

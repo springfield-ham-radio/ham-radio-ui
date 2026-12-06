@@ -2,6 +2,10 @@
 import { computed, defineComponent, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@vueuse/core', () => ({
+  useElementSize: () => ({ width: ref(800), height: ref(0) }),
+}));
 import RadioCard from '../../app/components/RadioCard.vue';
 import { defaultStationAntennaStore } from '../../app/utils/antenna-station.ts';
 import { DEV_FIXTURE_SERIAL_PORT } from '../../app/utils/add-to-radio-dev-fixture.ts';
@@ -20,6 +24,8 @@ const baseRadio: SavedRadio = {
 const stubs = {
   RadioWorkspace: defineComponent({ template: '<div />' }),
   RadioProgressDialog: defineComponent({ template: '<div />' }),
+  MenuCaptureStopSessionDialog: defineComponent({ template: '<div />' }),
+  RadioCardSessionControl: defineComponent({ template: '<div />' }),
   DriverTrustBadges: defineComponent({ template: '<div />' }),
   UIcon: defineComponent({ template: '<span />' }),
   UAlert: defineComponent({ template: '<div />' }),
@@ -54,16 +60,50 @@ describe('RadioCard guest header', () => {
   beforeEach(() => {
     memoryUnsaved = ref(false);
     vi.stubGlobal('computed', computed);
+    vi.stubGlobal('ref', ref);
     vi.stubGlobal('useState', (key: string, init?: () => unknown) => ref(typeof init === 'function' ? init() : undefined));
     vi.stubGlobal('provide', () => {});
+    vi.stubGlobal('useTemplateRef', () => ref(null));
+    vi.stubGlobal('watch', vi.fn());
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([]),
       memoryUnsaved,
+      menuCaptureActive: () => false,
+    }));
+    vi.stubGlobal('useMenuCapture', () => ({
+      session: ref(undefined),
+    }));
+    vi.stubGlobal('useMenuCaptureStopSessionState', () => ({
+      dialogOpen: ref(false),
     }));
     vi.stubGlobal('useStationAntennas', () => ({
       stations: ref([]),
       store: ref(defaultStationAntennaStore()),
     }));
+    vi.stubGlobal('useAprs', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
+      cardPorts: ref({}),
+      lockedPorts: ref([]),
+      watchCard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    }));
+    vi.stubGlobal('useAprsHost', () => ({
+      snapshots: ref({}),
+      connecting: ref({}),
+      cardPorts: ref({}),
+      watchCard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    }));
+    vi.stubGlobal('useAprsTncMode', () => ({
+      requestedModes: ref({}),
+      setSelectedMode: vi.fn(),
+    }));
+    vi.stubGlobal('useRoute', () => ({ query: {} }));
+    vi.stubGlobal('onUnmounted', vi.fn());
+    vi.stubGlobal('useSavedRadios', () => ({ radioById: () => undefined }));
   });
 
   afterEach(() => {

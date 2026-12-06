@@ -9,11 +9,14 @@ import { LANDING_TM_D710_FIXTURE_MODEL } from '~/utils/landing-tm-d710-dev-fixtu
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
 import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
+import type { ConnectionStatus } from '~/utils/connection-status';
 import {
-  radioBoardConnectedCount,
-  radioCardCatConnected,
-  radioPageStatusLine,
-} from '~/utils/radio-page-status';
+  buildCardConnectionStatus,
+  buildCardOpenPillStatus,
+  useCardConnectionLookup,
+} from '~/composables/useCardConnectionLookup';
+import { radioBoardConnectedCount, radioPageStatusLine } from '~/utils/radio-page-status';
+import { closeOpenRadioCard } from '~/utils/radio-card-close';
 
 const RADIO_PAGE_HELP =
   'Open a saved radio to read, write, or control it. Each card keeps its own memory.';
@@ -21,6 +24,7 @@ const RADIO_PAGE_HELP =
 const { radios } = useSavedRadios();
 const {
   configurations,
+  cardMemoryUnsaved,
   clearCardSession,
   modulesInstallOpen,
   openModulesInstall,
@@ -46,7 +50,8 @@ const {
   setLayout,
   cardById,
 } = useRadioBoard();
-const { disconnect, liveRadios } = useCat();
+const { disconnect } = useCat();
+const { confirmCloseDiscard } = useUnsavedMemoryConfirm();
 const pageBody = useTemplateRef<HTMLElement>('pageBody');
 const { scrolled, onScroll } = useScrolledShadow(pageBody);
 const radioPillsNav = useTemplateRef<HTMLElement>('radioPillsNav');
@@ -346,10 +351,15 @@ const addRadioItems = computed<DropdownMenuItem[][]>(() =>
 
 const tabbed = computed(() => layout.value === 'tabs' && openRadios.value.length > 1);
 
-const liveCatPorts = computed(() => liveRadios.value.map((radio) => radio.port));
+const cardConnectionLookup = useCardConnectionLookup();
 
 const pageSubtitle = computed(() =>
-  radioPageStatusLine(openRadios.value.length, radioBoardConnectedCount(cards.value, liveCatPorts.value)),
+  radioPageStatusLine(
+    openRadios.value.length,
+    radioBoardConnectedCount(cards.value, (card) =>
+      buildCardConnectionStatus(card.id, cardConnectionLookup.value),
+    ),
+  ),
 );
 
 const activeTabId = computed({
@@ -367,19 +377,25 @@ const activeTabId = computed({
   },
 });
 
-const pillItems = computed<TabsItem[]>(() =>
+type RadioOpenPillItem = TabsItem & {
+  pillBadge: ConnectionStatus;
+  pillStateSuffix: string | undefined;
+};
+
+const pillItems = computed<RadioOpenPillItem[]>(() =>
   openRadios.value.map((radio) => {
-    const connected = radioCardCatConnected(cardById(radio.id), liveCatPorts.value);
-    const item: TabsItem = {
+    const { badge, suffix } = buildCardOpenPillStatus(
+      radio.id,
+      radio.name,
+      cardConnectionLookup.value,
+    );
+
+    return {
       label: radio.name,
       value: radio.id,
+      pillBadge: badge,
+      pillStateSuffix: suffix,
     };
-
-    if (connected) {
-      item.badge = '●';
-    }
-
-    return item;
   }),
 );
 
@@ -426,14 +442,14 @@ const layoutToggle = requiredToggleGroupModel(
 );
 
 async function closeRadio(id: string): Promise<void> {
-  const port = cardById(id)?.catPort;
-
-  if (port) {
-    await disconnect(port);
-  }
-
-  clearCardSession(id);
-  closeCard(id);
+  await closeOpenRadioCard(id, {
+    memoryUnsaved: cardMemoryUnsaved,
+    confirmDiscard: confirmCloseDiscard,
+    catPortForCard: (cardId) => cardById(cardId)?.catPort,
+    disconnect,
+    clearCardSession,
+    closeCard,
+  });
 }
 </script>
 
@@ -467,21 +483,39 @@ async function closeRadio(id: string): Promise<void> {
         />
       </UDropdownMenu>
     </template>
-    <template v-if="tabbed" #nav>
-      <div ref="radioPillsNav" class="min-w-0">
-        <UTabs
-          v-model="activeTabId"
-          v-bind="pageNavPillsProps"
-          :items="pillItems"
-          :ui="pageNavPillsUi"
-        />
-      </div>
-    </template>
 
-    <div
-      v-if="openRadios.length === 0 && radios.length === 0"
-      class="flex h-full min-h-0 flex-col items-center justify-center gap-3 px-4"
-    >
+    <div class="flex h-full min-h-0 flex-col">
+      <ContentToolbar v-if="tabbed" background="canvas" data-test="radio-open-pills-toolbar">
+        <div ref="radioPillsNav" class="min-w-0">
+          <UTabs
+            v-model="activeTabId"
+            v-bind="pageNavPillsProps"
+            :items="pillItems"
+            :ui="pageNavPillsUi"
+          >
+            <template #default="{ item }">{{ item.label }}<span v-if="item.pillStateSuffix" class="sr-only">{{ item.pillStateSuffix }}</span></template>
+            <template #trailing="{ item }">
+              <span
+                v-if="item.pillBadge.state !== 'disconnected'"
+                aria-hidden="true"
+                class="inline-flex shrink-0"
+              >
+                <ConnectionStatusBadge
+                  :status="item.pillBadge"
+                  variant="compact"
+                  size="xs"
+                  :live="false"
+                />
+              </span>
+            </template>
+          </UTabs>
+        </div>
+      </ContentToolbar>
+
+      <div
+        v-if="openRadios.length === 0 && radios.length === 0"
+        class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
+      >
       <p class="max-w-md text-center text-sm text-muted">
         Read from a connected radio, or add a radio you use. Each saved radio keeps a name, model, baud rate, and default serial port.
       </p>
@@ -500,12 +534,12 @@ async function closeRadio(id: string): Promise<void> {
           @click="openNewRadio"
         />
       </div>
-    </div>
+      </div>
 
-    <div
-      v-else-if="openRadios.length === 0"
-      class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
-    >
+      <div
+        v-else-if="openRadios.length === 0"
+        class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
+      >
       <p class="max-w-md text-center text-sm text-muted">
         Read from a connected radio, or open one you already saved. Tabs shows one radio at a time. Tile places them side by side.
       </p>
@@ -533,27 +567,28 @@ async function closeRadio(id: string): Promise<void> {
           @click="openNewRadio"
         />
       </div>
-    </div>
+      </div>
 
-    <div v-else class="flex h-full min-h-0 flex-col overflow-hidden px-4 pt-2 pb-4">
-      <div
-        ref="pageBody"
-        class="grid min-h-0 min-w-0 flex-1 gap-3"
-        :class="panelClass"
-        @scroll.passive="onScroll"
-      >
-        <RadioCard
-          v-for="radio in openRadios"
-          v-show="!tabbed || radio.id === activeTabId"
-          :key="radio.id"
-          :radio="radio"
-          :guest="cardById(radio.id)?.guest !== undefined"
-          :focused="focusedCardId === radio.id"
-          :fill="tabbed || openRadios.length === 1"
-          @focus="focusCard(radio.id)"
-          @close="closeRadio(radio.id)"
-          @save-radio="savingGuestCardId = radio.id"
-        />
+      <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-4">
+        <div
+          ref="pageBody"
+          class="grid min-h-0 min-w-0 flex-1 gap-3"
+          :class="panelClass"
+          @scroll.passive="onScroll"
+        >
+          <RadioCard
+            v-for="radio in openRadios"
+            v-show="!tabbed || radio.id === activeTabId"
+            :key="radio.id"
+            :radio="radio"
+            :guest="cardById(radio.id)?.guest !== undefined"
+            :focused="focusedCardId === radio.id"
+            :fill="tabbed || openRadios.length === 1"
+            @focus="focusCard(radio.id)"
+            @close="closeRadio(radio.id)"
+            @save-radio="savingGuestCardId = radio.id"
+          />
+        </div>
       </div>
     </div>
   </AppPage>

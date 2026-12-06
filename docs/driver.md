@@ -4,7 +4,7 @@ Enable **Radio Driver tab** in Preferences → Developer to open the **Radio →
 
 Enable **Driver development** in the same preferences section for the main **Driver** tab in the app header and the module editor at `/driver`.
 
-**Show debug tabs** (off by default) adds a **Debug** section tab to the module editor. When it is off, the other editor tabs stay visible.
+**Radio Debug tab** (off by default) adds the card **Debug** tab (Serial, CAT when supported, APRS raw and decoded logs when supported, and Hex Dump pills) and a **Debug** section tab to the module editor. When it is off, the card Debug tab and editor Debug section stay hidden.
 
 ## Read and write
 

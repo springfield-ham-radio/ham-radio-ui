@@ -1,18 +1,33 @@
 import type { TabsItem } from '@nuxt/ui';
 
-const CAT_CONTROL_SUB_TAB = {
-  label: 'Control',
-  icon: 'i-lucide-sliders-horizontal',
-  slot: 'control',
-  value: 'control',
-} as const;
+const CARD_DEBUG_SERIAL_SUB_TAB: TabsItem = {
+  label: 'Serial',
+  value: 'serial',
+  icon: 'i-lucide-cable',
+};
 
-const CAT_DEBUG_SUB_TAB = {
-  label: 'Debug',
+const CARD_DEBUG_CAT_SUB_TAB: TabsItem = {
+  label: 'CAT',
+  value: 'cat',
   icon: 'i-lucide-bug',
-  slot: 'debug',
-  value: 'debug',
-} as const;
+};
+
+const CARD_DEBUG_APRS_SUB_TAB: TabsItem = {
+  label: 'APRS',
+  value: 'aprs',
+  icon: 'i-lucide-radio',
+};
+
+const CARD_DEBUG_HEX_SUB_TAB: TabsItem = {
+  label: 'Hex Dump',
+  value: 'hex',
+  icon: 'i-lucide-binary',
+};
+
+export interface CardDebugSubTabInput {
+  supportsCat: boolean;
+  supportsAprs: boolean;
+}
 
 const DRIVER_EDITOR_BASE_SECTIONS: TabsItem[] = [
   { label: 'Setup', value: 'setup', icon: 'i-lucide-settings' },
@@ -28,31 +43,38 @@ const DRIVER_EDITOR_DEBUG_SECTION: TabsItem = {
   icon: 'i-lucide-bug',
 };
 
-export type CatSubTabValue = typeof CAT_CONTROL_SUB_TAB.value | typeof CAT_DEBUG_SUB_TAB.value;
+/** Card Debug tab pills: Serial, optional CAT, optional APRS, Hex Dump (when Radio Debug tab is on). */
+export function cardDebugSubTabs(input: CardDebugSubTabInput): TabsItem[] {
+  const tabs: TabsItem[] = [CARD_DEBUG_SERIAL_SUB_TAB];
 
-export function catSubTabs(showDebugTabs: boolean): (typeof CAT_CONTROL_SUB_TAB | typeof CAT_DEBUG_SUB_TAB)[] {
-  if (!showDebugTabs) {
-    return [CAT_CONTROL_SUB_TAB];
+  if (input.supportsCat) {
+    tabs.push(CARD_DEBUG_CAT_SUB_TAB);
   }
 
-  return [CAT_CONTROL_SUB_TAB, CAT_DEBUG_SUB_TAB];
+  if (input.supportsAprs) {
+    tabs.push(CARD_DEBUG_APRS_SUB_TAB);
+  }
+
+  tabs.push(CARD_DEBUG_HEX_SUB_TAB);
+
+  return tabs;
 }
 
-export function driverEditorTabItems(showDebugTabs: boolean): TabsItem[] {
-  if (!showDebugTabs) {
+export function driverEditorTabItems(radioDebug: boolean): TabsItem[] {
+  if (!radioDebug) {
     return [...DRIVER_EDITOR_BASE_SECTIONS];
   }
 
   return [...DRIVER_EDITOR_BASE_SECTIONS, DRIVER_EDITOR_DEBUG_SECTION];
 }
 
-/** When debug sub-tabs are hidden, leave Control (or setup) selected. */
-export function controlSubTabWhenDebugHidden(
+/** When the Driver editor Debug section is hidden, heal to the first section. */
+export function controlSubTabWhenEditorDebugHidden(
   activeTab: string,
-  showDebugTabs: boolean,
+  radioDebug: boolean,
   fallback: string,
 ): string | undefined {
-  if (!showDebugTabs && activeTab === 'debug') {
+  if (!radioDebug && activeTab === 'debug') {
     return fallback;
   }
 

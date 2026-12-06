@@ -5,7 +5,14 @@ import { packetNeedsHostNotice } from '~/utils/aprs-connection';
 import { formatPacketTime, packetFixturePayloads } from '~/utils/packet-monitor';
 import type { PacketTypeFilter } from '~/utils/packet-monitor';
 import { packetMyCallLabel } from '~/utils/packet-settings';
-import { packetCallStationTooltip, packetCallTransmitNote, packetTerminalView } from '~/utils/packet-terminal';
+import {
+  packetCallStationTooltip,
+  packetCallTransmitNote,
+  packetLinkStatus,
+  packetTerminalView,
+  packetToolbarStatusLine,
+} from '~/utils/packet-terminal';
+import { useScrolledShadow } from '~/composables/useScrolledShadow';
 
 const props = defineProps<{
   cardId?: string;
@@ -220,6 +227,27 @@ async function onCopy(): Promise<void> {
 }
 
 const peerReady = computed(() => canonicalAx25Call(peer.value) !== undefined);
+const contentPane = useTemplateRef<HTMLElement>('contentPane');
+const { scrolled, onScroll } = useScrolledShadow(contentPane);
+
+watch(pane, () => {
+  void nextTick(onScroll);
+});
+
+const packetToolbarStatus = computed(() =>
+  packetToolbarStatusLine({
+    portOpen: portOpen.value,
+    myCall: myCall.value,
+    frameCount: hostSnapshot.value?.frames,
+  }),
+);
+const packetLinkConnection = computed(() => packetLinkStatus({
+  phase: state.value?.phase ?? 'none',
+  peer: state.value?.peer ?? (peer.value.trim() || undefined),
+  connectAttempt: state.value?.connectAttempt,
+  n2: state.value?.n2,
+  noAnswer: state.value?.noAnswer,
+}));
 const callStationTooltip = computed(() => packetCallStationTooltip({
   portOpen: portOpen.value,
   phase: state.value?.phase ?? 'none',
@@ -233,10 +261,21 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
-    <AprsConnectionBar :card-id="cardId" :model="model" :radio-name="radioName" />
-    <p v-if="hostNotice" class="mb-2 text-xs text-muted">{{ hostNotice }}</p>
-    <div class="mb-2 flex shrink-0 flex-wrap items-end gap-2">
+  <!-- -mx-4 and -mt-2 cancel the workspace tab content padding and UTabs gap. -->
+  <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
+    <AprsConnectionBar
+      v-model:tab="pane"
+      :tabs="packetPanes"
+      :status="packetToolbarStatus"
+      :host-notice="hostNotice"
+      :scrolled="scrolled"
+    />
+    <div
+      ref="contentPane"
+      class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3"
+      @scroll.passive="onScroll"
+    >
+      <div class="mb-2 flex shrink-0 flex-wrap items-end gap-2">
       <p class="pb-1.5 font-mono text-sm text-highlighted">{{ myCall ?? 'No callsign' }}</p>
       <UFormField v-if="!ssidLocked" label="SSID" class="w-20">
         <USelect
@@ -247,23 +286,9 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
           @update:model-value="onSsid"
         />
       </UFormField>
-    </div>
+      </div>
 
-    <UTabs
-      v-model="pane"
-      color="primary"
-      variant="link"
-      :items="packetPanes"
-      class="flex min-h-0 flex-1 flex-col overflow-hidden"
-      :ui="{
-        list: 'w-full shrink-0 items-center gap-0.5 border-b border-default',
-        trigger: 'grow-0 px-3 data-[state=inactive]:text-muted data-[state=active]:text-primary',
-        indicator: 'bg-primary h-0.5 rounded-full',
-        content: 'flex min-h-0 flex-1 flex-col overflow-hidden pt-2 focus-visible:outline-none',
-      }"
-    >
-      <template #monitor>
-    <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+      <div v-show="pane === 'monitor'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       <div class="flex shrink-0 flex-wrap items-end gap-2">
         <UFormField label="Callsign" class="w-40">
           <UInput
@@ -327,17 +352,11 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
           </tbody>
         </table>
       </div>
-    </div>
-      </template>
+      </div>
 
-      <template #terminal>
-    <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+      <div v-show="pane === 'terminal'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       <div class="flex shrink-0 flex-wrap items-end gap-2">
-        <UBadge
-          :label="terminal.linkLabel"
-          :color="state?.phase === 'connected' ? 'success' : (state?.noAnswer ? 'warning' : 'neutral')"
-          variant="subtle"
-        />
+        <ConnectionStatusBadge :status="packetLinkConnection" size="sm" />
         <UFormField label="Station" class="w-36" :error="peer.length > 0 && !peerReady ? 'Enter a callsign' : undefined">
           <UInput v-model="peer" placeholder="W1AW-1" class="w-full font-mono" :disabled="terminal.canDisconnect" />
         </UFormField>
@@ -393,8 +412,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
         <UButton type="submit" label="Send" :disabled="!terminal.canSend" />
         <UButton color="neutral" variant="ghost" label="Clear" @click="props.cardId && packet.clearScrollback(props.cardId)" />
       </form>
+      </div>
     </div>
-      </template>
-    </UTabs>
   </div>
 </template>

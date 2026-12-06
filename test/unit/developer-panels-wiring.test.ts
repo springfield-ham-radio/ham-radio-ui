@@ -10,8 +10,9 @@ describe('developer panels wiring', () => {
     expect(workspace).toContain('developerPanels.value');
     expect(workspace).toContain('radioWorkspaceTabs');
     expect(workspaceTabs).toContain('input.panels.radioDriver');
-    expect(workspaceTabs).toContain('input.panels.radioHex');
     expect(workspaceTabs).toContain('input.panels.radioDebug');
+    expect(workspace).not.toContain('cardDebugTabVisible');
+    expect(workspace).not.toContain('radioHex');
     expect(workspaceTabs).not.toContain('radioSniffer');
   });
 
@@ -36,16 +37,17 @@ describe('developer panels wiring', () => {
     expect(driver).toContain("driverTab === 'menu-capture'");
   });
 
-  it('gates the APRS Raw log sub-tab from Developer panels', () => {
+  it('moves the APRS raw log to Debug and gates Messages hint from radioDebug', () => {
     const aprs = readFileSync('app/components/RadioAprs.vue', 'utf8');
-    const packet = readFileSync('app/components/RadioPacket.vue', 'utf8');
+    const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
+    const messages = readFileSync('app/components/AprsMessages.vue', 'utf8');
 
-    expect(aprs).toContain('useDeveloperPanels');
-    expect(aprs).toContain('aprsPanelTabs');
-    expect(aprs).toContain('developerPanels.value.aprsRawLog');
-    expect(aprs).toContain("activeTab.value === 'log'");
-    expect(aprs).toContain("activeTab.value = 'stations'");
-    expect(packet).not.toContain('aprsRawLog');
+    expect(aprs).toContain('APRS_PANEL_TABS');
+    expect(aprs).not.toContain('aprsRawLog');
+    expect(workspace).toContain('AprsDebugRawLogPanel');
+    expect(workspace).toContain("cardDebugPill === 'aprs'");
+    expect(messages).toContain('developerPanels.radioDebug');
+    expect(messages).toContain('Debug → APRS');
   });
 
   it('gates the main Driver editor from Developer panels', () => {
@@ -58,14 +60,16 @@ describe('developer panels wiring', () => {
     expect(driverPage).toContain('panels.driverDevelopment');
   });
 
-  it('gates Control/Debug sub-tabs from Show debug tabs', () => {
+  it('gates card Debug pills and Driver editor Debug from radioDebug', () => {
+    const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
     const driverEditor = readFileSync('app/components/driver/DriverEditor.vue', 'utf8');
 
-    expect(radioCat).toContain('catSubTabs');
-    expect(radioCat).toContain('showDebugTabs');
+    expect(radioCat).not.toContain('catSubTabs');
+    expect(workspace).toContain('developerPanels.value.radioDebug');
+    expect(workspace).not.toMatch(/showDebugTabs/);
     expect(driverEditor).toContain('driverEditorTabItems');
-    expect(driverEditor).toContain('showDebugTabs');
+    expect(driverEditor).toContain('radioDebugPanel');
   });
 
   it('removes View menu developer mode from the desktop shell', () => {

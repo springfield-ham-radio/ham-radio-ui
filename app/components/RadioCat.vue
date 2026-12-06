@@ -1,22 +1,18 @@
 <script setup lang="ts">
-import type { TabsItem } from '@nuxt/ui';
-import { catSubTabs } from '~/utils/debug-sub-tabs';
+import { inject } from 'vue';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { contactAntennaLabel } from '~/utils/antenna-station';
 import { stationLogDraftFromCatVfo } from '~/utils/cat-log-draft';
 import type { CatVfo } from '~/utils/kenwood-cat-session';
 import type { RadioConnectionSelection } from '~/composables/useRadioConnectionForm';
 import { resolveProgrammingBaudRate } from '~/utils/radio-baud-rate';
-import { snifferPacketsFromSerialLog } from '~/utils/sniffer-capture';
-import { serialLogEntryCount } from '~/utils/serial-log-file';
-import { serialPortLabel } from '~/utils/serial-port-list';
-import { readSerialPortSettings } from '~/utils/serial-port-settings';
+import { openCardDebugCatKey } from '~/composables/radio-card-debug-view';
 import {
   createBlankStationLogQso,
   type StationLogQsoInput,
 } from '~/utils/station-log-db';
 import { myCoordinatesFromSavedStation } from '~/utils/station-log-qso-location';
-import { savedRadioModelLabel } from '~/utils/saved-radios';
+import { useCardCatConnectScope } from '~/composables/useCardCatConnect';
 
 const props = defineProps<{
   savedRadioId?: string;
@@ -33,32 +29,21 @@ const {
   error,
   connected,
   lockedPorts,
-  failedConnectLog,
-  debugLogging,
   connect,
   disconnect,
   setFrequency,
   setMode,
   setPower,
   setTransmit,
-  setDebugLogging,
-  clearSerialLog,
-  saveSerialLog,
 } = useCat();
-const { panels: developerPanels } = useDeveloperPanels();
 const { createQso } = useStationLog();
+const openCardDebugCat = inject(openCardDebugCatKey, () => {});
 
 const connectOpen = ref(false);
 const portOpen = ref(false);
 const editorOpen = ref(false);
 const transmitMicWarningOpen = ref(true);
 const logDefaults = ref<Partial<StationLogQsoInput>>({});
-const activeTab = ref('control');
-const savingSerialLog = ref(false);
-const debugPort = ref<string | undefined>();
-const contentPane = useTemplateRef<HTMLElement>('contentPane');
-const { scrolled, onScroll } = useScrolledShadow(contentPane);
-
 const cardHasRadioId = computed(() => Boolean(props.savedRadioId));
 
 const savedRadio = computed(() => {
@@ -100,152 +85,9 @@ const visibleLiveRadios = computed(() => {
   return liveRadios.value.filter((radio) => radio.port === port);
 });
 
-const showDebugTabs = computed(() => developerPanels.value.showDebugTabs);
-const headerSubTabs = computed<TabsItem[]>(() =>
-  catSubTabs(showDebugTabs.value).map((tab) => ({ label: tab.label, value: tab.value })),
-);
-const showControlContent = computed(() => !showDebugTabs.value || activeTab.value === 'control');
-const showDebugContent = computed(() => showDebugTabs.value && activeTab.value === 'debug');
-
-const debugPortItems = computed(() => {
-  const liveItems = visibleLiveRadios.value.map((radio) => ({
-    label: `${radio.radio.name} · ${serialPortLabel(radio.port, readSerialPortSettings().portAliases)}`,
-    value: radio.port,
-  }));
-
-  if (failedConnectLog.value && liveItems.every((item) => item.value !== 'failed')) {
-    liveItems.push({ label: 'Last failed connect', value: 'failed' });
-  }
-
-  return liveItems;
-});
-
-const activeDebugRadio = computed(() => {
-  if (debugPort.value === 'failed') {
-    return undefined;
-  }
-
-  return visibleLiveRadios.value.find((radio) => radio.port === debugPort.value) ?? visibleLiveRadios.value[0];
-});
-
-const debugLog = computed(() => {
-  if (debugPort.value === 'failed') {
-    return failedConnectLog.value;
-  }
-
-  return activeDebugRadio.value?.serialLog ?? failedConnectLog.value;
-});
-
-const debugPackets = computed(() => snifferPacketsFromSerialLog(debugLog.value));
-
-const debugSummary = computed(() => {
-  const frames = serialLogEntryCount(debugLog.value);
-  const frameLabel = `${frames} frame${frames === 1 ? '' : 's'}`;
-
-  if (frames === 0) {
-    return debugLogging.value
-      ? 'Capturing serial traffic from CAT sessions.'
-      : 'Capture is off. Connect still logs the handshake; turn Capture on for live traffic.';
-  }
-
-  if (debugPort.value === 'failed' || (!activeDebugRadio.value && failedConnectLog.value)) {
-    return `Last failed connect · ${frameLabel}`;
-  }
-
-  const name = activeDebugRadio.value?.radio.name ?? 'CAT';
-
-  if (!connected.value) {
-    return `Last session · ${name} · ${frameLabel}`;
-  }
-
-  return `${debugLogging.value ? 'Capturing' : 'Paused'} · ${name} · ${frameLabel}`;
-});
-
 const cardConnected = computed(() => visibleLiveRadios.value.length > 0);
 
-const headerStatus = computed(() => {
-  const radio = savedRadio.value;
-
-  if (props.savedRadioId && radio) {
-    const portPath = boundPort.value ?? visibleLiveRadios.value[0]?.port ?? radio.serialPort;
-    const model = savedRadioModelLabel(radio, configurations.value);
-
-    if (portPath) {
-      return `${model} · ${serialPortLabel(portPath, readSerialPortSettings().portAliases)}`;
-    }
-
-    return model;
-  }
-
-  if (visibleLiveRadios.value.length === 1) {
-    const live = visibleLiveRadios.value[0]!;
-    return `${live.radio.name} · ${serialPortLabel(live.port, readSerialPortSettings().portAliases)}`;
-  }
-
-  if (visibleLiveRadios.value.length > 1) {
-    return `${visibleLiveRadios.value.length} radios connected`;
-  }
-
-  return 'No CAT session';
-});
-
-const catHelp =
-  'Live control for this radio. Connect uses its saved serial port unless you choose another.';
-
-const connectedBadgeTooltip = 'Live CAT session on this serial port.';
-
-const connectionBadge = computed(() => {
-  const count = visibleLiveRadios.value.length;
-
-  if (count === 0) {
-    return { label: 'Disconnected', color: 'neutral' as const, icon: 'i-lucide-plug' };
-  }
-
-  if (cardHasRadioId.value) {
-    return {
-      label: 'Connected',
-      color: 'success' as const,
-      icon: 'i-lucide-cable',
-      tooltip: connectedBadgeTooltip,
-    };
-  }
-
-  return { label: `${count} connected`, color: 'success' as const, icon: 'i-lucide-cable' };
-});
-
-const showHeaderConnect = computed(() =>
-  cardHasRadioId.value ? boundSupportsCat.value && !cardConnected.value : catConfigs.value.length > 0,
-);
-
-const showHeaderDisconnect = computed(() => Boolean(cardHasRadioId.value && cardConnected.value));
-
-function disconnectFromHeader(): void {
-  const port = visibleLiveRadios.value[0]?.port;
-
-  if (port) {
-    void disconnectSavedRadio(port);
-  }
-}
-
-watch(activeTab, () => {
-  void nextTick(onScroll);
-});
-
-watch(
-  () => visibleLiveRadios.value.map((radio) => radio.port).join('\0'),
-  () => {
-    if (debugPort.value && visibleLiveRadios.value.some((radio) => radio.port === debugPort.value)) {
-      return;
-    }
-
-    if (debugPort.value === 'failed' && failedConnectLog.value) {
-      return;
-    }
-
-    debugPort.value = visibleLiveRadios.value[0]?.port ?? (failedConnectLog.value ? 'failed' : undefined);
-  },
-  { immediate: true },
-);
+const { connectFailedForCard, connectError } = useCardCatConnectScope(() => props.savedRadioId ?? '');
 
 async function connectSavedRadio(serialPortPath: string): Promise<void> {
   rememberSavedRadioPort(props.savedRadioId, serialPortPath);
@@ -260,8 +102,7 @@ async function connectSavedRadio(serialPortPath: string): Promise<void> {
   await connect(serialPortPath, config, resolveProgrammingBaudRate(config.serialConfig, radio.baudRate));
 
   if (error.value) {
-    debugPort.value = 'failed';
-    activeTab.value = 'debug';
+    openCardDebugCat();
     return;
   }
 
@@ -280,8 +121,7 @@ async function onConfirm(selection: RadioConnectionSelection): Promise<void> {
   await connect(selection.serialPortPath, selection.config, selection.baudRate);
 
   if (error.value) {
-    debugPort.value = 'failed';
-    activeTab.value = 'debug';
+    openCardDebugCat();
   }
 }
 
@@ -345,20 +185,6 @@ async function onSaveContact(payload: StationLogQsoInput & { id?: string }): Pro
   }
 }
 
-async function onSaveSerialLog(): Promise<void> {
-  savingSerialLog.value = true;
-
-  try {
-    await saveSerialLog(debugPort.value);
-  } finally {
-    savingSerialLog.value = false;
-  }
-}
-
-function onClearSerialLog(): void {
-  clearSerialLog(debugPort.value);
-}
-
 onBeforeUnmount(() => {
   for (const radio of liveRadios.value) {
     if (radio.status.transmitting) {
@@ -371,52 +197,17 @@ onBeforeUnmount(() => {
 <template>
   <!-- -mx-4 and -mt-2 cancel the workspace tab content padding and UTabs gap. -->
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
-    <RadioTabHeader
-      v-model:tab="activeTab"
-      :status="headerStatus"
-      :help="catHelp"
-      :badge="connectionBadge"
-      :tabs="headerSubTabs"
-      :scrolled="showControlContent && scrolled"
-    >
-      <template #actions="{ compact }">
-        <UTooltip
-          v-if="showHeaderConnect"
-          :text="savedRadioId || !connected ? 'Connect' : 'Connect another'"
-          :disabled="!compact"
-        >
-          <UButton
-            :color="connected && !savedRadioId ? 'neutral' : 'primary'"
-            :variant="connected && !savedRadioId ? 'outline' : 'solid'"
-            size="sm"
-            icon="i-lucide-cable"
-            :label="compact ? undefined : savedRadioId || !connected ? 'Connect' : 'Connect another'"
-            :aria-label="savedRadioId || !connected ? 'Connect' : 'Connect another'"
-            :loading="connecting"
-            @click="requestConnect"
-          />
-        </UTooltip>
-        <UTooltip v-if="showHeaderDisconnect" text="Disconnect" :disabled="!compact">
-          <UButton
-            color="neutral"
-            variant="outline"
-            size="sm"
-            icon="i-lucide-unplug"
-            :label="compact ? undefined : 'Disconnect'"
-            aria-label="Disconnect"
-            @click="disconnectFromHeader"
-          />
-        </UTooltip>
-      </template>
-    </RadioTabHeader>
-
-    <div
-      v-show="showControlContent"
-      ref="contentPane"
-      class="min-h-0 flex-1 overflow-y-auto px-4 pt-3"
-      @scroll.passive="onScroll"
-    >
+    <div class="min-h-0 flex-1 overflow-y-auto px-4 pt-3">
       <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-4">
+        <UAlert
+          v-if="savedRadioId && connectFailedForCard && connectError"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-circle-x"
+          title="Connect failed"
+          :description="connectError"
+        />
+
         <div
           v-if="savedRadioId && !boundConfig"
           class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
@@ -469,6 +260,7 @@ onBeforeUnmount(() => {
             </template>
           </p>
           <UButton
+            v-if="!savedRadioId"
             icon="i-lucide-cable"
             color="primary"
             label="Connect"
@@ -503,59 +295,6 @@ onBeforeUnmount(() => {
             @log="openLog"
           />
         </template>
-      </div>
-    </div>
-
-    <div
-      v-show="showDebugContent"
-      class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-3"
-    >
-      <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
-        <p class="min-w-0 text-xs text-muted">{{ debugSummary }}</p>
-        <div class="flex flex-wrap items-center gap-2">
-          <USelectMenu
-            v-if="debugPortItems.length > 1"
-            v-model="debugPort"
-            :items="debugPortItems"
-            value-key="value"
-            class="w-56"
-          />
-          <USwitch
-            :model-value="debugLogging"
-            size="sm"
-            label="Capture"
-            @update:model-value="setDebugLogging"
-          />
-          <UButton
-            icon="i-lucide-eraser"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            label="Clear"
-            :disabled="debugPackets.length === 0"
-            @click="onClearSerialLog"
-          />
-          <UButton
-            icon="i-lucide-file-text"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            label="Save serial log"
-            :disabled="debugPackets.length === 0 || savingSerialLog"
-            :loading="savingSerialLog"
-            @click="onSaveSerialLog"
-          />
-        </div>
-      </div>
-      <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
-        <SerialTrafficList
-          :packets="debugPackets"
-          :empty="
-            debugLogging
-              ? 'Connect CAT to capture serial traffic. Failed connects stay here so you can see the wake CR and ID exchange.'
-              : 'Capture is off, so live CAT traffic is not recorded. Connect still logs the handshake, including failed connects.'
-          "
-        />
       </div>
     </div>
 

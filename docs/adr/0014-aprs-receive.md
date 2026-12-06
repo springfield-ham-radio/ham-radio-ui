@@ -13,7 +13,7 @@ Kenwood copies received APRS traffic to the COM jack when menu 604 OUTPUT is ON.
 ## Decision
 
 - The APRS tab lives in HamBench. It is a read-only serial listener, not a radio-module memory map and not a CAT session.
-- Open the selected adapter at 8N1. Never write bytes. Do not send TNC init, `MON ON`, `KISS ON`, or `RESTART`. When the module omits `aprs.host.flowControl`, flow control stays off and RTS and DTR stay deasserted. A declared `flowControl` is applied on this open as well as on the host open. Hardware mode does not ioctl RTS.
+- Open the selected adapter at 8N1. Never write bytes. Do not send TNC init, `MON ON`, `KISS ON`, or `RESTART`. When the module omits `aprs.host.flowControl`, flow control stays off and RTS and DTR stay deasserted unless the driver's `aprs` block asserts them (`dtr` / `rts`, same values as `aprs.host`). A declared `flowControl` is applied on this open as well as on the host open. Hardware mode does not ioctl RTS.
 - Claim the port in the same hold list as CAT so Read, Write, and CAT cannot open it. Releasing the card or pressing Disconnect closes the handle and drops the hold.
 - Parse TNC2 monitor lines in-process. Decode only fields the packet contains. Keep every raw line, including malformed and unsupported packets, in a bounded log. Station rows update field-by-field and keep an older position when a later packet has none.
 - The operator's APRS adapter and baud live on the saved radio (`aprsSerialPort`, `aprsBaudRate`). Saving them does not write the memory `serialPort` or `baudRate`, and the reverse is also true. Connect uses those APRS fields when set. Kiss-only radios (`aprs.mode` `kiss`; see [ADR 0025](./0025-aprs-kiss-only-host.md)) may Connect without a saved `aprsSerialPort` by opening the saved memory/CAT port at the profile baud instead.
@@ -27,5 +27,5 @@ An in-tree decoder is used. `@hamradio/aprs` declares MIT but the 1.4.2 package 
 
 - Bryan has to set menu 604 OUTPUT to ON, match menu 528 or 929, and press [TNC] until APRS is shown. HamBench will not do that for him.
 - The radio's own beacon, if already enabled, is unchanged.
-- The model-id check remains only as a fallback. The module should publish `capabilities.aprsReceive` and an `aprs` block (`mode: "monitor"`, `baudRate`, `baudRates`, optional `help`). HamBench keeps RTS and DTR deasserted even if that block says otherwise, and it ignores any mode other than `monitor`. User port and baud stay in HamBench, not in the module.
+- The model-id check remains only as a fallback. The module should publish `capabilities.aprsReceive` and an `aprs` block (`mode: "monitor"`, `baudRate`, `baudRates`, optional `help`, optional `dtr` / `rts` for Monitor only). HamBench deasserts both lines when those fields are omitted, and it ignores any mode other than `monitor`. User port and baud stay in HamBench, not in the module.
 - Positions are omitted for Mic-E ambiguity, third-party packets, telemetry, and lines that are not TNC2 monitor text. Those lines stay in the raw log. Menu 604 streams packets heard after it is turned on. It is not a station-list download.

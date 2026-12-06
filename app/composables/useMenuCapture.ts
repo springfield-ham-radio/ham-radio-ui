@@ -44,7 +44,84 @@ import type { LoadedRadioConfig } from '~/utils/radio-catalog-db';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { backupFileSegment } from '~/utils/radio-image-backup';
 import { radioCardIdKey } from '~/composables/radio-card-context';
+import {
+  menuCaptureSessionsBySavedRadioIdState,
+  menuCaptureWizardExportDraftsState,
+} from '~/utils/menu-capture-shared-state';
 import { soleAmateurIdentity, readLicenseDirectory } from '~/utils/license-people';
+
+interface MenuCaptureWizardExportDraft {
+  callsign: string;
+  operatorNotes: string;
+  firmware: string;
+}
+
+function sharedMenuCaptureSession(savedRadioId: ComputedRef<string | undefined>) {
+  const menuCaptureSessionsBySavedRadioId = menuCaptureSessionsBySavedRadioIdState();
+
+  return computed({
+    get() {
+      const id = savedRadioId.value;
+
+      return id ? menuCaptureSessionsBySavedRadioId.value[id] : undefined;
+    },
+    set(value: MenuCaptureSessionState | undefined) {
+      const id = savedRadioId.value;
+
+      if (!id) {
+        return;
+      }
+
+      const next = { ...menuCaptureSessionsBySavedRadioId.value };
+
+      if (value === undefined) {
+        delete next[id];
+      } else {
+        next[id] = value;
+      }
+
+      menuCaptureSessionsBySavedRadioId.value = next;
+    },
+  });
+}
+
+function wizardExportDraftField(
+  savedRadioId: ComputedRef<string | undefined>,
+  key: keyof MenuCaptureWizardExportDraft,
+  initialCallsign: () => string | undefined,
+) {
+  const menuCaptureWizardExportDrafts = menuCaptureWizardExportDraftsState();
+
+  return computed({
+    get() {
+      const id = savedRadioId.value;
+
+      if (!id) {
+        return '';
+      }
+
+      return menuCaptureWizardExportDrafts.value[id]?.[key] ?? '';
+    },
+    set(value: string) {
+      const id = savedRadioId.value;
+
+      if (!id) {
+        return;
+      }
+
+      const current = menuCaptureWizardExportDrafts.value[id] ?? {
+        callsign: initialCallsign() ?? '',
+        operatorNotes: '',
+        firmware: '',
+      };
+
+      menuCaptureWizardExportDrafts.value = {
+        ...menuCaptureWizardExportDrafts.value,
+        [id]: { ...current, [key]: value },
+      };
+    },
+  });
+}
 
 export function useMenuCapture() {
   const toast = useToast();
@@ -63,7 +140,8 @@ export function useMenuCapture() {
   } = useRadio();
 
   const cardId = computed(() => injectedCardId?.value);
-  const session = ref<MenuCaptureSessionState | undefined>();
+  const savedRadioId = computed(() => savedRadio.value?.id);
+  const session = sharedMenuCaptureSession(savedRadioId);
   const loadingSession = ref(false);
   const working = ref(false);
   const ignoreEntries = ref<Awaited<ReturnType<typeof resolveMenuCaptureIgnoreForConfig>>>([]);
@@ -648,6 +726,56 @@ export function useMenuCapture() {
     return soleAmateurIdentity(readLicenseDirectory()).callSign;
   }
 
+  const menuCaptureWizardExportDrafts = menuCaptureWizardExportDraftsState();
+
+  function ensureWizardExportDraft(): void {
+    const id = savedRadioId.value;
+
+    if (!id || menuCaptureWizardExportDrafts.value[id]) {
+      return;
+    }
+
+    menuCaptureWizardExportDrafts.value = {
+      ...menuCaptureWizardExportDrafts.value,
+      [id]: {
+        callsign: defaultCallsign() ?? '',
+        operatorNotes: '',
+        firmware: '',
+      },
+    };
+  }
+
+  const callsign = wizardExportDraftField(savedRadioId, 'callsign', defaultCallsign);
+  const operatorNotes = wizardExportDraftField(savedRadioId, 'operatorNotes', () => '');
+  const firmware = wizardExportDraftField(savedRadioId, 'firmware', () => '');
+
+  function resetWizardAfterStop(): void {
+    const id = savedRadioId.value;
+
+    if (!id) {
+      return;
+    }
+
+    menuCaptureWizardExportDrafts.value = {
+      ...menuCaptureWizardExportDrafts.value,
+      [id]: {
+        callsign: defaultCallsign() ?? '',
+        operatorNotes: '',
+        firmware: '',
+      },
+    };
+  }
+
+  watch(
+    savedRadioId,
+    (id) => {
+      if (id) {
+        ensureWizardExportDraft();
+      }
+    },
+    { immediate: true },
+  );
+
   function menuLookup(menuNumber: number) {
     if (!memoryMap.value) {
       return lookupMenuCaptureByNumber({ version: '0', structs: [] }, menuNumber);
@@ -700,6 +828,10 @@ export function useMenuCapture() {
     releasePortHold,
     discardSession,
     defaultCallsign,
+    callsign,
+    operatorNotes,
+    firmware,
+    resetWizardAfterStop,
     menuLookup,
     analyzeMenuCaptureStep,
     memoryMap,

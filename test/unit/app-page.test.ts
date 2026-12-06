@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { computed, defineComponent, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch, watchEffect } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useScrolledShadow } from '../../app/composables/useScrolledShadow.ts';
@@ -28,6 +28,7 @@ describe('AppPage', () => {
     vi.stubGlobal('nextTick', nextTick);
     vi.stubGlobal('useTemplateRef', useTemplateRef);
     vi.stubGlobal('useScrolledShadow', useScrolledShadow);
+    vi.stubGlobal('watchEffect', watchEffect);
   });
 
   afterEach(() => {
@@ -50,7 +51,6 @@ describe('AppPage', () => {
             template: `
               <div data-test="header" :data-scrolled="scrolled">
                 <slot name="secondary" :compact="false" />
-                <slot name="nav" />
               </div>
             `,
             props: ['title', 'icon', 'subtitle', 'help', 'badge', 'scrolled'],
@@ -69,12 +69,10 @@ describe('AppPage', () => {
       {},
       {
         secondary: '<span data-test="secondary">Actions</span>',
-        nav: '<nav data-test="nav">Nav</nav>',
       },
     );
 
     expect(wrapper.find('[data-test="secondary"]').exists()).toBe(true);
-    expect(wrapper.find('[data-test="nav"]').exists()).toBe(true);
   });
 
   it('should set the scroll shadow on body scroll when body is scroll', async () => {
@@ -95,10 +93,13 @@ describe('AppPage', () => {
     expect(wrapper.find('[data-test="header"]').attributes('data-scrolled')).toBe('true');
   });
 
-  it('should omit the nav row when AppPage has no nav slot', () => {
+  it('should not expose a page-nav row in the header when a nav slot is passed', () => {
     const wrapper = mount(AppPage, {
       props: { page: 'radio' },
-      slots: { default: '<p>Body</p>' },
+      slots: {
+        default: '<p>Body</p>',
+        nav: '<nav data-test="page-nav">x</nav>',
+      },
       global: {
         components: { AppPageHeader },
         stubs: {
@@ -106,47 +107,12 @@ describe('AppPage', () => {
           UBadge: true,
           UTooltip: { template: '<span><slot /></span>' },
           HelpTooltip: true,
+          ConnectionStatusBadge: true,
         },
       },
     });
 
     expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
-  });
-
-  it('should add and remove the nav row when the nav slot toggles', async () => {
-    const showNav = ref(false);
-    const wrapper = mount(
-      defineComponent({
-        components: { AppPage, AppPageHeader },
-        setup() {
-          return { showNav };
-        },
-        template: `
-          <AppPage page="radio">
-            <template v-if="showNav" #nav><nav data-test="page-nav">Pills</nav></template>
-            <p>Body</p>
-          </AppPage>
-        `,
-      }),
-      {
-        global: {
-          components: { AppPageHeader },
-          stubs: {
-            UIcon: true,
-            UBadge: true,
-            UTooltip: { template: '<span><slot /></span>' },
-            HelpTooltip: true,
-          },
-        },
-      },
-    );
-
-    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
-
-    showNav.value = true;
-    await nextTick();
-
-    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(true);
-    expect(wrapper.find('[data-test="page-nav"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="page-nav"]').exists()).toBe(false);
   });
 });

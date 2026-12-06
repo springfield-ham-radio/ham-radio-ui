@@ -8,15 +8,19 @@ Memory protocol is separate: TH-F6 programs memories with live CAT (`catRead` / 
 
 ## Open the page
 
-On the Radio page, the page header band above the cards shows how many radios are open and how many have a live CAT session. Open the **CAT** tab on a card (after Channels and Settings). A smaller band under that card’s top tabs shows **model · serial port** on the left and the connection badge with **Connect** or **Disconnect** on the right. Hover the **?** on either band for help. The page **?** explains opening radios; the tab **?** explains how Connect picks the saved port.
+On the Radio page, the page header shows how many radios are open and how many have a CAT or APRS link up (KISS waiting counts). When several cards are open in Tabs layout, neutral pills on the first content row under the header switch which card is active; a compact connection-state icon on a pill shows that card's status when it is not idle (hover for CAT or APRS detail). Open the **CAT** tab on a card (after Channels and Settings). The card name row shows `Connected · CAT` (or **Connect** / **Disconnect**) beside the radio title; the subtitle still shows **model · serial port**. Hover the session **?** in the name row for how Connect picks the saved port. The page **?** explains opening radios.
+
+When **Radio Debug tab** is on in Preferences → Developer, the card **Debug** tab shows **Serial**, **CAT** (on radios that support CAT), **APRS** (on radios that support APRS), and **Hex Dump** pills. The CAT tab itself has no sub-tabs. With **Radio Debug tab** off, the Debug tab and hex view are hidden on the card.
 
 ## Connect
 
+On **Channels**, **Settings**, **Debug**, or **Driver**, **Connect** in the card name row opens a menu when the radio supports more than one mode. The menu lists **CAT**, **APRS**, **Packet**, and **Monitor only** in that order, keeping only what the profile supports. Each pick starts that session without changing tabs. With exactly one supported mode, the button reads **Connect ·** that mode (for example **Connect · CAT**). The **CAT** tab still shows plain **Connect**.
+
 1. Install a radio module that declares live control. Reinstall the module after a driver update so the catalog picks up the `cat` profile.
-2. Click **Connect** in the tab header (or in the empty state). The same connection dialog as Read from Radio asks for manufacturer, model, serial port, and baud rate when the driver lists more than one speed. Match the radio’s PC-port baud.
+2. Click **Connect** in the card name row (or in the empty state). The same connection dialog as Read from Radio asks for manufacturer, model, serial port, and baud rate when the driver lists more than one speed. Match the radio’s PC-port baud.
 3. Plug the programming cable into the computer, then into the radio **PC** jack on the main body (not the control-head COM port on a TM-D710).
 4. Confirm **Connect**. HamBench sends `ID` (and a wake CR first when the module sets `wakeCr`) and polls each VFO the module declares.
-5. To add another radio, click **Connect another** and choose a free serial port. Ports already in a CAT session are omitted from the list. Disconnect that radio first if you need its port again.
+5. To add another radio, open another radio card and use **Connect** in its name row. Each session needs a free serial port. Ports already in a CAT session are omitted from the list. Disconnect that radio first if you need its port again.
 
 Radios that set `capabilities.liveControl` to false, or omit it and have no Kenwood CAT handshake (for example a Baofeng UV-5R), do not appear in this dialog. A Kenwood module installed before `liveControl` existed is still listed from its protocol or manufacturer until you reinstall it.
 
@@ -28,13 +32,11 @@ Each connected radio has its own panel with VFO cards. Edit the MHz field and pr
 
 ## Disconnect
 
-On a card with a radio id (saved or guest), use **Disconnect** in the tab header. When the card has no radio id and several sessions are open, each panel has its own **Disconnect** and the header shows only a count badge. The other CAT sessions stay up. Disconnect a port before Read, Write, or Sniffer on **that** serial port. The Read and Write dialogs label CAT-busy ports and will not use them; pick another adapter for a second radio.
+On a card with a radio id (saved or guest), use **Disconnect** in the card name row. When the card has no radio id and several sessions are open, each panel has its own **Disconnect** and the name row shows only a count badge. The other CAT sessions stay up. Disconnect a port before Read, Write, or Sniffer on **that** serial port. The Read and Write dialogs label CAT-busy ports and will not use them; pick another adapter for a second radio.
 
 ## Debug
 
-Turn on **Show debug tabs** in Preferences → Developer to reveal **Control** and **Debug** pills in the band’s bottom row. When it is off, only **Control** is shown and capture keeps running in the background.
-
-The **Debug** sub-tab shows SEND/RECV bytes. Capture is off by default so a long CAT session does not fill memory. Connect still records the handshake (wake CR, `ID`, VFO reads), including failed connects. Turn **Capture** on to record live poll and command traffic; turning it off stops recording but keeps what is already on screen. **Clear** drops the current buffer without disconnecting.
+Enable **Radio Debug tab** in Preferences → Developer and open **Debug → CAT** on the card to read SEND/RECV bytes. Capture is off by default so a long CAT session does not fill memory. Connect still records the handshake (wake CR, `ID`, VFO reads), including failed connects. Turn **Capture** on to record live poll and command traffic; turning it off stops recording but keeps what is already on screen. **Clear** drops the current buffer without disconnecting.
 
 When more than one session is open, choose the radio (or **Last failed connect**) in the menu. Each frame is hex plus an ASCII preview (`ID\r`, `?\r`). **Save serial log** writes the same JSON shape as Radio read/write logs for the selected session.
 
@@ -52,10 +54,11 @@ The TH-D74 shares one micro-USB CDC port for CAT, clone programming, and packet.
 
 Disconnect CAT before **Read** or **Write** on the same port. HamBench locks the port while CAT is connected and while an APRS host session holds it.
 
-If **Connect** times out waiting for `ID`, or **Read** / **Write** hang after the clone handshake, the radio may still be in KISS mode (PC commands are ignored). Turn KISS off on the radio, or open the APRS tab, **Connect (Host)**, then **Disconnect** so HamBench sends the module KISS exit once.
+If **Connect** times out waiting for `ID`, or **Read** / **Write** hang after the clone handshake, the radio may still be in KISS mode (PC commands are ignored). Turn KISS off on the radio, or open the APRS tab, turn **Monitor only** off, **Connect**, then **Disconnect** so HamBench sends the module KISS exit once.
 
 On **Connect**, HamBench sends `ID` (no wake CR on the D74), then polls each band with `BC`, `FQ n`, `MD n`, `PC n`, and `VM n`. A good **Debug** trace looks like:
 
 `ID\r` → `ID TH-D74\r`, then `BC\r` → `BC 0\r`, then `FQ 0\r` → `FQ 0,0145470000\r`, and the same pattern for band 1. The session does not send bare `FQ`/`MD`/`PC`, does not use the 21-field `FO` channel, and does not select bands with `BC 0` / `BC 1` during poll.
 
 Band A’s selectable modes omit SSB and CW. A **VFO** badge is neutral; a yellow **Memory**, **Call**, or **DV** badge means that VFO card is read-only: frequency, mode, and power editors are disabled, but **Log contact** and **Hold to transmit** still work. **CTRL** still marks the PTT band from `BC`.
+

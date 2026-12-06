@@ -4,7 +4,6 @@ import {
   APRS_MONITOR_SILENCE_MS,
   aprsConnectAction,
   aprsConnectDisabledReason,
-  aprsConnectLabel,
   effectiveAprsSerialPort,
   isKissOnlyAprsProfile,
   APRS_KISS_STILL_ON_HINT,
@@ -17,6 +16,7 @@ import {
   aprsHostShouldExitKiss,
   appendAprsKissHandshakeSupplement,
   aprsKissOnHandshakeSupplement,
+  aprsConnectionHeaderHelp,
   aprsConnectionStatusHelp,
   aprsConnectionStatusLine,
   aprsMonitorSilenceHint,
@@ -123,9 +123,7 @@ describe('APRS COM connection', () => {
 });
 
 describe('shared TNC connection bar', () => {
-  it('names the connect face for the selected mode and does not connect from the caret', () => {
-    expect(aprsConnectLabel('host')).toBe('Connect (Host)');
-    expect(aprsConnectLabel('passive')).toBe('Connect (Monitor only)');
+  it('opens the port for the selected mode without changing mode on connect', () => {
     expect(aprsConnectAction({ mode: 'host', passiveOpen: false, hostOpen: false })).toEqual({ kind: 'open-host' });
     expect(aprsConnectAction({ mode: 'passive', passiveOpen: false, hostOpen: false })).toEqual({ kind: 'open-passive' });
   });
@@ -242,6 +240,17 @@ describe('shared TNC connection bar', () => {
     })).toBeUndefined();
   });
 
+  it('builds header help from status and inline hints', () => {
+    expect(aprsConnectionHeaderHelp({
+      statusHelp: 'Detail one.',
+      silenceHint: 'Quiet hint.',
+    })).toBe('Detail one. Quiet hint.');
+    expect(aprsConnectionHeaderHelp({
+      hostNotice: 'Packet needs Host mode.',
+    })).toBe('Packet needs Host mode.');
+    expect(aprsConnectionHeaderHelp({})).toBeUndefined();
+  });
+
   it('keeps the connection status on one line and moves details into help', () => {
     expect(aprsConnectionStatusLine({
       hasSavedRadio: true,
@@ -282,47 +291,45 @@ describe('shared TNC connection bar', () => {
       connection: 'Disconnected',
       tnc: { open: undefined, kissConfirmed: false, detectPhase: 'idle', commandPhase: 'idle' },
     });
-    expect(closed).toEqual({ label: 'Disconnected', color: 'neutral' });
+    expect(closed).toEqual({ state: 'disconnected' });
 
     const monitor = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'passive', kissConfirmed: false, detectPhase: 'idle', commandPhase: 'idle' },
     });
-    expect(monitor.label).toBe('Connected · Monitor');
-    expect(monitor.color).toBe('success');
+    expect(monitor).toMatchObject({ state: 'connected', detail: 'Monitor' });
     expect(monitor.tooltip).toContain('Nothing is written');
 
     const confirmed = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'host', kissConfirmed: true, detectPhase: 'waiting-traffic', commandPhase: 'restart-sent' },
     });
-    expect(confirmed.label).toBe('Connected · Host · KISS confirmed');
-    expect(confirmed.color).toBe('success');
+    expect(confirmed).toMatchObject({ state: 'connected', detail: 'KISS' });
     expect(confirmed.tooltip).toContain('AX.25 UI');
 
     const waiting = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'host', kissConfirmed: false, detectPhase: 'waiting-traffic', commandPhase: 'restart-sent' },
     });
-    expect(waiting).toMatchObject({ label: 'Connected · Host · KISS waiting', color: 'warning' });
+    expect(waiting).toMatchObject({ state: 'degraded', label: 'KISS waiting' });
 
     const detecting = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'host', kissConfirmed: false, detectPhase: 'listening', commandPhase: 'idle' },
     });
-    expect(detecting).toMatchObject({ label: 'Connected · Host · Detecting', color: 'warning' });
+    expect(detecting).toMatchObject({ state: 'connecting', label: 'Detecting' });
 
     const command = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'host', kissConfirmed: false, detectPhase: 'entering', commandPhase: 'prompt' },
     });
-    expect(command).toMatchObject({ label: 'Connected · Host · Command', color: 'warning' });
+    expect(command).toMatchObject({ state: 'connecting', label: 'Command' });
 
     const failed = aprsStatusBadge({
       connection: 'Connected',
       tnc: { open: 'host', kissConfirmed: false, detectPhase: 'failed', commandPhase: 'timed-out' },
     });
-    expect(failed).toMatchObject({ label: 'Connected · Host · No reply', color: 'error' });
+    expect(failed).toMatchObject({ state: 'error', label: 'No reply' });
     expect(aprsHostShouldExitKiss({
       open: 'host', kissConfirmed: true, detectPhase: 'waiting-traffic', commandPhase: 'restart-sent',
     })).toBe(true);
@@ -623,7 +630,7 @@ describe('effective APRS serial port', () => {
 });
 
 describe('kiss-only APRS helpers', () => {
-  it('hides the monitor caret and retry for manual entry', () => {
+  it('hides the Monitor only switch and retry for manual entry', () => {
     expect(aprsConnectionModeMenuVisible(true)).toBe(true);
     expect(aprsConnectionModeMenuVisible(false)).toBe(false);
     expect(aprsConnectionModeMenuVisible(undefined)).toBe(true);

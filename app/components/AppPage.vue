@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { HeaderBadge } from '~/utils/header-ui';
+import type { ConnectionStatus } from '~/utils/connection-status';
 import type { AppSectionId } from '~/utils/app-sections';
 import { sectionDefinition } from '~/utils/app-sections';
 
-const HEADER_SLOT_NAMES = ['subtitle', 'help', 'badge', 'secondary', 'primary', 'nav'] as const;
+const HEADER_SLOT_NAMES = ['subtitle', 'help', 'badge', 'secondary', 'primary'] as const;
 
 const props = withDefaults(
   defineProps<{
@@ -11,6 +12,7 @@ const props = withDefaults(
     subtitle?: string;
     help?: string | { menu?: string; text?: string; constraint?: string };
     badge?: HeaderBadge;
+    connection?: ConnectionStatus;
     body?: 'scroll' | 'fill';
     scrolled?: boolean;
   }>(),
@@ -45,6 +47,7 @@ defineExpose({ scrollToTop: reset });
       :subtitle="subtitle"
       :help="help"
       :badge="badge"
+      :connection="connection"
       :scrolled="headerScrolled"
     >
       <template
