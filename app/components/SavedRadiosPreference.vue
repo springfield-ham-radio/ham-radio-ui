@@ -10,7 +10,7 @@ import { savedRadioModelLabel, type SavedRadio, type SavedRadioDraft } from '~/u
 const { radios, saveRadio, deleteRadio } = useSavedRadios();
 const { addSavedRadio } = useAddSavedRadio();
 const { removeRadioAntennas, stations, store: stationAntennaStore, syncRadioStationAntennas } = useStationAntennas();
-const { clearCardSession, configurations } = useRadio();
+const { cardMemoryUnsaved, clearCardSession, configurations } = useRadio();
 const { cardById, closeCard } = useRadioBoard();
 const { disconnect } = useCat();
 const { disconnect: disconnectAprs } = useAprs();
@@ -54,6 +54,22 @@ function onSave(draft: SavedRadioDraft, stationAntennaIds: string[]): void {
   syncRadioStationAntennas(saved.id, saved.stationId, stationAntennaIds);
   editorOpen.value = false;
 }
+
+const removeConfirmDescription = computed(() => {
+  const radio = pendingRemove.value;
+
+  if (!radio) {
+    return '';
+  }
+
+  let description = `Remove ${radio.name} and the antennas mounted on it? An open card for it will close. The driver stays installed.`;
+
+  if (cardMemoryUnsaved(radio.id)) {
+    description += ' That card has unsaved memory edits that will be lost.';
+  }
+
+  return description;
+});
 
 function requestRemove(radio: SavedRadio): void {
   pendingRemove.value = radio;
@@ -213,7 +229,7 @@ function radioBandsLabel(radio: SavedRadio): string | undefined {
   <UModal
     v-model:open="removeConfirmOpen"
     title="Remove radio?"
-    :description="pendingRemove ? `Remove ${pendingRemove.name} and the antennas mounted on it? An open card for it will close. The driver stays installed.` : ''"
+    :description="removeConfirmDescription"
     :ui="{ footer: 'justify-end' }"
   >
     <template #footer>

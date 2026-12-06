@@ -1,7 +1,7 @@
 import { aprsConnectBlocked } from '~/utils/cat-memory-transfer';
 import { aprsPortMissingMessage } from '~/utils/aprs-d710';
 import { openAprsReceivePort } from '~/utils/aprs-serial';
-import type { AprsHostFlowControl } from '~/utils/aprs-serial-options';
+import type { AprsHostFlowControl, AprsHostSerialLines } from '~/utils/aprs-serial-options';
 import { isPortMissingError } from '~/utils/serial-port-reconnect';
 import {
   aprsHoldPaths,
@@ -77,6 +77,7 @@ export function useAprs() {
     path: string,
     baudRate: number,
     flowControl: AprsHostFlowControl = 'none',
+    lines?: AprsHostSerialLines,
   ): Promise<void> {
     if (aprsConnectBlocked(lockedPorts.value, path, cardPorts.value[cardId])) {
       const session = sessionFor(cardId);
@@ -100,7 +101,7 @@ export function useAprs() {
       syncHolds(nextAprsPortHolds(cardPorts.value, cardId, undefined));
       await session.connect(path, async () => {
         try {
-          return await openAprsReceivePort(path, baudRate, flowControl);
+          return await openAprsReceivePort(path, baudRate, flowControl, lines);
         } catch (cause) {
           if (isPortMissingError(cause)) {
             throw new Error(aprsPortMissingMessage(path));

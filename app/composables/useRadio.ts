@@ -269,6 +269,7 @@ export function useRadio() {
   const { radios } = useSavedRadios();
   const { transferCardId, focusedCardId, cards, openGuestCard, focusCard, beginTransfer, clearTransfer, setLayout } =
     useRadioBoard();
+  const { confirmReplaceUnsaved } = useUnsavedMemoryConfirm();
   const addToRadioFixtureCardId = useState<string | undefined>('add-to-radio-fixture-card', () => undefined);
   const landingFixtureProgrammed = useState('landing-fixture-programmed', () => false);
   const landingFixtureChannelCount = useState('landing-fixture-channel-count', () => 0);
@@ -731,6 +732,14 @@ export function useRadio() {
 
     return false;
   }
+
+  function cardMemoryUnsaved(id: string): boolean {
+    return isRadioMemoryHistoryUnsaved(sessions.value[id]?.memoryHistory);
+  }
+
+  const anyMemoryUnsaved = computed(() =>
+    Object.keys(sessions.value).some((id) => cardMemoryUnsaved(id)),
+  );
 
   function modelHasUnsavedOpenCard(modelId: string): boolean {
     for (const [id, session] of Object.entries(sessions.value)) {
@@ -2651,6 +2660,10 @@ export function useRadio() {
       return;
     }
 
+    if (cardMemoryUnsaved(sessionId) && !(await confirmReplaceUnsaved())) {
+      return;
+    }
+
     try {
       const picked = await readTextFileWithPicker();
 
@@ -3416,6 +3429,8 @@ export function useRadio() {
     seedErrorReportDevFixture,
     seedWriteFailedDevFixture,
     memoryUnsaved,
+    cardMemoryUnsaved,
+    anyMemoryUnsaved,
     memoryUndoLabel,
     memoryRedoLabel,
     canUndoMemory,

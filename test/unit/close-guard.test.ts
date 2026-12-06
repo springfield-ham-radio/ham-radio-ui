@@ -1,0 +1,119 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  handleAppQuitRequested,
+  handleWindowCloseRequested,
+  registerBrowserBeforeUnload,
+} from '../../app/utils/close-guard.ts';
+
+describe('close-guard helpers', () => {
+  it('does not prevent a clean window close', async () => {
+    const preventDefault = vi.fn();
+    const destroyWindow = vi.fn();
+
+    await handleWindowCloseRequested({
+      unsavedCardNames: [],
+      event: { preventDefault },
+      confirmQuit: vi.fn(),
+      destroyWindow,
+    });
+
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(destroyWindow).not.toHaveBeenCalled();
+  });
+
+  it('keeps the window open when a dirty close is canceled', async () => {
+    const preventDefault = vi.fn();
+    const destroyWindow = vi.fn();
+    const confirmQuit = vi.fn(async () => false);
+
+    await handleWindowCloseRequested({
+      unsavedCardNames: ['UV-5R'],
+      event: { preventDefault },
+      confirmQuit,
+      destroyWindow,
+    });
+
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(confirmQuit).toHaveBeenCalledWith(['UV-5R']);
+    expect(destroyWindow).not.toHaveBeenCalled();
+  });
+
+  it('destroys the window after discard on a dirty close', async () => {
+    const preventDefault = vi.fn();
+    const destroyWindow = vi.fn(async () => {});
+    const confirmQuit = vi.fn(async () => true);
+
+    await handleWindowCloseRequested({
+      unsavedCardNames: ['UV-5R'],
+      event: { preventDefault },
+      confirmQuit,
+      destroyWindow,
+    });
+
+    expect(destroyWindow).toHaveBeenCalledOnce();
+  });
+
+  it('exits immediately when app-quit is clean', async () => {
+    const exitApp = vi.fn(async () => {});
+
+    await handleAppQuitRequested({
+      unsavedCardNames: [],
+      confirmQuit: vi.fn(),
+      exitApp,
+    });
+
+    expect(exitApp).toHaveBeenCalledWith(0);
+  });
+
+  it('lists both names on dirty app-quit and exits only after discard', async () => {
+    const exitApp = vi.fn(async () => {});
+    const confirmQuit = vi.fn(async () => true);
+
+    await handleAppQuitRequested({
+      unsavedCardNames: ['UV-5R', 'D710'],
+      confirmQuit,
+      exitApp,
+    });
+
+    expect(confirmQuit).toHaveBeenCalledWith(['UV-5R', 'D710']);
+    expect(exitApp).toHaveBeenCalledWith(0);
+  });
+
+  it('does not exit when dirty app-quit is canceled', async () => {
+    const exitApp = vi.fn(async () => {});
+
+    await handleAppQuitRequested({
+      unsavedCardNames: ['UV-5R'],
+      confirmQuit: vi.fn(async () => false),
+      exitApp,
+    });
+
+    expect(exitApp).not.toHaveBeenCalled();
+  });
+
+  it('registers beforeunload only outside Tauri', () => {
+    const listeners = new Map<string, EventListener>();
+    const addListener = vi.fn((type: string, listener: EventListener) => {
+      listeners.set(type, listener);
+    });
+
+    registerBrowserBeforeUnload({
+      isTauri: true,
+      hasUnsaved: () => true,
+      addListener,
+    });
+    expect(addListener).not.toHaveBeenCalled();
+
+    registerBrowserBeforeUnload({
+      isTauri: false,
+      hasUnsaved: () => true,
+      addListener,
+    });
+    expect(addListener).toHaveBeenCalledOnce();
+
+    const event = { preventDefault: vi.fn(), returnValue: 'unset' } as unknown as BeforeUnloadEvent;
+    listeners.get('beforeunload')?.(event);
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(event.returnValue).toBe('');
+  });
+});
