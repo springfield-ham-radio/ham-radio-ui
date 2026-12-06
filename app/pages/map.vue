@@ -65,8 +65,6 @@ import { antennaTypeById } from '~/utils/antenna-types';
 import { formatStationLocation, type RadioStation } from '~/utils/antenna-station';
 import {
   MAP_PAGE_ALL_STORED_GROUPS,
-  MAP_PAGE_LAYER_CONTROLS,
-  mapLayerChipSwatch,
   mapTripSelectorVisible,
   nextMapPageGroupSelection,
   DEFAULT_MAP_PAGE_SETTINGS,
@@ -90,6 +88,7 @@ import {
   mapNotPlottedBadge,
   mapNotPlottedItemCount,
   mapPageStatusLine,
+  mapPlottedContactCount,
 } from '~/utils/map-page-status';
 
 const MAP_CONTACT_POPUP_MAX_CALLS = 20;
@@ -1601,7 +1600,7 @@ const plottedChannelCount = computed(() =>
 );
 
 const plottedContactCount = computed(() =>
-  pageSettings.value.log ? contactFeatureCollection.value.features.length : 0,
+  pageSettings.value.log ? mapPlottedContactCount(contactFeatureCollection.value.features) : 0,
 );
 
 const pageSubtitle = computed(() =>
@@ -1632,36 +1631,6 @@ const notPlottedItemCount = computed(() =>
 const notPlottedHeaderBadge = computed(() =>
   mapNotPlottedBadge(notPlottedMessages.value, notPlottedItemCount.value),
 );
-
-const layerChipFocusIndex = ref(0);
-
-function onLayerChipFocus(index: number): void {
-  layerChipFocusIndex.value = index;
-}
-
-function onLayerToolbarKeydown(event: KeyboardEvent): void {
-  const count = MAP_PAGE_LAYER_CONTROLS.length;
-
-  if (count === 0) {
-    return;
-  }
-
-  let next = layerChipFocusIndex.value;
-
-  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-    next = (next + 1) % count;
-  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-    next = (next - 1 + count) % count;
-  } else {
-    return;
-  }
-
-  event.preventDefault();
-  layerChipFocusIndex.value = next;
-  layerChipButtonRef.value?.[next]?.focus();
-}
-
-const layerChipButtonRef = useTemplateRef<HTMLButtonElement[]>('layerChipButton');
 
 const legendCollapsed = ref(true);
 
@@ -1783,34 +1752,7 @@ watch(usingEmptyStyle, () => {
 
     <div class="flex h-full min-h-0 flex-col">
       <ContentToolbar background="canvas" data-test="map-layer-toolbar">
-        <div
-          role="toolbar"
-          aria-label="Map layers"
-          class="flex flex-wrap items-center gap-1"
-          @keydown="onLayerToolbarKeydown"
-        >
-          <UButton
-            v-for="(control, index) in MAP_PAGE_LAYER_CONTROLS"
-            :key="control.key"
-            ref="layerChipButton"
-            color="neutral"
-            size="sm"
-            :variant="pageSettings[control.key] ? 'soft' : 'outline'"
-            :label="control.label"
-            :aria-pressed="pageSettings[control.key]"
-            :tabindex="layerChipFocusIndex === index ? 0 : -1"
-            @focus="onLayerChipFocus(index)"
-            @click="onLayerToggle(control.key, !pageSettings[control.key])"
-          >
-            <template #leading>
-              <span
-                class="map-page__swatch size-2.5 shrink-0 rounded-sm ring-1 ring-default"
-                :style="{ backgroundColor: mapLayerChipSwatch(control.key) }"
-                aria-hidden="true"
-              />
-            </template>
-          </UButton>
-        </div>
+        <MapLayerChips :settings="pageSettings" @toggle="onLayerToggle" />
         <template #end>
           <USelectMenu
             v-show="mapTripSelectorVisible(pageSettings.trips)"

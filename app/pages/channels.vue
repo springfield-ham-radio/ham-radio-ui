@@ -24,7 +24,7 @@ import {
   applyMacRowSelection,
   type MacSelectionModifiers,
 } from '~/utils/mac-row-selection';
-import { isPredefinedChannelId } from '~/utils/predefined-channel-groups';
+import { isPredefinedChannelId, predefinedChannelsForGroup } from '~/utils/predefined-channel-groups';
 import { channelHasLinkedNode, linkedNodeBadges } from '~/utils/linked-nodes';
 import { formatSavedTone, type RepeaterUse, type SavedChannel } from '~/utils/saved-channels-db';
 import { bandNameForFrequency } from '~/utils/transmit-privileges';
@@ -75,7 +75,11 @@ import {
 import { landingDevFixture, LANDING_STATION_BUCKMAN_ID } from '~/utils/landing-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
-import { CHANNELS_PAGE_HELP, channelsPageStatusLine } from '~/utils/channels-page-status';
+import {
+  CHANNELS_PAGE_HELP,
+  channelsPageLibraryChannelCount,
+  channelsPageStatusLine,
+} from '~/utils/channels-page-status';
 
 useHead({ title: 'Channels' });
 
@@ -213,8 +217,13 @@ const activePackMetadataLine = computed(() => {
 });
 const channelsPageSubtitle = computed(() =>
   channelsPageStatusLine({
-    channelCount: channels.value.length,
-    groupCount: groups.value.length + 1,
+    channelCount: channelsPageLibraryChannelCount(
+      channels.value.length,
+      groups.value
+        .filter((group) => group.builtin)
+        .map((group) => predefinedChannelsForGroup(group.id)?.length ?? 0),
+    ),
+    groupCount: groups.value.length,
     packMetadata: activePackMetadataLine.value,
   }),
 );
@@ -1554,12 +1563,7 @@ async function onPackImportApply(): Promise<void> {
 
     <div class="flex h-full min-h-0 flex-col gap-3">
       <ContentToolbar background="canvas" data-test="channels-group-toolbar">
-        <ChannelGroupTabs
-          v-model:active-id="activeGroupId"
-          appearance="toolbar"
-          :manage="false"
-          :groups="groups"
-        />
+        <ChannelGroupTabs v-model:active-id="activeGroupId" appearance="toolbar" :groups="groups" />
         <template #end>
           <div
             v-if="canCheckActivePackUpdates || canEditActiveGroup"
@@ -1796,26 +1800,26 @@ async function onPackImportApply(): Promise<void> {
       />
 
       <USplitter
-      :key="showMap ? 'map' : 'table'"
-      orientation="vertical"
-      :items="splitterItems"
-      :auto-save-id="showMap ? 'ham-radio-channels' : undefined"
-      class="min-h-0 w-full flex-1"
-      :ui="{ handle: 'h-3' }"
-    >
-      <template #map>
-        <ChannelMap
-          class="h-full min-h-0"
-          :channels="displayChannels"
-          :highlighted-channel-id="highlightedChannelId"
-          :hovered-channel-id="hoveredChannelId"
-          :distance-start-point="distanceStartPoint"
-          :range-radius-km="mapRangeRadiusKm"
-          :distance-unit="distanceUnit"
-          @highlight="onMapHighlight"
-        />
-      </template>
-      <template #channels>
+        :key="showMap ? 'map' : 'table'"
+        orientation="vertical"
+        :items="splitterItems"
+        :auto-save-id="showMap ? 'ham-radio-channels' : undefined"
+        class="min-h-0 w-full flex-1"
+        :ui="{ handle: 'h-3' }"
+      >
+        <template #map>
+          <ChannelMap
+            class="h-full min-h-0"
+            :channels="displayChannels"
+            :highlighted-channel-id="highlightedChannelId"
+            :hovered-channel-id="hoveredChannelId"
+            :distance-start-point="distanceStartPoint"
+            :range-radius-km="mapRangeRadiusKm"
+            :distance-unit="distanceUnit"
+            @highlight="onMapHighlight"
+          />
+        </template>
+        <template #channels>
         <div
           ref="channelTableScroll"
           class="h-full min-h-0 w-full overflow-auto"

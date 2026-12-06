@@ -4,9 +4,19 @@ import {
   mapNotPlottedBadge,
   mapNotPlottedItemCount,
   mapPageStatusLine,
+  mapPlottedContactCount,
 } from '../../app/utils/map-page-status.ts';
 
 describe('map page status', () => {
+  it('should sum plotted contacts from feature counts', () => {
+    expect(
+      mapPlottedContactCount([
+        { properties: { count: 3 } },
+        { properties: { count: 1 } },
+      ]),
+    ).toBe(4);
+  });
+
   it('should format plotted layer counts with singular forms', () => {
     expect(mapPageStatusLine(8, 16, 42)).toBe('8 repeaters · 16 channels · 42 contacts plotted');
     expect(mapPageStatusLine(1, 1, 1)).toBe('1 repeater · 1 channel · 1 contact plotted');

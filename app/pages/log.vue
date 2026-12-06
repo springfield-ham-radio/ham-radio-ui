@@ -52,131 +52,131 @@
       />
     </template>
 
-    <div class="flex min-h-0 flex-1">
+    <div class="flex h-full min-h-0">
       <StationLogSummary :summary="summary" :scoped-to-search="search.trim().length > 0" />
       <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 py-3">
         <UInput
-      v-model="search"
-      icon="i-lucide-search"
-      placeholder="Search by callsign, name, band, radio, antenna, notes, or park"
-      size="sm"
-      class="w-full max-w-sm"
-    />
-
-    <UAlert
-      v-if="error"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      title="Could not load station log"
-      :description="error"
-    />
-
-    <USplitter
-      :key="showMap ? 'map' : 'table'"
-      orientation="vertical"
-      :items="splitterItems"
-      :auto-save-id="showMap ? 'ham-radio-station-log' : undefined"
-      class="min-h-0 w-full flex-1"
-      :ui="{ handle: 'h-3' }"
-    >
-      <template #map>
-        <StationLogMap
-          ref="stationLogMapRef"
-          class="h-full min-h-0"
-          :qsos="filteredQsos"
-          :stations="stations"
-          :selected-qso-ids="[...selectedQsoIds]"
-          @pick="onMapPick"
+          v-model="search"
+          icon="i-lucide-search"
+          placeholder="Search by callsign, name, band, radio, antenna, notes, or park"
+          size="sm"
+          class="w-full max-w-sm"
         />
-      </template>
-      <template #contacts>
-        <div
-          ref="contactsScroll"
-          class="h-full min-h-0 w-full overflow-auto"
-          @scroll.passive="onScroll"
+
+        <UAlert
+          v-if="error"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-circle-alert"
+          title="Could not load station log"
+          :description="error"
+        />
+
+        <USplitter
+          :key="showMap ? 'map' : 'table'"
+          orientation="vertical"
+          :items="splitterItems"
+          :auto-save-id="showMap ? 'ham-radio-station-log' : undefined"
+          class="min-h-0 w-full flex-1"
+          :ui="{ handle: 'h-3' }"
         >
-          <UTable
-            v-model:sorting="sorting"
-            :data="displayQsos"
-            :columns="columns"
-            :meta="tableMeta"
-            :get-row-id="(row) => row.id"
-            :sorting-options="{ enableSortingRemoval: false }"
-            :loading="isLoading"
-            sticky
-            class="max-h-full"
-            :ui="{
-              thead: 'bg-default',
-              th: 'h-8 px-2 py-0 text-sm font-medium bg-default',
-              td: 'h-8 px-2 py-0 text-xs tabular-nums align-middle',
-              empty: 'py-8 text-center text-sm text-muted',
-              tr: 'cursor-pointer',
-            }"
-            empty="No contacts yet. Add one here, or import an ADIF file."
-            @select="onSelectContact"
-          >
-            <template #startedAt-header="{ column }">
-              <button
-                type="button"
-                class="inline-flex items-center gap-0.5 font-medium"
-                @click="column.toggleSorting()"
+          <template #map>
+            <StationLogMap
+              ref="stationLogMapRef"
+              class="h-full min-h-0"
+              :qsos="filteredQsos"
+              :stations="stations"
+              :selected-qso-ids="[...selectedQsoIds]"
+              @pick="onMapPick"
+            />
+          </template>
+          <template #contacts>
+            <div
+              ref="contactsScroll"
+              class="h-full min-h-0 w-full overflow-auto"
+              @scroll.passive="onScroll"
+            >
+              <UTable
+                v-model:sorting="sorting"
+                :data="displayQsos"
+                :columns="columns"
+                :meta="tableMeta"
+                :get-row-id="(row) => row.id"
+                :sorting-options="{ enableSortingRemoval: false }"
+                :loading="isLoading"
+                sticky
+                class="max-h-full"
+                :ui="{
+                  thead: 'bg-default',
+                  th: 'h-8 px-2 py-0 text-sm font-medium bg-default',
+                  td: 'h-8 px-2 py-0 text-xs tabular-nums align-middle',
+                  empty: 'py-8 text-center text-sm text-muted',
+                  tr: 'cursor-pointer',
+                }"
+                empty="No contacts yet. Add one here, or import an ADIF file."
+                @select="onSelectContact"
               >
-                Local Time
-                <UIcon
-                  :name="column.getIsSorted() === 'asc' ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-                  class="size-3.5 text-muted"
-                />
-              </button>
-            </template>
-            <template #theirCallsign-cell="{ row }">
-              <span :data-qso-row-id="row.original.id">{{ row.original.theirCallsign }}</span>
-            </template>
-            <template #qrzStatus-cell="{ row }">
-              <UIcon
-                v-if="row.original.qrzStatus === 'Y'"
-                name="i-lucide-check"
-                class="size-3.5 text-success"
-                aria-label="Uploaded to QRZ"
-              />
-              <span v-else-if="row.original.qrzStatus === 'M'" title="Modified since QRZ upload">M</span>
-              <span v-else>—</span>
-            </template>
-            <template #notesLabel-cell="{ row }">
-              <span class="block max-w-48 truncate" :title="row.original.comment">
-                {{ row.original.notesLabel }}
-              </span>
-            </template>
-            <template #actions-cell="{ row }">
-              <div class="flex items-center justify-end gap-0.5" @click.stop>
-                <UButton
-                  icon="i-lucide-pencil"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  :aria-label="`Edit ${row.original.theirCallsign}`"
-                  @click="openEdit(row.original)"
-                />
-                <UButton
-                  icon="i-lucide-trash-2"
-                  color="error"
-                  variant="ghost"
-                  size="xs"
-                  aria-label="Delete contact"
-                  @click="removeQso(row.original.id)"
-                />
-              </div>
-            </template>
-          </UTable>
-        </div>
-      </template>
-      <template #resize-handle>
-        <div
-          class="pointer-events-none absolute inset-x-4 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-accented group-hover:bg-primary group-data-[state=drag]:bg-primary"
-        />
-        <span class="sr-only">Resize map</span>
-      </template>
-    </USplitter>
+                <template #startedAt-header="{ column }">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-0.5 font-medium"
+                    @click="column.toggleSorting()"
+                  >
+                    Local Time
+                    <UIcon
+                      :name="column.getIsSorted() === 'asc' ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+                      class="size-3.5 text-muted"
+                    />
+                  </button>
+                </template>
+                <template #theirCallsign-cell="{ row }">
+                  <span :data-qso-row-id="row.original.id">{{ row.original.theirCallsign }}</span>
+                </template>
+                <template #qrzStatus-cell="{ row }">
+                  <UIcon
+                    v-if="row.original.qrzStatus === 'Y'"
+                    name="i-lucide-check"
+                    class="size-3.5 text-success"
+                    aria-label="Uploaded to QRZ"
+                  />
+                  <span v-else-if="row.original.qrzStatus === 'M'" title="Modified since QRZ upload">M</span>
+                  <span v-else>—</span>
+                </template>
+                <template #notesLabel-cell="{ row }">
+                  <span class="block max-w-48 truncate" :title="row.original.comment">
+                    {{ row.original.notesLabel }}
+                  </span>
+                </template>
+                <template #actions-cell="{ row }">
+                  <div class="flex items-center justify-end gap-0.5" @click.stop>
+                    <UButton
+                      icon="i-lucide-pencil"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      :aria-label="`Edit ${row.original.theirCallsign}`"
+                      @click="openEdit(row.original)"
+                    />
+                    <UButton
+                      icon="i-lucide-trash-2"
+                      color="error"
+                      variant="ghost"
+                      size="xs"
+                      aria-label="Delete contact"
+                      @click="removeQso(row.original.id)"
+                    />
+                  </div>
+                </template>
+              </UTable>
+            </div>
+          </template>
+          <template #resize-handle>
+            <div
+              class="pointer-events-none absolute inset-x-4 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-accented group-hover:bg-primary group-data-[state=drag]:bg-primary"
+            />
+            <span class="sr-only">Resize map</span>
+          </template>
+        </USplitter>
 
         <StationLogEditor v-model:open="editorOpen" :qso="editingQso" :defaults="logDefaults" @save="onSave" />
       </div>

@@ -26,7 +26,8 @@ import {
   canStartLocalCapture,
   localCaptureStartDisabledReason,
   localCaptureStatusLine,
-  localSnifferConnectionBadge,
+  snifferHeaderConnection,
+  snifferHeaderSubtitle,
   pickDefaultSnifferRadioPort,
   requireWindowsComPair,
   WINDOWS_COM_APP_PORT_PLACEHOLDER,
@@ -152,53 +153,22 @@ const snifferPageHelp = computed(() =>
     : 'Bridges the computer and radio serial ports so you can watch clone-protocol traffic from a 3rd party application.',
 );
 
-function snifferVersionTooltip(existing?: string): string | undefined {
-  const versionPart = snifferVersion.value ? `Sniffer v${snifferVersion.value}` : undefined;
+const snifferPageSubtitle = computed(() =>
+  snifferHeaderSubtitle({
+    running: status.value.running,
+    reachable: reachable.value,
+    packetCount: status.value.packetCount,
+  }),
+);
 
-  if (existing && versionPart) {
-    return `${existing} · ${versionPart}`;
-  }
-
-  return existing ?? versionPart;
-}
-
-const snifferPageSubtitle = computed(() => {
-  if (reachable.value && status.value.running) {
-    const count = status.value.packetCount;
-
-    return count === 1 ? '1 packet' : `${count} packets`;
-  }
-
-  return undefined;
-});
-
-const snifferConnection = computed((): ConnectionStatus => {
-  if (isLocalCapture.value) {
-    const base = localSnifferConnectionBadge({
-      bridgeRunning: status.value.running,
-      reachable: reachable.value,
-      radioPortSelected: Boolean(radioPort.value?.trim()),
-    });
-
-    return {
-      ...base,
-      tooltip: snifferVersionTooltip(base.tooltip),
-    };
-  }
-
-  if (status.value.running && reachable.value) {
-    return {
-      state: 'connected',
-      label: 'Capturing',
-      tooltip: snifferVersionTooltip(),
-    };
-  }
-
-  return {
-    state: 'disconnected',
-    tooltip: snifferVersionTooltip(),
-  };
-});
+const snifferConnection = computed((): ConnectionStatus =>
+  snifferHeaderConnection({
+    mode: isLocalCapture.value ? 'local' : 'remote',
+    running: status.value.running,
+    reachable: reachable.value,
+    version: snifferVersion.value,
+  }),
+);
 
 const bridgeConnection = computed((): ConnectionStatus => ({
   state: status.value.running ? 'connected' : 'disconnected',

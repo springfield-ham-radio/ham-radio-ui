@@ -49,15 +49,15 @@ export const MAP_PAGE_LAYER_CONTROLS = [
 
 export type MapPageLayerControlKey = (typeof MAP_PAGE_LAYER_CONTROLS)[number]['key'];
 
-const MAP_TRIP_CHIP_SWATCH = '#2563eb';
+const MAP_TRIP_CHIP_SWATCH = '#059669';
 
 /** One swatch colour per layer chip (matches the dominant map symbology for that layer). */
 export function mapLayerChipSwatch(key: MapPageLayerControlKey): string {
   switch (key) {
     case 'repeaters':
-      return channelMapBandColor('2m');
+      return channelMapBandColor('2 Meter');
     case 'channels':
-      return channelMapBandColor('70cm');
+      return channelMapBandColor('70 Centimeter');
     case 'log':
       return QSL_MARKER_COLOR.sent;
     case 'aprs':
@@ -66,8 +66,6 @@ export function mapLayerChipSwatch(key: MapPageLayerControlKey): string {
       return STATION_PIN_COLOR;
     case 'trips':
       return MAP_TRIP_CHIP_SWATCH;
-    default:
-      return '#64748b';
   }
 }
 

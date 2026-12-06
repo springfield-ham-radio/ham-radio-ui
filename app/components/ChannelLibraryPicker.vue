@@ -214,7 +214,6 @@ function chooseAndConfirm(channel: SavedChannel): void {
           v-model:active-id="groupId"
           appearance="inline"
           :groups="groups"
-          :manage="false"
         />
 
         <UInput v-model="query" icon="i-lucide-search" autofocus placeholder="Search by name, frequency, or repeater" class="w-full" />

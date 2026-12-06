@@ -238,7 +238,6 @@ export function captureFileOpenState(input: {
 export function localSnifferConnectionBadge(input: {
   bridgeRunning: boolean;
   reachable: boolean;
-  radioPortSelected: boolean;
 }): ConnectionStatus {
   if (input.bridgeRunning) {
     return input.reachable
@@ -251,6 +250,64 @@ export function localSnifferConnectionBadge(input: {
   }
 
   return { state: 'disconnected' };
+}
+
+export type SnifferHeaderMode = 'local' | 'remote';
+
+function appendSnifferVersionTooltip(version: string | undefined, existing?: string): string | undefined {
+  const versionPart = version ? `Sniffer v${version}` : undefined;
+
+  if (existing && versionPart) {
+    return `${existing} · ${versionPart}`;
+  }
+
+  return existing ?? versionPart;
+}
+
+export function snifferHeaderSubtitle(input: {
+  running: boolean;
+  reachable: boolean;
+  packetCount: number;
+}): string | undefined {
+  if (!input.running || !input.reachable) {
+    return undefined;
+  }
+
+  const count = input.packetCount;
+
+  return count === 1 ? '1 packet' : `${count} packets`;
+}
+
+export function snifferHeaderConnection(input: {
+  mode: SnifferHeaderMode;
+  running: boolean;
+  reachable: boolean;
+  version?: string;
+}): ConnectionStatus {
+  if (input.mode === 'local') {
+    const base = localSnifferConnectionBadge({
+      bridgeRunning: input.running,
+      reachable: input.reachable,
+    });
+
+    return {
+      ...base,
+      tooltip: appendSnifferVersionTooltip(input.version, base.tooltip),
+    };
+  }
+
+  if (input.running && input.reachable) {
+    return {
+      state: 'connected',
+      label: 'Capturing',
+      tooltip: appendSnifferVersionTooltip(input.version),
+    };
+  }
+
+  return {
+    state: 'disconnected',
+    tooltip: appendSnifferVersionTooltip(input.version),
+  };
 }
 
 export function localCaptureStatusLine(input: {

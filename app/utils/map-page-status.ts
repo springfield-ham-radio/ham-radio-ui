@@ -1,12 +1,13 @@
 import type { HeaderBadge } from '~/utils/header-ui';
+import { formatCount } from '~/utils/format-count';
 
 export const MAP_PAGE_HELP =
   'Repeaters, library channels, contacts, stations, trips, and heard APRS from your stored data. Use Fit beside the header to frame plotted data. Layers and the legend sit below the header.';
 
-function formatCount(count: number, singular: string, plural?: string): string {
-  const word = count === 1 ? singular : (plural ?? `${singular}s`);
-
-  return `${count} ${word}`;
+export function mapPlottedContactCount(
+  features: readonly { properties?: { count?: number } }[],
+): number {
+  return features.reduce((sum, feature) => sum + (feature.properties?.count ?? 0), 0);
 }
 
 export function mapPageStatusLine(
@@ -40,8 +41,7 @@ export function mapNotPlottedBadge(messages: string[], itemCount: number): Heade
     return undefined;
   }
 
-  const label =
-    itemCount === 1 ? 'Not plotted' : itemCount > 1 ? `${itemCount} not plotted` : 'Not plotted';
+  const label = itemCount > 1 ? `${itemCount} not plotted` : 'Not plotted';
 
   return {
     label,
