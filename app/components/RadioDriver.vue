@@ -157,13 +157,16 @@ async function copyJson(): Promise<void> {
         </div>
       </div>
 
+      <p v-if="driverFirmwareLine" class="shrink-0 pt-2 text-center text-xs text-muted">
+        {{ driverFirmwareLine }}
+      </p>
+
       <RadioMenuCapture v-if="driverTab === 'menu-capture'" @close="driverTab = 'read'" />
       <RadioDriverProtocolPanel
         v-else-if="driverTab === 'read'"
         :protocol="readSteps"
         :memory-config="selectedConfig.memoryConfig"
         :serial-summary="serialSummary"
-        :firmware-summary="driverFirmwareLine"
         :view-mode="viewMode"
       />
       <RadioDriverProtocolPanel

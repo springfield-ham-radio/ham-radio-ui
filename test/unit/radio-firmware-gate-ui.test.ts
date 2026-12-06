@@ -1,11 +1,9 @@
 import type { RadioSessionInfo } from '@springfield/ham-radio-api';
-import { FirmwareMismatchError } from '@springfield/ham-radio-driver';
 import { describe, expect, it } from 'vitest';
 import {
   driverFirmwareLineText,
   firmwareOutcomeFromSession,
   firmwareWarnToastDescription,
-  isFirmwareMismatchError,
 } from '../../app/utils/radio-firmware-gate-ui.ts';
 import type { LoadedRadioConfig } from '../../app/utils/radio-catalog-db.ts';
 
@@ -96,11 +94,5 @@ describe('radio firmware gate UI helpers', () => {
     expect(firmwareOutcomeFromSession({ ...config, firmware: undefined }, sessionFirmware('pass', true, 'x'))).toEqual(
       {},
     );
-  });
-
-  it('recognizes FirmwareMismatchError for refusal toasts', () => {
-    const error = new FirmwareMismatchError('Firmware blocked', 'bad', 'stock firmware 2.01.x');
-    expect(isFirmwareMismatchError(error)).toBe(true);
-    expect(isFirmwareMismatchError(new Error('nope'))).toBe(false);
   });
 });

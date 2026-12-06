@@ -10,6 +10,7 @@ import type {
   RadioSettings,
 } from '@springfield/ham-radio-api';
 import { RadioToneType } from '@springfield/ham-radio-api';
+import { FirmwareMismatchError } from '@springfield/ham-radio-driver';
 import { createMemoryMapCodec } from '@springfield/ham-radio-utils';
 import { isSpecialChannelIndex } from '@springfield/ham-radio-utils';
 import {
@@ -128,7 +129,6 @@ import {
   type DriverLastFirmware,
   driverFirmwareLineText,
   firmwareOutcomeFromSession,
-  isFirmwareMismatchError,
 } from '~/utils/radio-firmware-gate-ui';
 import { showRadioErrorToast } from '~/composables/useRadioErrorToast';
 import { radioErrorContextFromRadio } from '~/utils/radio-error-context';
@@ -1114,7 +1114,7 @@ export function useRadio() {
         });
         await assignProgressError(sessionId, context, cause, 'Failed to read radio', config);
 
-        if (isFirmwareMismatchError(cause)) {
+        if (cause instanceof FirmwareMismatchError) {
           showRadioErrorToast(toast, logger, {
             title: 'Could not read radio',
             report: await createRadioErrorReport(context, cause),
@@ -1733,6 +1733,7 @@ export function useRadio() {
       return { error: 'CAT is using this port' };
     }
 
+    clearDriverFirmwareBeforeRead(sessionId);
     const progressIndicator = startProgress('capture', sessionId, serialPortPath);
     const { waitForProgrammingPortAfterCloneExit } = await import('~/utils/serial-port-reconnect');
     const { retryMenuCaptureRestoreRead } = await import('~/utils/menu-capture-restore');

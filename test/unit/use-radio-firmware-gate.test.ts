@@ -1,5 +1,7 @@
 import { computed, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { firmwareWarnToastDescription } from '../../app/utils/radio-firmware-gate-ui.ts';
+
 const driver = vi.hoisted(() => ({
   readRadio: vi.fn(),
   getLastSessionInfo: vi.fn(),
@@ -93,6 +95,19 @@ const gatedConfig = {
   },
 };
 
+const ungatedConfig = {
+  id: { manufacturer: 'Baofeng', model: 'uv5r', name: 'UV-5R' },
+  version: '1.0.0',
+  description: 'Ungated radio',
+  settingsSchema: {},
+  memoryConfig: { chunkSize: 16, addressSize: 2, addressEndianness: 'little', segments: {} },
+  serialConfig: { baudRate: 9600 },
+  readMemory: [{ send: ['0x00'] }],
+  writeMemory: [],
+};
+
+const ungatedRadioId = ungatedConfig.id;
+
 describe('useRadio firmware gate outcomes', () => {
   beforeEach(() => {
     stateStore.clear();
@@ -106,11 +121,13 @@ describe('useRadio firmware gate outcomes', () => {
     stateStore.set('radio-configurations', ref([gatedConfig]));
   });
 
-  async function readOnce(): Promise<ReturnType<typeof import('../../app/composables/useRadio.ts').useRadio>> {
+  async function readOnce(
+    model = radioId,
+  ): Promise<ReturnType<typeof import('../../app/composables/useRadio.ts').useRadio>> {
     const { useRadio } = await import('../../app/composables/useRadio.ts');
     const radio = useRadio();
     transferCardId.value = 'card-a';
-    await radio.readFromRadio('/dev/ttyUSB0', radioId);
+    await radio.readFromRadio('/dev/ttyUSB0', model);
     return radio;
   }
 
@@ -156,8 +173,36 @@ describe('useRadio firmware gate outcomes', () => {
     const warning = toasts.find((toast) => toast.color === 'warning');
 
     expect(warning?.title).toBe('Unsupported firmware');
-    expect(warning?.description).toMatch(/Channels were read but have not been tested/);
+    expect(warning?.description).toBe(
+      firmwareWarnToastDescription('stock firmware 2.01.x', 'EGZUMER v0.22'),
+    );
     expect(radio.driverFirmwareLine.value).toContain('not tested');
+  });
+
+  it('shows no Driver line or firmware toast when the config has no gate', async () => {
+    stateStore.set('radio-configurations', ref([ungatedConfig]));
+    stateStore.set(
+      'radio-card-sessions',
+      ref({ 'card-a': { channels: [], activeRadioId: ungatedRadioId } }),
+    );
+    driver.readRadio.mockResolvedValue(new Uint8Array([1, 2, 3]));
+    driver.getLastSessionInfo.mockReturnValue({
+      operation: 'readMemory',
+      completed: true,
+      extracts: {},
+      firmware: {
+        variable: 'firmwareVersion',
+        label: 'should be ignored',
+        value: 'x',
+        matched: false,
+        action: 'warn',
+      },
+    });
+
+    const radio = await readOnce(ungatedRadioId);
+
+    expect(toasts.some((toast) => toast.color === 'warning')).toBe(false);
+    expect(radio.driverFirmwareLine.value).toBeUndefined();
   });
 
   it('shows an error toast when the driver refuses the firmware', async () => {
@@ -182,8 +227,8 @@ describe('useRadio firmware gate outcomes', () => {
   });
 
   it('clears firmware session info when a new read starts', async () => {
-    driver.readRadio.mockResolvedValue(new Uint8Array([1]));
-    driver.getLastSessionInfo.mockReturnValue({
+    driver.readRadio.mockResolvedValueOnce(new Uint8Array([1]));
+    driver.getLastSessionInfo.mockReturnValueOnce({
       operation: 'readMemory',
       completed: true,
       extracts: {},
@@ -201,26 +246,9 @@ describe('useRadio firmware gate outcomes', () => {
     await radio.readFromRadio('/dev/ttyUSB0', radioId);
     expect(radio.driverFirmwareLine.value).toContain('matches');
 
-    driver.getLastSessionInfo.mockReturnValue({
-      operation: 'readMemory',
-      completed: true,
-      extracts: {},
-      firmware: {
-        variable: 'firmwareVersion',
-        label: 'stock firmware 2.01.x',
-        value: 'k5_2.01.24',
-        matched: true,
-        action: 'pass',
-      },
-    });
-
-    const sessions = stateStore.get('radio-card-sessions')!.value as Record<
-      string,
-      { driverLastFirmware?: { value?: string } }
-    >;
-    sessions['card-a']!.driverLastFirmware = { value: 'stale' } as { value: string };
-
+    driver.readRadio.mockRejectedValueOnce(new Error('read failed'));
     await radio.readFromRadio('/dev/ttyUSB0', radioId);
-    expect(radio.driverFirmwareLine.value).toContain('k5_2.01.24');
+
+    expect(radio.driverFirmwareLine.value).toBeUndefined();
   });
 });

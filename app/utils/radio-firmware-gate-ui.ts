@@ -1,12 +1,10 @@
 import type { RadioSessionInfo } from '@springfield/ham-radio-api';
-import { FirmwareMismatchError } from '@springfield/ham-radio-driver';
 import type { LoadedRadioConfig } from '~/utils/radio-catalog-db';
-import { loadedRadioToRadio } from '~/utils/loaded-radio-to-radio';
 
 export type DriverLastFirmware = NonNullable<RadioSessionInfo['firmware']>;
 
 export function driverFirmwareLineText(firmware: DriverLastFirmware): string {
-  const status = firmware.matched || firmware.action === 'pass' ? 'matches' : 'not tested';
+  const status = firmware.action === 'pass' ? 'matches' : 'not tested';
   const value = firmware.value ?? '(unknown)';
 
   return `Firmware: ${value} · ${status} (${firmware.label})`;
@@ -29,9 +27,7 @@ export function firmwareOutcomeFromSession(
   config: LoadedRadioConfig,
   sessionInfo: RadioSessionInfo | undefined,
 ): { store?: DriverLastFirmware; warnDescription?: string } {
-  const radio = loadedRadioToRadio(config);
-
-  if (!radio.firmware || !sessionInfo?.firmware) {
+  if (!config.firmware || !sessionInfo?.firmware) {
     return {};
   }
 
@@ -45,17 +41,13 @@ export function firmwareOutcomeFromSession(
     store: firmware,
   };
 
-  if (!firmware.matched && firmware.action === 'warn') {
+  if (firmware.action === 'warn') {
     outcome.warnDescription = firmwareWarnToastDescription(
-      radio.firmware.label,
+      config.firmware.label,
       firmware.value,
-      radio.firmware.message,
+      config.firmware.message,
     );
   }
 
   return outcome;
-}
-
-export function isFirmwareMismatchError(cause: unknown): cause is FirmwareMismatchError {
-  return cause instanceof FirmwareMismatchError;
 }
