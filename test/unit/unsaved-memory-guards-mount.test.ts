@@ -22,7 +22,6 @@ vi.stubGlobal('useUnsavedMemoryConfirm', () => ({
   confirmCloseDiscard,
   confirmQuitUnsaved: vi.fn(),
   pending: ref(undefined),
-  open: computed(() => false),
   cancel: vi.fn(),
   discard: vi.fn(),
 }));
@@ -170,6 +169,26 @@ describe('unsaved memory UI guards', () => {
       expect(readFromRadio).toHaveBeenCalledOnce();
     });
     expect(confirmReplaceUnsaved).not.toHaveBeenCalled();
+  });
+
+  it('SavedRadiosPreference omits the extra sentence when memory is clean', async () => {
+    cardMemoryUnsaved.mockReturnValue(false);
+
+    const wrapper = mount(SavedRadiosPreference, {
+      global: {
+        stubs: {
+          UModal,
+          UButton: true,
+          SavedRadioEditor: true,
+          AntennaStationPreference: true,
+        },
+      },
+    });
+
+    await wrapper.get('[aria-label="Remove radio"]').trigger('click');
+
+    const modal = wrapper.findComponent(UModal);
+    expect(modal.props('description')).not.toContain('unsaved memory edits');
   });
 
   it('SavedRadiosPreference mentions unsaved edits in the remove confirm text', async () => {

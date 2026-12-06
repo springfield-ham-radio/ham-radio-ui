@@ -14,6 +14,7 @@ import {
   radioCardCatConnected,
   radioPageStatusLine,
 } from '~/utils/radio-page-status';
+import { closeOpenRadioCard } from '~/utils/radio-card-close';
 
 const RADIO_PAGE_HELP =
   'Open a saved radio to read, write, or control it. Each card keeps its own memory.';
@@ -428,18 +429,14 @@ const layoutToggle = requiredToggleGroupModel(
 );
 
 async function closeRadio(id: string): Promise<void> {
-  if (cardMemoryUnsaved(id) && !(await confirmCloseDiscard())) {
-    return;
-  }
-
-  const port = cardById(id)?.catPort;
-
-  if (port) {
-    await disconnect(port);
-  }
-
-  clearCardSession(id);
-  closeCard(id);
+  await closeOpenRadioCard(id, {
+    memoryUnsaved: cardMemoryUnsaved,
+    confirmDiscard: confirmCloseDiscard,
+    catPortForCard: (cardId) => cardById(cardId)?.catPort,
+    disconnect,
+    clearCardSession,
+    closeCard,
+  });
 }
 </script>
 

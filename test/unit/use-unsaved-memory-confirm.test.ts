@@ -39,6 +39,17 @@ describe('useUnsavedMemoryConfirm', () => {
     await expect(answer).resolves.toBe(true);
   });
 
+  it('cancels the previous prompt when a second ask starts', async () => {
+    const { useUnsavedMemoryConfirm } = await import('../../app/composables/useUnsavedMemoryConfirm.ts');
+    const confirm = useUnsavedMemoryConfirm();
+
+    const first = confirm.confirmCloseDiscard();
+    const second = confirm.confirmReplaceUnsaved();
+    confirm.discard();
+
+    await expect(Promise.all([first, second])).resolves.toEqual([false, true]);
+  });
+
   it('builds a quit description that names each card', async () => {
     const { useUnsavedMemoryConfirm } = await import('../../app/composables/useUnsavedMemoryConfirm.ts');
     const confirm = useUnsavedMemoryConfirm();

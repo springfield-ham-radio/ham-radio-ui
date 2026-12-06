@@ -53,8 +53,6 @@ watch(readOpen, (open) => {
 });
 
 async function importRadio(serialPortPath: string): Promise<void> {
-  rememberSavedRadioPort(cardById(transferCardId.value)?.savedRadioId, serialPortPath);
-
   const radio = saved.value;
 
   if (!radio) {
@@ -78,6 +76,8 @@ async function importRadio(serialPortPath: string): Promise<void> {
   if (sessionId && cardMemoryUnsaved(sessionId) && !(await confirmReplaceUnsaved())) {
     return;
   }
+
+  rememberSavedRadioPort(cardById(transferCardId.value)?.savedRadioId, serialPortPath);
 
   await readFromRadio(
     serialPortPath,

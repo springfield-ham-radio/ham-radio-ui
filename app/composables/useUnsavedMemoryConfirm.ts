@@ -3,7 +3,6 @@ import { quitUnsavedMemoryDescription } from '~/utils/unsaved-memory-guard';
 interface PendingUnsavedMemoryConfirm {
   title: string;
   description: string;
-  discardLabel: string;
   resolve: (discarded: boolean) => void;
 }
 
@@ -13,11 +12,11 @@ export function useUnsavedMemoryConfirm() {
     () => undefined,
   );
 
-  const open = computed(() => pending.value !== undefined);
+  function ask(title: string, description: string): Promise<boolean> {
+    pending.value?.resolve(false);
 
-  function ask(title: string, description: string, discardLabel = 'Discard'): Promise<boolean> {
     return new Promise((resolve) => {
-      pending.value = { title, description, discardLabel, resolve };
+      pending.value = { title, description, resolve };
     });
   }
 
@@ -45,12 +44,10 @@ export function useUnsavedMemoryConfirm() {
 
   return {
     pending,
-    open,
     cancel,
     discard,
     confirmCloseDiscard,
     confirmReplaceUnsaved,
     confirmQuitUnsaved,
-    ask,
   };
 }

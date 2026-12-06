@@ -269,6 +269,7 @@ export function useRadio() {
   const { radios } = useSavedRadios();
   const { transferCardId, focusedCardId, cards, openGuestCard, focusCard, beginTransfer, clearTransfer, setLayout } =
     useRadioBoard();
+  const { confirmReplaceUnsaved } = useUnsavedMemoryConfirm();
   const addToRadioFixtureCardId = useState<string | undefined>('add-to-radio-fixture-card', () => undefined);
   const landingFixtureProgrammed = useState('landing-fixture-programmed', () => false);
   const landingFixtureChannelCount = useState('landing-fixture-channel-count', () => 0);
@@ -2658,8 +2659,6 @@ export function useRadio() {
       });
       return;
     }
-
-    const { confirmReplaceUnsaved } = useUnsavedMemoryConfirm();
 
     if (cardMemoryUnsaved(sessionId) && !(await confirmReplaceUnsaved())) {
       return;

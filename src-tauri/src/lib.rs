@@ -10,8 +10,6 @@ mod zoom;
 #[cfg(target_os = "macos")]
 use tauri::menu::{AboutMetadata, WINDOW_SUBMENU_ID};
 use tauri::menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use tauri::Emitter;
 use tauri::Manager;
 use tauri::RunEvent;
@@ -157,6 +155,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
     let zoom_reset =
         MenuItem::with_id(app, "zoom-reset", "Zoom to 100%", true, Some("CmdOrCtrl+0"))?;
     let view_menu = Submenu::with_items(app, "View", true, &[&zoom_in, &zoom_out, &zoom_reset])?;
+    let app_quit = MenuItem::with_id(app, "app-quit", "Quit HamBench", true, Some("CmdOrCtrl+Q"))?;
 
     #[cfg(target_os = "macos")]
     {
@@ -181,7 +180,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
                 &PredefinedMenuItem::hide_others(app, None)?,
                 &PredefinedMenuItem::show_all(app, None)?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::quit(app, None)?,
+                &app_quit,
             ],
         )?;
 
@@ -246,7 +245,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
                 &preferences,
                 &check_updates,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::quit(app, None)?,
+                &app_quit,
             ],
         )?;
 
@@ -258,14 +257,6 @@ fn emit_menu_event(app: &tauri::AppHandle, event_name: &str) {
     if let Err(error) = app.emit(event_name, ()) {
         log::error!("Failed to emit {event_name}: {error}");
     }
-}
-
-static APP_EXIT_AUTHORIZED: AtomicBool = AtomicBool::new(false);
-
-#[tauri::command]
-fn finish_app_exit(app: tauri::AppHandle) {
-    APP_EXIT_AUTHORIZED.store(true, Ordering::SeqCst);
-    app.exit(0);
 }
 
 #[tauri::command]
@@ -646,7 +637,6 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
         .manage(zoom::ZoomState::default())
         .manage(sniffer_local::SnifferLocalState::default())
         .invoke_handler(tauri::generate_handler![
-            finish_app_exit,
             set_radio_memory_menu_state,
             zoom::zoom_in_command,
             zoom::zoom_out_command,
@@ -726,6 +716,7 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
                     log::error!("Failed to reset zoom: {error}");
                 }
             }
+            "app-quit" => emit_menu_event(app, "app-quit"),
             _ => {}
         })
         .setup(|app| {
@@ -759,15 +750,6 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app_handle, event| {
-            if let RunEvent::ExitRequested { api, .. } = event {
-                if APP_EXIT_AUTHORIZED.load(Ordering::SeqCst) {
-                    APP_EXIT_AUTHORIZED.store(false, Ordering::SeqCst);
-                } else {
-                    api.prevent_exit();
-                    let _ = app_handle.emit("app-quit-requested", ());
-                }
-            }
-
             if matches!(event, RunEvent::Exit) {
                 sniffer_local::cleanup_on_exit(app_handle);
             }

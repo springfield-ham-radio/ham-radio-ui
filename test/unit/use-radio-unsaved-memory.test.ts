@@ -77,6 +77,28 @@ describe('useRadio unsaved memory helpers', () => {
     expect(radio.anyMemoryUnsaved.value).toBe(true);
   });
 
+  it('openMemoryFile opens the picker without a prompt when memory is clean', async () => {
+    const { useRadio } = await import('../../app/composables/useRadio.ts');
+    const radio = useRadio();
+    const sessions = stateStore.get('radio-card-sessions')!;
+    sessions.value = {
+      'card-a': {
+        memoryHistory: { ...dirtyHistory, cleanIndex: 1 },
+        memory: new Uint8Array(1),
+        activeRadioId: { manufacturer: 'T', model: 'ht', name: 'HT' },
+      },
+    };
+
+    const picker = vi.spyOn(await import('../../app/utils/radio-memory-file-io.ts'), 'readTextFileWithPicker');
+    picker.mockResolvedValue(undefined);
+
+    await radio.openMemoryFile('card-a');
+
+    expect(confirmReplaceUnsaved).not.toHaveBeenCalled();
+    expect(picker).toHaveBeenCalledOnce();
+    picker.mockRestore();
+  });
+
   it('openMemoryFile prompts before replacing dirty memory and stops on cancel', async () => {
     const { useRadio } = await import('../../app/composables/useRadio.ts');
     const radio = useRadio();
@@ -90,6 +112,23 @@ describe('useRadio unsaved memory helpers', () => {
 
     expect(confirmReplaceUnsaved).toHaveBeenCalledOnce();
     expect(picker).not.toHaveBeenCalled();
+    picker.mockRestore();
+  });
+
+  it('openMemoryFile opens the picker after discard on dirty memory', async () => {
+    confirmReplaceUnsaved.mockResolvedValue(true);
+    const { useRadio } = await import('../../app/composables/useRadio.ts');
+    const radio = useRadio();
+    const sessions = stateStore.get('radio-card-sessions')!;
+    sessions.value = { 'card-a': { memoryHistory: dirtyHistory, memory: new Uint8Array(1), activeRadioId: { manufacturer: 'T', model: 'ht', name: 'HT' } } };
+
+    const picker = vi.spyOn(await import('../../app/utils/radio-memory-file-io.ts'), 'readTextFileWithPicker');
+    picker.mockResolvedValue(undefined);
+
+    await radio.openMemoryFile('card-a');
+
+    expect(confirmReplaceUnsaved).toHaveBeenCalledOnce();
+    expect(picker).toHaveBeenCalledOnce();
     picker.mockRestore();
   });
 });
