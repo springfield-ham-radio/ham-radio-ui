@@ -109,7 +109,7 @@ defineShortcuts(memoryShortcuts);
         aria-label="Back"
       />
       <h1 class="truncate px-1 text-sm font-semibold text-highlighted">
-        {{ standalonePage ? standaloneTitle : APP_NAME }}
+        {{ standaloneTitle }}
       </h1>
       <UTooltip v-if="!standalonePage" text="What's new">
         <NuxtLink

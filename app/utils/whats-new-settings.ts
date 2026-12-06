@@ -29,7 +29,7 @@ export function parseWhatsNewSettings(raw: string | null): WhatsNewSettings {
     const record = parsed as Record<string, unknown>;
     const rawLastSeen = record.lastSeenVersion;
     const lastSeenVersion =
-      typeof rawLastSeen === 'string' && isStrictSemverVersion(rawLastSeen) ? rawLastSeen : undefined;
+      typeof rawLastSeen === 'string' && isStrictSemverVersion(rawLastSeen) ? rawLastSeen.trim() : undefined;
 
     return { lastSeenVersion };
   } catch {
@@ -48,7 +48,11 @@ export function readWhatsNewSettings(): WhatsNewSettings {
     return defaultWhatsNewSettings();
   }
 
-  return parseWhatsNewSettings(localStorage.getItem(WHATS_NEW_STORAGE_KEY));
+  try {
+    return parseWhatsNewSettings(localStorage.getItem(WHATS_NEW_STORAGE_KEY));
+  } catch {
+    return defaultWhatsNewSettings();
+  }
 }
 
 export function writeWhatsNewSettings(settings: WhatsNewSettings): void {

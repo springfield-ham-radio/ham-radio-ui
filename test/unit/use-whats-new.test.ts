@@ -1,49 +1,50 @@
 // @vitest-environment happy-dom
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NO_USER_VISIBLE_CHANGES } from '../../app/utils/release-notes.ts';
-import { WHATS_NEW_STORAGE_KEY } from '../../app/utils/whats-new-settings.ts';
 
-const historyEntries = [
-  {
-    version: '3.34.0',
-    date: '2026-12-10',
-    items: ['Choose an SSH port for remote sniffer captures. (#284)'],
-  },
-  {
-    version: '3.33.1',
-    date: '2026-12-05',
-    items: [NO_USER_VISIBLE_CHANGES],
-  },
-];
+const RELEASE_NOTES_FIXTURE = `# Release notes
+
+User-facing changes in each HamBench release. Newest first.
+
+## 3.34.0 (2026-12-10)
+
+- Choose an SSH port for remote sniffer captures. (#284)
+
+## 3.33.1 (2026-12-05)
+
+- No user-visible changes in this release.
+`;
+
+const settingsStore = vi.hoisted(() => ({ raw: null as string | null }));
+
+vi.mock('../../app/utils/whats-new-settings.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../app/utils/whats-new-settings.ts')>();
+
+  return {
+    ...actual,
+    readWhatsNewSettings: () => actual.parseWhatsNewSettings(settingsStore.raw),
+    writeWhatsNewSettings: (settings: { lastSeenVersion?: string }) => {
+      settingsStore.raw = actual.serializeWhatsNewSettings(settings);
+    },
+  };
+});
+
+vi.mock('../../RELEASE_NOTES.md?raw', () => ({ default: RELEASE_NOTES_FIXTURE }));
 
 vi.mock('../../app/utils/app-version.ts', () => ({
   APP_VERSION: '3.34.0',
 }));
 
-vi.mock('../../app/utils/release-notes-history.ts', () => ({
-  releaseNotesHistory: () => historyEntries,
-  releaseNotesFor: (version: string) => historyEntries.find((entry) => entry.version === version),
-  releaseNotesHaveUserFacingNotes: (version: string) => {
-    const entry = historyEntries.find((item) => item.version === version);
-    if (!entry || entry.items.length === 0) {
-      return false;
-    }
-
-    return !(entry.items.length === 1 && entry.items[0] === NO_USER_VISIBLE_CHANGES);
-  },
-}));
-
 const toastAdd = vi.fn();
+const routerPush = vi.fn();
 const persisted = ref<{ status: 'active' | 'completed' } | undefined>(undefined);
 const shellOpen = ref(false);
 
 const stateStore = new Map<string, ReturnType<typeof ref>>();
 
-vi.stubGlobal('computed', computed);
 vi.stubGlobal('ref', ref);
 vi.stubGlobal('useToast', () => ({ add: toastAdd }));
-vi.stubGlobal('useRouter', () => ({ push: vi.fn() }));
+vi.stubGlobal('useRouter', () => ({ push: routerPush }));
 vi.stubGlobal('useOnboarding', () => ({
   persisted,
   shellOpen,
@@ -58,8 +59,9 @@ vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
 
 describe('useWhatsNew', () => {
   beforeEach(() => {
-    localStorage.clear();
+    settingsStore.raw = null;
     toastAdd.mockClear();
+    routerPush.mockClear();
     persisted.value = undefined;
     shellOpen.value = false;
     stateStore.clear();
@@ -70,7 +72,7 @@ describe('useWhatsNew', () => {
   });
 
   it('should announce once on startup and record the running version', async () => {
-    localStorage.setItem(WHATS_NEW_STORAGE_KEY, JSON.stringify({ lastSeenVersion: '3.33.0' }));
+    settingsStore.raw = JSON.stringify({ lastSeenVersion: '3.33.0' });
     persisted.value = { status: 'completed' };
 
     const { useWhatsNew } = await import('../../app/composables/useWhatsNew.ts');
@@ -80,8 +82,18 @@ describe('useWhatsNew', () => {
     announceIfNeeded();
 
     expect(toastAdd).toHaveBeenCalledTimes(1);
-    expect(toastAdd.mock.calls[0]?.[0]).toMatchObject({ id: 'whats-new' });
-    expect(localStorage.getItem(WHATS_NEW_STORAGE_KEY)).toBe(JSON.stringify({ lastSeenVersion: '3.34.0' }));
+    expect(toastAdd.mock.calls[0]?.[0]).toMatchObject({
+      id: 'whats-new',
+      title: 'HamBench 3.34.0 is installed',
+      duration: 15_000,
+      icon: 'i-lucide-sparkles',
+    });
+
+    const action = toastAdd.mock.calls[0]?.[0]?.actions?.[0];
+    action?.onClick();
+    expect(routerPush).toHaveBeenCalledWith('/whats-new');
+
+    expect(settingsStore.raw).toBe(JSON.stringify({ lastSeenVersion: '3.34.0' }));
   });
 
   it('should record but not toast after a fresh install finishes onboarding', async () => {
@@ -98,6 +110,6 @@ describe('useWhatsNew', () => {
     announceIfNeeded();
 
     expect(toastAdd).not.toHaveBeenCalled();
-    expect(localStorage.getItem(WHATS_NEW_STORAGE_KEY)).toBe(JSON.stringify({ lastSeenVersion: '3.34.0' }));
+    expect(settingsStore.raw).toBe(JSON.stringify({ lastSeenVersion: '3.34.0' }));
   });
 });

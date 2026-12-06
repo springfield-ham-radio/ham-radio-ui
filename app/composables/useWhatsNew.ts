@@ -15,17 +15,14 @@ export function useWhatsNew() {
   const router = useRouter();
   const { persisted, shellOpen: onboardingOpen } = useOnboarding();
 
-  const lastSeenVersion = useState<string | undefined>(
-    'whats-new-last-seen',
-    () => readWhatsNewSettings().lastSeenVersion,
-  );
   const seenBeforeLaunch = useState<string | undefined>(
     'whats-new-seen-before-launch',
     () => readWhatsNewSettings().lastSeenVersion,
   );
+  const lastSeenVersion = useState<string | undefined>('whats-new-last-seen', () => seenBeforeLaunch.value);
   const onboardingDoneAtLaunch = useState<boolean | undefined>('whats-new-onboarding-done-at-launch', () => undefined);
 
-  const entries = computed(() => releaseNotesHistory());
+  const entries = releaseNotesHistory();
 
   function isNew(version: string): boolean {
     const baseline = seenBeforeLaunch.value;
@@ -82,8 +79,6 @@ export function useWhatsNew() {
 
   return {
     entries,
-    lastSeenVersion,
-    seenBeforeLaunch,
     isNew,
     announceIfNeeded,
     markSeen,

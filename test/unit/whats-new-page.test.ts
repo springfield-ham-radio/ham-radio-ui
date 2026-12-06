@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
-import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue';
+import { nextTick, onMounted, ref, useTemplateRef } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WHATS_NEW_STORAGE_KEY } from '../../app/utils/whats-new-settings.ts';
 
 const historyFixture = vi.hoisted(() => ({
   entries: [
@@ -24,6 +23,20 @@ const historyFixture = vi.hoisted(() => ({
   ] as Array<{ version: string; date: string; items: string[] }>,
 }));
 
+const settingsStore = vi.hoisted(() => ({ raw: null as string | null }));
+
+vi.mock('../../app/utils/whats-new-settings.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../app/utils/whats-new-settings.ts')>();
+
+  return {
+    ...actual,
+    readWhatsNewSettings: () => actual.parseWhatsNewSettings(settingsStore.raw),
+    writeWhatsNewSettings: (settings: { lastSeenVersion?: string }) => {
+      settingsStore.raw = actual.serializeWhatsNewSettings(settings);
+    },
+  };
+});
+
 vi.mock('../../app/utils/app-version.ts', () => ({
   APP_VERSION: '3.34.0',
 }));
@@ -37,7 +50,6 @@ vi.mock('../../app/utils/release-notes-history.ts', () => ({
 const stateStore = new Map<string, ReturnType<typeof ref>>();
 
 vi.stubGlobal('ref', ref);
-vi.stubGlobal('computed', computed);
 vi.stubGlobal('onMounted', onMounted);
 vi.stubGlobal('useTemplateRef', useTemplateRef);
 vi.stubGlobal('useHead', vi.fn());
@@ -58,7 +70,7 @@ vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
 describe("What's new page", () => {
   beforeEach(() => {
     stateStore.clear();
-    localStorage.setItem(WHATS_NEW_STORAGE_KEY, JSON.stringify({ lastSeenVersion: '3.33.0' }));
+    settingsStore.raw = JSON.stringify({ lastSeenVersion: '3.33.0' });
     historyFixture.entries = [
       {
         version: '3.34.0',
@@ -79,7 +91,6 @@ describe("What's new page", () => {
   });
 
   afterEach(() => {
-    localStorage.clear();
     vi.resetModules();
   });
 
@@ -109,7 +120,7 @@ describe("What's new page", () => {
           UChangelogVersion: {
             props: ['title', 'date', 'badge', 'ui'],
             template:
-              '<div data-test="version" :data-badge="badge?.label" :data-container="ui?.container">{{ title }}</div>',
+              '<div data-test="version" :data-badge="badge?.label" :data-container="ui?.container"><slot name="body" /></div>',
           },
         },
       },
@@ -117,13 +128,15 @@ describe("What's new page", () => {
 
     await nextTick();
 
+    expect(wrapper.text()).toContain('Choose an SSH port');
+
     const versions = wrapper.findAll('[data-test="version"]');
     expect(versions).toHaveLength(3);
     expect(versions[0]?.attributes('data-badge')).toBe('Installed');
     expect(versions[1]?.attributes('data-badge')).toBe('New');
     expect(versions[2]?.attributes('data-badge')).toBeUndefined();
     expect(versions[0]?.attributes('data-container')).toBe('max-w-xl');
-    expect(localStorage.getItem(WHATS_NEW_STORAGE_KEY)).toBe(JSON.stringify({ lastSeenVersion: '3.34.0' }));
+    expect(settingsStore.raw).toBe(JSON.stringify({ lastSeenVersion: '3.34.0' }));
 
     const indicatorValue = indicator.value;
     expect(typeof indicatorValue).toBe('object');
