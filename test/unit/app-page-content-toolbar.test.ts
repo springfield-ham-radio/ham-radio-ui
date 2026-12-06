@@ -51,8 +51,13 @@ describe('AppPage content toolbars', () => {
     expect(wavebenchSource).toContain('<ContentToolbar background="canvas" data-test="wavebench-toolbar">');
     expect(wavebenchSource).toContain(':ui="pageNavPillsUi"');
     expect(wavebenchSource).toContain('data-test="wavebench-topology-tabs"');
+    expect(wavebenchSource).toContain('data-test="wavebench-series-rlc-badge"');
     expect(wavebenchSource).not.toContain('#nav');
     expect(wavebenchSource).not.toContain('<AppPageHeader');
+
+    const filterLabSource = readPage('app/components/WaveBenchFilterLab.vue');
+    expect(filterLabSource).toContain('data-test="wavebench-kind-tabs"');
+    expect(filterLabSource).not.toContain('topologyItems');
   });
 
   it('should render Reference section pills in the content toolbar without a page-nav header row', () => {

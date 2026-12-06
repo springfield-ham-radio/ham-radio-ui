@@ -362,7 +362,7 @@ function sliderToHz(slider: number, minHz: number, maxHz: number): number {
 
 <template>
   <div class="flex h-full min-h-0 flex-col gap-3 px-4 py-4">
-    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div class="flex flex-wrap items-center gap-2">
       <UTabs
         v-model="kind"
         :items="kindItems"
@@ -370,23 +370,15 @@ function sliderToHz(slider: number, minHz: number, maxHz: number): number {
         color="primary"
         variant="pill"
         size="sm"
-        class="w-auto"
+        class="w-auto shrink-0"
         :ui="{ list: 'w-auto', trigger: 'grow-0' }"
+        data-test="wavebench-kind-tabs"
       />
-      <UBadge
-        v-if="kind === 'band-pass'"
-        label="Series RLC"
-        color="neutral"
-        variant="subtle"
-        icon="i-lucide-circuit-board"
-      />
-    </div>
-
-    <div class="flex flex-wrap gap-1.5">
       <UButton
         v-for="preset in FILTER_PRESETS"
         :key="preset.id"
         size="xs"
+        class="shrink-0"
         :color="activePresetId === preset.id ? 'primary' : 'neutral'"
         :variant="activePresetId === preset.id ? 'soft' : 'outline'"
         :label="preset.label"

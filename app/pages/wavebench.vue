@@ -45,6 +45,14 @@ const pageHelp = computed(() => waveBenchPageHelp(experiment.value));
             :ui="pageNavPillsUi"
             data-test="wavebench-topology-tabs"
           />
+          <UBadge
+            v-else-if="experiment === 'filters'"
+            label="Series RLC"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-circuit-board"
+            data-test="wavebench-series-rlc-badge"
+          />
         </template>
       </ContentToolbar>
 
