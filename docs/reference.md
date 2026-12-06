@@ -2,7 +2,7 @@
 
 The Reference tab is an offline aid: ITU phonetics, common Q signals, a U.S. amateur band chart, and Morse listening practice. It does not read or transmit on a radio.
 
-Open it from the **Reference** item in the header. The page header status line shows when the offline content was last verified; the **?** help icon has the operating note that no radio has to be selected, installed, or connected. **Phonetic**, **Q signals**, **Bands**, and **Morse** pills sit in the content toolbar directly under that header (they stay pinned while the reference scrolls). The module-install dialog stays closed on `/reference`.
+Open it from the **Reference** item in the header. The page header subtitle is a short operating summary (**Quick operating reference for on-air use**); the **?** help icon has the operating note that no radio has to be selected, installed, or connected. **Phonetic**, **Q signals**, **Bands**, and **Morse** pills sit in the content toolbar directly under that header (they stay pinned while the reference scrolls). The module-install dialog stays closed on `/reference`.
 
 ## What is law, and what is not
 

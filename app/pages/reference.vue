@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
 import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
-import { REFERENCE_SOURCES, REFERENCE_VERIFIED_ON } from '~/utils/reference-sources';
+import { REFERENCE_SOURCES } from '~/utils/reference-sources';
 
 useHead({ title: 'Reference' });
 
@@ -13,7 +13,7 @@ const sectionItems: TabsItem[] = [
   { label: 'Morse', value: 'morse', icon: 'i-lucide-audio-lines' },
 ];
 
-const pageSubtitle = `Offline · verified ${REFERENCE_VERIFIED_ON}`;
+const pageSubtitle = 'Quick operating reference for on-air use';
 
 const contentEl = useTemplateRef<HTMLElement>('contentEl');
 const { scrolled, onScroll } = useScrolledShadow(contentEl);
