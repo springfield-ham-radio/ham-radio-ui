@@ -127,7 +127,6 @@ describe('RadioBoard open-radio pills toolbar', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
   });
 
   function mountBoard() {
