@@ -2445,6 +2445,28 @@ describe('host position beacon', () => {
     expect(fake.writes).toHaveLength(0);
   });
 
+  it('updates armed interval settings in place without resetting the slot when minutes stay the same', async () => {
+    const clock = { t: 1_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
+    await session.advance(5 * 60_000);
+    const writesBefore = fake.writes.filter((frame) => frame[0] === 0xc0).length;
+    const updated = { ...beacon, comment: 'updated comment' };
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: updated })).toBeUndefined();
+    await session.advance(4 * 60_000);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(writesBefore);
+    await session.advance(60_000);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(writesBefore + 1);
+  });
+
   it('sends on an interval and stops after disconnect', async () => {
     const clock = { t: 1_000_000 };
     const session = createD710HostSession({

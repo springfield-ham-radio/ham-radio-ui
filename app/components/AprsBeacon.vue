@@ -73,6 +73,7 @@ interface FormSnapshot {
   longitudeDms: DmsInput;
   altitudeText: string;
   symbolKey: string;
+  intervalArmed: boolean;
 }
 
 function captureFormSnapshot(): FormSnapshot {
@@ -82,6 +83,7 @@ function captureFormSnapshot(): FormSnapshot {
     longitudeDms: { ...longitudeDms.value },
     altitudeText: altitudeText.value,
     symbolKey: symbolKey.value,
+    intervalArmed: intervalArmed.value,
   };
 }
 
@@ -93,6 +95,7 @@ function applySnapshot(snapshot: FormSnapshot): void {
   longitudeDms.value = { ...snapshot.longitudeDms };
   altitudeText.value = snapshot.altitudeText;
   symbolKey.value = snapshot.symbolKey;
+  intervalArmed.value = snapshot.intervalArmed;
 }
 
 function applyStored(stored: SavedRadioAprsBeacon): void {
@@ -338,8 +341,8 @@ const kissBlock = computed(() => {
 
 const sendBlock = computed(() => mineBlock.value ?? formError.value ?? kissBlock.value);
 
-/** Interval and arm/disarm use committed settings; in-modal edits wait for Save. */
-const settingsForIntervalGate = computed((): SavedRadioAprsBeacon | undefined => {
+/** Interval gate ignores in-modal field edits until Save (baseline while modal is open). */
+const intervalGateSettings = computed((): SavedRadioAprsBeacon | undefined => {
   if (modalOpen.value) {
     return buildSettingsFromFormSnapshot(modalBaseline);
   }
@@ -348,7 +351,7 @@ const settingsForIntervalGate = computed((): SavedRadioAprsBeacon | undefined =>
 });
 
 const intervalGateError = computed(() => {
-  const draft = settingsForIntervalGate.value;
+  const draft = intervalGateSettings.value;
 
   if (!draft) {
     return formError.value ?? 'Enter latitude and longitude in degrees, minutes, and seconds.';
@@ -358,35 +361,6 @@ const intervalGateError = computed(() => {
 });
 
 const intervalBlocked = computed(() => Boolean(mineBlock.value ?? intervalGateError.value ?? kissBlock.value));
-
-const symbolLabel = computed(() => {
-  const match = APRS_BEACON_SYMBOLS.find((entry) => entry.table === settings.value.symbolTable && entry.code === settings.value.symbolCode);
-
-  return match?.label ?? `${settings.value.symbolTable}${settings.value.symbolCode}`;
-});
-
-const positionSummary = computed(() => {
-  const draft = buildSettings();
-
-  if (!draft) {
-    return 'No position';
-  }
-
-  const position = formatAprsBeaconSummaryPosition(draft.latitude, draft.longitude);
-  const prefix = prefillSourceLabel.value ? `From ${prefillSourceLabel.value}` : undefined;
-
-  return prefix ? `${prefix}: ${position}` : position;
-});
-
-const commentSummary = computed(() => {
-  const text = settings.value.comment?.trim();
-
-  if (!text) {
-    return undefined;
-  }
-
-  return text.length > 24 ? `${text.slice(0, 24)}…` : text;
-});
 
 const beaconStatus = computed(() => {
   const detail = snapshot.value?.lastBeaconDetail;
@@ -403,13 +377,61 @@ const beaconStatus = computed(() => {
   return detail;
 });
 
-const intervalHint = computed(() => {
-  if (snapshot.value?.beaconIntervalArmed) {
-    return `Every ${settings.value.intervalMinutes} min on this connection until Disconnect.`;
+const beaconSendFailed = computed(() => snapshot.value?.lastBeaconDetail?.startsWith('Not sent') === true);
+
+const beaconNeedsSetup = computed(() => !mineReady.value || !buildSettings());
+
+const badgeLabel = computed(() => {
+  if (beaconNeedsSetup.value) {
+    return 'Beacon: Set up';
   }
 
-  return `Min ${APRS_BEACON_INTERVAL_MIN}, default ${APRS_BEACON_INTERVAL_DEFAULT}. Off each Connect.`;
+  if (snapshot.value?.beaconIntervalArmed) {
+    return `Beacon: Interval on · every ${settings.value.intervalMinutes} min`;
+  }
+
+  return 'Beacon: Interval off';
 });
+
+const badgeColor = computed((): 'neutral' | 'success' | 'warning' => {
+  if (beaconSendFailed.value) {
+    return 'warning';
+  }
+
+  if (snapshot.value?.beaconIntervalArmed) {
+    return 'success';
+  }
+
+  return 'neutral';
+});
+
+const badgeTooltip = computed(() => {
+  const status = beaconStatus.value;
+
+  if (!snapshot.value?.beaconIntervalArmed) {
+    return `${status}. Off each Connect.`;
+  }
+
+  return status;
+});
+
+const modalSettingsSummary = computed(() => {
+  const draft = draftFromForm.value;
+
+  if (!draft) {
+    return undefined;
+  }
+
+  const position = formatAprsBeaconSummaryPosition(draft.latitude, draft.longitude);
+  const symbol = APRS_BEACON_SYMBOLS.find(
+    (entry) => entry.table === draft.symbolTable && entry.code === draft.symbolCode,
+  )?.label ?? `${draft.symbolTable}${draft.symbolCode}`;
+  const path = draft.path.trim() || 'direct';
+
+  return `${position} · ${symbol} · ${path.toUpperCase()}`;
+});
+
+const intervalHint = `Min ${APRS_BEACON_INTERVAL_MIN}, default ${APRS_BEACON_INTERVAL_DEFAULT}. Off each Connect.`;
 
 function onSymbol(value: string | number): void {
   const key = String(value);
@@ -465,34 +487,18 @@ async function onBeaconNow(): Promise<void> {
   await host.sendBeacon(props.cardId, { mine: props.mine, settings: draft });
 }
 
-function onInterval(armed: boolean): void {
-  if (!props.cardId || intervalBlocked.value) {
-    return;
-  }
-
-  const draft = settingsForIntervalGate.value;
-
-  if (Boolean(armed) && !draft) {
+function onIntervalForm(armed: boolean): void {
+  if (intervalBlocked.value) {
     return;
   }
 
   intervalArmed.value = Boolean(armed);
-
-  if (draft && !modalOpen.value) {
-    settings.value = draft;
-    persistSettings();
-  }
-
-  host.setBeaconInterval(props.cardId, {
-    armed: intervalArmed.value,
-    minutes: draft?.intervalMinutes ?? settings.value.intervalMinutes,
-    mine: props.mine,
-    settings: draft ?? { ...settings.value },
-  });
 }
 
 watch(() => snapshot.value?.beaconIntervalArmed, (armed) => {
-  intervalArmed.value = armed === true;
+  if (!modalOpen.value) {
+    intervalArmed.value = armed === true;
+  }
 });
 
 function disarmInterval(): void {
@@ -505,12 +511,12 @@ function disarmInterval(): void {
     armed: false,
     minutes: settings.value.intervalMinutes,
     mine: props.mine,
-    settings: settingsForIntervalGate.value ?? { ...settings.value },
+    settings: intervalGateSettings.value ?? { ...settings.value },
   });
 }
 
 watch(intervalBlocked, (blocked) => {
-  if (blocked) {
+  if (blocked && !modalOpen.value) {
     disarmInterval();
   }
 });
@@ -524,18 +530,24 @@ watch(
   },
 );
 
-function onIntervalMinutesPersist(): void {
-  if (!modalOpen.value) {
-    persistSettings();
-  }
-
-  if (!props.cardId || !intervalArmed.value) {
+function applySavedInterval(draft: SavedRadioAprsBeacon): void {
+  if (!props.cardId) {
     return;
   }
 
-  const draft = settingsForIntervalGate.value;
+  const sessionArmed = snapshot.value?.beaconIntervalArmed === true;
 
-  if (!draft) {
+  if (!intervalArmed.value) {
+    host.setBeaconInterval(props.cardId, {
+      armed: false,
+      minutes: draft.intervalMinutes,
+      mine: props.mine,
+      settings: draft,
+    });
+    return;
+  }
+
+  if (intervalBlocked.value && !sessionArmed) {
     return;
   }
 
@@ -552,6 +564,7 @@ function openModal(): void {
   latTouched.value = false;
   lonTouched.value = false;
   altTouched.value = false;
+  intervalArmed.value = snapshot.value?.beaconIntervalArmed === true;
   modalBaseline = captureFormSnapshot();
   modalOpen.value = true;
 }
@@ -577,29 +590,25 @@ function saveModal(): void {
 
   settings.value = draft;
   persistSettings(draft);
+  applySavedInterval(draft);
   modalOpen.value = false;
 }
 </script>
 
 <template>
   <section class="w-full rounded-md border border-default p-2">
-    <div class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-      <span class="font-medium text-highlighted">Position beacon</span>
-      <span class="text-muted">·</span>
-      <span>{{ positionSummary }}</span>
-      <span class="text-muted">·</span>
-      <span>{{ symbolLabel }}</span>
-      <span class="text-muted">·</span>
-      <span class="uppercase">{{ settings.path.trim() || 'direct' }}</span>
-      <template v-if="commentSummary">
-        <span class="text-muted">·</span>
-        <span>{{ commentSummary }}</span>
-      </template>
-      <span class="text-muted">·</span>
-      <span>{{ beaconStatus }}</span>
-    </div>
-
     <div class="flex flex-wrap items-center gap-2">
+      <UTooltip :text="badgeTooltip">
+        <UButton
+          size="sm"
+          :color="badgeColor"
+          variant="subtle"
+          :label="badgeLabel"
+          :trailing-icon="beaconSendFailed ? 'i-lucide-alert-triangle' : undefined"
+          aria-haspopup="dialog"
+          @click="openModal"
+        />
+      </UTooltip>
       <UTooltip v-if="sendBlock" :text="sendBlock">
         <UButton color="neutral" variant="solid" label="Beacon now" disabled />
       </UTooltip>
@@ -610,23 +619,6 @@ function saveModal(): void {
         label="Beacon now"
         @click="onBeaconNow"
       />
-      <UButton size="sm" color="neutral" variant="outline" label="Edit beacon" @click="openModal" />
-      <USwitch
-        :model-value="intervalArmed"
-        label="Interval"
-        :description="intervalHint"
-        :disabled="intervalBlocked"
-        class="ms-2"
-        @update:model-value="onInterval"
-      />
-      <UFormField v-if="intervalArmed" label="Min" class="w-16 shrink-0">
-        <UInput
-          :model-value="String(settings.intervalMinutes)"
-          inputmode="numeric"
-          @update:model-value="onIntervalMinutes"
-          @change="onIntervalMinutesPersist"
-        />
-      </UFormField>
     </div>
 
     <UModal
@@ -637,8 +629,34 @@ function saveModal(): void {
       @update:open="(open) => { if (!open) cancelModal(); }"
     >
       <template #body>
-        <div v-if="prefillSourceLabel" class="mb-3 text-xs text-muted">From {{ prefillSourceLabel }}</div>
+        <p class="mb-3 text-xs text-muted">
+          <span>{{ beaconStatus }}</span>
+          <template v-if="prefillSourceLabel">
+            <span class="text-muted"> · </span>
+            <span>From {{ prefillSourceLabel }}</span>
+          </template>
+          <template v-if="modalSettingsSummary">
+            <span class="text-muted"> · </span>
+            <span>{{ modalSettingsSummary }}</span>
+          </template>
+        </p>
         <div class="grid gap-3">
+          <div class="flex flex-wrap items-end gap-2">
+            <USwitch
+              :model-value="intervalArmed"
+              label="Interval"
+              :description="intervalHint"
+              :disabled="intervalBlocked"
+              @update:model-value="onIntervalForm"
+            />
+            <UFormField label="Every min" class="w-16 shrink-0">
+              <UInput
+                :model-value="String(settings.intervalMinutes)"
+                inputmode="numeric"
+                @update:model-value="onIntervalMinutes"
+              />
+            </UFormField>
+          </div>
           <DmsCoordinateInput
             v-model="latitudeDms"
             name="latitude"
