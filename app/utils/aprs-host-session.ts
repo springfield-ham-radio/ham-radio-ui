@@ -2707,9 +2707,7 @@ export function createAprsHostSession(options?: {
         beaconIntervalSource = source;
         beaconIntervalSettings = input.settings;
 
-        if (!alreadyArmed) {
-          lastIntervalBeaconAt = clock;
-        } else if (minutesChanged) {
+        if (!alreadyArmed || minutesChanged) {
           lastIntervalBeaconAt = clock;
         }
 

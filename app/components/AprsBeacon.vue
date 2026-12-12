@@ -172,16 +172,6 @@ function draftFromParts(
   };
 }
 
-function buildSettingsFromFormSnapshot(snapshot: FormSnapshot): SavedRadioAprsBeacon | undefined {
-  const draft = draftFromParts(snapshot.settings, snapshot.latitudeDms, snapshot.longitudeDms, snapshot.altitudeText);
-
-  if (!draft || aprsBeaconSettingsError(draft)) {
-    return undefined;
-  }
-
-  return draft;
-}
-
 watch(
   () => [landingFixture.value, radioById(props.cardId)?.aprsBeacon] as const,
   ([landing, stored]) => {
@@ -341,17 +331,8 @@ const kissBlock = computed(() => {
 
 const sendBlock = computed(() => mineBlock.value ?? formError.value ?? kissBlock.value);
 
-/** Interval gate ignores in-modal field edits until Save (baseline while modal is open). */
-const intervalGateSettings = computed((): SavedRadioAprsBeacon | undefined => {
-  if (modalOpen.value) {
-    return buildSettingsFromFormSnapshot(modalBaseline);
-  }
-
-  return buildSettings();
-});
-
 const intervalGateError = computed(() => {
-  const draft = intervalGateSettings.value;
+  const draft = buildSettings();
 
   if (!draft) {
     return formError.value ?? 'Enter latitude and longitude in degrees, minutes, and seconds.';
@@ -511,7 +492,7 @@ function disarmInterval(): void {
     armed: false,
     minutes: settings.value.intervalMinutes,
     mine: props.mine,
-    settings: intervalGateSettings.value ?? { ...settings.value },
+    settings: buildSettings() ?? { ...settings.value },
   });
 }
 

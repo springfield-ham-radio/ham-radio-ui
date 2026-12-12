@@ -6,6 +6,7 @@ import { APRS_COMMAND_INTERRUPT, APRS_KISS_ON_COMMAND, APRS_RESTART_COMMAND, d71
 import { aprsHostSerialOpenOptions, aprsOpenKeepsIncoming, aprsSerialOpenOptions } from '../../app/utils/aprs-serial-options.ts';
 import { APRS_TRACE_CAP, escapeSerialText, formatTrace, APRS_HOST_TRACE_FIXTURE } from '../../app/utils/aprs-serial-trace.ts';
 import { defaultSavedRadioAprsBeacon, type SavedRadioAprsBeacon } from '../../app/utils/aprs-beacon.ts';
+import { decodeAx25UiAprs } from '../../app/utils/aprs-decode.ts';
 import { AX25_CALLSIGN_HINT, APRS_MESSAGE_RETRY_MS, destinationCallsignError, encodeAprsMessageFrame } from '../../app/utils/aprs-message.ts';
 import { aprsHoldPaths } from '../../app/utils/aprs-session.ts';
 import { APRS_HOST_BOOT_QUIET_MS } from '../../app/utils/aprs-host-boot.ts';
@@ -2391,6 +2392,13 @@ describe('host position beacon', () => {
     comment: 'beacon test',
   };
 
+  function beaconCommentFromKissWrite(kissFrame: Uint8Array): string | undefined {
+    const ax25 = pushKissBytes(createKissDecoderState(), kissFrame).frames[0]?.data;
+    const ui = ax25 ? parseAx25Ui(ax25) : undefined;
+
+    return ui ? decodeAx25UiAprs(ui)?.comment : undefined;
+  }
+
   function pushConfirmedUi(fake: ReturnType<typeof fakePort>): void {
     const source = canonicalAx25Call('K5KTF-4');
     const via = canonicalAx25Call('WIDE2-1');
@@ -2465,6 +2473,8 @@ describe('host position beacon', () => {
     expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(writesBefore);
     await session.advance(60_000);
     expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(writesBefore + 1);
+    const lastKiss = fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!;
+    expect(beaconCommentFromKissWrite(lastKiss)).toBe('updated comment');
   });
 
   it('sends on an interval and stops after disconnect', async () => {

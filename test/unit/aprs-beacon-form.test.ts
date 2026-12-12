@@ -201,6 +201,28 @@ function findLatitudeDegreesInput(wrapper: ReturnType<typeof mountBeacon>) {
   return field!.find('input.u-input');
 }
 
+async function fillDmsCoordinate(
+  wrapper: ReturnType<typeof mountBeacon>,
+  axis: 'latitude' | 'longitude',
+  decimal: number,
+) {
+  const dms = dmsInputFromDecimal(decimal, axis);
+  const label = axis === 'latitude' ? 'Latitude' : 'Longitude';
+  const field = formFields(wrapper).find((element) => element.find('.field-label').text().startsWith(label))!;
+  const inputs = field.findAll('input.u-input');
+  const selects = field.findAll('select.u-select');
+
+  await inputs[0]!.setValue(dms.degrees);
+  await inputs[0]!.trigger('input');
+  await inputs[1]!.setValue(dms.minutes);
+  await inputs[1]!.trigger('input');
+  await inputs[2]!.setValue(dms.seconds);
+  await inputs[2]!.trigger('input');
+  await selects[0]!.setValue(dms.hemisphere);
+  await selects[0]!.trigger('change');
+  await nextTick();
+}
+
 function formFields(wrapper: ReturnType<typeof mountBeacon>) {
   return wrapper.findAll('.u-form-field');
 }
@@ -364,6 +386,21 @@ describe('AprsBeacon layout', () => {
     expect((findLatitudeDegreesInput(wrapper).element as HTMLInputElement).value).toBe(
       dmsInputFromDecimal(30.5187, 'latitude').degrees,
     );
+  });
+
+  it('enables the interval switch from a valid in-modal position before Save', async () => {
+    stateStore.set('station-antenna-store', ref(defaultStationAntennaStore()));
+    const wrapper = mountBeacon();
+
+    await openBeaconModal(wrapper);
+
+    const intervalSwitch = wrapper.find('.u-switch');
+    expect((intervalSwitch.element as HTMLButtonElement).disabled).toBe(true);
+
+    await fillDmsCoordinate(wrapper, 'latitude', 30.5187);
+    await fillDmsCoordinate(wrapper, 'longitude', -97.879);
+
+    expect((intervalSwitch.element as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('arms the interval only after Save and restores the switch on Cancel', async () => {
