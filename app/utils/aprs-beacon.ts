@@ -20,6 +20,8 @@ export const APRS_BEACON_INTERVAL_DEFAULT = 30;
 
 export const APRS_BEACON_MAX_PATH_HOPS = 2;
 
+export type AprsBeaconLocationSource = 'station' | 'custom';
+
 export interface SavedRadioAprsBeacon {
   latitude: number;
   longitude: number;
@@ -29,6 +31,7 @@ export interface SavedRadioAprsBeacon {
   altitudeFt?: number;
   path: string;
   intervalMinutes: number;
+  locationSource?: AprsBeaconLocationSource;
 }
 
 export interface AprsBeaconSymbolOption {
@@ -93,6 +96,8 @@ export function parseSavedRadioAprsBeacon(value: unknown): SavedRadioAprsBeacon 
   const comment = rawComment ? normalizeBeaconComment(rawComment, altitudeFt) : undefined;
   const path = typeof raw.path === 'string' ? raw.path.trim() : APRS_BEACON_PATH_DEFAULT;
 
+  const locationSource = raw.locationSource === 'station' ? ('station' as const) : undefined;
+
   return {
     latitude,
     longitude,
@@ -102,6 +107,7 @@ export function parseSavedRadioAprsBeacon(value: unknown): SavedRadioAprsBeacon 
     ...(altitudeFt !== undefined ? { altitudeFt } : {}),
     path,
     intervalMinutes: clampBeaconIntervalMinutes(raw.intervalMinutes),
+    ...(locationSource ? { locationSource } : {}),
   };
 }
 

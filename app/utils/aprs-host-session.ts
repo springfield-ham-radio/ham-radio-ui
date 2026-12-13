@@ -189,6 +189,7 @@ export interface AprsHostSession {
   sendBeacon(input: { mine: string; settings: SavedRadioAprsBeacon }): Promise<{ ok: boolean; detail: string }>;
   /** Interval beacons stop on Disconnect and are off on each Connect. */
   setBeaconInterval(input: { armed: boolean; minutes: number; mine: string; settings: SavedRadioAprsBeacon }): string | undefined;
+  getBeaconIntervalState(): { minutes: number; mine: string; settings: SavedRadioAprsBeacon } | undefined;
   cancel(key: string): void;
   /** Move the test clock. Waiting messages retry or time out. Disconnect clears them first. */
   advance(ms: number): Promise<void>;
@@ -255,6 +256,8 @@ interface Waiting {
  * does not get that write, and KISS OFF is not sent. A later connect does
  * not send the cancelled messages again.
  */
+const BEACON_STATION_LOCATION_ERROR = 'Station location is not set.';
+
 export function createAprsHostSession(options?: {
   now?: () => number;
   allowHardwareTransmit?: boolean;
@@ -263,6 +266,8 @@ export function createAprsHostSession(options?: {
   onAx25Ui?: (payload: Uint8Array, origin?: 'received' | 'transmitted') => void;
   /** Absent means command buttons write nothing. */
   host?: AprsHostLink;
+  /** Apply station-location beacons at send time. Return undefined when the live station point is missing. */
+  resolveBeaconSettings?: (settings: SavedRadioAprsBeacon) => SavedRadioAprsBeacon | undefined;
 }): AprsHostSession {
   const now = options?.now ?? (() => Date.now());
   const allowHardwareTransmit = options?.allowHardwareTransmit !== false;
@@ -474,6 +479,16 @@ export function createAprsHostSession(options?: {
     return undefined;
   }
 
+  function resolveBeaconSettings(settings: SavedRadioAprsBeacon): SavedRadioAprsBeacon | undefined {
+    const resolved = options?.resolveBeaconSettings ? options.resolveBeaconSettings(settings) : settings;
+
+    if (!resolved || aprsBeaconSettingsError(resolved)) {
+      return undefined;
+    }
+
+    return resolved;
+  }
+
   async function transmitBeacon(source: Ax25Call, settings: SavedRadioAprsBeacon): Promise<{ ok: boolean; detail: string }> {
     const block = beaconTransmitBlock();
 
@@ -481,7 +496,17 @@ export function createAprsHostSession(options?: {
       return { ok: false, detail: block };
     }
 
-    const ax25 = encodeAprsBeaconFrame(source, settings);
+    const resolved = resolveBeaconSettings(settings);
+
+    if (!resolved) {
+      const detail = (settings.locationSource ?? 'custom') === 'station'
+        ? BEACON_STATION_LOCATION_ERROR
+        : 'The position beacon could not be encoded';
+
+      return { ok: false, detail };
+    }
+
+    const ax25 = encodeAprsBeaconFrame(source, resolved);
 
     if (!ax25) {
       return { ok: false, detail: 'The position beacon could not be encoded' };
@@ -2648,7 +2673,6 @@ export function createAprsHostSession(options?: {
     },
     async sendBeacon(input) {
       const source = canonicalAx25Call(input.mine);
-      const settingsError = aprsBeaconSettingsError(input.settings);
 
       if (!source) {
         const detail = callsignError(input.mine) ?? 'Set My callsign to beacon';
@@ -2657,8 +2681,13 @@ export function createAprsHostSession(options?: {
         return { ok: false, detail: lastBeaconDetail };
       }
 
-      if (settingsError) {
-        lastBeaconDetail = `Not sent. ${settingsError}`;
+      const resolved = resolveBeaconSettings(input.settings);
+
+      if (!resolved) {
+        const detail = (input.settings.locationSource ?? 'custom') === 'station'
+          ? BEACON_STATION_LOCATION_ERROR
+          : (aprsBeaconSettingsError(input.settings) ?? 'The position beacon could not be encoded');
+        lastBeaconDetail = `Not sent. ${detail}`;
         publish();
         return { ok: false, detail: lastBeaconDetail };
       }
@@ -2722,6 +2751,17 @@ export function createAprsHostSession(options?: {
       stopRetryIfIdle();
       publish();
       return undefined;
+    },
+    getBeaconIntervalState() {
+      if (!beaconIntervalArmed || !beaconIntervalSettings || !beaconIntervalSource) {
+        return undefined;
+      }
+
+      return {
+        minutes: beaconIntervalMinutes,
+        mine: formatAx25Call(beaconIntervalSource),
+        settings: beaconIntervalSettings,
+      };
     },
     cancel(key) {
       waiting.delete(key);

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { computed, defineComponent, h, nextTick, ref, watch } from 'vue';
-import { mount } from '@vue/test-utils';
+import { mount, flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AprsBeacon from '../../app/components/AprsBeacon.vue';
 import DmsCoordinateInput from '../../app/components/DmsCoordinateInput.vue';
@@ -17,7 +17,7 @@ import { useSavedRadios } from '../../app/composables/useSavedRadios.ts';
 import { useStationAntennas } from '../../app/composables/useStationAntennas.ts';
 
 const stateStore = new Map<string, ReturnType<typeof ref>>();
-const LOCKED_HOME_SUMMARY = `From Home: 30° 31' 07.32" N 97° 52' 44.40" W`;
+const HOME_STATION_LABEL_SNIPPET = 'Home:';
 
 const hostStub = {
   snapshots: ref<Record<string, unknown>>({}),
@@ -58,25 +58,24 @@ function homeStoreWithCoords() {
 }
 
 const stubs = {
-  UModal: defineComponent({
+  UModal: {
     name: 'UModal',
     props: ['open', 'title', 'description'],
     emits: ['update:open'],
-    setup(props, { slots }) {
-      return () => (props.open ? h('div', { class: 'u-modal' }, [slots.body?.(), slots.footer?.()]) : null);
-    },
-  }),
+    template: '<div v-if="open" class="u-modal"><slot name="body" /><slot name="footer" /></div>',
+  },
   UButton: defineComponent({
     name: 'UButton',
     props: ['label', 'disabled'],
     emits: ['click'],
-    setup(props, { emit }) {
+    setup(props, { attrs, emit }) {
       return () =>
         h(
           'button',
           {
             type: 'button',
             disabled: props.disabled === true,
+            ...attrs,
             onClick: () => emit('click'),
           },
           props.label as string,
@@ -171,6 +170,15 @@ async function openBeaconModal(wrapper: ReturnType<typeof mountBeacon>) {
   await nextTick();
 }
 
+function locationButton(wrapper: ReturnType<typeof mountBeacon>, label: string) {
+  return wrapper.findAll('button').find((button) => button.text() === label)!;
+}
+
+async function chooseCustomLocation(wrapper: ReturnType<typeof mountBeacon>) {
+  await wrapper.get('[data-test="beacon-location-custom"]').trigger('click');
+  await flushPromises();
+}
+
 function storedBeacon() {
   return JSON.parse(localStorage.getItem(SAVED_RADIOS_STORAGE_KEY) ?? '{}').radios[0]?.aprsBeacon;
 }
@@ -196,9 +204,12 @@ function findIntervalMinutesInput(wrapper: ReturnType<typeof mountBeacon>) {
   })!;
 }
 
+function latitudeCoordinate(wrapper: ReturnType<typeof mountBeacon>) {
+  return wrapper.findAllComponents(DmsCoordinateInput).find((component) => component.props('axis') === 'latitude');
+}
+
 function findLatitudeDegreesInput(wrapper: ReturnType<typeof mountBeacon>) {
-  const field = formFields(wrapper).find((element) => element.find('.field-label').text().startsWith('Latitude'));
-  return field!.find('input.u-input');
+  return latitudeCoordinate(wrapper)!.findAll('input.u-input')[0]!;
 }
 
 async function fillDmsCoordinate(
@@ -207,10 +218,9 @@ async function fillDmsCoordinate(
   decimal: number,
 ) {
   const dms = dmsInputFromDecimal(decimal, axis);
-  const label = axis === 'latitude' ? 'Latitude' : 'Longitude';
-  const field = formFields(wrapper).find((element) => element.find('.field-label').text().startsWith(label))!;
-  const inputs = field.findAll('input.u-input');
-  const selects = field.findAll('select.u-select');
+  const coordinate = wrapper.findAllComponents(DmsCoordinateInput).find((component) => component.props('axis') === axis)!;
+  const inputs = coordinate.findAll('input.u-input');
+  const selects = coordinate.findAll('select.u-select');
 
   await inputs[0]!.setValue(dms.degrees);
   await inputs[0]!.trigger('input');
@@ -228,7 +238,7 @@ function formFields(wrapper: ReturnType<typeof mountBeacon>) {
 }
 
 function fieldShowsRequired(wrapper: ReturnType<typeof mountBeacon>, label: string): boolean {
-  const field = formFields(wrapper).find((element) => element.find('.field-label').text().startsWith(label));
+  const field = formFields(wrapper).find((element) => element.text().includes(label));
   return field?.find('.field-required').exists() ?? false;
 }
 
@@ -290,7 +300,7 @@ describe('AprsBeacon layout', () => {
 
     expect(beaconBadgeButton(wrapper).text()).toBe('Beacon: Interval off');
     expect(wrapper.findAll('button').some((button) => button.text() === 'Beacon now')).toBe(true);
-    expect(wrapper.text()).not.toContain(LOCKED_HOME_SUMMARY);
+    expect(wrapper.text()).not.toContain(`30° 31' 07.32" N`);
     expect(wrapper.find('.u-switch').exists()).toBe(false);
   });
 
@@ -309,6 +319,7 @@ describe('AprsBeacon layout', () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
 
     expect(wrapper.text()).not.toContain('Optional');
     expect(fieldShowsRequired(wrapper, 'Latitude')).toBe(true);
@@ -336,25 +347,59 @@ describe('AprsBeacon layout', () => {
     expect(ordered[1]?.textContent).toContain('Symbol');
   });
 
-  it('prefills DMS in memory with a From label and opens the modal from the badge', async () => {
+  it('defaults a new radio to Station location and opens the modal from the badge', async () => {
     const wrapper = mountBeacon();
 
-    expect(wrapper.text()).not.toContain(LOCKED_HOME_SUMMARY);
+    expect(wrapper.text()).not.toContain(`30° 31' 07.32" N`);
     expect(wrapper.find('.u-modal').exists()).toBe(false);
     expect(wrapper.find('.field-error').exists()).toBe(false);
 
     await openBeaconModal(wrapper);
 
     expect(wrapper.find('.u-modal').exists()).toBe(true);
-    expect(wrapper.text()).toContain('From Home');
-    const latDegrees = dmsInputFromDecimal(30.5187, 'latitude').degrees;
-    expect((findLatitudeDegreesInput(wrapper).element as HTMLInputElement).value).toBe(latDegrees);
+    expect(wrapper.text()).toContain(HOME_STATION_LABEL_SNIPPET);
+    expect(wrapper.text()).toContain('Edit in Preferences → Stations');
+    expect(latitudeCoordinate(wrapper)).toBeUndefined();
   });
 
-  it('persists on Save with west longitude and clears the From label after save', async () => {
+  it('opens saved custom beacons on Custom location with the same coordinates', async () => {
+    localStorage.setItem(
+      SAVED_RADIOS_STORAGE_KEY,
+      JSON.stringify({
+        radios: [{
+          id: 'radio-1',
+          name: 'Mobile',
+          manufacturer: 'Kenwood',
+          model: 'TM-D710',
+          serialPort: '/dev/ttyUSB0',
+          createdAt: 1,
+          updatedAt: 1,
+          aprsBeacon: {
+            latitude: 31.1,
+            longitude: -96.2,
+            symbolTable: '/',
+            symbolCode: '-',
+            path: 'WIDE1-1,WIDE2-1',
+            intervalMinutes: 30,
+          },
+        }],
+      }),
+    );
+    stateStore.set('saved-radios', ref(readSavedRadioStore()));
+
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
+    expect(locationButton(wrapper, 'Custom location').attributes('disabled')).toBeUndefined();
+    const latDegrees = dmsInputFromDecimal(31.1, 'latitude').degrees;
+    expect((findLatitudeDegreesInput(wrapper).element as HTMLInputElement).value).toBe(latDegrees);
+  });
+
+  it('persists on Save with west longitude after choosing Custom location', async () => {
+    const wrapper = mountBeacon();
+
+    await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
 
     expect((wrapper.findAll('select.u-select')[1]!.element as HTMLSelectElement).value).toBe('W');
 
@@ -364,7 +409,6 @@ describe('AprsBeacon layout', () => {
     const beacon = storedBeacon();
     expect(beacon?.latitude).toBeCloseTo(30.5187, 4);
     expect(beacon?.longitude).toBeCloseTo(-97.879, 4);
-    expect(wrapper.text()).not.toContain('From Home:');
     expect(wrapper.find('.u-modal').exists()).toBe(false);
   });
 
@@ -372,6 +416,7 @@ describe('AprsBeacon layout', () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
 
     const degrees = findLatitudeDegreesInput(wrapper);
     await degrees.setValue('12');
@@ -383,6 +428,7 @@ describe('AprsBeacon layout', () => {
 
     expect(storedBeacon()).toBeUndefined();
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
     expect((findLatitudeDegreesInput(wrapper).element as HTMLInputElement).value).toBe(
       dmsInputFromDecimal(30.5187, 'latitude').degrees,
     );
@@ -393,6 +439,7 @@ describe('AprsBeacon layout', () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
 
     const intervalSwitch = wrapper.find('.u-switch');
     expect((intervalSwitch.element as HTMLButtonElement).disabled).toBe(true);
@@ -457,9 +504,11 @@ describe('AprsBeacon layout', () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
+    await wrapper.find('.u-switch').trigger('click');
     await wrapper.findAll('button').find((button) => button.text() === 'Save')!.trigger('click');
     await nextTick();
 
+    hostStub.snapshots.value = { 'radio-1': kissReadySnapshot(true) };
     expect(beaconBadgeButton(wrapper).text()).toContain('Beacon: Interval on');
     expect(beaconBadgeButton(wrapper).text()).toContain('every 30 min');
   });
@@ -468,6 +517,7 @@ describe('AprsBeacon layout', () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
 
     let altitude = findAltitudeInput(wrapper);
     await altitude.setValue('1180');
@@ -479,6 +529,7 @@ describe('AprsBeacon layout', () => {
     expect(storedBeacon()?.altitudeFt).toBe(1180);
 
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
     altitude = findAltitudeInput(wrapper);
     await altitude.setValue('');
     await altitude.trigger('input');
@@ -501,6 +552,7 @@ describe('AprsBeacon layout', () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
 
     const altitude = findAltitudeInput(wrapper);
     await altitude.setValue('abc');
@@ -523,6 +575,7 @@ describe('AprsBeacon layout', () => {
     await nextTick();
 
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
     const altitude = findAltitudeInput(wrapper);
     await altitude.setValue('abc');
     await altitude.trigger('input');
@@ -539,6 +592,7 @@ describe('AprsBeacon layout', () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
 
     const degrees = findLatitudeDegreesInput(wrapper);
     await degrees.setValue('999');
@@ -562,9 +616,9 @@ describe('AprsBeacon layout', () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
 
-    const latField = formFields(wrapper).find((element) => element.find('.field-label').text().startsWith('Latitude'));
-    const seconds = latField!.findAll('input.u-input')[2]!;
+    const seconds = latitudeCoordinate(wrapper).findAll('input.u-input')[2]!;
     await seconds.setValue('60');
     await seconds.trigger('input');
     await seconds.trigger('change');
@@ -581,6 +635,7 @@ describe('AprsBeacon layout', () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
 
     const comment = findCommentInput(wrapper);
     expect(comment.attributes('maxlength')).toBe('43');
@@ -618,6 +673,7 @@ describe('AprsBeacon layout', () => {
     hostStub.setBeaconInterval.mockClear();
 
     await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
     const altitude = findAltitudeInput(wrapper);
     await altitude.setValue('abc');
     await altitude.trigger('input');

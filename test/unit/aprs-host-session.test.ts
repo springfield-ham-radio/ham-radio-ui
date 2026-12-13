@@ -6,6 +6,7 @@ import { APRS_COMMAND_INTERRUPT, APRS_KISS_ON_COMMAND, APRS_RESTART_COMMAND, d71
 import { aprsHostSerialOpenOptions, aprsOpenKeepsIncoming, aprsSerialOpenOptions } from '../../app/utils/aprs-serial-options.ts';
 import { APRS_TRACE_CAP, escapeSerialText, formatTrace, APRS_HOST_TRACE_FIXTURE } from '../../app/utils/aprs-serial-trace.ts';
 import { defaultSavedRadioAprsBeacon, type SavedRadioAprsBeacon } from '../../app/utils/aprs-beacon.ts';
+import { resolveBeaconForSend } from '../../app/utils/aprs-beacon-location.ts';
 import { decodeAx25UiAprs } from '../../app/utils/aprs-decode.ts';
 import { AX25_CALLSIGN_HINT, APRS_MESSAGE_RETRY_MS, destinationCallsignError, encodeAprsMessageFrame } from '../../app/utils/aprs-message.ts';
 import { aprsHoldPaths } from '../../app/utils/aprs-session.ts';
@@ -2451,6 +2452,51 @@ describe('host position beacon', () => {
     const result = await session.sendBeacon({ mine: 'KF5UFJ-1', settings: beacon });
     expect(result.ok).toBe(false);
     expect(fake.writes).toHaveLength(0);
+  });
+
+  it('skips interval beacons when station location is missing at send time', async () => {
+    const clock = { t: 1_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+      resolveBeaconSettings: (settings) => resolveBeaconForSend(settings, undefined),
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    const beaconStation = { ...beacon, locationSource: 'station' as const };
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beaconStation })).toBeUndefined();
+    await session.advance(10 * 60_000);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
+    expect(session.snapshot().lastBeaconDetail).toContain('Station location is not set');
+  });
+
+  it('updates armed station-location coordinates in place when the resolver changes', async () => {
+    const clock = { t: 1_000_000 };
+    let point = { latitude: 30.5187, longitude: -97.879 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+      resolveBeaconSettings: (settings) => resolveBeaconForSend(settings, point),
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    const beaconStation = { ...beacon, locationSource: 'station' as const, latitude: 0, longitude: 0 };
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beaconStation })).toBeUndefined();
+    await session.advance(5 * 60_000);
+    point = { latitude: 31.2, longitude: -96.1 };
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beaconStation })).toBeUndefined();
+    await session.advance(4 * 60_000);
+    await session.advance(60_000);
+    const lastKiss = fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!;
+    const ui = parseAx25Ui(pushKissBytes(createKissDecoderState(), lastKiss).frames[0]!.data);
+    const packet = ui ? decodeAx25UiAprs(ui) : undefined;
+    expect(packet?.position?.label).toContain(`31°`);
   });
 
   it('updates armed interval settings in place without resetting the slot when minutes stay the same', async () => {

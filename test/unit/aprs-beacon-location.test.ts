@@ -7,7 +7,13 @@ import {
   type StationAntennaStore,
 } from '~/utils/antenna-station';
 import { maidenheadToLatLon } from '~/utils/maidenhead';
-import { formatAprsBeaconSummaryPosition, resolveAprsBeaconLocation } from '~/utils/aprs-beacon-location';
+import { defaultSavedRadioAprsBeacon } from '~/utils/aprs-beacon';
+import {
+  formatAprsBeaconSummaryPosition,
+  resolveAprsBeaconLocation,
+  resolveAprsBeaconStationPoint,
+  resolveBeaconForSend,
+} from '~/utils/aprs-beacon-location';
 import { dmsInputFromDecimal, formatLatitude, formatLongitude, parseDmsInput } from '~/utils/location-format';
 
 function storeWithHomeAt(thirty: number, lon: number): StationAntennaStore {
@@ -99,6 +105,22 @@ describe('resolveAprsBeaconLocation', () => {
   it('formats summary position strings in DMS', () => {
     expect(formatAprsBeaconSummaryPosition(30.5187, -97.879)).toBe(`30° 31' 07.32" N 97° 52' 44.40" W`);
     expect(formatAprsBeaconSummaryPosition(0, 0)).toBe(`0° 00' 00.00" N 0° 00' 00.00" E`);
+  });
+
+  it('resolveBeaconForSend uses live station coordinates for station mode', () => {
+    const store = storeWithHomeAt(30, -97);
+    const settings = {
+      ...defaultSavedRadioAprsBeacon(),
+      locationSource: 'station' as const,
+      latitude: 1,
+      longitude: 1,
+    };
+    const point = resolveAprsBeaconStationPoint(store);
+
+    expect(point?.latitude).toBeCloseTo(30, 4);
+    expect(resolveBeaconForSend(settings, point)?.latitude).toBeCloseTo(30, 4);
+    expect(resolveBeaconForSend(settings, undefined)).toBeUndefined();
+    expect(resolveBeaconForSend({ ...settings, locationSource: undefined }, point)?.latitude).toBe(1);
   });
 
   it('round-trips decimal degrees through DMS input', () => {

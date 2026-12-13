@@ -153,6 +153,12 @@ describe('APRS position beacon encode', () => {
     expect(parseSavedRadioAprsBeacon({ ...beacon, intervalMinutes: 5 })?.intervalMinutes).toBe(10);
   });
 
+  it('keeps locationSource only for station and treats legacy storage as custom', () => {
+    expect(parseSavedRadioAprsBeacon({ ...beacon, locationSource: 'station' })?.locationSource).toBe('station');
+    expect(parseSavedRadioAprsBeacon({ ...beacon, locationSource: 'custom' })?.locationSource).toBeUndefined();
+    expect(parseSavedRadioAprsBeacon(beacon)?.locationSource).toBeUndefined();
+  });
+
   it('rejects non-numeric altitude text instead of dropping it', () => {
     expect(parseBeaconAltitudeFeet('abc')).toEqual({ error: 'Enter altitude in feet from 0 to 999999' });
     expect(parseBeaconAltitudeFeet('1180')).toEqual({ feet: 1180 });

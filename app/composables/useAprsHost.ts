@@ -3,6 +3,7 @@ import { aprsConnectBlocked } from '~/utils/cat-memory-transfer';
 import { aprsPortMissingMessage } from '~/utils/aprs-d710';
 import type { AprsHostLink } from '~/utils/aprs-host-profile';
 import type { SavedRadioAprsBeacon } from '~/utils/aprs-beacon';
+import { resolveAprsBeaconStationPoint, resolveBeaconForSend } from '~/utils/aprs-beacon-location';
 import { createAprsHostSession, type AprsHostMessage, type AprsHostSession, type AprsHostSnapshot } from '~/utils/aprs-host-session';
 import { aprsHoldPaths, nextAprsPortHolds } from '~/utils/aprs-session';
 import { openAprsHostPort } from '~/utils/aprs-serial';
@@ -11,7 +12,10 @@ import { isPortMissingError } from '~/utils/serial-port-reconnect';
 
 const sessions = new Map<string, AprsHostSession>();
 
-function sessionFor(cardId: string): AprsHostSession {
+function sessionFor(
+  cardId: string,
+  resolveBeaconSettings: (settings: SavedRadioAprsBeacon) => SavedRadioAprsBeacon | undefined,
+): AprsHostSession {
   const existing = sessions.get(cardId);
 
   if (existing) {
@@ -23,6 +27,7 @@ function sessionFor(cardId: string): AprsHostSession {
     onAx25Ui(payload, origin) {
       ingestAprsAx25Ui(cardId, payload, { origin });
     },
+    resolveBeaconSettings,
   });
   sessions.set(cardId, created);
   return created;
@@ -38,6 +43,8 @@ function sessionFor(cardId: string): AprsHostSession {
  */
 export function useAprsHost() {
   const { lockedPorts, setHolderPorts } = useCatPortLock();
+  const { store: antennaStore } = useStationAntennas();
+  const { radioById, radios } = useSavedRadios();
   const monitorPorts = useState<Record<string, string>>('aprs-card-ports', () => ({}));
   const cardPorts = useState<Record<string, string>>('aprs-host-card-ports', () => ({}));
   const snapshots = useState<Record<string, AprsHostSnapshot>>('aprs-host-snapshots', () => ({}));
@@ -48,13 +55,48 @@ export function useAprsHost() {
     snapshots.value = session ? { ...snapshots.value, [cardId]: session.snapshot() } : snapshots.value;
   }
 
+  function resolveBeaconForCard(cardId: string, settings: SavedRadioAprsBeacon): SavedRadioAprsBeacon | undefined {
+    const point = resolveAprsBeaconStationPoint(antennaStore.value, radioById(cardId)?.stationId);
+
+    return resolveBeaconForSend(settings, point);
+  }
+
+  function session(cardId: string): AprsHostSession {
+    return sessionFor(cardId, (settings) => resolveBeaconForCard(cardId, settings));
+  }
+
+  function refreshArmedStationIntervals(): void {
+    for (const cardId of sessions.keys()) {
+      const interval = sessions.get(cardId)?.getBeaconIntervalState();
+
+      if (!interval || (interval.settings.locationSource ?? 'custom') !== 'station') {
+        continue;
+      }
+
+      setBeaconInterval(cardId, {
+        armed: true,
+        minutes: interval.minutes,
+        mine: interval.mine,
+        settings: interval.settings,
+      });
+    }
+  }
+
+  watch(antennaStore, () => {
+    refreshArmedStationIntervals();
+  }, { deep: true });
+
+  watch(radios, () => {
+    refreshArmedStationIntervals();
+  }, { deep: true });
+
   function syncHolds(next: Record<string, string>): void {
     cardPorts.value = next;
     setHolderPorts('aprs', aprsHoldPaths(monitorPorts.value, next));
   }
 
   function watchCard(cardId: string): void {
-    const session = sessionFor(cardId);
+    const session = session(cardId);
     const listener = () => publish(cardId);
     session.subscribe(listener);
     publish(cardId);
@@ -71,14 +113,14 @@ export function useAprsHost() {
     lines?: AprsHostSerialLines,
   ): Promise<void> {
     if (aprsConnectBlocked(lockedPorts.value, path, cardPorts.value[cardId])) {
-      const session = sessionFor(cardId);
+      const session = session(cardId);
       session.unavailable('That serial port is already open for CAT, the monitor, or APRS. Disconnect it first.');
       publish(cardId);
       return;
     }
 
     connecting.value = { ...connecting.value, [cardId]: true };
-    const session = sessionFor(cardId);
+    const session = session(cardId);
 
     try {
       await session.connect(path, async () => {
@@ -103,7 +145,7 @@ export function useAprsHost() {
   }
 
   function unavailable(cardId: string, message: string): void {
-    sessionFor(cardId).unavailable(message);
+    session(cardId).unavailable(message);
     publish(cardId);
   }
 
@@ -117,7 +159,7 @@ export function useAprsHost() {
     cardId: string,
     input: { mine: string; to: string; text: string },
   ): Promise<AprsHostMessage | undefined> {
-    const message = await sessionFor(cardId).send(input);
+    const message = await session(cardId).send(input);
     publish(cardId);
     return message;
   }
@@ -128,33 +170,33 @@ export function useAprsHost() {
   }
 
   function setHostLink(cardId: string, link: AprsHostLink | undefined): void {
-    sessionFor(cardId).setHostLink(link);
+    session(cardId).setHostLink(link);
     publish(cardId);
   }
 
   function setIdentity(cardId: string, call: string): string | undefined {
-    return sessionFor(cardId).setIdentity(call);
+    return session(cardId).setIdentity(call);
   }
 
   async function requestCommandPrompt(cardId: string): Promise<string | undefined> {
-    const reason = await sessionFor(cardId).requestCommandPrompt();
+    const reason = await session(cardId).requestCommandPrompt();
     publish(cardId);
     return reason;
   }
 
   function cancelCommand(cardId: string): void {
-    sessionFor(cardId).cancelCommand();
+    session(cardId).cancelCommand();
     publish(cardId);
   }
 
   async function enterHostKiss(cardId: string): Promise<string | undefined> {
-    const reason = await sessionFor(cardId).enterHostKiss();
+    const reason = await session(cardId).enterHostKiss();
     publish(cardId);
     return reason;
   }
 
   function retryDetection(cardId: string): string | undefined {
-    const reason = sessionFor(cardId).retryDetection();
+    const reason = session(cardId).retryDetection();
     publish(cardId);
     return reason;
   }
@@ -165,25 +207,25 @@ export function useAprsHost() {
   }
 
   function addKissDataListener(cardId: string, listener: (payload: Uint8Array) => void): () => void {
-    return sessionFor(cardId).addKissDataListener(listener);
+    return session(cardId).addKissDataListener(listener);
   }
 
   function addDisconnectHook(cardId: string, hook: () => Promise<void>): () => void {
-    return sessionFor(cardId).addDisconnectHook(hook);
+    return session(cardId).addDisconnectHook(hook);
   }
 
   function packetSendBlock(cardId: string): string | undefined {
-    return sessionFor(cardId).packetSendBlock();
+    return session(cardId).packetSendBlock();
   }
 
   async function writeKissData(cardId: string, payload: Uint8Array): Promise<string | undefined> {
-    const reason = await sessionFor(cardId).writeKissData(payload);
+    const reason = await session(cardId).writeKissData(payload);
     publish(cardId);
     return reason;
   }
 
   function setAckOptIn(cardId: string, on: boolean): string | undefined {
-    const reason = sessionFor(cardId).setAckOptIn(on);
+    const reason = session(cardId).setAckOptIn(on);
     publish(cardId);
     return reason;
   }
@@ -192,7 +234,7 @@ export function useAprsHost() {
     cardId: string,
     input: { mine: string; settings: SavedRadioAprsBeacon },
   ): Promise<{ ok: boolean; detail: string }> {
-    const result = await sessionFor(cardId).sendBeacon(input);
+    const result = await session(cardId).sendBeacon(input);
     publish(cardId);
     return result;
   }
@@ -201,7 +243,7 @@ export function useAprsHost() {
     cardId: string,
     input: { armed: boolean; minutes: number; mine: string; settings: SavedRadioAprsBeacon },
   ): string | undefined {
-    const reason = sessionFor(cardId).setBeaconInterval(input);
+    const reason = session(cardId).setBeaconInterval(input);
     publish(cardId);
     return reason;
   }

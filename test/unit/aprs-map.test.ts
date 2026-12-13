@@ -194,6 +194,19 @@ describe('APRS map own beacon', () => {
     expect(position?.longitude).toBe(-96.2);
   });
 
+  it('follows a linked station for station-location beacons', () => {
+    const stored = {
+      ...defaultSavedRadioAprsBeacon(),
+      locationSource: 'station' as const,
+      latitude: 1,
+      longitude: 1,
+    };
+    const position = resolveAprsMapOwnBeaconPosition('KF5UFJ-1', stored, homeAntennaStore(), HOME_STATION_ID);
+
+    expect(position?.latitude).toBeCloseTo(30.5187, 4);
+    expect(position?.longitude).toBeCloseTo(-97.879, 4);
+  });
+
   it('extends fit bounds with the own-beacon point', () => {
     const stationMap = aprsMapFeatures(stationsFrom(`${APRS_MAP_EXAMPLE_TEXT}\n`));
     const withOwn = aprsMapBounds(stationMap, { latitude: 45.5, longitude: -122.6 });
