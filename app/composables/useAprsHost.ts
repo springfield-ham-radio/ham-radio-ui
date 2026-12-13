@@ -17,6 +17,61 @@ const sessions = new Map<string, AprsHostSession>();
 
 let stationLocationWatcherRegistered = false;
 
+let beaconCatchUpRetainCount = 0;
+let removeBeaconCatchUpListeners: (() => void) | undefined;
+const beaconCatchUpReleaseByCard = new Map<string, () => void>();
+
+function catchUpIntervalBeaconsForAllSessions(publish: (cardId: string) => void): void {
+  for (const [cardId, session] of sessions) {
+    void session.runBeaconIntervalDueCheck().then(() => publish(cardId));
+  }
+}
+
+function retainBeaconCatchUpListeners(publish: (cardId: string) => void): () => void {
+  if (import.meta.server || typeof document === 'undefined') {
+    return () => undefined;
+  }
+
+  beaconCatchUpRetainCount += 1;
+
+  if (!removeBeaconCatchUpListeners) {
+    const onCatchUp = () => {
+      catchUpIntervalBeaconsForAllSessions(publish);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        onCatchUp();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onCatchUp);
+    removeBeaconCatchUpListeners = () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onCatchUp);
+    };
+  }
+
+  return () => {
+    beaconCatchUpRetainCount = Math.max(0, beaconCatchUpRetainCount - 1);
+
+    if (beaconCatchUpRetainCount === 0) {
+      removeBeaconCatchUpListeners?.();
+      removeBeaconCatchUpListeners = undefined;
+    }
+  };
+}
+
+function releaseBeaconCatchUpForCard(cardId: string): void {
+  beaconCatchUpReleaseByCard.get(cardId)?.();
+  beaconCatchUpReleaseByCard.delete(cardId);
+}
+
+function attachBeaconCatchUpForCard(cardId: string, publish: (cardId: string) => void): void {
+  releaseBeaconCatchUpForCard(cardId);
+  beaconCatchUpReleaseByCard.set(cardId, retainBeaconCatchUpListeners(publish));
+}
+
 export function stationLocationWatchKey(store: StationAntennaStore, radios: readonly SavedRadio[]): string {
   const stationPart = store.stations
     .map((station) => [station.id, station.latitude ?? '', station.longitude ?? '', station.gridsquare ?? '', station.locationSource].join('\u{1f}'))
@@ -106,8 +161,14 @@ export function useAprsHost() {
     const listener = () => publish(cardId);
     hostSession.subscribe(listener);
     publish(cardId);
+
+    if (hostSession.snapshot().connected) {
+      attachBeaconCatchUpForCard(cardId, publish);
+    }
+
     onScopeDispose(() => {
       hostSession.unsubscribe(listener);
+      releaseBeaconCatchUpForCard(cardId);
     });
   }
 
@@ -143,6 +204,7 @@ export function useAprsHost() {
 
       if (hostSession.snapshot().connected) {
         syncHolds(nextAprsPortHolds(cardPorts.value, cardId, path));
+        attachBeaconCatchUpForCard(cardId, publish);
       }
     } finally {
       connecting.value = { ...connecting.value, [cardId]: false };
@@ -157,6 +219,7 @@ export function useAprsHost() {
 
   async function disconnect(cardId: string): Promise<void> {
     await sessions.get(cardId)?.disconnect();
+    releaseBeaconCatchUpForCard(cardId);
     syncHolds(nextAprsPortHolds(cardPorts.value, cardId, undefined));
     publish(cardId);
   }

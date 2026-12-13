@@ -2791,6 +2791,7 @@ export function createAprsHostSession(options?: {
       };
     },
     async runBeaconIntervalDueCheck() {
+      await maybeSendIntervalBeacon();
       publish();
     },
     cancel(key) {
