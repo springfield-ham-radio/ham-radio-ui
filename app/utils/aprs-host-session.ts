@@ -190,6 +190,8 @@ export interface AprsHostSession {
   /** Interval beacons stop on Disconnect and are off on each Connect. */
   setBeaconInterval(input: { armed: boolean; minutes: number; mine: string; settings: SavedRadioAprsBeacon }): string | undefined;
   getBeaconIntervalState(): { minutes: number; mine: string; settings: SavedRadioAprsBeacon } | undefined;
+  /** Wall-clock interval due check (for example on visibility or focus catch-up). */
+  runBeaconIntervalDueCheck(): Promise<void>;
   cancel(key: string): void;
   /** Move the test clock. Waiting messages retry or time out. Disconnect clears them first. */
   advance(ms: number): Promise<void>;
@@ -2787,6 +2789,9 @@ export function createAprsHostSession(options?: {
         mine: formatAx25Call(beaconIntervalSource),
         settings: beaconIntervalSettings,
       };
+    },
+    async runBeaconIntervalDueCheck() {
+      publish();
     },
     cancel(key) {
       waiting.delete(key);
