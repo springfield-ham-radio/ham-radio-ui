@@ -14,6 +14,7 @@ import {
   encodeAprsBeaconFrame,
   formatAprsBeaconPositionBody,
   normalizeBeaconComment,
+  applyBeaconFormSharedFields,
   parseBeaconAltitudeFeet,
   parseBeaconDecimalDegrees,
   parseSavedRadioAprsBeacon,
@@ -210,5 +211,16 @@ describe('APRS position beacon encode', () => {
 
     expect(normalizeBeaconComment(longComment, undefined)).toBe(longComment);
     expect(normalizeBeaconComment(longComment, 100).length).toBeLessThan(longComment.length);
+  });
+
+  it('applyBeaconFormSharedFields drops cleared altitude and comment from the base object', () => {
+    const cleared = applyBeaconFormSharedFields(beacon, {
+      altitudeText: '',
+      symbolTable: '/',
+      symbolCode: '-',
+    });
+
+    expect(cleared?.altitudeFt).toBeUndefined();
+    expect('altitudeFt' in (cleared ?? {})).toBe(false);
   });
 });

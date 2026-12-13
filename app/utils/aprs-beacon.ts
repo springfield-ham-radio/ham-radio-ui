@@ -412,11 +412,11 @@ export function applyBeaconFormSharedFields(
   }
 
   const altitudeFt = altitude.feet;
-  const comment = base.comment ? normalizeBeaconComment(base.comment, altitudeFt) : undefined;
+  const { altitudeFt: _droppedAlt, comment: baseComment, ...baseRest } = base;
+  const comment = baseComment ? normalizeBeaconComment(baseComment, altitudeFt) : undefined;
 
   return {
-    ...base,
-    path: base.path,
+    ...baseRest,
     intervalMinutes: clampBeaconIntervalMinutes(base.intervalMinutes),
     symbolTable: form.symbolTable,
     symbolCode: form.symbolCode,

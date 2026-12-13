@@ -63,7 +63,16 @@ const stubs = {
     props: ['open', 'title', 'description'],
     emits: ['update:open'],
     setup(props, { slots }) {
-      return () => (props.open ? h('div', { class: 'u-modal' }, [slots.body?.(), slots.footer?.()]) : null);
+      return () => (props.open
+        ? h(
+          'div',
+          {
+            class: 'u-modal',
+            onClick: (event: Event) => event.stopPropagation(),
+          },
+          [slots.body?.(), slots.footer?.()],
+        )
+        : null);
     },
   }),
   UButton: defineComponent({
@@ -724,6 +733,84 @@ describe('AprsBeacon layout', () => {
     await nextTick();
 
     expect(storedBeacon()?.altitudeFt).toBe(2000);
+  });
+
+  it('omits altitudeFt on Save when Station mode altitude text is cleared', async () => {
+    localStorage.setItem(
+      SAVED_RADIOS_STORAGE_KEY,
+      JSON.stringify({
+        radios: [{
+          id: 'radio-1',
+          name: 'Mobile',
+          manufacturer: 'Kenwood',
+          model: 'TM-D710',
+          serialPort: '/dev/ttyUSB0',
+          createdAt: 1,
+          updatedAt: 1,
+          aprsBeacon: {
+            latitude: 30.5187,
+            longitude: -97.879,
+            symbolTable: '/',
+            symbolCode: '-',
+            path: 'WIDE1-1,WIDE2-1',
+            intervalMinutes: 30,
+            locationSource: 'station',
+            altitudeFt: 1180,
+          },
+        }],
+      }),
+    );
+    stateStore.set('saved-radios', ref(readSavedRadioStore()));
+
+    const wrapper = mountBeacon();
+    await openBeaconModal(wrapper);
+    const altitude = findAltitudeInput(wrapper);
+    await altitude.setValue('');
+    await altitude.trigger('input');
+    await altitude.trigger('change');
+    await wrapper.findAll('button').find((button) => button.text() === 'Save')!.trigger('click');
+    await nextTick();
+
+    expect(storedBeacon()?.altitudeFt).toBeUndefined();
+  });
+
+  it('does not arm the interval on Save when station location is missing', async () => {
+    stateStore.set('station-antenna-store', ref(defaultStationAntennaStore()));
+    localStorage.setItem(
+      SAVED_RADIOS_STORAGE_KEY,
+      JSON.stringify({
+        radios: [{
+          id: 'radio-1',
+          name: 'Mobile',
+          manufacturer: 'Kenwood',
+          model: 'TM-D710',
+          serialPort: '/dev/ttyUSB0',
+          createdAt: 1,
+          updatedAt: 1,
+          aprsBeacon: {
+            latitude: 30.5187,
+            longitude: -97.879,
+            symbolTable: '/',
+            symbolCode: '-',
+            path: 'WIDE1-1,WIDE2-1',
+            intervalMinutes: 30,
+            locationSource: 'station',
+          },
+        }],
+      }),
+    );
+    stateStore.set('saved-radios', ref(readSavedRadioStore()));
+    hostStub.snapshots.value = { 'radio-1': kissReadySnapshot(false) };
+
+    const wrapper = mountBeacon();
+    await openBeaconModal(wrapper);
+    await wrapper.find('.u-switch').trigger('click');
+    hostStub.setBeaconInterval.mockClear();
+    await wrapper.findAll('button').find((button) => button.text() === 'Save')!.trigger('click');
+    await flushPromises();
+
+    const armedCalls = hostStub.setBeaconInterval.mock.calls.filter((call) => call[1]?.armed === true);
+    expect(armedCalls).toHaveLength(0);
   });
 
   it('restores Custom coordinates after Station and back without Save', async () => {

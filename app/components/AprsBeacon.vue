@@ -485,7 +485,7 @@ const intervalFormGateError = computed(() => {
 
 const intervalDisarmBlocked = computed(() => Boolean(mineBlock.value ?? intervalFormGateError.value ?? kissBlock.value));
 
-const intervalBlocked = computed(() => Boolean(intervalDisarmBlocked.value ?? stationLocationBlock.value));
+const intervalBlocked = computed(() => intervalDisarmBlocked.value || Boolean(stationLocationBlock.value));
 
 const intervalSwitchDisabled = computed(() => {
   if (intervalDisarmBlocked.value) {
@@ -603,10 +603,6 @@ function onLocationMode(mode: 'station' | 'custom'): void {
   }
 
   locationMode.value = mode;
-}
-
-function chooseCustomLocationMode(): void {
-  onLocationMode('custom');
 }
 
 function onPath(value: string | number): void {
@@ -813,7 +809,7 @@ function saveModal(): void {
             </UFormField>
           </div>
           <UFormField label="Location">
-            <div class="flex flex-wrap gap-2" role="group" aria-label="Location">
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Location" @click.stop>
               <button
                 type="button"
                 class="rounded-md border border-default px-2.5 py-1.5 text-sm"
@@ -821,7 +817,7 @@ function saveModal(): void {
                 data-test="beacon-location-station"
                 :disabled="!canPickStationLocation"
                 :aria-pressed="locationMode === 'station'"
-                @click.stop="onLocationMode('station')"
+                @click="onLocationMode('station')"
               >
                 Station location
               </button>
@@ -831,7 +827,7 @@ function saveModal(): void {
                 :class="locationMode === 'custom' ? 'bg-primary text-white' : 'bg-default text-highlighted'"
                 data-test="beacon-location-custom"
                 :aria-pressed="locationMode === 'custom'"
-                @click.stop="chooseCustomLocationMode"
+                @click="onLocationMode('custom')"
               >
                 Custom location
               </button>
