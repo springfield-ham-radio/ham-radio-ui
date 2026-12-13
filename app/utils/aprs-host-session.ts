@@ -430,6 +430,7 @@ export function createAprsHostSession(options?: {
       rememberRxTraceNote(note);
 
       scheduleRxTraceIdleCommit();
+      void maybeSendIntervalBeacon();
       return;
     }
 
@@ -461,6 +462,26 @@ export function createAprsHostSession(options?: {
     retryTimer = setInterval(() => {
       void advanceMs(1000);
     }, 1000);
+  }
+
+  async function maybeSendIntervalBeacon(): Promise<void> {
+    if (
+      !beaconIntervalArmed
+      || !beaconIntervalSource
+      || !beaconIntervalSettings
+      || !kissConfirmed
+      || !allowHardwareTransmit
+      || now() - lastIntervalBeaconAt < beaconIntervalMinutes * 60_000
+    ) {
+      return;
+    }
+
+    lastIntervalBeaconAt = now();
+    const result = await transmitBeacon(beaconIntervalSource, beaconIntervalSettings);
+
+    if (!result.ok) {
+      lastBeaconDetail = result.detail.startsWith('Not sent') ? result.detail : `Not sent. ${result.detail}`;
+    }
   }
 
   function beaconTransmitBlock(): string | undefined {
@@ -524,7 +545,7 @@ export function createAprsHostSession(options?: {
 
     record('tx-frame', frame, 'Position beacon. Not a KISS enter command.');
     options?.onAx25Ui?.(ax25, 'transmitted');
-    lastBeaconAt = clock;
+    lastBeaconAt = now();
     lastBeaconDetail = 'Sent';
     return { ok: true, detail: 'Sent' };
   }
@@ -2802,21 +2823,7 @@ export function createAprsHostSession(options?: {
         await transmitWaiting(item);
       }
 
-      if (
-        beaconIntervalArmed
-        && beaconIntervalSource
-        && beaconIntervalSettings
-        && kissConfirmed
-        && allowHardwareTransmit
-        && now() - lastIntervalBeaconAt >= beaconIntervalMinutes * 60_000
-      ) {
-        lastIntervalBeaconAt = now();
-        const result = await transmitBeacon(beaconIntervalSource, beaconIntervalSettings);
-
-        if (!result.ok) {
-          lastBeaconDetail = result.detail.startsWith('Not sent') ? result.detail : `Not sent. ${result.detail}`;
-        }
-      }
+      await maybeSendIntervalBeacon();
 
       stopRetryIfIdle();
       publish();
