@@ -1,5 +1,6 @@
 import { effectScope, ref, watch as vueWatch } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defaultSavedRadioAprsBeacon } from '~/utils/aprs-beacon';
 import {
   HOME_STATION_ID,
   defaultStationAntennaStore,
