@@ -2741,7 +2741,7 @@ export function createAprsHostSession(options?: {
         beaconIntervalSettings = input.settings;
 
         if (!alreadyArmed || minutesChanged) {
-          lastIntervalBeaconAt = clock;
+          lastIntervalBeaconAt = now();
         }
 
         ensureAdvanceTimer();
@@ -2808,9 +2808,9 @@ export function createAprsHostSession(options?: {
         && beaconIntervalSettings
         && kissConfirmed
         && allowHardwareTransmit
-        && clock - lastIntervalBeaconAt >= beaconIntervalMinutes * 60_000
+        && now() - lastIntervalBeaconAt >= beaconIntervalMinutes * 60_000
       ) {
-        lastIntervalBeaconAt = clock;
+        lastIntervalBeaconAt = now();
         const result = await transmitBeacon(beaconIntervalSource, beaconIntervalSettings);
 
         if (!result.ok) {
