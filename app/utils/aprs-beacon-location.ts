@@ -100,36 +100,15 @@ export function resolveAprsBeaconLocation(
 }
 
 /**
- * Live station coordinates for a linked radio, or the same fallback as {@link resolveAprsBeaconLocation}.
+ * Live station coordinates for a linked radio, falling back to the selected station when needed.
  */
 export function resolveAprsBeaconStationPoint(
   store: StationAntennaStore,
   stationId?: string,
 ): AprsBeaconStationPoint | undefined {
-  if (stationId) {
-    const station = store.stations.find((entry) => entry.id === stationId);
-
-    if (!station) {
-      return undefined;
-    }
-
-    const point = coordinatesFromStation(station);
-
-    if (!point) {
-      return undefined;
-    }
-
-    const gridsquare = pointToMaidenhead(point, 6);
-
-    return {
-      latitude: point.latitude,
-      longitude: point.longitude,
-      nickname: station.nickname,
-      ...(gridsquare ? { gridsquare } : {}),
-    };
-  }
-
-  const prefill = resolveAprsBeaconLocation(store);
+  const prefill =
+    resolveAprsBeaconLocation(store, stationId !== undefined ? { stationId } : undefined)
+    ?? (stationId !== undefined ? resolveAprsBeaconLocation(store) : undefined);
 
   if (!prefill) {
     return undefined;

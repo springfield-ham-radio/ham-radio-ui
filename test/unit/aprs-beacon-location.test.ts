@@ -107,6 +107,25 @@ describe('resolveAprsBeaconLocation', () => {
     expect(formatAprsBeaconSummaryPosition(0, 0)).toBe(`0° 00' 00.00" N 0° 00' 00.00" E`);
   });
 
+  it('resolveAprsBeaconStationPoint falls back to the selected station when a linked id has no location', () => {
+    const store = storeWithHomeAt(30, -97);
+    const stations = [
+      ...store.stations,
+      {
+        id: 'station-missing',
+        nickname: 'Field',
+        createdAt: 1,
+        updatedAt: 1,
+        locationSource: 'coordinates' as const,
+      },
+    ];
+
+    const point = resolveAprsBeaconStationPoint({ ...store, stations }, 'station-missing');
+
+    expect(point?.latitude).toBeCloseTo(30, 4);
+    expect(point?.nickname).toBe('Home');
+  });
+
   it('resolveBeaconForSend uses live station coordinates for station mode', () => {
     const store = storeWithHomeAt(30, -97);
     const settings = {

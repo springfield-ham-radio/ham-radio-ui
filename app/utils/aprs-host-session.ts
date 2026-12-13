@@ -480,7 +480,11 @@ export function createAprsHostSession(options?: {
   }
 
   function resolveBeaconSettings(settings: SavedRadioAprsBeacon): SavedRadioAprsBeacon | undefined {
-    const resolved = options?.resolveBeaconSettings ? options.resolveBeaconSettings(settings) : settings;
+    const resolved = options?.resolveBeaconSettings
+      ? options.resolveBeaconSettings(settings)
+      : (settings.locationSource ?? 'custom') === 'station'
+        ? undefined
+        : settings;
 
     if (!resolved || aprsBeaconSettingsError(resolved)) {
       return undefined;

@@ -58,12 +58,14 @@ function homeStoreWithCoords() {
 }
 
 const stubs = {
-  UModal: {
+  UModal: defineComponent({
     name: 'UModal',
     props: ['open', 'title', 'description'],
     emits: ['update:open'],
-    template: '<div v-if="open" class="u-modal"><slot name="body" /><slot name="footer" /></div>',
-  },
+    setup(props, { slots }) {
+      return () => (props.open ? h('div', { class: 'u-modal' }, [slots.body?.(), slots.footer?.()]) : null);
+    },
+  }),
   UButton: defineComponent({
     name: 'UButton',
     props: ['label', 'disabled'],
@@ -175,7 +177,9 @@ function locationButton(wrapper: ReturnType<typeof mountBeacon>, label: string) 
 }
 
 async function chooseCustomLocation(wrapper: ReturnType<typeof mountBeacon>) {
-  await wrapper.get('[data-test="beacon-location-custom"]').trigger('click');
+  const button = wrapper.get('[data-test="beacon-location-custom"]').element as HTMLButtonElement;
+  button.click();
+  await nextTick();
   await flushPromises();
 }
 
@@ -499,16 +503,17 @@ describe('AprsBeacon layout', () => {
     );
   });
 
-  it('shows an interval-on badge after the session arms', async () => {
-    hostStub.snapshots.value = { 'radio-1': kissReadySnapshot(true) };
+  it('shows an interval-on badge after Save arms the interval', async () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
     await wrapper.find('.u-switch').trigger('click');
     await wrapper.findAll('button').find((button) => button.text() === 'Save')!.trigger('click');
-    await nextTick();
+    await flushPromises();
 
-    hostStub.snapshots.value = { 'radio-1': kissReadySnapshot(true) };
+    expect(hostStub.setBeaconInterval).toHaveBeenCalledWith('radio-1', expect.objectContaining({ armed: true }));
+    hostStub.snapshots.value = { 'radio-1': kissReadySnapshot(true, { lastBeaconDetail: 'Sent' }) };
+    await nextTick();
     expect(beaconBadgeButton(wrapper).text()).toContain('Beacon: Interval on');
     expect(beaconBadgeButton(wrapper).text()).toContain('every 30 min');
   });
@@ -653,6 +658,99 @@ describe('AprsBeacon layout', () => {
     expect(comment.attributes('maxlength')).toBe('34');
     expect((comment.element as HTMLInputElement).value.length).toBeLessThanOrEqual(34);
     expect(wrapper.text()).toMatch(/\/34/);
+  });
+
+  it('keeps an armed interval when station location is removed and shows a warning after a skipped send', async () => {
+    localStorage.setItem(
+      SAVED_RADIOS_STORAGE_KEY,
+      JSON.stringify({
+        radios: [{
+          id: 'radio-1',
+          name: 'Mobile',
+          manufacturer: 'Kenwood',
+          model: 'TM-D710',
+          serialPort: '/dev/ttyUSB0',
+          createdAt: 1,
+          updatedAt: 1,
+          aprsBeacon: {
+            latitude: 30.5187,
+            longitude: -97.879,
+            symbolTable: '/',
+            symbolCode: '-',
+            path: 'WIDE1-1,WIDE2-1',
+            intervalMinutes: 30,
+            locationSource: 'station',
+          },
+        }],
+      }),
+    );
+    const storeRef = ref(homeStoreWithCoords());
+    stateStore.set('station-antenna-store', storeRef);
+    stateStore.set('saved-radios', ref(readSavedRadioStore()));
+
+    hostStub.snapshots.value = { 'radio-1': kissReadySnapshot(true) };
+    const wrapper = mountBeacon();
+
+    hostStub.setBeaconInterval.mockClear();
+    const home = storeRef.value.stations.find((entry) => entry.id === HOME_STATION_ID)!;
+    storeRef.value = replaceStationInStore(
+      storeRef.value,
+      updateRadioStation(home, {
+        nickname: 'Home',
+        locationSource: 'coordinates',
+      }),
+    );
+    await flushPromises();
+
+    const disarmCalls = hostStub.setBeaconInterval.mock.calls.filter((call) => call[1]?.armed === false);
+    expect(disarmCalls).toHaveLength(0);
+
+    hostStub.snapshots.value = {
+      'radio-1': kissReadySnapshot(true, { lastBeaconDetail: 'Not sent. Station location is not set.' }),
+    };
+    await nextTick();
+    expect(beaconBadgeButton(wrapper).attributes('color')).toBe('warning');
+  });
+
+  it('saves altitude from Station location mode', async () => {
+    const wrapper = mountBeacon();
+
+    await openBeaconModal(wrapper);
+    const altitude = findAltitudeInput(wrapper);
+    await altitude.setValue('2000');
+    await altitude.trigger('input');
+    await altitude.trigger('change');
+    await wrapper.findAll('button').find((button) => button.text() === 'Save')!.trigger('click');
+    await nextTick();
+
+    expect(storedBeacon()?.altitudeFt).toBe(2000);
+  });
+
+  it('restores Custom coordinates after Station and back without Save', async () => {
+    const wrapper = mountBeacon();
+
+    await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
+    await fillDmsCoordinate(wrapper, 'latitude', 12.25);
+    await fillDmsCoordinate(wrapper, 'longitude', -45.5);
+    await locationButton(wrapper, 'Station location').trigger('click');
+    await flushPromises();
+    await locationButton(wrapper, 'Custom location').trigger('click');
+    await flushPromises();
+
+    expect((findLatitudeDegreesInput(wrapper).element as HTMLInputElement).value).toBe(
+      dmsInputFromDecimal(12.25, 'latitude').degrees,
+    );
+  });
+
+  it('defaults a new radio without any station location to Custom and disables Station', async () => {
+    stateStore.set('station-antenna-store', ref(defaultStationAntennaStore()));
+    const wrapper = mountBeacon();
+
+    await openBeaconModal(wrapper);
+    expect(wrapper.get('[data-test="beacon-location-custom"]').attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('[data-test="beacon-location-station"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.text()).toContain('No station location set');
   });
 
   it('does not disarm the interval when the modal has invalid altitude before Save', async () => {

@@ -3,7 +3,6 @@ import { formatAx25Call, canonicalAx25Call } from '~/utils/aprs-ax25';
 import type { SavedRadioAprsBeacon } from '~/utils/aprs-beacon';
 import {
   formatAprsBeaconSummaryPosition,
-  resolveAprsBeaconLocation,
   resolveAprsBeaconStationPoint,
   resolveBeaconForSend,
 } from '~/utils/aprs-beacon-location';
@@ -228,13 +227,9 @@ export function resolveAprsMapOwnBeaconPosition(
       latitude = resolved.latitude;
       longitude = resolved.longitude;
     }
-  } else {
-    const prefill = stationPoint ?? resolveAprsBeaconLocation(store);
-
-    if (prefill && isPlottableAprsPosition(prefill)) {
-      latitude = prefill.latitude;
-      longitude = prefill.longitude;
-    }
+  } else if (stationPoint && isPlottableAprsPosition(stationPoint)) {
+    latitude = stationPoint.latitude;
+    longitude = stationPoint.longitude;
   }
 
   if (latitude === undefined || longitude === undefined) {

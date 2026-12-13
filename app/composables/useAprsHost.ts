@@ -1,9 +1,12 @@
+import { effectScope } from 'vue';
 import { ingestAprsAx25Ui } from '~/composables/useAprs';
 import { aprsConnectBlocked } from '~/utils/cat-memory-transfer';
 import { aprsPortMissingMessage } from '~/utils/aprs-d710';
 import type { AprsHostLink } from '~/utils/aprs-host-profile';
 import type { SavedRadioAprsBeacon } from '~/utils/aprs-beacon';
 import { resolveAprsBeaconStationPoint, resolveBeaconForSend } from '~/utils/aprs-beacon-location';
+import type { StationAntennaStore } from '~/utils/antenna-station';
+import type { SavedRadio } from '~/utils/saved-radios';
 import { createAprsHostSession, type AprsHostMessage, type AprsHostSession, type AprsHostSnapshot } from '~/utils/aprs-host-session';
 import { aprsHoldPaths, nextAprsPortHolds } from '~/utils/aprs-session';
 import { openAprsHostPort } from '~/utils/aprs-serial';
@@ -11,6 +14,17 @@ import type { AprsHostFlowControl, AprsHostSerialLines } from '~/utils/aprs-seri
 import { isPortMissingError } from '~/utils/serial-port-reconnect';
 
 const sessions = new Map<string, AprsHostSession>();
+
+let stationLocationWatcherRegistered = false;
+
+export function stationLocationWatchKey(store: StationAntennaStore, radios: readonly SavedRadio[]): string {
+  const stationPart = store.stations
+    .map((station) => [station.id, station.latitude ?? '', station.longitude ?? '', station.gridsquare ?? '', station.locationSource].join('\u{1f}'))
+    .join('\u{1e}');
+  const radioPart = radios.map((radio) => `${radio.id}\u{1f}${radio.stationId ?? ''}`).join('\u{1e}');
+
+  return `${stationPart}\u{1d}|${radioPart}`;
+}
 
 function sessionFor(
   cardId: string,
@@ -44,7 +58,7 @@ function sessionFor(
 export function useAprsHost() {
   const { lockedPorts, setHolderPorts } = useCatPortLock();
   const { store: antennaStore } = useStationAntennas();
-  const { radioById, radios } = useSavedRadios();
+  const { radioById } = useSavedRadios();
   const monitorPorts = useState<Record<string, string>>('aprs-card-ports', () => ({}));
   const cardPorts = useState<Record<string, string>>('aprs-host-card-ports', () => ({}));
   const snapshots = useState<Record<string, AprsHostSnapshot>>('aprs-host-snapshots', () => ({}));
@@ -81,14 +95,6 @@ export function useAprsHost() {
       });
     }
   }
-
-  watch(antennaStore, () => {
-    refreshArmedStationIntervals();
-  }, { deep: true });
-
-  watch(radios, () => {
-    refreshArmedStationIntervals();
-  }, { deep: true });
 
   function syncHolds(next: Record<string, string>): void {
     cardPorts.value = next;
@@ -246,6 +252,21 @@ export function useAprsHost() {
     const reason = getHostSession(cardId).setBeaconInterval(input);
     publish(cardId);
     return reason;
+  }
+
+  if (!stationLocationWatcherRegistered) {
+    stationLocationWatcherRegistered = true;
+    const scope = effectScope(true);
+
+    scope.run(() => {
+      const { store: watchedStore } = useStationAntennas();
+      const { radios: watchedRadios } = useSavedRadios();
+
+      watch(
+        () => stationLocationWatchKey(watchedStore.value, watchedRadios.value),
+        () => refreshArmedStationIntervals(),
+      );
+    });
   }
 
   return {

@@ -12,6 +12,7 @@ import {
   capBeaconCommentInput,
   beaconPathError,
   normalizeBeaconComment,
+  applyBeaconFormSharedFields,
   clampBeaconIntervalMinutes,
   defaultSavedRadioAprsBeacon,
   parseBeaconAltitudeFeet,
@@ -68,6 +69,7 @@ const longitudeDms = ref<DmsInput>(emptyDmsInput('longitude'));
 const altitudeText = ref('');
 const symbolKey = ref('/-');
 const intervalArmed = ref(false);
+const lastCustomDms = ref<{ latitude: DmsInput; longitude: DmsInput } | undefined>(undefined);
 
 function parsedDecimal(result: DmsParseResult): number | undefined {
   return 'value' in result ? result.value : undefined;
@@ -218,7 +220,7 @@ watch(
   { immediate: true },
 );
 
-watch([selectedStationId, linkedStationId], () => {
+watch([selectedStationId, linkedStationId, stationPoint, canPickStationLocation], () => {
   if (modalOpen.value) {
     return;
   }
@@ -234,7 +236,25 @@ watch([selectedStationId, linkedStationId], () => {
 });
 
 watch(locationMode, (mode, previous) => {
-  if (mode !== 'custom' || mode === previous) {
+  if (mode === previous) {
+    return;
+  }
+
+  if (previous === 'custom' && mode === 'station') {
+    lastCustomDms.value = {
+      latitude: { ...latitudeDms.value },
+      longitude: { ...longitudeDms.value },
+    };
+    return;
+  }
+
+  if (mode !== 'custom') {
+    return;
+  }
+
+  if (lastCustomDms.value) {
+    latitudeDms.value = { ...lastCustomDms.value.latitude };
+    longitudeDms.value = { ...lastCustomDms.value.longitude };
     return;
   }
 
@@ -326,12 +346,24 @@ const formError = computed(() => {
   }
 
   if (locationMode.value === 'station') {
+    const altitude = parseBeaconAltitudeFeet(altitudeText.value);
+
+    if (altitude.error) {
+      return altitude.error;
+    }
+
     if (modalValidated.value && pathError.value) {
       return pathError.value;
     }
 
     if (modalValidated.value && commentError.value) {
       return commentError.value;
+    }
+
+    if (modalValidated.value) {
+      const resolved = resolvedBeaconSettings();
+
+      return resolved ? aprsBeaconSettingsError(resolved) : undefined;
     }
 
     return undefined;
@@ -360,13 +392,15 @@ const formError = computed(() => {
 });
 
 function buildSettings(): SavedRadioAprsBeacon | undefined {
-  const shared = {
-    ...settings.value,
-    path: settings.value.path,
-    intervalMinutes: settings.value.intervalMinutes,
+  const shared = applyBeaconFormSharedFields(settings.value, {
+    altitudeText: altitudeText.value,
     symbolTable: settings.value.symbolTable,
     symbolCode: settings.value.symbolCode,
-  };
+  });
+
+  if (!shared) {
+    return undefined;
+  }
 
   if (locationMode.value === 'station') {
     const point = stationPoint.value;
@@ -376,12 +410,10 @@ function buildSettings(): SavedRadioAprsBeacon | undefined {
       locationSource: 'station',
       latitude: point?.latitude ?? settings.value.latitude,
       longitude: point?.longitude ?? settings.value.longitude,
-      ...(settings.value.comment ? { comment: settings.value.comment } : {}),
-      ...(settings.value.altitudeFt !== undefined ? { altitudeFt: settings.value.altitudeFt } : {}),
     };
   }
 
-  const draft = draftFromForm.value;
+  const draft = draftFromParts(shared, latitudeDms.value, longitudeDms.value, altitudeText.value);
 
   if (!draft || aprsBeaconSettingsError(draft)) {
     return undefined;
@@ -437,17 +469,31 @@ const stationLocationBlock = computed(() => {
 
 const sendBlock = computed(() => mineBlock.value ?? formError.value ?? stationLocationBlock.value ?? kissBlock.value);
 
-const intervalGateError = computed(() => {
+const intervalFormGateError = computed(() => {
   const resolved = resolvedBeaconSettings();
 
-  if (!resolved) {
-    return formError.value ?? stationLocationBlock.value ?? 'Enter latitude and longitude in degrees, minutes, and seconds.';
+  if (resolved) {
+    return aprsBeaconSettingsError(resolved);
   }
 
-  return aprsBeaconSettingsError(resolved);
+  if (locationMode.value === 'station') {
+    return formError.value;
+  }
+
+  return formError.value ?? 'Enter latitude and longitude in degrees, minutes, and seconds.';
 });
 
-const intervalBlocked = computed(() => Boolean(mineBlock.value ?? intervalGateError.value ?? kissBlock.value));
+const intervalDisarmBlocked = computed(() => Boolean(mineBlock.value ?? intervalFormGateError.value ?? kissBlock.value));
+
+const intervalBlocked = computed(() => Boolean(intervalDisarmBlocked.value ?? stationLocationBlock.value));
+
+const intervalSwitchDisabled = computed(() => {
+  if (intervalDisarmBlocked.value) {
+    return true;
+  }
+
+  return Boolean(stationLocationBlock.value && !intervalArmed.value);
+});
 
 const beaconStatus = computed(() => {
   const detail = snapshot.value?.lastBeaconDetail;
@@ -503,17 +549,21 @@ const badgeTooltip = computed(() => {
 });
 
 const modalSettingsSummary = computed(() => {
-  const draft = resolvedBeaconSettings();
+  const draft = buildSettings();
+  const resolved = draft ? resolvedBeaconSettings(draft) : undefined;
+  const position = resolved
+    ? formatAprsBeaconSummaryPosition(resolved.latitude, resolved.longitude)
+    : 'No position';
+  const summarySettings = resolved ?? draft;
 
-  if (!draft) {
+  if (!summarySettings) {
     return undefined;
   }
 
-  const position = formatAprsBeaconSummaryPosition(draft.latitude, draft.longitude);
   const symbol = APRS_BEACON_SYMBOLS.find(
-    (entry) => entry.table === draft.symbolTable && entry.code === draft.symbolCode,
-  )?.label ?? `${draft.symbolTable}${draft.symbolCode}`;
-  const path = draft.path.trim() || 'direct';
+    (entry) => entry.table === summarySettings.symbolTable && entry.code === summarySettings.symbolCode,
+  )?.label ?? `${summarySettings.symbolTable}${summarySettings.symbolCode}`;
+  const path = summarySettings.path.trim() || 'direct';
 
   return `${position} · ${symbol} · ${path.toUpperCase()}`;
 });
@@ -553,6 +603,10 @@ function onLocationMode(mode: 'station' | 'custom'): void {
   }
 
   locationMode.value = mode;
+}
+
+function chooseCustomLocationMode(): void {
+  onLocationMode('custom');
 }
 
 function onPath(value: string | number): void {
@@ -614,7 +668,7 @@ function disarmInterval(): void {
   });
 }
 
-watch(intervalBlocked, (blocked) => {
+watch(intervalDisarmBlocked, (blocked) => {
   if (blocked && !modalOpen.value) {
     disarmInterval();
   }
@@ -664,11 +718,13 @@ function openModal(): void {
   lonTouched.value = false;
   altTouched.value = false;
   intervalArmed.value = snapshot.value?.beaconIntervalArmed === true;
+  lastCustomDms.value = undefined;
   modalBaseline = captureFormSnapshot();
   modalOpen.value = true;
 }
 
 function cancelModal(): void {
+  lastCustomDms.value = undefined;
   applySnapshot(modalBaseline);
   modalValidated.value = false;
   modalOpen.value = false;
@@ -727,7 +783,7 @@ function saveModal(): void {
     <UModal
       :open="modalOpen"
       title="Position beacon"
-      description="Manual WGS84 position for KISS. The radio GPS is not read while KISS is on."
+      description="Position beacon for KISS from station coordinates or custom WGS84. The radio GPS is not read while KISS is on."
       class="max-w-lg"
       @update:open="(open) => { if (!open) cancelModal(); }"
     >
@@ -736,7 +792,7 @@ function saveModal(): void {
           <span>{{ beaconStatus }}</span>
           <template v-if="modalSettingsSummary">
             <span class="text-muted"> · </span>
-            <span>{{ modalSettingsSummary }}</span>
+            <span :class="stationLocationMissing ? 'text-warning' : undefined">{{ modalSettingsSummary }}</span>
           </template>
         </p>
         <div class="grid gap-3">
@@ -745,7 +801,7 @@ function saveModal(): void {
               :model-value="intervalArmed"
               label="Interval"
               :description="intervalHint"
-              :disabled="intervalBlocked"
+              :disabled="intervalSwitchDisabled"
               @update:model-value="onIntervalForm"
             />
             <UFormField label="Every min" class="w-16 shrink-0">
@@ -756,10 +812,7 @@ function saveModal(): void {
               />
             </UFormField>
           </div>
-          <UFormField
-            label="Location"
-            :hint="!canPickStationLocation ? STATION_LOCATION_PICK_HINT : undefined"
-          >
+          <UFormField label="Location">
             <div class="flex flex-wrap gap-2" role="group" aria-label="Location">
               <button
                 type="button"
@@ -767,6 +820,7 @@ function saveModal(): void {
                 :class="locationMode === 'station' ? 'bg-primary text-white' : 'bg-default text-highlighted'"
                 data-test="beacon-location-station"
                 :disabled="!canPickStationLocation"
+                :aria-pressed="locationMode === 'station'"
                 @click.stop="onLocationMode('station')"
               >
                 Station location
@@ -776,17 +830,19 @@ function saveModal(): void {
                 class="rounded-md border border-default px-2.5 py-1.5 text-sm"
                 :class="locationMode === 'custom' ? 'bg-primary text-white' : 'bg-default text-highlighted'"
                 data-test="beacon-location-custom"
-                @click.stop="locationMode = 'custom'"
+                :aria-pressed="locationMode === 'custom'"
+                @click.stop="chooseCustomLocationMode"
               >
                 Custom location
               </button>
             </div>
+            <p v-if="!canPickStationLocation" class="mt-2 text-xs text-warning">{{ STATION_LOCATION_PICK_HINT }}</p>
           </UFormField>
           <div v-if="locationMode === 'station'" class="space-y-2 text-sm">
             <p v-if="stationPoint" class="text-highlighted">
               {{ formatAprsBeaconStationLocationLabel(stationPoint) }}
             </p>
-            <p v-else class="text-warning">{{ STATION_LOCATION_PICK_HINT }}</p>
+            <p v-else class="text-warning">{{ STATION_LOCATION_SEND_HINT }}</p>
             <NuxtLink :to="STATIONS_PREFERENCES_PATH" class="text-primary text-xs underline">
               Edit in Preferences → Stations
             </NuxtLink>

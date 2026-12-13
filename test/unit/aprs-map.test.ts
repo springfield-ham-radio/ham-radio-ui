@@ -194,6 +194,23 @@ describe('APRS map own beacon', () => {
     expect(position?.longitude).toBe(-96.2);
   });
 
+  it('omits the map pin when station mode has no resolvable location', () => {
+    const stored = {
+      ...defaultSavedRadioAprsBeacon(),
+      locationSource: 'station' as const,
+      latitude: 45.5,
+      longitude: -122.6,
+    };
+    const position = resolveAprsMapOwnBeaconPosition(
+      'KF5UFJ-1',
+      stored,
+      defaultStationAntennaStore(),
+      'station-missing',
+    );
+
+    expect(position).toBeUndefined();
+  });
+
   it('follows a linked station for station-location beacons', () => {
     const stored = {
       ...defaultSavedRadioAprsBeacon(),

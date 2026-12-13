@@ -400,6 +400,31 @@ export function parseBeaconAltitudeFeet(altitudeText: string): { feet?: number; 
   return { feet: Number(trimmed) };
 }
 
+/** Non-position beacon fields from the modal form (altitude, comment, path, symbol, interval). */
+export function applyBeaconFormSharedFields(
+  base: SavedRadioAprsBeacon,
+  form: { altitudeText: string; symbolTable: string; symbolCode: string },
+): SavedRadioAprsBeacon | undefined {
+  const altitude = parseBeaconAltitudeFeet(form.altitudeText);
+
+  if (altitude.error) {
+    return undefined;
+  }
+
+  const altitudeFt = altitude.feet;
+  const comment = base.comment ? normalizeBeaconComment(base.comment, altitudeFt) : undefined;
+
+  return {
+    ...base,
+    path: base.path,
+    intervalMinutes: clampBeaconIntervalMinutes(base.intervalMinutes),
+    symbolTable: form.symbolTable,
+    symbolCode: form.symbolCode,
+    ...(comment ? { comment } : {}),
+    ...(altitudeFt !== undefined ? { altitudeFt } : {}),
+  };
+}
+
 export function parseBeaconDecimalDegrees(latText: string, lonText: string): { latitude: number; longitude: number } | undefined {
   const latTrim = latText.trim();
   const lonTrim = lonText.trim();

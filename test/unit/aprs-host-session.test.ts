@@ -2454,6 +2454,18 @@ describe('host position beacon', () => {
     expect(fake.writes).toHaveLength(0);
   });
 
+  it('does not resolve station-mode settings without a resolver callback', async () => {
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    const beaconStation = { ...beacon, locationSource: 'station' as const };
+    const result = await session.sendBeacon({ mine: 'KF5UFJ-1', settings: beaconStation });
+    expect(result.ok).toBe(false);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
+  });
+
   it('skips interval beacons when station location is missing at send time', async () => {
     const clock = { t: 1_000_000 };
     const session = createD710HostSession({
@@ -2468,6 +2480,7 @@ describe('host position beacon', () => {
     await settle();
     const beaconStation = { ...beacon, locationSource: 'station' as const };
     expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beaconStation })).toBeUndefined();
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
     await session.advance(10 * 60_000);
     expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
     expect(session.snapshot().lastBeaconDetail).toContain('Station location is not set');
