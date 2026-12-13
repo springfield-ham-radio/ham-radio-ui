@@ -124,10 +124,6 @@ export function resolveAprsBeaconStationPoint(
   };
 }
 
-export function formatAprsBeaconStationLocationLabel(point: AprsBeaconStationPoint): string {
-  return `${point.nickname}: ${formatLatitude(point.latitude)} ${formatLongitude(point.longitude)}${point.gridsquare ? ` · ${point.gridsquare}` : ''}`;
-}
-
 /**
  * Coordinates used on the air: custom settings as saved; station mode uses the live station point.
  */

@@ -61,7 +61,7 @@ const altTouched = ref(false);
 
 const STATIONS_PREFERENCES_PATH = '/preferences?section=stations';
 const STATION_LOCATION_PICK_HINT = 'No station location set';
-const STATION_LOCATION_SEND_HINT = 'Station location is not set. Set it in Preferences → Stations or choose Custom location.';
+const STATION_LOCATION_SEND_HINT = 'Station location is not set. Set it in Preferences → Stations or choose Custom.';
 
 const settings = ref<SavedRadioAprsBeacon>(defaultSavedRadioAprsBeacon());
 const locationMode = ref<'station' | 'custom'>('custom');
@@ -828,73 +828,74 @@ function saveModal(): void {
               />
             </UFormField>
           </div>
-          <fieldset class="grid gap-2 border-0 p-0" @click.stop>
+          <fieldset class="grid gap-2 border-0 p-0">
             <legend class="mb-1 text-sm font-medium text-highlighted">Location</legend>
-            <label
+            <div
               data-test="beacon-location-station"
-              class="flex w-full cursor-pointer gap-3 rounded-md border px-3 py-2.5"
+              class="space-y-2 rounded-md border px-3 py-2.5"
               :class="[
                 locationMode === 'station' ? 'border-primary ring-1 ring-primary' : 'border-default',
-                !canPickStationLocation ? 'cursor-not-allowed opacity-60' : '',
+                !canPickStationLocation ? 'opacity-60' : '',
               ]"
             >
-              <input
-                v-model="locationMode"
-                type="radio"
-                class="mt-0.5 size-4 shrink-0 accent-primary"
-                name="beacon-location-mode"
-                value="station"
-                :disabled="!canPickStationLocation"
+              <label
+                class="flex w-full gap-3"
+                :class="canPickStationLocation ? 'cursor-pointer' : 'cursor-not-allowed'"
               >
-              <span class="min-w-0 flex-1 space-y-1 text-sm">
-                <span class="block font-medium text-highlighted">Station location</span>
-                <span v-if="stationLocationSummary" class="block text-xs text-muted">{{ stationLocationSummary }}</span>
-                <span v-else class="block text-xs text-muted">{{ STATION_LOCATION_PICK_HINT }}</span>
-                <NuxtLink
-                  :to="STATIONS_PREFERENCES_PATH"
-                  class="text-primary inline-block text-xs underline"
-                  @click.stop
+                <input
+                  v-model="locationMode"
+                  type="radio"
+                  class="mt-0.5 size-4 shrink-0 accent-primary"
+                  name="beacon-location-mode"
+                  value="station"
+                  :disabled="!canPickStationLocation"
                 >
-                  Edit station
-                </NuxtLink>
-              </span>
-            </label>
-            <label
+                <span class="min-w-0 flex-1 space-y-1 text-sm">
+                  <span class="block font-medium text-highlighted">Station location</span>
+                  <span v-if="stationLocationSummary" class="block text-xs text-muted">{{ stationLocationSummary }}</span>
+                  <span v-else class="block text-xs text-muted">{{ STATION_LOCATION_PICK_HINT }}</span>
+                </span>
+              </label>
+              <NuxtLink :to="STATIONS_PREFERENCES_PATH" class="text-primary pl-7 text-xs underline">
+                Edit station
+              </NuxtLink>
+            </div>
+            <div
               data-test="beacon-location-custom"
-              class="flex w-full cursor-pointer gap-3 rounded-md border px-3 py-2.5"
+              class="space-y-3 rounded-md border px-3 py-2.5"
               :class="locationMode === 'custom' ? 'border-primary ring-1 ring-primary' : 'border-default'"
             >
-              <input
-                v-model="locationMode"
-                type="radio"
-                class="mt-0.5 size-4 shrink-0 accent-primary"
-                name="beacon-location-mode"
-                value="custom"
-              >
-              <span class="min-w-0 flex-1 space-y-2 text-sm">
-                <span class="block font-medium text-highlighted">Custom</span>
-                <div v-if="locationMode === 'custom'" class="grid gap-3" @click.stop>
-                  <DmsCoordinateInput
-                    v-model="latitudeDms"
-                    name="latitude"
-                    axis="latitude"
-                    label="Latitude"
-                    required
-                    :error="latitudeError"
-                    @change="onCoordinateInput('latitude')"
-                  />
-                  <DmsCoordinateInput
-                    v-model="longitudeDms"
-                    name="longitude"
-                    axis="longitude"
-                    label="Longitude"
-                    required
-                    :error="longitudeError"
-                    @change="onCoordinateInput('longitude')"
-                  />
-                </div>
-              </span>
-            </label>
+              <label class="flex w-full cursor-pointer gap-3">
+                <input
+                  v-model="locationMode"
+                  type="radio"
+                  class="mt-0.5 size-4 shrink-0 accent-primary"
+                  name="beacon-location-mode"
+                  value="custom"
+                >
+                <span class="block text-sm font-medium text-highlighted">Custom</span>
+              </label>
+              <div v-if="locationMode === 'custom'" class="grid gap-3 pl-7">
+                <DmsCoordinateInput
+                  v-model="latitudeDms"
+                  name="latitude"
+                  axis="latitude"
+                  label="Latitude"
+                  required
+                  :error="latitudeError"
+                  @change="onCoordinateInput('latitude')"
+                />
+                <DmsCoordinateInput
+                  v-model="longitudeDms"
+                  name="longitude"
+                  axis="longitude"
+                  label="Longitude"
+                  required
+                  :error="longitudeError"
+                  @change="onCoordinateInput('longitude')"
+                />
+              </div>
+            </div>
           </fieldset>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <UFormField label="Altitude (feet)" :error="altitudeError">

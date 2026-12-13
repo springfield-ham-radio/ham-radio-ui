@@ -869,6 +869,18 @@ describe('AprsBeacon layout', () => {
     expect(beaconBadgeButton(wrapper).text()).toContain('· Custom');
   });
 
+  it('keeps coordinate fields outside the Custom row header label', async () => {
+    const wrapper = mountBeacon();
+
+    await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
+
+    const customRow = wrapper.get('[data-test="beacon-location-custom"]');
+    const headerLabel = customRow.get('label');
+    expect(headerLabel.findComponent(DmsCoordinateInput).exists()).toBe(false);
+    expect(customRow.findAllComponents(DmsCoordinateInput)).toHaveLength(2);
+  });
+
   it('outlines the selected location row with accent border, not a solid fill', async () => {
     const wrapper = mountBeacon();
 
