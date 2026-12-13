@@ -2476,6 +2476,43 @@ describe('host position beacon', () => {
     expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
   });
 
+  it('sends an interval beacon on incoming traffic when the retry clock never ticked', async () => {
+    const wall = { t: 1_700_000_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => wall.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
+    const kissWrites = () => fake.writes.filter((frame) => frame[0] === 0xc0).length;
+    expect(kissWrites()).toBe(0);
+    wall.t += 10 * 60_000;
+    pushConfirmedUi(fake);
+    await settle();
+    expect(kissWrites()).toBe(1);
+  });
+
+  it('records lastBeaconAt from wall clock when the virtual session clock lags', async () => {
+    const wall = { t: 5_000_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => wall.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    wall.t += 90_000;
+    const sentAt = wall.t;
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: beacon });
+    expect(session.snapshot().lastBeaconAt).toBe(sentAt);
+  });
+
   it('fires an interval beacon when wall time advances ahead of throttled retry ticks', async () => {
     const wall = { t: 1_700_000_000_000 };
     const session = createD710HostSession({
