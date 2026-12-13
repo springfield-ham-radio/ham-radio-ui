@@ -19,7 +19,6 @@ import {
   type SavedRadioAprsBeacon,
 } from '~/utils/aprs-beacon';
 import {
-  formatAprsBeaconStationLocationLabel,
   formatAprsBeaconSummaryPosition,
   resolveAprsBeaconStationPoint,
   resolveBeaconForSend,
@@ -32,6 +31,8 @@ import { formatAprsHeardAt } from '~/utils/aprs-display';
 import {
   dmsInputFromDecimal,
   emptyDmsInput,
+  formatLatitude,
+  formatLongitude,
   parseDmsInput,
   type DmsInput,
   type DmsParseResult,
@@ -59,7 +60,7 @@ const lonTouched = ref(false);
 const altTouched = ref(false);
 
 const STATIONS_PREFERENCES_PATH = '/preferences?section=stations';
-const STATION_LOCATION_PICK_HINT = 'No station location set. Set it in Preferences → Stations.';
+const STATION_LOCATION_PICK_HINT = 'No station location set';
 const STATION_LOCATION_SEND_HINT = 'Station location is not set. Set it in Preferences → Stations or choose Custom location.';
 
 const settings = ref<SavedRadioAprsBeacon>(defaultSavedRadioAprsBeacon());
@@ -116,6 +117,28 @@ const stationPoint = computed(() => resolveAprsBeaconStationPoint(antennaStore.v
 const canPickStationLocation = computed(() => stationPoint.value !== undefined);
 
 const stationLocationMissing = computed(() => locationMode.value === 'station' && !stationPoint.value);
+
+const stationLocationSummary = computed(() => {
+  const point = stationPoint.value;
+
+  if (!point) {
+    return undefined;
+  }
+
+  const position = `${formatLatitude(point.latitude)} ${formatLongitude(point.longitude)}`;
+
+  return [point.nickname, position, ...(point.gridsquare ? [point.gridsquare] : [])].join(' · ');
+});
+
+function customCoordinateInputsEmpty(): boolean {
+  const latitude = parseDmsInput(latitudeDms.value, 'latitude');
+  const longitude = parseDmsInput(longitudeDms.value, 'longitude');
+
+  return latitude.empty && longitude.empty;
+}
+
+const badgeLocationSourceLabel = computed(() =>
+  ((settings.value.locationSource ?? 'custom') === 'station' ? 'Station' : 'Custom'));
 
 function applyStored(stored: SavedRadioAprsBeacon): void {
   const mode = stored.locationSource === 'station' ? 'station' : 'custom';
@@ -258,8 +281,15 @@ watch(locationMode, (mode, previous) => {
     return;
   }
 
-  const useSavedCustom = (settings.value.locationSource ?? 'custom') === 'custom';
   const point = stationPoint.value;
+
+  if (customCoordinateInputsEmpty() && point) {
+    latitudeDms.value = dmsInputFromDecimal(point.latitude, 'latitude');
+    longitudeDms.value = dmsInputFromDecimal(point.longitude, 'longitude');
+    return;
+  }
+
+  const useSavedCustom = (settings.value.locationSource ?? 'custom') === 'custom';
   const latitude = useSavedCustom ? settings.value.latitude : (point?.latitude ?? settings.value.latitude);
   const longitude = useSavedCustom ? settings.value.longitude : (point?.longitude ?? settings.value.longitude);
   latitudeDms.value = dmsInputFromDecimal(latitude, 'latitude');
@@ -515,15 +545,17 @@ const beaconSendFailed = computed(() => snapshot.value?.lastBeaconDetail?.starts
 const beaconNeedsSetup = computed(() => !mineReady.value || !resolvedBeaconSettings());
 
 const badgeLabel = computed(() => {
+  const sourceSuffix = ` · ${badgeLocationSourceLabel.value}`;
+
   if (beaconNeedsSetup.value) {
     return 'Beacon: Set up';
   }
 
   if (snapshot.value?.beaconIntervalArmed) {
-    return `Beacon: Interval on · every ${settings.value.intervalMinutes} min`;
+    return `Beacon: Interval on · every ${settings.value.intervalMinutes} min${sourceSuffix}`;
   }
 
-  return 'Beacon: Interval off';
+  return `Beacon: Interval off${sourceSuffix}`;
 });
 
 const badgeColor = computed((): 'neutral' | 'success' | 'warning' => {
@@ -591,18 +623,6 @@ function persistSettings(draftOverride?: SavedRadioAprsBeacon): void {
 
   settings.value = draft;
   rememberSavedRadioAprsBeacon(props.cardId, draft);
-}
-
-function onLocationMode(mode: 'station' | 'custom'): void {
-  if (mode === 'station' && !canPickStationLocation.value) {
-    return;
-  }
-
-  if (mode === locationMode.value) {
-    return;
-  }
-
-  locationMode.value = mode;
 }
 
 function onPath(value: string | number): void {
@@ -808,61 +828,74 @@ function saveModal(): void {
               />
             </UFormField>
           </div>
-          <UFormField label="Location">
-            <div class="flex flex-wrap gap-2" role="group" aria-label="Location" @click.stop>
-              <button
-                type="button"
-                class="rounded-md border border-default px-2.5 py-1.5 text-sm"
-                :class="locationMode === 'station' ? 'bg-primary text-white' : 'bg-default text-highlighted'"
-                data-test="beacon-location-station"
+          <fieldset class="grid gap-2 border-0 p-0" @click.stop>
+            <legend class="mb-1 text-sm font-medium text-highlighted">Location</legend>
+            <label
+              data-test="beacon-location-station"
+              class="flex w-full cursor-pointer gap-3 rounded-md border px-3 py-2.5"
+              :class="[
+                locationMode === 'station' ? 'border-primary ring-1 ring-primary' : 'border-default',
+                !canPickStationLocation ? 'cursor-not-allowed opacity-60' : '',
+              ]"
+            >
+              <input
+                v-model="locationMode"
+                type="radio"
+                class="mt-0.5 size-4 shrink-0 accent-primary"
+                name="beacon-location-mode"
+                value="station"
                 :disabled="!canPickStationLocation"
-                :aria-pressed="locationMode === 'station'"
-                @click="onLocationMode('station')"
               >
-                Station location
-              </button>
-              <button
-                type="button"
-                class="rounded-md border border-default px-2.5 py-1.5 text-sm"
-                :class="locationMode === 'custom' ? 'bg-primary text-white' : 'bg-default text-highlighted'"
-                data-test="beacon-location-custom"
-                :aria-pressed="locationMode === 'custom'"
-                @click="onLocationMode('custom')"
+              <span class="min-w-0 flex-1 space-y-1 text-sm">
+                <span class="block font-medium text-highlighted">Station location</span>
+                <span v-if="stationLocationSummary" class="block text-xs text-muted">{{ stationLocationSummary }}</span>
+                <span v-else class="block text-xs text-muted">{{ STATION_LOCATION_PICK_HINT }}</span>
+                <NuxtLink
+                  :to="STATIONS_PREFERENCES_PATH"
+                  class="text-primary inline-block text-xs underline"
+                  @click.stop
+                >
+                  Edit station
+                </NuxtLink>
+              </span>
+            </label>
+            <label
+              data-test="beacon-location-custom"
+              class="flex w-full cursor-pointer gap-3 rounded-md border px-3 py-2.5"
+              :class="locationMode === 'custom' ? 'border-primary ring-1 ring-primary' : 'border-default'"
+            >
+              <input
+                v-model="locationMode"
+                type="radio"
+                class="mt-0.5 size-4 shrink-0 accent-primary"
+                name="beacon-location-mode"
+                value="custom"
               >
-                Custom location
-              </button>
-            </div>
-            <p v-if="!canPickStationLocation" class="mt-2 text-xs text-warning">{{ STATION_LOCATION_PICK_HINT }}</p>
-          </UFormField>
-          <div v-if="locationMode === 'station'" class="space-y-2 text-sm">
-            <p v-if="stationPoint" class="text-highlighted">
-              {{ formatAprsBeaconStationLocationLabel(stationPoint) }}
-            </p>
-            <p v-else class="text-warning">{{ STATION_LOCATION_SEND_HINT }}</p>
-            <NuxtLink :to="STATIONS_PREFERENCES_PATH" class="text-primary text-xs underline">
-              Edit in Preferences → Stations
-            </NuxtLink>
-          </div>
-          <template v-else>
-            <DmsCoordinateInput
-              v-model="latitudeDms"
-              name="latitude"
-              axis="latitude"
-              label="Latitude"
-              required
-              :error="latitudeError"
-              @change="onCoordinateInput('latitude')"
-            />
-            <DmsCoordinateInput
-              v-model="longitudeDms"
-              name="longitude"
-              axis="longitude"
-              label="Longitude"
-              required
-              :error="longitudeError"
-              @change="onCoordinateInput('longitude')"
-            />
-          </template>
+              <span class="min-w-0 flex-1 space-y-2 text-sm">
+                <span class="block font-medium text-highlighted">Custom</span>
+                <div v-if="locationMode === 'custom'" class="grid gap-3" @click.stop>
+                  <DmsCoordinateInput
+                    v-model="latitudeDms"
+                    name="latitude"
+                    axis="latitude"
+                    label="Latitude"
+                    required
+                    :error="latitudeError"
+                    @change="onCoordinateInput('latitude')"
+                  />
+                  <DmsCoordinateInput
+                    v-model="longitudeDms"
+                    name="longitude"
+                    axis="longitude"
+                    label="Longitude"
+                    required
+                    :error="longitudeError"
+                    @change="onCoordinateInput('longitude')"
+                  />
+                </div>
+              </span>
+            </label>
+          </fieldset>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <UFormField label="Altitude (feet)" :error="altitudeError">
               <UInput

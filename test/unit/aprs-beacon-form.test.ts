@@ -17,7 +17,7 @@ import { useSavedRadios } from '../../app/composables/useSavedRadios.ts';
 import { useStationAntennas } from '../../app/composables/useStationAntennas.ts';
 
 const stateStore = new Map<string, ReturnType<typeof ref>>();
-const HOME_STATION_LABEL_SNIPPET = 'Home:';
+const HOME_STATION_LABEL_SNIPPET = 'Home ·';
 
 const hostStub = {
   snapshots: ref<Record<string, unknown>>({}),
@@ -181,15 +181,25 @@ async function openBeaconModal(wrapper: ReturnType<typeof mountBeacon>) {
   await nextTick();
 }
 
-function locationButton(wrapper: ReturnType<typeof mountBeacon>, label: string) {
-  return wrapper.findAll('button').find((button) => button.text() === label)!;
+async function chooseStationLocation(wrapper: ReturnType<typeof mountBeacon>) {
+  const radio = wrapper.get('[data-test="beacon-location-station"] input[type="radio"]');
+  await radio.setValue('station');
+  await nextTick();
+  await flushPromises();
 }
 
 async function chooseCustomLocation(wrapper: ReturnType<typeof mountBeacon>) {
-  const button = wrapper.get('[data-test="beacon-location-custom"]').element as HTMLButtonElement;
-  button.click();
+  const radio = wrapper.get('[data-test="beacon-location-custom"] input[type="radio"]');
+  await radio.setValue('custom');
   await nextTick();
   await flushPromises();
+}
+
+function locationRadio(
+  wrapper: ReturnType<typeof mountBeacon>,
+  testId: 'beacon-location-station' | 'beacon-location-custom',
+) {
+  return wrapper.get(`[data-test="${testId}"] input[type="radio"]`).element as HTMLInputElement;
 }
 
 function storedBeacon() {
@@ -311,7 +321,7 @@ describe('AprsBeacon layout', () => {
   it('shows one panel row with a badge and Beacon now, without inline position summary', () => {
     const wrapper = mountBeacon();
 
-    expect(beaconBadgeButton(wrapper).text()).toBe('Beacon: Interval off');
+    expect(beaconBadgeButton(wrapper).text()).toBe('Beacon: Interval off · Station');
     expect(wrapper.findAll('button').some((button) => button.text() === 'Beacon now')).toBe(true);
     expect(wrapper.text()).not.toContain(`30° 31' 07.32" N`);
     expect(wrapper.find('.u-switch').exists()).toBe(false);
@@ -371,7 +381,13 @@ describe('AprsBeacon layout', () => {
 
     expect(wrapper.find('.u-modal').exists()).toBe(true);
     expect(wrapper.text()).toContain(HOME_STATION_LABEL_SNIPPET);
-    expect(wrapper.text()).toContain('Edit in Preferences → Stations');
+    expect(wrapper.text()).toContain('Edit station');
+    expect(locationRadio(wrapper, 'beacon-location-station').checked).toBe(true);
+    expect(latitudeCoordinate(wrapper)).toBeUndefined();
+    await chooseCustomLocation(wrapper);
+    expect(wrapper.text()).toContain(HOME_STATION_LABEL_SNIPPET);
+    expect(latitudeCoordinate(wrapper)).toBeDefined();
+    await chooseStationLocation(wrapper);
     expect(latitudeCoordinate(wrapper)).toBeUndefined();
   });
 
@@ -403,7 +419,8 @@ describe('AprsBeacon layout', () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
-    expect(locationButton(wrapper, 'Custom location').attributes('disabled')).toBeUndefined();
+    expect(locationRadio(wrapper, 'beacon-location-custom').disabled).toBe(false);
+    expect(locationRadio(wrapper, 'beacon-location-custom').checked).toBe(true);
     const latDegrees = dmsInputFromDecimal(31.1, 'latitude').degrees;
     expect((findLatitudeDegreesInput(wrapper).element as HTMLInputElement).value).toBe(latDegrees);
   });
@@ -525,6 +542,7 @@ describe('AprsBeacon layout', () => {
     await nextTick();
     expect(beaconBadgeButton(wrapper).text()).toContain('Beacon: Interval on');
     expect(beaconBadgeButton(wrapper).text()).toContain('every 30 min');
+    expect(beaconBadgeButton(wrapper).text()).toContain('· Station');
   });
 
   it('clears altitudeFt on Save and omits it when Beacon now runs after a clear', async () => {
@@ -820,9 +838,8 @@ describe('AprsBeacon layout', () => {
     await chooseCustomLocation(wrapper);
     await fillDmsCoordinate(wrapper, 'latitude', 12.25);
     await fillDmsCoordinate(wrapper, 'longitude', -45.5);
-    await locationButton(wrapper, 'Station location').trigger('click');
-    await flushPromises();
-    await locationButton(wrapper, 'Custom location').trigger('click');
+    await chooseStationLocation(wrapper);
+    await chooseCustomLocation(wrapper);
     await flushPromises();
 
     expect((findLatitudeDegreesInput(wrapper).element as HTMLInputElement).value).toBe(
@@ -835,9 +852,35 @@ describe('AprsBeacon layout', () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
-    expect(wrapper.get('[data-test="beacon-location-custom"]').attributes('aria-pressed')).toBe('true');
-    expect(wrapper.get('[data-test="beacon-location-station"]').attributes('disabled')).toBeDefined();
+    expect(locationRadio(wrapper, 'beacon-location-custom').checked).toBe(true);
+    expect(locationRadio(wrapper, 'beacon-location-station').disabled).toBe(true);
     expect(wrapper.text()).toContain('No station location set');
+    expect(wrapper.text()).toContain('Edit station');
+  });
+
+  it('shows Custom on the badge after saving a custom location', async () => {
+    const wrapper = mountBeacon();
+
+    await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
+    await wrapper.findAll('button').find((button) => button.text() === 'Save')!.trigger('click');
+    await flushPromises();
+
+    expect(beaconBadgeButton(wrapper).text()).toContain('· Custom');
+  });
+
+  it('outlines the selected location row with accent border, not a solid fill', async () => {
+    const wrapper = mountBeacon();
+
+    await openBeaconModal(wrapper);
+    const stationRow = wrapper.get('[data-test="beacon-location-station"]');
+    expect(stationRow.classes()).toContain('border-primary');
+    expect(stationRow.classes()).not.toContain('bg-primary');
+    await chooseCustomLocation(wrapper);
+    const customRow = wrapper.get('[data-test="beacon-location-custom"]');
+    expect(customRow.classes()).toContain('border-primary');
+    expect(customRow.classes()).not.toContain('bg-primary');
+    expect(wrapper.get('[data-test="beacon-location-station"]').classes()).not.toContain('border-primary');
   });
 
   it('does not disarm the interval when the modal has invalid altitude before Save', async () => {
