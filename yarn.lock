@@ -992,9 +992,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@maplibre/maplibre-gl-style-spec@npm:^26.11.0":
-  version: 26.11.0
-  resolution: "@maplibre/maplibre-gl-style-spec@npm:26.11.0"
+"@maplibre/maplibre-gl-style-spec@npm:^27.0.0":
+  version: 27.2.0
+  resolution: "@maplibre/maplibre-gl-style-spec@npm:27.2.0"
   dependencies:
     "@mapbox/jsonlint-lines-primitives": "npm:^2.0.3"
     "@mapbox/unitbezier": "npm:^1.0.0"
@@ -1006,16 +1006,16 @@ __metadata:
     gl-style-format: dist/gl-style-format.mjs
     gl-style-migrate: dist/gl-style-migrate.mjs
     gl-style-validate: dist/gl-style-validate.mjs
-  checksum: 10c0/65d806531b2990f6825f740c67b06c9960bfd3c69dca6cefe52804a166c0072daf7e9fde6c773af626da2d51827cb143fae7facc104ab695b53aa39edbd0023d
+  checksum: 10c0/3d004a91a5b7c5adf6e9840776523b3a9e8748ab6a845567a2c19714d687ccc3be3fb1f1ce4def6b07b20214eb5d71b76733c20bf889a40e68906df5185001cd
   languageName: node
   linkType: hard
 
-"@maplibre/mlt@npm:^1.3.0":
-  version: 1.3.0
-  resolution: "@maplibre/mlt@npm:1.3.0"
+"@maplibre/mlt@npm:^1.4.0":
+  version: 1.4.0
+  resolution: "@maplibre/mlt@npm:1.4.0"
   dependencies:
     "@mapbox/point-geometry": "npm:^1.1.0"
-  checksum: 10c0/b5a62767c49e56e68031d9b2b9c2284e8694946a1d6f12db361118d0c0d0a6c3961c04f0361ce44921692752c266bfe3f72b39a979db289e5479f6b511482b5a
+  checksum: 10c0/8c6c71a798afdc30ef6cd314f3e1cd7d5c977fa3593f6c3f719236305316b48fc2809f8076065fccb0da661fbb5c00928bffa65c6bad8cdf3394679b40acd7d7
   languageName: node
   linkType: hard
 
@@ -1502,9 +1502,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nuxt/ui@npm:4.13.1":
-  version: 4.13.1
-  resolution: "@nuxt/ui@npm:4.13.1"
+"@nuxt/ui@npm:4.13.2":
+  version: 4.13.2
+  resolution: "@nuxt/ui@npm:4.13.2"
   dependencies:
     "@floating-ui/dom": "npm:^1.8.0"
     "@iconify/vue": "npm:^5.0.5"
@@ -1631,7 +1631,7 @@ __metadata:
       optional: true
     zod:
       optional: true
-  checksum: 10c0/c51ce4156571701af97d1c25c9464ab8d1a059825e0f3ef7967dc215855a573a5053ea608751c90468f985b16499ecf05b003bff4f8b3962a45714530c477a11
+  checksum: 10c0/33341868635e459b0a02e96a77aea04baf576c2d121fcd8fe3bc85f234ff13d05d953f4b5b34a4ec16ec01b813288881da71afd85e8e139ce5fc519cd04d0676
   languageName: node
   linkType: hard
 
@@ -2646,13 +2646,13 @@ __metadata:
   resolution: "@springfield/ham-radio-ui@workspace:."
   dependencies:
     "@iconify-json/lucide": "npm:^1.2.163"
-    "@nuxt/ui": "npm:4.13.1"
+    "@nuxt/ui": "npm:4.13.2"
     "@springfield/ham-radio-api": "npm:18.9.1"
     "@springfield/ham-radio-driver": "npm:^3.10.0"
     "@springfield/ham-radio-registry": "npm:2.3.0"
     "@springfield/ham-radio-utils": "npm:^4.25.0"
     "@springfield/radio-module-baofeng": "npm:^3.1.0"
-    "@tanstack/vue-virtual": "npm:^3.13.58"
+    "@tanstack/vue-virtual": "npm:^3.13.60"
     "@tauri-apps/api": "npm:^2.13.0"
     "@tauri-apps/cli": "npm:^2.13.0"
     "@tauri-apps/plugin-dialog": "npm:^2.9.0"
@@ -2667,11 +2667,11 @@ __metadata:
     "@vue/test-utils": "npm:^2.4.6"
     buffer: "npm:^6.0.3"
     eventemitter3: "npm:^5.0.4"
-    fflate: "npm:^0.8.2"
+    fflate: "npm:^0.8.4"
     happy-dom: "npm:^21.0.4"
     katex: "npm:^0.19.1"
     loglayer: "npm:^9.4.0"
-    maplibre-gl: "npm:^6.20.0"
+    maplibre-gl: "npm:^6.22.0"
     nuxt: "npm:^4.7.1"
     oxlint: "npm:1.96.0"
     sortablejs: "npm:^1.15.7"
@@ -2680,7 +2680,7 @@ __metadata:
     typescript: "npm:7.0.2"
     vitest: "npm:^5.1.2"
     vue: "npm:^3.5.47"
-    vue-router: "npm:^5.6.1"
+    vue-router: "npm:^5.7.0"
     vue-tsc: "npm:^3.3.14"
   languageName: unknown
   linkType: soft
@@ -2938,10 +2938,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/virtual-core@npm:3.19.17":
-  version: 3.19.17
-  resolution: "@tanstack/virtual-core@npm:3.19.17"
-  checksum: 10c0/1f08378fe656712982d30b1c7c24f172178440fc4a48ea9fb1ddc6809ebfa14362b2e8bf07ad96c1b63f900fce4556fb149ae89d49dfd8ad78f8b9e1bad9b24c
+"@tanstack/virtual-core@npm:3.20.0":
+  version: 3.20.0
+  resolution: "@tanstack/virtual-core@npm:3.20.0"
+  checksum: 10c0/bd541f12df51edf9a664e566211a8a71bbb047a74d8959f39f27fd786398e3f422110f551a126694893a42f38fd59345a27ad5972bf5949bd213a7486d906226
   languageName: node
   linkType: hard
 
@@ -2978,14 +2978,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/vue-virtual@npm:^3.13.58":
-  version: 3.13.58
-  resolution: "@tanstack/vue-virtual@npm:3.13.58"
+"@tanstack/vue-virtual@npm:^3.13.60":
+  version: 3.13.60
+  resolution: "@tanstack/vue-virtual@npm:3.13.60"
   dependencies:
-    "@tanstack/virtual-core": "npm:3.19.17"
+    "@tanstack/virtual-core": "npm:3.20.0"
   peerDependencies:
     vue: ^2.7.0 || ^3.0.0
-  checksum: 10c0/4ed4d88b0c0699e87aa4a5cdd4a345c0472c46989aa447438262178755641d43d8102c7b7a5f70efad0a5e69ba98d74ef6c47b21c2f7cb7a1c96ea903587e478
+  checksum: 10c0/79ee4078f6eecd0cd002794194e8e4848f033e73f292cb7808033bf248a5b00ec87d7b684921f65d3e6ce924d3c52e56ee5ed04153705fc25030e9b37ffa4f46
   languageName: node
   linkType: hard
 
@@ -6167,10 +6167,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fflate@npm:^0.8.2":
-  version: 0.8.3
-  resolution: "fflate@npm:0.8.3"
-  checksum: 10c0/eab181ca37f5348ae76d4b6f840e0026e30220e33153289ac942222d8b9638237d486507dbcc09878d724095bd354993a2ee48bbee99c8f2c6440d4448719aa7
+"fflate@npm:^0.8.4":
+  version: 0.8.4
+  resolution: "fflate@npm:0.8.4"
+  checksum: 10c0/3153e13bf21afc3456eead0e895d12d964bfd89e36e67e2be1fb4197835b0618ef4f606049b4b712cc88aaada1175806d9821d7853adfc9cc8e7bc5e6a24e815
   languageName: node
   linkType: hard
 
@@ -7258,17 +7258,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"maplibre-gl@npm:^6.20.0":
-  version: 6.20.0
-  resolution: "maplibre-gl@npm:6.20.0"
+"maplibre-gl@npm:^6.22.0":
+  version: 6.22.0
+  resolution: "maplibre-gl@npm:6.22.0"
   dependencies:
     "@mapbox/point-geometry": "npm:^1.1.0"
     "@mapbox/tiny-sdf": "npm:^2.3.0"
     "@mapbox/unitbezier": "npm:^1.0.0"
     "@mapbox/vector-tile": "npm:^3.0.0"
     "@maplibre/geojson-vt": "npm:^7.0.1"
-    "@maplibre/maplibre-gl-style-spec": "npm:^26.11.0"
-    "@maplibre/mlt": "npm:^1.3.0"
+    "@maplibre/maplibre-gl-style-spec": "npm:^27.0.0"
+    "@maplibre/mlt": "npm:^1.4.0"
     "@maplibre/vt-pbf": "npm:^4.3.3"
     "@types/geojson": "npm:^7946.0.16"
     bidi-js: "npm:^1.1.0"
@@ -7276,12 +7276,12 @@ __metadata:
     gl-matrix: "npm:^3.4.4"
     kdbush: "npm:^4.1.0"
     murmurhash-js: "npm:^1.0.0"
-    pbf: "npm:^5.2.0"
+    pbf: "npm:^5.2.1"
     potpack: "npm:^2.1.0"
     quickselect: "npm:^3.0.0"
     tinyqueue: "npm:^3.0.0"
     zustand: "npm:^5.1.0"
-  checksum: 10c0/db2b7fd603f39b38df7fbb55d5ce8953ba07589faeebd6ecfd581322457e0dd7081cdbf6d1cd9cb18aef47e4ddbda28a4a12fd35d087c656e55a81a995c203ba
+  checksum: 10c0/bd70f33865941babc3ac4fa9ae847c00ecd7ced8270affbb1a792ccb6e7aac3f1b193cbaebf2ff8b36d18ef1ee389583140ee1c86f8e9598cce9bd6ef0f642e4
   languageName: node
   linkType: hard
 
@@ -7518,6 +7518,13 @@ __metadata:
   version: 1.0.5
   resolution: "muggle-string@npm:1.0.5"
   checksum: 10c0/c357d7f8bf4641422c6052ddf3500ba267e417828fa3968fbfa5320cf9c56743d510c0693365512509177a5350f928e9f4b3c5c735c5058ab2370bc8e35cbf16
+  languageName: node
+  linkType: hard
+
+"muggle-string@npm:^1.0.6":
+  version: 1.0.6
+  resolution: "muggle-string@npm:1.0.6"
+  checksum: 10c0/156b9a9010c06cd80601463c321a38348e4b24f19f4b475e886d8d72e10f77664665d6a810357da8c019fd4ec369f03676a719997239cb411bfd613161928c75
   languageName: node
   linkType: hard
 
@@ -8145,7 +8152,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pbf@npm:^5.2.0":
+"pbf@npm:^5.2.1":
   version: 5.2.1
   resolution: "pbf@npm:5.2.1"
   dependencies:
@@ -10669,9 +10676,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-router@npm:^5.6.1":
-  version: 5.6.1
-  resolution: "vue-router@npm:5.6.1"
+"vue-router@npm:^5.7.0":
+  version: 5.7.0
+  resolution: "vue-router@npm:5.7.0"
   dependencies:
     "@vue-macros/common": "npm:^3.1.4"
     "@vue/devtools-api": "npm:^8.2.1"
@@ -10681,8 +10688,8 @@ __metadata:
     local-pkg: "npm:^2.0.0"
     magic-string: "npm:^1.4.5"
     mlly: "npm:^1.8.2"
-    muggle-string: "npm:^1.0.4"
-    nostics: "npm:^1.3.0"
+    muggle-string: "npm:^1.0.6"
+    nostics: "npm:^1.4.0"
     pathe: "npm:^2.0.3"
     picomatch: "npm:^4.0.7"
     scule: "npm:^1.3.0"
@@ -10690,7 +10697,7 @@ __metadata:
     unplugin: "npm:^3.7.0"
     unplugin-utils: "npm:^0.3.2"
   peerDependencies:
-    "@pinia/colada": ^1.4.9
+    "@pinia/colada": ^2.0.2
     "@vue/compiler-sfc": ^3.5.34 || ^3.6.0-0 || ^4.0.0
     pinia: ^3.0.4 || ^4.0.2
     vite: ^7.3.0 || ^8.0.0
@@ -10704,7 +10711,7 @@ __metadata:
       optional: true
     vite:
       optional: true
-  checksum: 10c0/60f497157dab26f6858b61a8a8cc705ad3497996a054203f335de3f3e9e1c0b082ac16e2c468e1f4fbe48923a40a49834743a210eb5d15b790e216fd5ee7f67f
+  checksum: 10c0/ee0a7d5ea22e16b507369c93b44968c2562e2468c184c53d4a2b39cc39bb163b6d6ad01296563b3d0d9fc8d588a6fdd8e4d858dc801b4bb3dc0ea5edcae43007
   languageName: node
   linkType: hard
 
