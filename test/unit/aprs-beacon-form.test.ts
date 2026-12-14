@@ -224,6 +224,13 @@ function findMessageInput(wrapper: ReturnType<typeof mountBeacon>, index = 0) {
   return messageFieldInputs(wrapper)[index]!;
 }
 
+function messageRowLengthHints(wrapper: ReturnType<typeof mountBeacon>): string[] {
+  return messageFieldInputs(wrapper).map((input) => {
+    const field = input.element.closest('.u-form-field');
+    return field?.querySelector('.field-hint')?.textContent ?? '';
+  });
+}
+
 function findIntervalMinutesInput(wrapper: ReturnType<typeof mountBeacon>) {
   return wrapper.findAll('input.u-input').find((input) => {
     const field = input.element.closest('.u-form-field');
@@ -682,28 +689,39 @@ describe('AprsBeacon layout', () => {
     expect(wrapper.text()).toMatch(/Seconds must be from 0 up to \(but not including\) 60/);
   });
 
-  it('shows a live message counter and maxlength, and shrinks messages when altitude is added', async () => {
+  it('shows a live character count on every message row, including under altitude limits', async () => {
     const wrapper = mountBeacon();
 
     await openBeaconModal(wrapper);
     await chooseCustomLocation(wrapper);
+    await wrapper.findAll('button').find((button) => button.text() === 'Add message')!.trigger('click');
+    await nextTick();
 
-    const message = findMessageInput(wrapper);
-    expect(message.attributes('maxlength')).toBe('43');
-    expect(wrapper.text()).toContain('0/43');
+    const first = findMessageInput(wrapper, 0);
+    const second = findMessageInput(wrapper, 1);
+    expect(first.attributes('maxlength')).toBe('43');
+    expect(second.attributes('maxlength')).toBe('43');
+    expect(messageRowLengthHints(wrapper)).toEqual(['0/43', '0/43']);
 
-    await message.setValue('c'.repeat(50));
-    await message.trigger('input');
-    expect((message.element as HTMLInputElement).value.length).toBe(43);
-    expect(wrapper.text()).toContain('43/43');
+    await first.setValue('c'.repeat(50));
+    await first.trigger('input');
+    await second.setValue('ab');
+    await second.trigger('input');
+    expect((first.element as HTMLInputElement).value.length).toBe(43);
+    expect(messageRowLengthHints(wrapper)).toEqual(['43/43', '2/43']);
 
     await findAltitudeInput(wrapper).setValue('1180');
     await findAltitudeInput(wrapper).trigger('input');
     await nextTick();
 
-    expect(message.attributes('maxlength')).toBe('34');
-    expect((message.element as HTMLInputElement).value.length).toBeLessThanOrEqual(34);
-    expect(wrapper.text()).toMatch(/\/34/);
+    expect(first.attributes('maxlength')).toBe('34');
+    expect(second.attributes('maxlength')).toBe('34');
+    expect((first.element as HTMLInputElement).value.length).toBeLessThanOrEqual(34);
+    expect((second.element as HTMLInputElement).value.length).toBeLessThanOrEqual(34);
+    expect(messageRowLengthHints(wrapper)).toEqual([
+      `${(first.element as HTMLInputElement).value.length}/34`,
+      `${(second.element as HTMLInputElement).value.length}/34`,
+    ]);
   });
 
   it('loads a legacy saved comment as the first message row', async () => {

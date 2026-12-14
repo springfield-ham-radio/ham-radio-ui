@@ -948,7 +948,7 @@ function saveModal(): void {
               <span class="mt-2 w-6 shrink-0 text-xs text-muted">{{ index + 1 }}</span>
               <UFormField
                 class="min-w-0 flex-1"
-                :label="index === 0 ? 'Message' : undefined"
+                :label="index === 0 ? 'Message' : '\u00a0'"
                 :error="messageRowError(index)"
                 :hint="messageLengthHint(index)"
               >
