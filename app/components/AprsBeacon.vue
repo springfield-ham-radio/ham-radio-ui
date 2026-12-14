@@ -2,8 +2,11 @@
 import {
   APRS_BEACON_INTERVAL_DEFAULT,
   APRS_BEACON_INTERVAL_MIN,
+  APRS_BEACON_MAX_MESSAGES,
   APRS_BEACON_PATH_DEFAULT,
   APRS_BEACON_SYMBOLS,
+  beaconMessageRowError,
+  normalizeBeaconComments,
   aprsBeaconSettingsError,
   beaconAltitudeError,
   beaconCommentError,
@@ -70,6 +73,7 @@ const longitudeDms = ref<DmsInput>(emptyDmsInput('longitude'));
 const altitudeText = ref('');
 const symbolKey = ref('/-');
 const intervalArmed = ref(false);
+const messageRows = ref<string[]>(['']);
 const lastCustomDms = ref<{ latitude: DmsInput; longitude: DmsInput } | undefined>(undefined);
 
 function parsedDecimal(result: DmsParseResult): number | undefined {
@@ -84,6 +88,7 @@ interface FormSnapshot {
   symbolKey: string;
   intervalArmed: boolean;
   locationMode: 'station' | 'custom';
+  messageRows: string[];
 }
 
 function captureFormSnapshot(): FormSnapshot {
@@ -95,6 +100,7 @@ function captureFormSnapshot(): FormSnapshot {
     symbolKey: symbolKey.value,
     intervalArmed: intervalArmed.value,
     locationMode: locationMode.value,
+    messageRows: [...messageRows.value],
   };
 }
 
@@ -108,6 +114,7 @@ function applySnapshot(snapshot: FormSnapshot): void {
   symbolKey.value = snapshot.symbolKey;
   intervalArmed.value = snapshot.intervalArmed;
   locationMode.value = snapshot.locationMode;
+  messageRows.value = snapshot.messageRows.length > 0 ? [...snapshot.messageRows] : [''];
 }
 
 const linkedStationId = computed(() => radioById(props.cardId)?.stationId);
@@ -144,6 +151,7 @@ function applyStored(stored: SavedRadioAprsBeacon): void {
   const mode = stored.locationSource === 'station' ? 'station' : 'custom';
   locationMode.value = mode;
   settings.value = { ...stored };
+  messageRows.value = stored.comments?.length ? [...stored.comments] : [''];
   altitudeText.value = stored.altitudeFt !== undefined ? String(stored.altitudeFt) : '';
   symbolKey.value = `${stored.symbolTable}${stored.symbolCode}`;
 
@@ -160,6 +168,7 @@ function applyStored(stored: SavedRadioAprsBeacon): void {
 function initializeNewRadioBeacon(): void {
   const point = stationPoint.value;
   settings.value = defaultSavedRadioAprsBeacon();
+  messageRows.value = [''];
   altitudeText.value = '';
   symbolKey.value = '/-';
 
@@ -179,6 +188,7 @@ function initializeNewRadioBeacon(): void {
   locationMode.value = 'custom';
   latitudeDms.value = emptyDmsInput('latitude');
   longitudeDms.value = emptyDmsInput('longitude');
+  messageRows.value = [''];
 }
 
 function onCoordinateInput(axis: 'latitude' | 'longitude'): void {
@@ -209,18 +219,16 @@ function draftFromParts(
     return undefined;
   }
 
-  const { altitudeFt: _dropped, ...settingsRest } = settingsBase;
+  const { altitudeFt: _dropped, comments: _comments, ...settingsRest } = settingsBase;
 
   const altitudeFt = altitude.feet;
-  const comment = settingsRest.comment
-    ? normalizeBeaconComment(settingsRest.comment, altitudeFt)
-    : undefined;
+  const comments = normalizeBeaconComments(messageRows.value, altitudeFt);
 
   return {
     ...settingsRest,
     latitude,
     longitude,
-    ...(comment ? { comment } : {}),
+    ...(comments ? { comments } : {}),
     ...(altitudeFt !== undefined ? { altitudeFt } : {}),
   };
 }
@@ -297,17 +305,20 @@ watch(locationMode, (mode, previous) => {
 });
 
 watch(altitudeText, () => {
-  const comment = settings.value.comment;
-
-  if (!comment) {
-    return;
-  }
-
   const feet = parseBeaconAltitudeFeet(altitudeText.value).feet;
-  const normalized = normalizeBeaconComment(comment, feet);
+  let changed = false;
+  const next = messageRows.value.map((row) => {
+    const normalized = normalizeBeaconComment(row, feet);
 
-  if (normalized !== comment) {
-    settings.value.comment = normalized.length > 0 ? normalized : undefined;
+    if (normalized !== row) {
+      changed = true;
+    }
+
+    return normalized;
+  });
+
+  if (changed) {
+    messageRows.value = next;
   }
 });
 
@@ -354,14 +365,42 @@ const latitudeError = computed(() =>
 const longitudeError = computed(() =>
   (locationMode.value === 'custom' ? coordinateFieldError('longitude', lonTouched.value) : undefined));
 
-const commentAltitudeFt = computed(() => parseBeaconAltitudeFeet(altitudeText.value).feet);
+const messageAltitudeFt = computed(() => parseBeaconAltitudeFeet(altitudeText.value).feet);
 
-const commentMaxLength = computed(() => beaconCommentMaxLength(commentAltitudeFt.value));
+const messageMaxLength = computed(() => beaconCommentMaxLength(messageAltitudeFt.value));
 
-const commentLengthHint = computed(() => beaconCommentLengthHint(settings.value.comment ?? '', commentAltitudeFt.value));
+const canAddMessage = computed(() => messageRows.value.length < APRS_BEACON_MAX_MESSAGES);
 
-const commentError = computed(() =>
-  (modalValidated.value ? beaconCommentError(settings.value.comment ?? '', commentAltitudeFt.value) : undefined));
+function messageLengthHint(index: number): string {
+  return beaconCommentLengthHint(messageRows.value[index] ?? '', messageAltitudeFt.value);
+}
+
+function messageRowError(index: number): string | undefined {
+  if (!modalValidated.value) {
+    return undefined;
+  }
+
+  return beaconMessageRowError(index + 1, messageRows.value[index] ?? '', messageAltitudeFt.value);
+}
+
+function messageRowsSaveError(): string | undefined {
+  for (let index = 0; index < messageRows.value.length; index += 1) {
+    const row = messageRows.value[index] ?? '';
+
+    if (row.trim().length === 0) {
+      continue;
+    }
+
+    const error = beaconMessageRowError(index + 1, row, messageAltitudeFt.value);
+
+    if (error) {
+      return error;
+    }
+  }
+
+  return undefined;
+}
+
 const altitudeError = computed(() => (showAltFieldError() ? beaconAltitudeError(altitudeText.value) : undefined));
 const pathError = computed(() => (modalValidated.value ? beaconPathError(settings.value.path) : undefined));
 
@@ -384,10 +423,6 @@ const formError = computed(() => {
 
     if (modalValidated.value && pathError.value) {
       return pathError.value;
-    }
-
-    if (modalValidated.value && commentError.value) {
-      return commentError.value;
     }
 
     if (modalValidated.value) {
@@ -422,11 +457,20 @@ const formError = computed(() => {
 });
 
 function buildSettings(): SavedRadioAprsBeacon | undefined {
-  const shared = applyBeaconFormSharedFields(settings.value, {
-    altitudeText: altitudeText.value,
-    symbolTable: settings.value.symbolTable,
-    symbolCode: settings.value.symbolCode,
-  });
+  const altitudeFt = parseBeaconAltitudeFeet(altitudeText.value).feet;
+  const comments = normalizeBeaconComments(messageRows.value, altitudeFt);
+  const { comments: _stored, ...settingsWithoutMessages } = settings.value;
+  const shared = applyBeaconFormSharedFields(
+    {
+      ...settingsWithoutMessages,
+      ...(comments ? { comments } : {}),
+    },
+    {
+      altitudeText: altitudeText.value,
+      symbolTable: settings.value.symbolTable,
+      symbolCode: settings.value.symbolCode,
+    },
+  );
 
   if (!shared) {
     return undefined;
@@ -534,10 +578,22 @@ const beaconStatus = computed(() => {
   }
 
   if (at !== undefined && detail === 'Sent') {
+    const msg = snapshot.value?.lastBeaconMessage;
+
+    if (msg && msg.total > 1) {
+      return `Sent ${formatAprsHeardAt(at)} · message ${msg.position} of ${msg.total}`;
+    }
+
     return `Sent ${formatAprsHeardAt(at)}`;
   }
 
   return detail;
+});
+
+const savedMessageCount = computed(() => {
+  const comments = settings.value.comments;
+
+  return comments?.length ?? 0;
 });
 
 const beaconSendFailed = computed(() => snapshot.value?.lastBeaconDetail?.startsWith('Not sent') === true);
@@ -572,8 +628,10 @@ const badgeLabel = computed(() => {
     return 'Beacon: Interval on · waiting for KISS';
   }
 
+  const messageSuffix = savedMessageCount.value > 1 ? ` · ${savedMessageCount.value} messages` : '';
+
   if (snapshot.value?.beaconIntervalArmed) {
-    return `Beacon: Interval on · every ${settings.value.intervalMinutes} min${sourceSuffix}`;
+    return `Beacon: Interval on · every ${settings.value.intervalMinutes} min${messageSuffix}${sourceSuffix}`;
   }
 
   return `Beacon: Interval off${sourceSuffix}`;
@@ -658,10 +716,29 @@ function onPath(value: string | number): void {
   settings.value.path = String(value).toUpperCase();
 }
 
-function onComment(value: string | number): void {
-  const text = capBeaconCommentInput(String(value), commentAltitudeFt.value);
+function onMessageInput(index: number, value: string | number): void {
+  const text = capBeaconCommentInput(String(value), messageAltitudeFt.value);
+  const next = [...messageRows.value];
 
-  settings.value.comment = text.length > 0 ? text : undefined;
+  next[index] = text;
+  messageRows.value = next;
+}
+
+function addMessageRow(): void {
+  if (!canAddMessage.value) {
+    return;
+  }
+
+  messageRows.value = [...messageRows.value, ''];
+}
+
+function removeMessageRow(index: number): void {
+  if (messageRows.value.length <= 1) {
+    messageRows.value = [''];
+    return;
+  }
+
+  messageRows.value = messageRows.value.filter((_row, rowIndex) => rowIndex !== index);
 }
 
 function onIntervalMinutes(value: string | number): void {
@@ -779,8 +856,8 @@ function saveModal(): void {
   modalValidated.value = true;
 
   const rejected = locationMode.value === 'station'
-    ? [formError.value, pathError.value, commentError.value, altitudeError.value]
-    : [formError.value, pathError.value, commentError.value, latitudeError.value, longitudeError.value, altitudeError.value];
+    ? [formError.value, pathError.value, altitudeError.value, messageRowsSaveError()]
+    : [formError.value, pathError.value, latitudeError.value, longitudeError.value, altitudeError.value, messageRowsSaveError()];
 
   if (rejected.some(Boolean)) {
     return;
@@ -793,6 +870,7 @@ function saveModal(): void {
   }
 
   settings.value = draft;
+  messageRows.value = draft.comments?.length ? [...draft.comments] : [''];
   persistSettings(draft);
   applySavedInterval(draft);
   modalOpen.value = false;
@@ -856,6 +934,50 @@ function saveModal(): void {
                 @update:model-value="onIntervalMinutes"
               />
             </UFormField>
+          </div>
+          <div class="grid gap-2">
+            <div>
+              <p class="text-sm font-medium text-highlighted">Messages</p>
+              <p class="text-xs text-muted">Sent in order, then repeat. Position, symbol and path are the same for every message.</p>
+            </div>
+            <div
+              v-for="(_row, index) in messageRows"
+              :key="index"
+              class="flex items-start gap-2"
+            >
+              <span class="mt-2 w-6 shrink-0 text-xs text-muted">{{ index + 1 }}</span>
+              <UFormField
+                class="min-w-0 flex-1"
+                :label="index === 0 ? 'Message' : '\u00a0'"
+                :error="messageRowError(index)"
+                :hint="messageLengthHint(index)"
+              >
+                <UInput
+                  :model-value="messageRows[index] ?? ''"
+                  class="w-full"
+                  :maxlength="messageMaxLength"
+                  @update:model-value="(value) => onMessageInput(index, value)"
+                />
+              </UFormField>
+              <UButton
+                class="mt-0.5 shrink-0"
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-trash-2"
+                :aria-label="`Remove message ${index + 1}`"
+                @click="removeMessageRow(index)"
+              />
+            </div>
+            <UButton
+              color="neutral"
+              variant="outline"
+              size="sm"
+              label="Add message"
+              icon="i-lucide-plus"
+              class="w-fit"
+              :disabled="!canAddMessage"
+              @click="addMessageRow"
+            />
           </div>
           <fieldset class="grid gap-2 border-0 p-0">
             <legend class="mb-1 text-sm font-medium text-highlighted">Location</legend>
@@ -941,14 +1063,6 @@ function saveModal(): void {
           </div>
           <UFormField label="Digipeater path" :error="pathError" :hint="`Default ${APRS_BEACON_PATH_DEFAULT}. Empty = direct.`">
             <UInput :model-value="settings.path" class="w-full uppercase" :placeholder="APRS_BEACON_PATH_DEFAULT" @update:model-value="onPath" />
-          </UFormField>
-          <UFormField label="Comment" :error="commentError" :hint="commentLengthHint">
-            <UInput
-              :model-value="settings.comment ?? ''"
-              class="w-full"
-              :maxlength="commentMaxLength"
-              @update:model-value="onComment"
-            />
           </UFormField>
           <p class="text-xs text-muted">Connect does not beacon. Beacon now keys once after a UI frame is heard.</p>
         </div>

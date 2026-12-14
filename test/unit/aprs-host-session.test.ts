@@ -12,18 +12,30 @@ import { AX25_CALLSIGN_HINT, APRS_MESSAGE_RETRY_MS, destinationCallsignError, en
 import { aprsHoldPaths } from '../../app/utils/aprs-session.ts';
 import { APRS_HOST_BOOT_QUIET_MS } from '../../app/utils/aprs-host-boot.ts';
 
-function fakePort(): { port: AprsHostBytePort; writes: Uint8Array[]; push: (chunk: Uint8Array) => void } {
+function fakePort(): {
+  port: AprsHostBytePort;
+  writes: Uint8Array[];
+  push: (chunk: Uint8Array) => void;
+  emitError: (message: string) => void;
+} {
   const writes: Uint8Array[] = [];
   let onData: ((chunk: Uint8Array) => void) | undefined;
+  let onError: ((cause: Error) => void) | undefined;
   const port: AprsHostBytePort = {
     isOpen: true,
     on(event, handler) {
       if (event === 'data') {
         onData = handler as (chunk: Uint8Array) => void;
+        return;
+      }
+
+      if (event === 'error') {
+        onError = handler as (cause: Error) => void;
       }
     },
     off() {
       onData = undefined;
+      onError = undefined;
     },
     close() {
       port.isOpen = false;
@@ -38,6 +50,10 @@ function fakePort(): { port: AprsHostBytePort; writes: Uint8Array[]; push: (chun
     writes,
     push(chunk) {
       onData?.(chunk);
+    },
+    emitError(message) {
+      port.isOpen = false;
+      onError?.(new Error(message));
     },
   };
 }
@@ -2400,7 +2416,7 @@ describe('host position beacon', () => {
     latitude: 30.5187,
     longitude: -97.879,
     path: '',
-    comment: 'beacon test',
+    comments: ['beacon test'],
   };
 
   function beaconCommentFromKissWrite(kissFrame: Uint8Array): string | undefined {
@@ -2633,7 +2649,7 @@ describe('host position beacon', () => {
     expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
     await advanceHostBeaconSchedule(session, clock, 5 * 60_000);
     const writesBefore = fake.writes.filter((frame) => frame[0] === 0xc0).length;
-    const updated = { ...beacon, comment: 'updated comment' };
+    const updated = { ...beacon, comments: ['updated comment'] };
     expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: updated })).toBeUndefined();
     await advanceHostBeaconSchedule(session, clock, 4 * 60_000);
     expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(writesBefore);
@@ -2744,6 +2760,23 @@ describe('host position beacon', () => {
     expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
     await session.disconnect();
     expect(session.snapshot().beaconIntervalArmed).toBe(false);
+  });
+
+  it('disarms the interval when the serial port errors unexpectedly', async () => {
+    const rotating = { ...beacon, comments: ['A', 'B', 'C'] };
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 30, mine: 'KF5UFJ-1', settings: rotating })).toBeUndefined();
+    expect(session.snapshot().beaconIntervalArmed).toBe(true);
+    fake.emitError('Serial port disconnected: Broken pipe');
+    await settle();
+    const snap = session.snapshot();
+    expect(snap.error).toBe('Serial port disconnected: Broken pipe');
+    expect(snap.connected).toBe(false);
+    expect(snap.beaconIntervalArmed).toBe(false);
   });
 
   it('schedules the next interval slot after a failed write instead of retrying every tick', async () => {
@@ -2868,5 +2901,181 @@ describe('host position beacon', () => {
     expect(kissWrites()).toBe(0);
     await advanceHostBeaconSchedule(session, clock, 60_000);
     expect(kissWrites()).toBe(1);
+  });
+
+  it('keeps the message index when the interval minutes change after an interval send', async () => {
+    const clock = { t: 1_000_000 };
+    const rotating = { ...beacon, comments: ['A', 'B', 'C'] };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: rotating })).toBeUndefined();
+    await advanceHostBeaconSchedule(session, clock, 10 * 60_000);
+    const firstInterval = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(firstInterval).toBe('A');
+    const kissBefore = fake.writes.filter((frame) => frame[0] === 0xc0).length;
+    expect(session.setBeaconInterval({ armed: true, minutes: 15, mine: 'KF5UFJ-1', settings: rotating })).toBeUndefined();
+    await advanceHostBeaconSchedule(session, clock, 15 * 60_000);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(kissBefore + 1);
+    const secondInterval = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(secondInterval).toBe('B');
+  });
+
+  it('rotates comments on each Beacon now send', async () => {
+    const rotating = { ...beacon, comments: ['A', 'B', 'C'] };
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+
+    const kissFrames = fake.writes.filter((frame) => frame[0] === 0xc0);
+    const comments = kissFrames.map((frame) => beaconCommentFromKissWrite(frame)).slice(-4);
+    expect(comments).toEqual(['A', 'B', 'C', 'A']);
+    expect(session.snapshot().lastBeaconMessage).toEqual({ position: 1, total: 3 });
+  });
+
+  it('does not advance the message index when Beacon now write fails', async () => {
+    let rejectBeaconWrite = false;
+    const rotating = { ...beacon, comments: ['A', 'B'] };
+    const base = fakePort();
+    const port: AprsHostBytePort = {
+      ...base.port,
+      async write(bytes) {
+        if (rejectBeaconWrite && bytes[0] === 0xc0 && bytes[1] === 0x00 && bytes.length > 20) {
+          throw new Error('Port rejected');
+        }
+
+        return base.port.write(bytes);
+      },
+    };
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    await session.connect('/dev/ttyUSB0', async () => port);
+    pushConfirmedUi(base);
+    await settle();
+
+    rejectBeaconWrite = true;
+    const failed = await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    expect(failed.ok).toBe(false);
+    rejectBeaconWrite = false;
+    const ok = await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    expect(ok.ok).toBe(true);
+
+    const kissFrames = base.writes.filter((frame) => frame[0] === 0xc0);
+    const last = beaconCommentFromKissWrite(kissFrames.at(-1)!);
+    expect(last).toBe('A');
+  });
+
+  it('resets the message index on Connect', async () => {
+    const rotating = { ...beacon, comments: ['A', 'B'] };
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    let fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    const first = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(first).toBe('A');
+    await session.disconnect();
+    fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    const second = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(second).toBe('A');
+  });
+
+  it('shortened armed list wraps the index and keeps the interval slot', async () => {
+    const clock = { t: 1_000_000 };
+    const three = { ...beacon, comments: ['A', 'B', 'C'] };
+    const two = { ...beacon, comments: ['A', 'B'] };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: three })).toBeUndefined();
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: three });
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: three });
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: three });
+    await advanceHostBeaconSchedule(session, clock, 5 * 60_000);
+    const kissBefore = fake.writes.filter((frame) => frame[0] === 0xc0).length;
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: two })).toBeUndefined();
+    await advanceHostBeaconSchedule(session, clock, 4 * 60_000);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(kissBefore);
+    await advanceHostBeaconSchedule(session, clock, 60_000);
+    const last = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(last).toBe('B');
+  });
+
+  it('shares the message index between Beacon now and interval beacons', async () => {
+    const clock = { t: 1_000_000 };
+    const rotating = { ...beacon, comments: ['A', 'B'] };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: rotating })).toBeUndefined();
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    const beaconNowComment = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(beaconNowComment).toBe('A');
+    await advanceHostBeaconSchedule(session, clock, 10 * 60_000);
+    const intervalComment = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(intervalComment).toBe('B');
+  });
+
+  it('does not advance the message index after a failed interval write', async () => {
+    const clock = { t: 1_000_000 };
+    let rejectBeaconWrite = false;
+    const rotating = { ...beacon, comments: ['A', 'B'] };
+    const base = fakePort();
+    const port: AprsHostBytePort = {
+      ...base.port,
+      async write(bytes) {
+        if (rejectBeaconWrite && bytes[0] === 0xc0 && bytes[1] === 0x00 && bytes.length > 20) {
+          throw new Error('Port rejected');
+        }
+
+        return base.port.write(bytes);
+      },
+    };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+    });
+    await session.connect('/dev/ttyUSB0', async () => port);
+    await confirmKiss(session, { ...base, port, push: base.push.bind(base) });
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: rotating })).toBeUndefined();
+    const dataWrites = () => base.writes.filter((frame) => frame[0] === 0xc0 && frame[1] === 0x00).length;
+    rejectBeaconWrite = true;
+    await advanceHostBeaconSchedule(session, clock, 10 * 60_000);
+    expect(dataWrites()).toBe(0);
+    rejectBeaconWrite = false;
+    await advanceHostBeaconSchedule(session, clock, 10 * 60_000);
+    expect(dataWrites()).toBe(1);
+    const comment = beaconCommentFromKissWrite(base.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(comment).toBe('A');
   });
 });
