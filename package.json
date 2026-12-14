@@ -33,12 +33,12 @@
     "tauri:build": "tauri build"
   },
   "dependencies": {
-    "@nuxt/ui": "4.13.1",
+    "@nuxt/ui": "4.13.2",
     "@springfield/ham-radio-api": "18.9.1",
     "@springfield/ham-radio-driver": "^3.10.0",
     "@springfield/ham-radio-registry": "2.3.0",
     "@springfield/ham-radio-utils": "^4.25.0",
-    "@tanstack/vue-virtual": "^3.13.58",
+    "@tanstack/vue-virtual": "^3.13.60",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
@@ -48,15 +48,15 @@
     "@tauri-apps/plugin-updater": "^2.14.1",
     "buffer": "^6.0.3",
     "eventemitter3": "^5.0.4",
-    "fflate": "^0.8.2",
+    "fflate": "^0.8.4",
     "katex": "^0.19.1",
     "loglayer": "^9.4.0",
-    "maplibre-gl": "^6.20.0",
+    "maplibre-gl": "^6.22.0",
     "nuxt": "^4.7.1",
     "sortablejs": "^1.15.7",
     "tauri-plugin-serialplugin-api": "4.2.6",
     "vue": "^3.5.47",
-    "vue-router": "^5.6.1"
+    "vue-router": "^5.7.0"
   },
   "devDependencies": {
     "@iconify-json/lucide": "^1.2.163",
