@@ -20,6 +20,8 @@ export const APRS_BEACON_INTERVAL_DEFAULT = 30;
 
 export const APRS_BEACON_MAX_PATH_HOPS = 2;
 
+export const APRS_BEACON_MAX_MESSAGES = 10;
+
 export type AprsBeaconLocationSource = 'station' | 'custom';
 
 export interface SavedRadioAprsBeacon {
@@ -27,7 +29,9 @@ export interface SavedRadioAprsBeacon {
   longitude: number;
   symbolTable: string;
   symbolCode: string;
+  /** Legacy single comment; read on load only, never written again. */
   comment?: string;
+  comments?: string[];
   altitudeFt?: number;
   path: string;
   intervalMinutes: number;
@@ -92,8 +96,7 @@ export function parseSavedRadioAprsBeacon(value: unknown): SavedRadioAprsBeacon 
   const altitudeFt = typeof raw.altitudeFt === 'number' && Number.isFinite(raw.altitudeFt) && raw.altitudeFt >= 0
     ? Math.round(raw.altitudeFt)
     : undefined;
-  const rawComment = typeof raw.comment === 'string' && raw.comment.trim().length > 0 ? raw.comment.trim() : undefined;
-  const comment = rawComment ? normalizeBeaconComment(rawComment, altitudeFt) : undefined;
+  const comments = parseBeaconCommentsArray(raw, altitudeFt);
   const path = typeof raw.path === 'string' ? raw.path.trim() : APRS_BEACON_PATH_DEFAULT;
 
   const locationSource = raw.locationSource === 'station' ? ('station' as const) : undefined;
@@ -103,12 +106,121 @@ export function parseSavedRadioAprsBeacon(value: unknown): SavedRadioAprsBeacon 
     longitude,
     symbolTable,
     symbolCode,
-    ...(comment ? { comment } : {}),
+    ...(comments ? { comments } : {}),
     ...(altitudeFt !== undefined ? { altitudeFt } : {}),
     path,
     intervalMinutes: clampBeaconIntervalMinutes(raw.intervalMinutes),
     ...(locationSource ? { locationSource } : {}),
   };
+}
+
+function parseBeaconCommentsArray(raw: Record<string, unknown>, altitudeFt: number | undefined): string[] | undefined {
+  const normalized: string[] = [];
+
+  if (Array.isArray(raw.comments)) {
+    for (const item of raw.comments) {
+      if (typeof item !== 'string') {
+        continue;
+      }
+
+      const trimmed = item.trim();
+
+      if (trimmed.length === 0) {
+        continue;
+      }
+
+      const text = normalizeBeaconComment(trimmed, altitudeFt);
+
+      if (text.length === 0) {
+        continue;
+      }
+
+      normalized.push(text);
+
+      if (normalized.length >= APRS_BEACON_MAX_MESSAGES) {
+        break;
+      }
+    }
+  } else if (typeof raw.comment === 'string' && raw.comment.trim().length > 0) {
+    const text = normalizeBeaconComment(raw.comment.trim(), altitudeFt);
+
+    if (text.length > 0) {
+      normalized.push(text);
+    }
+  }
+
+  return normalized.length > 0 ? normalized : undefined;
+}
+
+/** Effective comment list from saved settings (includes legacy `comment`). */
+export function beaconCommentsList(settings: SavedRadioAprsBeacon): string[] | undefined {
+  if (settings.comments && settings.comments.length > 0) {
+    return settings.comments;
+  }
+
+  if (settings.comment && settings.comment.trim().length > 0) {
+    return [settings.comment.trim()];
+  }
+
+  return undefined;
+}
+
+export function pickBeaconMessage(
+  comments: string[] | undefined,
+  index: number,
+): { comment?: string; position: number; total: number } {
+  const n = comments?.length ?? 0;
+
+  if (n === 0) {
+    return { comment: undefined, position: 0, total: 0 };
+  }
+
+  const zeroBased = ((index % n) + n) % n;
+
+  return {
+    comment: comments![zeroBased],
+    position: zeroBased + 1,
+    total: n,
+  };
+}
+
+export function normalizeBeaconCommentsList(
+  comments: string[] | undefined,
+  altitudeFt: number | undefined,
+): string[] | undefined {
+  if (!comments || comments.length === 0) {
+    return undefined;
+  }
+
+  const normalized: string[] = [];
+
+  for (const entry of comments) {
+    const text = normalizeBeaconComment(entry, altitudeFt);
+
+    if (text.length === 0) {
+      continue;
+    }
+
+    normalized.push(text);
+
+    if (normalized.length >= APRS_BEACON_MAX_MESSAGES) {
+      break;
+    }
+  }
+
+  return normalized.length > 0 ? normalized : undefined;
+}
+
+export function commentsFromMessageRows(rows: string[], altitudeFt: number | undefined): string[] | undefined {
+  const trimmed = rows
+    .map((row) => normalizeBeaconComment(row, altitudeFt))
+    .filter((row) => row.length > 0);
+
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+
+  return trimmed.slice(0, APRS_BEACON_MAX_MESSAGES);
 }
 
 function symbolCharValid(character: string): boolean {
@@ -412,15 +524,15 @@ export function applyBeaconFormSharedFields(
   }
 
   const altitudeFt = altitude.feet;
-  const { altitudeFt: _droppedAlt, comment: baseComment, ...baseRest } = base;
-  const comment = baseComment ? normalizeBeaconComment(baseComment, altitudeFt) : undefined;
+  const { altitudeFt: _droppedAlt, comment: _legacyComment, comments: baseComments, ...baseRest } = base;
+  const comments = normalizeBeaconCommentsList(baseComments ?? beaconCommentsList(base), altitudeFt);
 
   return {
     ...baseRest,
     intervalMinutes: clampBeaconIntervalMinutes(base.intervalMinutes),
     symbolTable: form.symbolTable,
     symbolCode: form.symbolCode,
-    ...(comment ? { comment } : {}),
+    ...(comments ? { comments } : {}),
     ...(altitudeFt !== undefined ? { altitudeFt } : {}),
   };
 }
@@ -467,9 +579,44 @@ export function aprsBeaconSettingsError(settings: SavedRadioAprsBeacon): string 
     return 'Enter a valid latitude and longitude';
   }
 
-  return beaconSymbolError(settings.symbolTable, settings.symbolCode)
-    ?? beaconCommentError(settings.comment ?? '', settings.altitudeFt)
-    ?? (settings.altitudeFt !== undefined ? beaconAltitudeError(String(settings.altitudeFt)) : undefined)
-    ?? beaconPathError(settings.path)
-    ?? (formatAprsBeaconPositionBody(settings) ? undefined : 'The position could not be encoded');
+  const symbolErr = beaconSymbolError(settings.symbolTable, settings.symbolCode);
+
+  if (symbolErr) {
+    return symbolErr;
+  }
+
+  const comments = beaconCommentsList(settings);
+
+  if (comments) {
+    for (let index = 0; index < comments.length; index += 1) {
+      const err = beaconCommentError(comments[index]!, settings.altitudeFt);
+
+      if (err) {
+        return `Message ${index + 1}: ${err}`;
+      }
+    }
+  }
+
+  const altitudeErr = settings.altitudeFt !== undefined
+    ? beaconAltitudeError(String(settings.altitudeFt))
+    : undefined;
+  const pathErr = beaconPathError(settings.path);
+
+  if (altitudeErr) {
+    return altitudeErr;
+  }
+
+  if (pathErr) {
+    return pathErr;
+  }
+
+  const sample = pickBeaconMessage(comments, 0);
+  const encodeSettings: SavedRadioAprsBeacon = {
+    ...settings,
+    comment: undefined,
+    comments: undefined,
+    ...(sample.comment ? { comment: sample.comment } : {}),
+  };
+
+  return formatAprsBeaconPositionBody(encodeSettings) ? undefined : 'The position could not be encoded';
 }

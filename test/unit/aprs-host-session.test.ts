@@ -2633,7 +2633,7 @@ describe('host position beacon', () => {
     expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
     await advanceHostBeaconSchedule(session, clock, 5 * 60_000);
     const writesBefore = fake.writes.filter((frame) => frame[0] === 0xc0).length;
-    const updated = { ...beacon, comment: 'updated comment' };
+    const updated = { ...beacon, comments: ['updated comment'] };
     expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: updated })).toBeUndefined();
     await advanceHostBeaconSchedule(session, clock, 4 * 60_000);
     expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(writesBefore);
@@ -2779,5 +2779,114 @@ describe('host position beacon', () => {
     rejectBeaconWrite = false;
     await advanceHostBeaconSchedule(session, clock, 2 * 60_000);
     expect(dataWrites()).toBe(beforeArm + 1);
+  });
+
+  it('rotates comments on each Beacon now send', async () => {
+    const rotating = { ...beacon, comments: ['A', 'B', 'C'] };
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+
+    const kissFrames = fake.writes.filter((frame) => frame[0] === 0xc0);
+    const comments = kissFrames.map((frame) => beaconCommentFromKissWrite(frame)).slice(-4);
+    expect(comments).toEqual(['A', 'B', 'C', 'A']);
+    expect(session.snapshot().lastBeaconMessage).toEqual({ position: 1, total: 3 });
+  });
+
+  it('does not advance the message index when Beacon now write fails', async () => {
+    let rejectBeaconWrite = false;
+    const rotating = { ...beacon, comments: ['A', 'B'] };
+    const base = fakePort();
+    const port: AprsHostBytePort = {
+      ...base.port,
+      async write(bytes) {
+        if (rejectBeaconWrite && bytes[0] === 0xc0 && bytes[1] === 0x00 && bytes.length > 20) {
+          throw new Error('Port rejected');
+        }
+
+        return base.port.write(bytes);
+      },
+    };
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    await session.connect('/dev/ttyUSB0', async () => port);
+    pushConfirmedUi(base);
+    await settle();
+
+    rejectBeaconWrite = true;
+    const failed = await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    expect(failed.ok).toBe(false);
+    rejectBeaconWrite = false;
+    const ok = await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    expect(ok.ok).toBe(true);
+
+    const kissFrames = base.writes.filter((frame) => frame[0] === 0xc0);
+    const last = beaconCommentFromKissWrite(kissFrames.at(-1)!);
+    expect(last).toBe('A');
+  });
+
+  it('resets the message index on Connect', async () => {
+    const rotating = { ...beacon, comments: ['A', 'B'] };
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    let fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    const first = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(first).toBe('A');
+    await session.disconnect();
+    fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    const second = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(second).toBe('A');
+  });
+
+  it('advances interval beacons through the message list', async () => {
+    const wall = { t: 1_700_000_100_000 };
+    const rotating = { ...beacon, comments: ['A', 'B'] };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => wall.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: rotating })).toBeUndefined();
+
+    await advanceHostBeaconSchedule(session, wall, 10 * 60_000);
+    const first = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(first).toBe('A');
+
+    await advanceHostBeaconSchedule(session, wall, 10 * 60_000);
+    const second = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(second).toBe('B');
+    expect(session.snapshot().lastBeaconMessage).toEqual({ position: 2, total: 2 });
+  });
+
+  it('wraps against a shortened message list after delete while armed', async () => {
+    const rotating = { ...beacon, comments: ['A', 'B', 'C'] };
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: rotating });
+    const shortened = { ...beacon, comments: ['A', 'C'] };
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: shortened });
+    const last = beaconCommentFromKissWrite(fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!);
+    expect(last).toBe('C');
   });
 });

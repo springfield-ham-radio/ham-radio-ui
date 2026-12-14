@@ -348,7 +348,7 @@ describe('saved radios', () => {
     );
 
     expect(both.aprsMyCall).toBe('KF5UFJ-7');
-    expect(both.aprsBeacon?.comment).toBe('Home');
+    expect(both.aprsBeacon?.comments).toEqual(['Home']);
 
     const roundTrip = parseSavedRadioStore(serializeSavedRadioStore({ radios: [both] })).radios[0];
 
