@@ -318,6 +318,21 @@ describe('AprsBeacon layout', () => {
     vi.unstubAllGlobals();
   });
 
+  it('shows a waiting-for-KISS badge when the interval is armed before confirmation', async () => {
+    hostStub.snapshots.value = {
+      'radio-1': kissReadySnapshot(true, { kissConfirmed: false }),
+    };
+    await nextTick();
+    const wrapper = mountBeacon();
+
+    expect(beaconBadgeButton(wrapper).text()).toBe('Beacon: Interval on · waiting for KISS');
+    expect(beaconBadgeButton(wrapper).attributes('color')).toBe('neutral');
+    expect(wrapper.find('.u-tooltip').attributes('title')).toContain('Beacons start when HamBench confirms the radio is in KISS mode.');
+    expect(wrapper.text()).toContain('Beacon now');
+    const disabledBeaconNowTooltip = wrapper.findAll('.u-tooltip').find((tip) => tip.attributes('title')?.includes('Waiting for KISS confirmation'));
+    expect(disabledBeaconNowTooltip).toBeDefined();
+  });
+
   it('shows one panel row with a badge and Beacon now, without inline position summary', () => {
     const wrapper = mountBeacon();
 
