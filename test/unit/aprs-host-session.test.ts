@@ -12,18 +12,30 @@ import { AX25_CALLSIGN_HINT, APRS_MESSAGE_RETRY_MS, destinationCallsignError, en
 import { aprsHoldPaths } from '../../app/utils/aprs-session.ts';
 import { APRS_HOST_BOOT_QUIET_MS } from '../../app/utils/aprs-host-boot.ts';
 
-function fakePort(): { port: AprsHostBytePort; writes: Uint8Array[]; push: (chunk: Uint8Array) => void } {
+function fakePort(): {
+  port: AprsHostBytePort;
+  writes: Uint8Array[];
+  push: (chunk: Uint8Array) => void;
+  emitError: (message: string) => void;
+} {
   const writes: Uint8Array[] = [];
   let onData: ((chunk: Uint8Array) => void) | undefined;
+  let onError: ((cause: Error) => void) | undefined;
   const port: AprsHostBytePort = {
     isOpen: true,
     on(event, handler) {
       if (event === 'data') {
         onData = handler as (chunk: Uint8Array) => void;
+        return;
+      }
+
+      if (event === 'error') {
+        onError = handler as (cause: Error) => void;
       }
     },
     off() {
       onData = undefined;
+      onError = undefined;
     },
     close() {
       port.isOpen = false;
@@ -38,6 +50,10 @@ function fakePort(): { port: AprsHostBytePort; writes: Uint8Array[]; push: (chun
     writes,
     push(chunk) {
       onData?.(chunk);
+    },
+    emitError(message) {
+      port.isOpen = false;
+      onError?.(new Error(message));
     },
   };
 }
@@ -2744,6 +2760,23 @@ describe('host position beacon', () => {
     expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
     await session.disconnect();
     expect(session.snapshot().beaconIntervalArmed).toBe(false);
+  });
+
+  it('disarms the interval when the serial port errors unexpectedly', async () => {
+    const rotating = { ...beacon, comments: ['A', 'B', 'C'] };
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 30, mine: 'KF5UFJ-1', settings: rotating })).toBeUndefined();
+    expect(session.snapshot().beaconIntervalArmed).toBe(true);
+    fake.emitError('Serial port disconnected: Broken pipe');
+    await settle();
+    const snap = session.snapshot();
+    expect(snap.error).toBe('Serial port disconnected: Broken pipe');
+    expect(snap.connected).toBe(false);
+    expect(snap.beaconIntervalArmed).toBe(false);
   });
 
   it('schedules the next interval slot after a failed write instead of retrying every tick', async () => {
