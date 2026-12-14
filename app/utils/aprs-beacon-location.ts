@@ -7,7 +7,8 @@ import {
   type StationAntennaStore,
   type StationDraft,
 } from '~/utils/antenna-station';
-import { formatLatitude, formatLongitude, locatedPoint } from '~/utils/location-format';
+import { aprsBeaconSettingsError, type SavedRadioAprsBeacon } from '~/utils/aprs-beacon';
+import { formatLatitude, formatLongitude, locatedPoint, pointToMaidenhead } from '~/utils/location-format';
 import { isValidLatitude, isValidLongitude } from '~/utils/maidenhead';
 
 export interface AprsBeaconLocationPrefill {
@@ -15,6 +16,13 @@ export interface AprsBeaconLocationPrefill {
   longitude: number;
   /** Station nickname, for example `Home`. */
   label: string;
+}
+
+export interface AprsBeaconStationPoint {
+  latitude: number;
+  longitude: number;
+  nickname: string;
+  gridsquare?: string;
 }
 
 function coordinatesFromStation(station: RadioStation): { latitude: number; longitude: number } | undefined {
@@ -89,6 +97,57 @@ export function resolveAprsBeaconLocation(
   }
 
   return undefined;
+}
+
+/**
+ * Live station coordinates for a linked radio, falling back to the selected station when needed.
+ */
+export function resolveAprsBeaconStationPoint(
+  store: StationAntennaStore,
+  stationId?: string,
+): AprsBeaconStationPoint | undefined {
+  const prefill =
+    resolveAprsBeaconLocation(store, stationId !== undefined ? { stationId } : undefined)
+    ?? (stationId !== undefined ? resolveAprsBeaconLocation(store) : undefined);
+
+  if (!prefill) {
+    return undefined;
+  }
+
+  const gridsquare = pointToMaidenhead({ latitude: prefill.latitude, longitude: prefill.longitude }, 6);
+
+  return {
+    latitude: prefill.latitude,
+    longitude: prefill.longitude,
+    nickname: prefill.label,
+    ...(gridsquare ? { gridsquare } : {}),
+  };
+}
+
+/**
+ * Coordinates used on the air: custom settings as saved; station mode uses the live station point.
+ */
+export function resolveBeaconForSend(
+  settings: SavedRadioAprsBeacon,
+  stationPoint: Pick<AprsBeaconStationPoint, 'latitude' | 'longitude'> | undefined,
+): SavedRadioAprsBeacon | undefined {
+  const source = settings.locationSource ?? 'custom';
+
+  if (source === 'custom') {
+    return aprsBeaconSettingsError(settings) ? undefined : settings;
+  }
+
+  if (!stationPoint) {
+    return undefined;
+  }
+
+  const merged: SavedRadioAprsBeacon = {
+    ...settings,
+    latitude: stationPoint.latitude,
+    longitude: stationPoint.longitude,
+  };
+
+  return aprsBeaconSettingsError(merged) ? undefined : merged;
 }
 
 export function formatAprsBeaconSummaryPosition(latitude: number, longitude: number): string {

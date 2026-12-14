@@ -1,7 +1,11 @@
 import type { CircleLayerSpecification, SymbolLayerSpecification } from 'maplibre-gl';
 import { formatAx25Call, canonicalAx25Call } from '~/utils/aprs-ax25';
 import type { SavedRadioAprsBeacon } from '~/utils/aprs-beacon';
-import { formatAprsBeaconSummaryPosition, resolveAprsBeaconLocation } from '~/utils/aprs-beacon-location';
+import {
+  formatAprsBeaconSummaryPosition,
+  resolveAprsBeaconStationPoint,
+  resolveBeaconForSend,
+} from '~/utils/aprs-beacon-location';
 import type { StationAntennaStore } from '~/utils/antenna-station';
 import { formatAprsHeardAt } from '~/utils/aprs-display';
 import {
@@ -203,6 +207,7 @@ export function resolveAprsMapOwnBeaconPosition(
   mine: string,
   stored: SavedRadioAprsBeacon | undefined,
   store: StationAntennaStore,
+  stationId?: string,
 ): AprsMapOwnBeaconPosition | undefined {
   const source = canonicalAx25Call(mine.trim());
 
@@ -213,17 +218,18 @@ export function resolveAprsMapOwnBeaconPosition(
   const callsign = formatAx25Call(source);
   let latitude: number | undefined;
   let longitude: number | undefined;
+  const stationPoint = resolveAprsBeaconStationPoint(store, stationId);
 
-  if (stored && isPlottableAprsPosition({ latitude: stored.latitude, longitude: stored.longitude })) {
-    latitude = stored.latitude;
-    longitude = stored.longitude;
-  } else {
-    const prefill = resolveAprsBeaconLocation(store);
+  if (stored) {
+    const resolved = resolveBeaconForSend(stored, stationPoint);
 
-    if (prefill && isPlottableAprsPosition(prefill)) {
-      latitude = prefill.latitude;
-      longitude = prefill.longitude;
+    if (resolved && isPlottableAprsPosition(resolved)) {
+      latitude = resolved.latitude;
+      longitude = resolved.longitude;
     }
+  } else if (stationPoint && isPlottableAprsPosition(stationPoint)) {
+    latitude = stationPoint.latitude;
+    longitude = stationPoint.longitude;
   }
 
   if (latitude === undefined || longitude === undefined) {

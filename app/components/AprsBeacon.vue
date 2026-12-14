@@ -12,6 +12,7 @@ import {
   capBeaconCommentInput,
   beaconPathError,
   normalizeBeaconComment,
+  applyBeaconFormSharedFields,
   clampBeaconIntervalMinutes,
   defaultSavedRadioAprsBeacon,
   parseBeaconAltitudeFeet,
@@ -19,7 +20,8 @@ import {
 } from '~/utils/aprs-beacon';
 import {
   formatAprsBeaconSummaryPosition,
-  resolveAprsBeaconLocation,
+  resolveAprsBeaconStationPoint,
+  resolveBeaconForSend,
 } from '~/utils/aprs-beacon-location';
 import { landingDevFixture } from '~/utils/landing-dev-fixture';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
@@ -29,6 +31,8 @@ import { formatAprsHeardAt } from '~/utils/aprs-display';
 import {
   dmsInputFromDecimal,
   emptyDmsInput,
+  formatLatitude,
+  formatLongitude,
   parseDmsInput,
   type DmsInput,
   type DmsParseResult,
@@ -54,14 +58,19 @@ const modalValidated = ref(false);
 const latTouched = ref(false);
 const lonTouched = ref(false);
 const altTouched = ref(false);
-const prefillSourceLabel = ref<string | undefined>();
+
+const STATIONS_PREFERENCES_PATH = '/preferences?section=stations';
+const STATION_LOCATION_PICK_HINT = 'No station location set';
+const STATION_LOCATION_SEND_HINT = 'Station location is not set. Set it in Preferences → Stations or choose Custom.';
 
 const settings = ref<SavedRadioAprsBeacon>(defaultSavedRadioAprsBeacon());
+const locationMode = ref<'station' | 'custom'>('custom');
 const latitudeDms = ref<DmsInput>(emptyDmsInput('latitude'));
 const longitudeDms = ref<DmsInput>(emptyDmsInput('longitude'));
 const altitudeText = ref('');
 const symbolKey = ref('/-');
 const intervalArmed = ref(false);
+const lastCustomDms = ref<{ latitude: DmsInput; longitude: DmsInput } | undefined>(undefined);
 
 function parsedDecimal(result: DmsParseResult): number | undefined {
   return 'value' in result ? result.value : undefined;
@@ -73,6 +82,8 @@ interface FormSnapshot {
   longitudeDms: DmsInput;
   altitudeText: string;
   symbolKey: string;
+  intervalArmed: boolean;
+  locationMode: 'station' | 'custom';
 }
 
 function captureFormSnapshot(): FormSnapshot {
@@ -82,6 +93,8 @@ function captureFormSnapshot(): FormSnapshot {
     longitudeDms: { ...longitudeDms.value },
     altitudeText: altitudeText.value,
     symbolKey: symbolKey.value,
+    intervalArmed: intervalArmed.value,
+    locationMode: locationMode.value,
   };
 }
 
@@ -93,36 +106,79 @@ function applySnapshot(snapshot: FormSnapshot): void {
   longitudeDms.value = { ...snapshot.longitudeDms };
   altitudeText.value = snapshot.altitudeText;
   symbolKey.value = snapshot.symbolKey;
+  intervalArmed.value = snapshot.intervalArmed;
+  locationMode.value = snapshot.locationMode;
 }
+
+const linkedStationId = computed(() => radioById(props.cardId)?.stationId);
+
+const stationPoint = computed(() => resolveAprsBeaconStationPoint(antennaStore.value, linkedStationId.value));
+
+const canPickStationLocation = computed(() => stationPoint.value !== undefined);
+
+const stationLocationMissing = computed(() => locationMode.value === 'station' && !stationPoint.value);
+
+const stationLocationSummary = computed(() => {
+  const point = stationPoint.value;
+
+  if (!point) {
+    return undefined;
+  }
+
+  const position = `${formatLatitude(point.latitude)} ${formatLongitude(point.longitude)}`;
+
+  return [point.nickname, position, ...(point.gridsquare ? [point.gridsquare] : [])].join(' · ');
+});
+
+function customCoordinateInputsEmpty(): boolean {
+  const latitude = parseDmsInput(latitudeDms.value, 'latitude');
+  const longitude = parseDmsInput(longitudeDms.value, 'longitude');
+
+  return latitude.empty && longitude.empty;
+}
+
+const badgeLocationSourceLabel = computed(() =>
+  ((settings.value.locationSource ?? 'custom') === 'station' ? 'Station' : 'Custom'));
 
 function applyStored(stored: SavedRadioAprsBeacon): void {
-  prefillSourceLabel.value = undefined;
+  const mode = stored.locationSource === 'station' ? 'station' : 'custom';
+  locationMode.value = mode;
   settings.value = { ...stored };
-  latitudeDms.value = dmsInputFromDecimal(stored.latitude, 'latitude');
-  longitudeDms.value = dmsInputFromDecimal(stored.longitude, 'longitude');
   altitudeText.value = stored.altitudeFt !== undefined ? String(stored.altitudeFt) : '';
   symbolKey.value = `${stored.symbolTable}${stored.symbolCode}`;
-}
 
-function applyPrefill(): void {
-  const prefill = resolveAprsBeaconLocation(antennaStore.value);
-
-  if (!prefill) {
-    latitudeDms.value = emptyDmsInput('latitude');
-    longitudeDms.value = emptyDmsInput('longitude');
-    altitudeText.value = '';
-    prefillSourceLabel.value = undefined;
-    settings.value = defaultSavedRadioAprsBeacon();
-    symbolKey.value = '/-';
+  if (mode === 'custom') {
+    latitudeDms.value = dmsInputFromDecimal(stored.latitude, 'latitude');
+    longitudeDms.value = dmsInputFromDecimal(stored.longitude, 'longitude');
     return;
   }
 
-  prefillSourceLabel.value = prefill.label;
+  latitudeDms.value = emptyDmsInput('latitude');
+  longitudeDms.value = emptyDmsInput('longitude');
+}
+
+function initializeNewRadioBeacon(): void {
+  const point = stationPoint.value;
   settings.value = defaultSavedRadioAprsBeacon();
-  latitudeDms.value = dmsInputFromDecimal(prefill.latitude, 'latitude');
-  longitudeDms.value = dmsInputFromDecimal(prefill.longitude, 'longitude');
   altitudeText.value = '';
   symbolKey.value = '/-';
+
+  if (point) {
+    locationMode.value = 'station';
+    settings.value = {
+      ...settings.value,
+      locationSource: 'station',
+      latitude: point.latitude,
+      longitude: point.longitude,
+    };
+    latitudeDms.value = emptyDmsInput('latitude');
+    longitudeDms.value = emptyDmsInput('longitude');
+    return;
+  }
+
+  locationMode.value = 'custom';
+  latitudeDms.value = emptyDmsInput('latitude');
+  longitudeDms.value = emptyDmsInput('longitude');
 }
 
 function onCoordinateInput(axis: 'latitude' | 'longitude'): void {
@@ -169,16 +225,6 @@ function draftFromParts(
   };
 }
 
-function buildSettingsFromFormSnapshot(snapshot: FormSnapshot): SavedRadioAprsBeacon | undefined {
-  const draft = draftFromParts(snapshot.settings, snapshot.latitudeDms, snapshot.longitudeDms, snapshot.altitudeText);
-
-  if (!draft || aprsBeaconSettingsError(draft)) {
-    return undefined;
-  }
-
-  return draft;
-}
-
 watch(
   () => [landingFixture.value, radioById(props.cardId)?.aprsBeacon] as const,
   ([landing, stored]) => {
@@ -192,20 +238,62 @@ watch(
       return;
     }
 
-    applyPrefill();
+    initializeNewRadioBeacon();
   },
   { immediate: true },
 );
 
-watch(selectedStationId, () => {
+watch([selectedStationId, linkedStationId, stationPoint, canPickStationLocation], () => {
+  if (modalOpen.value) {
+    return;
+  }
+
   if (landingFixture.value) {
     applyStored(landingDevFixture().aprsBeacon);
     return;
   }
 
   if (!radioById(props.cardId)?.aprsBeacon) {
-    applyPrefill();
+    initializeNewRadioBeacon();
   }
+});
+
+watch(locationMode, (mode, previous) => {
+  if (mode === previous) {
+    return;
+  }
+
+  if (previous === 'custom' && mode === 'station') {
+    lastCustomDms.value = {
+      latitude: { ...latitudeDms.value },
+      longitude: { ...longitudeDms.value },
+    };
+    return;
+  }
+
+  if (mode !== 'custom') {
+    return;
+  }
+
+  if (lastCustomDms.value) {
+    latitudeDms.value = { ...lastCustomDms.value.latitude };
+    longitudeDms.value = { ...lastCustomDms.value.longitude };
+    return;
+  }
+
+  const point = stationPoint.value;
+
+  if (customCoordinateInputsEmpty() && point) {
+    latitudeDms.value = dmsInputFromDecimal(point.latitude, 'latitude');
+    longitudeDms.value = dmsInputFromDecimal(point.longitude, 'longitude');
+    return;
+  }
+
+  const useSavedCustom = (settings.value.locationSource ?? 'custom') === 'custom';
+  const latitude = useSavedCustom ? settings.value.latitude : (point?.latitude ?? settings.value.latitude);
+  const longitude = useSavedCustom ? settings.value.longitude : (point?.longitude ?? settings.value.longitude);
+  latitudeDms.value = dmsInputFromDecimal(latitude, 'latitude');
+  longitudeDms.value = dmsInputFromDecimal(longitude, 'longitude');
 });
 
 watch(altitudeText, () => {
@@ -260,9 +348,11 @@ function coordinateFieldError(axis: 'latitude' | 'longitude', touched: boolean):
   return undefined;
 }
 
-const latitudeError = computed(() => coordinateFieldError('latitude', latTouched.value));
+const latitudeError = computed(() =>
+  (locationMode.value === 'custom' ? coordinateFieldError('latitude', latTouched.value) : undefined));
 
-const longitudeError = computed(() => coordinateFieldError('longitude', lonTouched.value));
+const longitudeError = computed(() =>
+  (locationMode.value === 'custom' ? coordinateFieldError('longitude', lonTouched.value) : undefined));
 
 const commentAltitudeFt = computed(() => parseBeaconAltitudeFeet(altitudeText.value).feet);
 
@@ -283,6 +373,30 @@ const formError = computed(() => {
 
   if (altitude.error) {
     return altitude.error;
+  }
+
+  if (locationMode.value === 'station') {
+    const altitude = parseBeaconAltitudeFeet(altitudeText.value);
+
+    if (altitude.error) {
+      return altitude.error;
+    }
+
+    if (modalValidated.value && pathError.value) {
+      return pathError.value;
+    }
+
+    if (modalValidated.value && commentError.value) {
+      return commentError.value;
+    }
+
+    if (modalValidated.value) {
+      const resolved = resolvedBeaconSettings();
+
+      return resolved ? aprsBeaconSettingsError(resolved) : undefined;
+    }
+
+    return undefined;
   }
 
   const latitude = parseDmsInput(latitudeDms.value, 'latitude');
@@ -308,13 +422,46 @@ const formError = computed(() => {
 });
 
 function buildSettings(): SavedRadioAprsBeacon | undefined {
-  const draft = draftFromForm.value;
+  const shared = applyBeaconFormSharedFields(settings.value, {
+    altitudeText: altitudeText.value,
+    symbolTable: settings.value.symbolTable,
+    symbolCode: settings.value.symbolCode,
+  });
+
+  if (!shared) {
+    return undefined;
+  }
+
+  if (locationMode.value === 'station') {
+    const point = stationPoint.value;
+
+    return {
+      ...shared,
+      locationSource: 'station',
+      latitude: point?.latitude ?? settings.value.latitude,
+      longitude: point?.longitude ?? settings.value.longitude,
+    };
+  }
+
+  const draft = draftFromParts(shared, latitudeDms.value, longitudeDms.value, altitudeText.value);
 
   if (!draft || aprsBeaconSettingsError(draft)) {
     return undefined;
   }
 
-  return draft;
+  const { locationSource: _removed, ...custom } = draft;
+
+  return custom;
+}
+
+function resolvedBeaconSettings(source?: SavedRadioAprsBeacon): SavedRadioAprsBeacon | undefined {
+  const draft = source ?? buildSettings();
+
+  if (!draft) {
+    return undefined;
+  }
+
+  return resolveBeaconForSend(draft, stationPoint.value);
 }
 
 const mineReady = computed(() => canonicalAx25Call(props.mine) !== undefined);
@@ -336,56 +483,46 @@ const kissBlock = computed(() => {
   return undefined;
 });
 
-const sendBlock = computed(() => mineBlock.value ?? formError.value ?? kissBlock.value);
-
-/** Interval and arm/disarm use committed settings; in-modal edits wait for Save. */
-const settingsForIntervalGate = computed((): SavedRadioAprsBeacon | undefined => {
-  if (modalOpen.value) {
-    return buildSettingsFromFormSnapshot(modalBaseline);
-  }
-
-  return buildSettings();
-});
-
-const intervalGateError = computed(() => {
-  const draft = settingsForIntervalGate.value;
-
-  if (!draft) {
-    return formError.value ?? 'Enter latitude and longitude in degrees, minutes, and seconds.';
-  }
-
-  return aprsBeaconSettingsError(draft);
-});
-
-const intervalBlocked = computed(() => Boolean(mineBlock.value ?? intervalGateError.value ?? kissBlock.value));
-
-const symbolLabel = computed(() => {
-  const match = APRS_BEACON_SYMBOLS.find((entry) => entry.table === settings.value.symbolTable && entry.code === settings.value.symbolCode);
-
-  return match?.label ?? `${settings.value.symbolTable}${settings.value.symbolCode}`;
-});
-
-const positionSummary = computed(() => {
+const stationLocationBlock = computed(() => {
   const draft = buildSettings();
 
   if (!draft) {
-    return 'No position';
-  }
-
-  const position = formatAprsBeaconSummaryPosition(draft.latitude, draft.longitude);
-  const prefix = prefillSourceLabel.value ? `From ${prefillSourceLabel.value}` : undefined;
-
-  return prefix ? `${prefix}: ${position}` : position;
-});
-
-const commentSummary = computed(() => {
-  const text = settings.value.comment?.trim();
-
-  if (!text) {
     return undefined;
   }
 
-  return text.length > 24 ? `${text.slice(0, 24)}…` : text;
+  if ((draft.locationSource ?? 'custom') !== 'station') {
+    return undefined;
+  }
+
+  return resolvedBeaconSettings(draft) ? undefined : STATION_LOCATION_SEND_HINT;
+});
+
+const sendBlock = computed(() => mineBlock.value ?? formError.value ?? stationLocationBlock.value ?? kissBlock.value);
+
+const intervalFormGateError = computed(() => {
+  const resolved = resolvedBeaconSettings();
+
+  if (resolved) {
+    return aprsBeaconSettingsError(resolved);
+  }
+
+  if (locationMode.value === 'station') {
+    return formError.value;
+  }
+
+  return formError.value ?? 'Enter latitude and longitude in degrees, minutes, and seconds.';
+});
+
+const intervalDisarmBlocked = computed(() => Boolean(mineBlock.value ?? intervalFormGateError.value));
+
+const intervalBlocked = computed(() => intervalDisarmBlocked.value || Boolean(stationLocationBlock.value));
+
+const intervalSwitchDisabled = computed(() => {
+  if (intervalDisarmBlocked.value) {
+    return true;
+  }
+
+  return Boolean(stationLocationBlock.value && !intervalArmed.value);
 });
 
 const beaconStatus = computed(() => {
@@ -403,13 +540,96 @@ const beaconStatus = computed(() => {
   return detail;
 });
 
-const intervalHint = computed(() => {
-  if (snapshot.value?.beaconIntervalArmed) {
-    return `Every ${settings.value.intervalMinutes} min on this connection until Disconnect.`;
+const beaconSendFailed = computed(() => snapshot.value?.lastBeaconDetail?.startsWith('Not sent') === true);
+
+const beaconNeedsSetup = computed(() => !mineReady.value || !resolvedBeaconSettings());
+
+const intervalWaitingForKiss = computed(() =>
+  snapshot.value?.beaconIntervalArmed === true && snapshot.value.kissConfirmed !== true);
+
+const beaconNowTooltip = computed(() => {
+  const block = sendBlock.value;
+
+  if (!block) {
+    return undefined;
   }
 
-  return `Min ${APRS_BEACON_INTERVAL_MIN}, default ${APRS_BEACON_INTERVAL_DEFAULT}. Off each Connect.`;
+  if (kissBlock.value && block === kissBlock.value) {
+    return 'Waiting for KISS confirmation';
+  }
+
+  return block;
 });
+
+const badgeLabel = computed(() => {
+  const sourceSuffix = ` · ${badgeLocationSourceLabel.value}`;
+
+  if (beaconNeedsSetup.value) {
+    return 'Beacon: Set up';
+  }
+
+  if (intervalWaitingForKiss.value) {
+    return 'Beacon: Interval on · waiting for KISS';
+  }
+
+  if (snapshot.value?.beaconIntervalArmed) {
+    return `Beacon: Interval on · every ${settings.value.intervalMinutes} min${sourceSuffix}`;
+  }
+
+  return `Beacon: Interval off${sourceSuffix}`;
+});
+
+const badgeColor = computed((): 'neutral' | 'success' | 'warning' => {
+  if (beaconSendFailed.value) {
+    return 'warning';
+  }
+
+  if (intervalWaitingForKiss.value) {
+    return 'neutral';
+  }
+
+  if (snapshot.value?.beaconIntervalArmed) {
+    return 'success';
+  }
+
+  return 'neutral';
+});
+
+const badgeTooltip = computed(() => {
+  if (intervalWaitingForKiss.value) {
+    return 'Beacons start when HamBench confirms the radio is in KISS mode.';
+  }
+
+  const status = beaconStatus.value;
+
+  if (!snapshot.value?.beaconIntervalArmed) {
+    return `${status}. Off each Connect.`;
+  }
+
+  return status;
+});
+
+const modalSettingsSummary = computed(() => {
+  const draft = buildSettings();
+  const resolved = draft ? resolvedBeaconSettings(draft) : undefined;
+  const position = resolved
+    ? formatAprsBeaconSummaryPosition(resolved.latitude, resolved.longitude)
+    : 'No position';
+  const summarySettings = resolved ?? draft;
+
+  if (!summarySettings) {
+    return undefined;
+  }
+
+  const symbol = APRS_BEACON_SYMBOLS.find(
+    (entry) => entry.table === summarySettings.symbolTable && entry.code === summarySettings.symbolCode,
+  )?.label ?? `${summarySettings.symbolTable}${summarySettings.symbolCode}`;
+  const path = summarySettings.path.trim() || 'direct';
+
+  return `${position} · ${symbol} · ${path.toUpperCase()}`;
+});
+
+const intervalHint = `Min ${APRS_BEACON_INTERVAL_MIN}, default ${APRS_BEACON_INTERVAL_DEFAULT}. Off each Connect.`;
 
 function onSymbol(value: string | number): void {
   const key = String(value);
@@ -431,7 +651,6 @@ function persistSettings(draftOverride?: SavedRadioAprsBeacon): void {
   }
 
   settings.value = draft;
-  prefillSourceLabel.value = undefined;
   rememberSavedRadioAprsBeacon(props.cardId, draft);
 }
 
@@ -455,8 +674,9 @@ async function onBeaconNow(): Promise<void> {
   }
 
   const draft = buildSettings();
+  const resolved = draft ? resolvedBeaconSettings(draft) : undefined;
 
-  if (!draft) {
+  if (!draft || !resolved) {
     return;
   }
 
@@ -465,34 +685,18 @@ async function onBeaconNow(): Promise<void> {
   await host.sendBeacon(props.cardId, { mine: props.mine, settings: draft });
 }
 
-function onInterval(armed: boolean): void {
-  if (!props.cardId || intervalBlocked.value) {
-    return;
-  }
-
-  const draft = settingsForIntervalGate.value;
-
-  if (Boolean(armed) && !draft) {
+function onIntervalForm(armed: boolean): void {
+  if (intervalBlocked.value) {
     return;
   }
 
   intervalArmed.value = Boolean(armed);
-
-  if (draft && !modalOpen.value) {
-    settings.value = draft;
-    persistSettings();
-  }
-
-  host.setBeaconInterval(props.cardId, {
-    armed: intervalArmed.value,
-    minutes: draft?.intervalMinutes ?? settings.value.intervalMinutes,
-    mine: props.mine,
-    settings: draft ?? { ...settings.value },
-  });
 }
 
 watch(() => snapshot.value?.beaconIntervalArmed, (armed) => {
-  intervalArmed.value = armed === true;
+  if (!modalOpen.value) {
+    intervalArmed.value = armed === true;
+  }
 });
 
 function disarmInterval(): void {
@@ -505,12 +709,12 @@ function disarmInterval(): void {
     armed: false,
     minutes: settings.value.intervalMinutes,
     mine: props.mine,
-    settings: settingsForIntervalGate.value ?? { ...settings.value },
+    settings: buildSettings() ?? { ...settings.value },
   });
 }
 
-watch(intervalBlocked, (blocked) => {
-  if (blocked) {
+watch(intervalDisarmBlocked, (blocked) => {
+  if (blocked && !modalOpen.value) {
     disarmInterval();
   }
 });
@@ -524,18 +728,24 @@ watch(
   },
 );
 
-function onIntervalMinutesPersist(): void {
-  if (!modalOpen.value) {
-    persistSettings();
-  }
-
-  if (!props.cardId || !intervalArmed.value) {
+function applySavedInterval(draft: SavedRadioAprsBeacon): void {
+  if (!props.cardId) {
     return;
   }
 
-  const draft = settingsForIntervalGate.value;
+  const sessionArmed = snapshot.value?.beaconIntervalArmed === true;
 
-  if (!draft) {
+  if (!intervalArmed.value) {
+    host.setBeaconInterval(props.cardId, {
+      armed: false,
+      minutes: draft.intervalMinutes,
+      mine: props.mine,
+      settings: draft,
+    });
+    return;
+  }
+
+  if (intervalBlocked.value && !sessionArmed) {
     return;
   }
 
@@ -552,11 +762,14 @@ function openModal(): void {
   latTouched.value = false;
   lonTouched.value = false;
   altTouched.value = false;
+  intervalArmed.value = snapshot.value?.beaconIntervalArmed === true;
+  lastCustomDms.value = undefined;
   modalBaseline = captureFormSnapshot();
   modalOpen.value = true;
 }
 
 function cancelModal(): void {
+  lastCustomDms.value = undefined;
   applySnapshot(modalBaseline);
   modalValidated.value = false;
   modalOpen.value = false;
@@ -565,7 +778,11 @@ function cancelModal(): void {
 function saveModal(): void {
   modalValidated.value = true;
 
-  if (formError.value || pathError.value || commentError.value || latitudeError.value || longitudeError.value || altitudeError.value) {
+  const rejected = locationMode.value === 'station'
+    ? [formError.value, pathError.value, commentError.value, altitudeError.value]
+    : [formError.value, pathError.value, commentError.value, latitudeError.value, longitudeError.value, altitudeError.value];
+
+  if (rejected.some(Boolean)) {
     return;
   }
 
@@ -577,30 +794,26 @@ function saveModal(): void {
 
   settings.value = draft;
   persistSettings(draft);
+  applySavedInterval(draft);
   modalOpen.value = false;
 }
 </script>
 
 <template>
   <section class="w-full rounded-md border border-default p-2">
-    <div class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-      <span class="font-medium text-highlighted">Position beacon</span>
-      <span class="text-muted">·</span>
-      <span>{{ positionSummary }}</span>
-      <span class="text-muted">·</span>
-      <span>{{ symbolLabel }}</span>
-      <span class="text-muted">·</span>
-      <span class="uppercase">{{ settings.path.trim() || 'direct' }}</span>
-      <template v-if="commentSummary">
-        <span class="text-muted">·</span>
-        <span>{{ commentSummary }}</span>
-      </template>
-      <span class="text-muted">·</span>
-      <span>{{ beaconStatus }}</span>
-    </div>
-
     <div class="flex flex-wrap items-center gap-2">
-      <UTooltip v-if="sendBlock" :text="sendBlock">
+      <UTooltip :text="badgeTooltip">
+        <UButton
+          size="sm"
+          :color="badgeColor"
+          variant="subtle"
+          :label="badgeLabel"
+          :trailing-icon="beaconSendFailed ? 'i-lucide-alert-triangle' : undefined"
+          aria-haspopup="dialog"
+          @click="openModal"
+        />
+      </UTooltip>
+      <UTooltip v-if="sendBlock" :text="beaconNowTooltip">
         <UButton color="neutral" variant="solid" label="Beacon now" disabled />
       </UTooltip>
       <UButton
@@ -610,53 +823,109 @@ function saveModal(): void {
         label="Beacon now"
         @click="onBeaconNow"
       />
-      <UButton size="sm" color="neutral" variant="outline" label="Edit beacon" @click="openModal" />
-      <USwitch
-        :model-value="intervalArmed"
-        label="Interval"
-        :description="intervalHint"
-        :disabled="intervalBlocked"
-        class="ms-2"
-        @update:model-value="onInterval"
-      />
-      <UFormField v-if="intervalArmed" label="Min" class="w-16 shrink-0">
-        <UInput
-          :model-value="String(settings.intervalMinutes)"
-          inputmode="numeric"
-          @update:model-value="onIntervalMinutes"
-          @change="onIntervalMinutesPersist"
-        />
-      </UFormField>
     </div>
 
     <UModal
       :open="modalOpen"
       title="Position beacon"
-      description="Manual WGS84 position for KISS. The radio GPS is not read while KISS is on."
+      description="Position beacon for KISS from station coordinates or custom WGS84. The radio GPS is not read while KISS is on."
       class="max-w-lg"
       @update:open="(open) => { if (!open) cancelModal(); }"
     >
       <template #body>
-        <div v-if="prefillSourceLabel" class="mb-3 text-xs text-muted">From {{ prefillSourceLabel }}</div>
+        <p class="mb-3 text-xs text-muted">
+          <span>{{ beaconStatus }}</span>
+          <template v-if="modalSettingsSummary">
+            <span class="text-muted"> · </span>
+            <span :class="stationLocationMissing ? 'text-warning' : undefined">{{ modalSettingsSummary }}</span>
+          </template>
+        </p>
         <div class="grid gap-3">
-          <DmsCoordinateInput
-            v-model="latitudeDms"
-            name="latitude"
-            axis="latitude"
-            label="Latitude"
-            required
-            :error="latitudeError"
-            @change="onCoordinateInput('latitude')"
-          />
-          <DmsCoordinateInput
-            v-model="longitudeDms"
-            name="longitude"
-            axis="longitude"
-            label="Longitude"
-            required
-            :error="longitudeError"
-            @change="onCoordinateInput('longitude')"
-          />
+          <div class="flex flex-wrap items-end gap-2">
+            <USwitch
+              :model-value="intervalArmed"
+              label="Interval"
+              :description="intervalHint"
+              :disabled="intervalSwitchDisabled"
+              @update:model-value="onIntervalForm"
+            />
+            <UFormField label="Every min" class="w-16 shrink-0">
+              <UInput
+                :model-value="String(settings.intervalMinutes)"
+                inputmode="numeric"
+                @update:model-value="onIntervalMinutes"
+              />
+            </UFormField>
+          </div>
+          <fieldset class="grid gap-2 border-0 p-0">
+            <legend class="mb-1 text-sm font-medium text-highlighted">Location</legend>
+            <div
+              data-test="beacon-location-station"
+              class="space-y-2 rounded-md border px-3 py-2.5"
+              :class="[
+                locationMode === 'station' ? 'border-primary ring-1 ring-primary' : 'border-default',
+                !canPickStationLocation ? 'opacity-60' : '',
+              ]"
+            >
+              <label
+                class="flex w-full gap-3"
+                :class="canPickStationLocation ? 'cursor-pointer' : 'cursor-not-allowed'"
+              >
+                <input
+                  v-model="locationMode"
+                  type="radio"
+                  class="mt-0.5 size-4 shrink-0 accent-primary"
+                  name="beacon-location-mode"
+                  value="station"
+                  :disabled="!canPickStationLocation"
+                >
+                <span class="min-w-0 flex-1 space-y-1 text-sm">
+                  <span class="block font-medium text-highlighted">Station location</span>
+                  <span v-if="stationLocationSummary" class="block text-xs text-muted">{{ stationLocationSummary }}</span>
+                  <span v-else class="block text-xs text-muted">{{ STATION_LOCATION_PICK_HINT }}</span>
+                </span>
+              </label>
+              <NuxtLink :to="STATIONS_PREFERENCES_PATH" class="text-primary pl-7 text-xs underline">
+                Edit station
+              </NuxtLink>
+            </div>
+            <div
+              data-test="beacon-location-custom"
+              class="space-y-3 rounded-md border px-3 py-2.5"
+              :class="locationMode === 'custom' ? 'border-primary ring-1 ring-primary' : 'border-default'"
+            >
+              <label class="flex w-full cursor-pointer gap-3">
+                <input
+                  v-model="locationMode"
+                  type="radio"
+                  class="mt-0.5 size-4 shrink-0 accent-primary"
+                  name="beacon-location-mode"
+                  value="custom"
+                >
+                <span class="block text-sm font-medium text-highlighted">Custom</span>
+              </label>
+              <div v-if="locationMode === 'custom'" class="grid gap-3 pl-7">
+                <DmsCoordinateInput
+                  v-model="latitudeDms"
+                  name="latitude"
+                  axis="latitude"
+                  label="Latitude"
+                  required
+                  :error="latitudeError"
+                  @change="onCoordinateInput('latitude')"
+                />
+                <DmsCoordinateInput
+                  v-model="longitudeDms"
+                  name="longitude"
+                  axis="longitude"
+                  label="Longitude"
+                  required
+                  :error="longitudeError"
+                  @change="onCoordinateInput('longitude')"
+                />
+              </div>
+            </div>
+          </fieldset>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <UFormField label="Altitude (feet)" :error="altitudeError">
               <UInput

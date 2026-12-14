@@ -6,6 +6,8 @@ import { APRS_COMMAND_INTERRUPT, APRS_KISS_ON_COMMAND, APRS_RESTART_COMMAND, d71
 import { aprsHostSerialOpenOptions, aprsOpenKeepsIncoming, aprsSerialOpenOptions } from '../../app/utils/aprs-serial-options.ts';
 import { APRS_TRACE_CAP, escapeSerialText, formatTrace, APRS_HOST_TRACE_FIXTURE } from '../../app/utils/aprs-serial-trace.ts';
 import { defaultSavedRadioAprsBeacon, type SavedRadioAprsBeacon } from '../../app/utils/aprs-beacon.ts';
+import { resolveBeaconForSend } from '../../app/utils/aprs-beacon-location.ts';
+import { decodeAx25UiAprs } from '../../app/utils/aprs-decode.ts';
 import { AX25_CALLSIGN_HINT, APRS_MESSAGE_RETRY_MS, destinationCallsignError, encodeAprsMessageFrame } from '../../app/utils/aprs-message.ts';
 import { aprsHoldPaths } from '../../app/utils/aprs-session.ts';
 import { APRS_HOST_BOOT_QUIET_MS } from '../../app/utils/aprs-host-boot.ts';
@@ -66,6 +68,16 @@ async function advanceHostRetryClock(
   time.t += ms;
   session.runDetectClock();
   await settle();
+}
+
+/** Advance injectable wall time and the session retry clock together for interval tests. */
+async function advanceHostBeaconSchedule(
+  session: ReturnType<typeof createAprsHostSession>,
+  wall: { t: number },
+  ms: number,
+): Promise<void> {
+  wall.t += ms;
+  await session.advance(ms);
 }
 
 /** Fire the 250 ms detect poll callback the session registered via armDetectPoll. */
@@ -2391,6 +2403,13 @@ describe('host position beacon', () => {
     comment: 'beacon test',
   };
 
+  function beaconCommentFromKissWrite(kissFrame: Uint8Array): string | undefined {
+    const ax25 = pushKissBytes(createKissDecoderState(), kissFrame).frames[0]?.data;
+    const ui = ax25 ? parseAx25Ui(ax25) : undefined;
+
+    return ui ? decodeAx25UiAprs(ui)?.comment : undefined;
+  }
+
   function pushConfirmedUi(fake: ReturnType<typeof fakePort>): void {
     const source = canonicalAx25Call('K5KTF-4');
     const via = canonicalAx25Call('WIDE2-1');
@@ -2445,6 +2464,185 @@ describe('host position beacon', () => {
     expect(fake.writes).toHaveLength(0);
   });
 
+  it('does not resolve station-mode settings without a resolver callback', async () => {
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    const beaconStation = { ...beacon, locationSource: 'station' as const };
+    const result = await session.sendBeacon({ mine: 'KF5UFJ-1', settings: beaconStation });
+    expect(result.ok).toBe(false);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
+  });
+
+  it('sends an interval beacon on due-check catch-up without retry ticks or rx', async () => {
+    const wall = { t: 1_700_000_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => wall.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
+    const kissWrites = () => fake.writes.filter((frame) => frame[0] === 0xc0).length;
+    expect(kissWrites()).toBe(0);
+    wall.t += 10 * 60_000;
+    await session.runBeaconIntervalDueCheck();
+    await settle();
+    expect(kissWrites()).toBe(1);
+  });
+
+  it('sends an interval beacon on incoming traffic when the retry clock never ticked', async () => {
+    const wall = { t: 1_700_000_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => wall.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
+    const kissWrites = () => fake.writes.filter((frame) => frame[0] === 0xc0).length;
+    expect(kissWrites()).toBe(0);
+    wall.t += 10 * 60_000;
+    pushConfirmedUi(fake);
+    await settle();
+    expect(kissWrites()).toBe(1);
+  });
+
+  it('sends only one interval beacon after a long gap when several frames arrive', async () => {
+    const wall = { t: 1_700_000_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => wall.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
+    const kissWrites = () => fake.writes.filter((frame) => frame[0] === 0xc0).length;
+    wall.t += 25 * 60_000;
+    pushConfirmedUi(fake);
+    await settle();
+    pushConfirmedUi(fake);
+    await settle();
+    expect(kissWrites()).toBe(1);
+  });
+
+  it('records lastBeaconAt from wall clock when the virtual session clock lags', async () => {
+    const wall = { t: 5_000_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => wall.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    wall.t += 90_000;
+    const sentAt = wall.t;
+    await session.sendBeacon({ mine: 'KF5UFJ-1', settings: beacon });
+    expect(session.snapshot().lastBeaconAt).toBe(sentAt);
+  });
+
+  it('fires an interval beacon when wall time advances ahead of throttled retry ticks', async () => {
+    const wall = { t: 1_700_000_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => wall.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
+    const kissWrites = () => fake.writes.filter((frame) => frame[0] === 0xc0).length;
+    expect(kissWrites()).toBe(0);
+    wall.t += 10 * 60_000;
+    await session.advance(1000);
+    expect(kissWrites()).toBe(1);
+  });
+
+  it('skips interval beacons when station location is missing at send time', async () => {
+    const clock = { t: 1_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+      resolveBeaconSettings: (settings) => resolveBeaconForSend(settings, undefined),
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    const beaconStation = { ...beacon, locationSource: 'station' as const };
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beaconStation })).toBeUndefined();
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
+    await advanceHostBeaconSchedule(session, clock, 10 * 60_000);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
+    expect(session.snapshot().lastBeaconDetail).toContain('Station location is not set');
+  });
+
+  it('updates armed station-location coordinates in place when the resolver changes', async () => {
+    const clock = { t: 1_000_000 };
+    let point = { latitude: 30.5187, longitude: -97.879 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+      resolveBeaconSettings: (settings) => resolveBeaconForSend(settings, point),
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    const beaconStation = { ...beacon, locationSource: 'station' as const, latitude: 0, longitude: 0 };
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beaconStation })).toBeUndefined();
+    await advanceHostBeaconSchedule(session, clock, 5 * 60_000);
+    point = { latitude: 31.2, longitude: -96.1 };
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beaconStation })).toBeUndefined();
+    await advanceHostBeaconSchedule(session, clock, 4 * 60_000);
+    await advanceHostBeaconSchedule(session, clock, 60_000);
+    const lastKiss = fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!;
+    const ui = parseAx25Ui(pushKissBytes(createKissDecoderState(), lastKiss).frames[0]!.data);
+    const packet = ui ? decodeAx25UiAprs(ui) : undefined;
+    expect(packet?.position?.label).toContain(`31°`);
+  });
+
+  it('updates armed interval settings in place without resetting the slot when minutes stay the same', async () => {
+    const clock = { t: 1_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
+    await advanceHostBeaconSchedule(session, clock, 5 * 60_000);
+    const writesBefore = fake.writes.filter((frame) => frame[0] === 0xc0).length;
+    const updated = { ...beacon, comment: 'updated comment' };
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: updated })).toBeUndefined();
+    await advanceHostBeaconSchedule(session, clock, 4 * 60_000);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(writesBefore);
+    await advanceHostBeaconSchedule(session, clock, 60_000);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(writesBefore + 1);
+    const lastKiss = fake.writes.filter((frame) => frame[0] === 0xc0).at(-1)!;
+    expect(beaconCommentFromKissWrite(lastKiss)).toBe('updated comment');
+  });
+
   it('sends on an interval and stops after disconnect', async () => {
     const clock = { t: 1_000_000 };
     const session = createD710HostSession({
@@ -2458,34 +2656,93 @@ describe('host position beacon', () => {
     await settle();
     expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
     expect(session.snapshot().beaconIntervalArmed).toBe(true);
-    await session.advance(9 * 60_000);
+    await advanceHostBeaconSchedule(session, clock, 9 * 60_000);
     expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
-    await session.advance(60_000);
+    await advanceHostBeaconSchedule(session, clock, 60_000);
     expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(1);
     await session.disconnect();
     expect(session.snapshot().beaconIntervalArmed).toBe(false);
-    await session.advance(15 * 60_000);
+    await advanceHostBeaconSchedule(session, clock, 15 * 60_000);
     expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(1);
   });
 
-  it('refuses to arm the interval before KISS is confirmed', async () => {
+  it('arms the interval before KISS is confirmed without sending', async () => {
     const session = createD710HostSession({ allowHardwareTransmit: true });
     const fake = fakePort();
     await session.connect('/dev/ttyUSB0', async () => fake.port);
-    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toMatch(/AX\.25 UI frame/);
-    expect(session.snapshot().beaconIntervalArmed).toBe(false);
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
+    expect(session.snapshot().beaconIntervalArmed).toBe(true);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
   });
 
-  it('stops the interval when kissConfirmed is lost', async () => {
-    const session = createD710HostSession({ allowHardwareTransmit: true });
+  it('sends once when the interval is due at KISS confirmation', async () => {
+    const clock = { t: 1_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
+    await advanceHostBeaconSchedule(session, clock, 10 * 60_000);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(1);
+    await advanceHostBeaconSchedule(session, clock, 10 * 60_000);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(2);
+  });
+
+  it('waits for the interval after KISS confirmation when not yet due', async () => {
+    const clock = { t: 1_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+    });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
+    await advanceHostBeaconSchedule(session, clock, 5 * 60_000);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(0);
+    await advanceHostBeaconSchedule(session, clock, 5 * 60_000);
+    expect(fake.writes.filter((frame) => frame[0] === 0xc0)).toHaveLength(1);
+  });
+
+  it('pauses interval sends when kissConfirmed is lost and resumes when it returns', async () => {
+    const clock = { t: 1_000_000 };
+    const session = createD710HostSession({
+      useRetryClock: true,
+      now: () => clock.t,
+      allowHardwareTransmit: true,
+    });
     const fake = fakePort();
     await session.connect('/dev/ttyUSB0', async () => fake.port);
     await confirmKiss(session, fake);
     expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
-    expect(session.snapshot().beaconIntervalArmed).toBe(true);
+    await advanceHostBeaconSchedule(session, clock, 10 * 60_000);
+    const kissWrites = () => fake.writes.filter((frame) => frame[0] === 0xc0).length;
+    expect(kissWrites()).toBe(1);
     fake.push(Uint8Array.from([...'cmd:\r\n'].map((character) => character.charCodeAt(0))));
     await settle();
     expect(session.snapshot().kissConfirmed).toBe(false);
+    expect(session.snapshot().beaconIntervalArmed).toBe(true);
+    await advanceHostBeaconSchedule(session, clock, 10 * 60_000);
+    expect(kissWrites()).toBe(1);
+    pushConfirmedUi(fake);
+    await settle();
+    expect(kissWrites()).toBe(2);
+  });
+
+  it('disarms the interval on disconnect even when KISS was never confirmed', async () => {
+    const session = createD710HostSession({ allowHardwareTransmit: true });
+    const fake = fakePort();
+    await session.connect('/dev/ttyUSB0', async () => fake.port);
+    expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
+    await session.disconnect();
     expect(session.snapshot().beaconIntervalArmed).toBe(false);
   });
 
@@ -2514,13 +2771,13 @@ describe('host position beacon', () => {
     const beforeArm = dataWrites();
     expect(session.setBeaconInterval({ armed: true, minutes: 10, mine: 'KF5UFJ-1', settings: beacon })).toBeUndefined();
     rejectBeaconWrite = true;
-    await session.advance(10 * 60_000);
+    await advanceHostBeaconSchedule(session, clock, 10 * 60_000);
     expect(dataWrites()).toBe(beforeArm);
     expect(session.snapshot().lastBeaconDetail).toMatch(/Not sent/);
-    await session.advance(8 * 60_000);
+    await advanceHostBeaconSchedule(session, clock, 8 * 60_000);
     expect(dataWrites()).toBe(beforeArm);
     rejectBeaconWrite = false;
-    await session.advance(2 * 60_000);
+    await advanceHostBeaconSchedule(session, clock, 2 * 60_000);
     expect(dataWrites()).toBe(beforeArm + 1);
   });
 });

@@ -14,6 +14,7 @@ import {
   encodeAprsBeaconFrame,
   formatAprsBeaconPositionBody,
   normalizeBeaconComment,
+  applyBeaconFormSharedFields,
   parseBeaconAltitudeFeet,
   parseBeaconDecimalDegrees,
   parseSavedRadioAprsBeacon,
@@ -153,6 +154,12 @@ describe('APRS position beacon encode', () => {
     expect(parseSavedRadioAprsBeacon({ ...beacon, intervalMinutes: 5 })?.intervalMinutes).toBe(10);
   });
 
+  it('keeps locationSource only for station and treats legacy storage as custom', () => {
+    expect(parseSavedRadioAprsBeacon({ ...beacon, locationSource: 'station' })?.locationSource).toBe('station');
+    expect(parseSavedRadioAprsBeacon({ ...beacon, locationSource: 'custom' })?.locationSource).toBeUndefined();
+    expect(parseSavedRadioAprsBeacon(beacon)?.locationSource).toBeUndefined();
+  });
+
   it('rejects non-numeric altitude text instead of dropping it', () => {
     expect(parseBeaconAltitudeFeet('abc')).toEqual({ error: 'Enter altitude in feet from 0 to 999999' });
     expect(parseBeaconAltitudeFeet('1180')).toEqual({ feet: 1180 });
@@ -204,5 +211,16 @@ describe('APRS position beacon encode', () => {
 
     expect(normalizeBeaconComment(longComment, undefined)).toBe(longComment);
     expect(normalizeBeaconComment(longComment, 100).length).toBeLessThan(longComment.length);
+  });
+
+  it('applyBeaconFormSharedFields drops cleared altitude and comment from the base object', () => {
+    const cleared = applyBeaconFormSharedFields(beacon, {
+      altitudeText: '',
+      symbolTable: '/',
+      symbolCode: '-',
+    });
+
+    expect(cleared?.altitudeFt).toBeUndefined();
+    expect('altitudeFt' in (cleared ?? {})).toBe(false);
   });
 });

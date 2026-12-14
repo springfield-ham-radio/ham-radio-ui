@@ -223,7 +223,12 @@ watch(
 const landingBeacon = computed(() => (landingFixture.value ? landingDevFixture().aprsBeacon : undefined));
 
 const ownMapBeacon = computed(() =>
-  resolveAprsMapOwnBeaconPosition(mine.value, landingBeacon.value ?? savedRadio.value?.aprsBeacon, antennaStore.value),
+  resolveAprsMapOwnBeaconPosition(
+    mine.value,
+    landingBeacon.value ?? savedRadio.value?.aprsBeacon,
+    antennaStore.value,
+    savedRadio.value?.stationId,
+  ),
 );
 const heardPlottedCount = computed(() => aprsMapFeatures(filteredStations.value, undefined, aprsNowMs.value).features.length);
 const hasOwnMapBeacon = computed(() => aprsMapOwnBeaconFeature(ownMapBeacon.value) !== undefined);

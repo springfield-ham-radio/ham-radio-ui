@@ -20,6 +20,8 @@ export const APRS_BEACON_INTERVAL_DEFAULT = 30;
 
 export const APRS_BEACON_MAX_PATH_HOPS = 2;
 
+export type AprsBeaconLocationSource = 'station' | 'custom';
+
 export interface SavedRadioAprsBeacon {
   latitude: number;
   longitude: number;
@@ -29,6 +31,7 @@ export interface SavedRadioAprsBeacon {
   altitudeFt?: number;
   path: string;
   intervalMinutes: number;
+  locationSource?: AprsBeaconLocationSource;
 }
 
 export interface AprsBeaconSymbolOption {
@@ -93,6 +96,8 @@ export function parseSavedRadioAprsBeacon(value: unknown): SavedRadioAprsBeacon 
   const comment = rawComment ? normalizeBeaconComment(rawComment, altitudeFt) : undefined;
   const path = typeof raw.path === 'string' ? raw.path.trim() : APRS_BEACON_PATH_DEFAULT;
 
+  const locationSource = raw.locationSource === 'station' ? ('station' as const) : undefined;
+
   return {
     latitude,
     longitude,
@@ -102,6 +107,7 @@ export function parseSavedRadioAprsBeacon(value: unknown): SavedRadioAprsBeacon 
     ...(altitudeFt !== undefined ? { altitudeFt } : {}),
     path,
     intervalMinutes: clampBeaconIntervalMinutes(raw.intervalMinutes),
+    ...(locationSource ? { locationSource } : {}),
   };
 }
 
@@ -392,6 +398,31 @@ export function parseBeaconAltitudeFeet(altitudeText: string): { feet?: number; 
   }
 
   return { feet: Number(trimmed) };
+}
+
+/** Non-position beacon fields from the modal form (altitude, comment, path, symbol, interval). */
+export function applyBeaconFormSharedFields(
+  base: SavedRadioAprsBeacon,
+  form: { altitudeText: string; symbolTable: string; symbolCode: string },
+): SavedRadioAprsBeacon | undefined {
+  const altitude = parseBeaconAltitudeFeet(form.altitudeText);
+
+  if (altitude.error) {
+    return undefined;
+  }
+
+  const altitudeFt = altitude.feet;
+  const { altitudeFt: _droppedAlt, comment: baseComment, ...baseRest } = base;
+  const comment = baseComment ? normalizeBeaconComment(baseComment, altitudeFt) : undefined;
+
+  return {
+    ...baseRest,
+    intervalMinutes: clampBeaconIntervalMinutes(base.intervalMinutes),
+    symbolTable: form.symbolTable,
+    symbolCode: form.symbolCode,
+    ...(comment ? { comment } : {}),
+    ...(altitudeFt !== undefined ? { altitudeFt } : {}),
+  };
 }
 
 export function parseBeaconDecimalDegrees(latText: string, lonText: string): { latitude: number; longitude: number } | undefined {

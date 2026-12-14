@@ -189,6 +189,9 @@ export interface AprsHostSession {
   sendBeacon(input: { mine: string; settings: SavedRadioAprsBeacon }): Promise<{ ok: boolean; detail: string }>;
   /** Interval beacons stop on Disconnect and are off on each Connect. */
   setBeaconInterval(input: { armed: boolean; minutes: number; mine: string; settings: SavedRadioAprsBeacon }): string | undefined;
+  getBeaconIntervalState(): { minutes: number; mine: string; settings: SavedRadioAprsBeacon } | undefined;
+  /** Wall-clock interval due check (for example on visibility or focus catch-up). */
+  runBeaconIntervalDueCheck(): Promise<void>;
   cancel(key: string): void;
   /** Move the test clock. Waiting messages retry or time out. Disconnect clears them first. */
   advance(ms: number): Promise<void>;
@@ -255,6 +258,8 @@ interface Waiting {
  * does not get that write, and KISS OFF is not sent. A later connect does
  * not send the cancelled messages again.
  */
+const BEACON_STATION_LOCATION_ERROR = 'Station location is not set.';
+
 export function createAprsHostSession(options?: {
   now?: () => number;
   allowHardwareTransmit?: boolean;
@@ -263,6 +268,8 @@ export function createAprsHostSession(options?: {
   onAx25Ui?: (payload: Uint8Array, origin?: 'received' | 'transmitted') => void;
   /** Absent means command buttons write nothing. */
   host?: AprsHostLink;
+  /** Apply station-location beacons at send time. Return undefined when the live station point is missing. */
+  resolveBeaconSettings?: (settings: SavedRadioAprsBeacon) => SavedRadioAprsBeacon | undefined;
 }): AprsHostSession {
   const now = options?.now ?? (() => Date.now());
   const allowHardwareTransmit = options?.allowHardwareTransmit !== false;
@@ -425,6 +432,7 @@ export function createAprsHostSession(options?: {
       rememberRxTraceNote(note);
 
       scheduleRxTraceIdleCommit();
+      void maybeSendIntervalBeacon();
       return;
     }
 
@@ -458,13 +466,56 @@ export function createAprsHostSession(options?: {
     }, 1000);
   }
 
-  function beaconTransmitBlock(): string | undefined {
+  async function maybeSendIntervalBeacon(): Promise<void> {
+    if (
+      !beaconIntervalArmed
+      || !beaconIntervalSource
+      || !beaconIntervalSettings
+      || !kissConfirmed
+      || !allowHardwareTransmit
+      || now() - lastIntervalBeaconAt < beaconIntervalMinutes * 60_000
+    ) {
+      return;
+    }
+
+    lastIntervalBeaconAt = now();
+    const result = await transmitBeacon(beaconIntervalSource, beaconIntervalSettings);
+
+    if (!result.ok) {
+      lastBeaconDetail = result.detail.startsWith('Not sent') ? result.detail : `Not sent. ${result.detail}`;
+    }
+  }
+
+  function beaconSessionTransmitBlock(
+    listenClosedDetail: string,
+    noHardwareTransmitDetail: string,
+  ): string | undefined {
     if (!port?.isOpen) {
-      return 'Listen is not open. Nothing was sent.';
+      return listenClosedDetail;
     }
 
     if (!allowHardwareTransmit) {
-      return 'This session does not transmit.';
+      return noHardwareTransmitDetail;
+    }
+
+    return undefined;
+  }
+
+  function beaconIntervalArmBlock(): string | undefined {
+    return beaconSessionTransmitBlock(
+      'Listen is not open. Interval beacons were not started.',
+      'This session does not transmit.',
+    );
+  }
+
+  function beaconTransmitBlock(): string | undefined {
+    const block = beaconSessionTransmitBlock(
+      'Listen is not open. Nothing was sent.',
+      'This session does not transmit.',
+    );
+
+    if (block) {
+      return block;
     }
 
     if (!kissConfirmed) {
@@ -474,6 +525,20 @@ export function createAprsHostSession(options?: {
     return undefined;
   }
 
+  function resolveBeaconSettings(settings: SavedRadioAprsBeacon): SavedRadioAprsBeacon | undefined {
+    const resolved = options?.resolveBeaconSettings
+      ? options.resolveBeaconSettings(settings)
+      : (settings.locationSource ?? 'custom') === 'station'
+        ? undefined
+        : settings;
+
+    if (!resolved || aprsBeaconSettingsError(resolved)) {
+      return undefined;
+    }
+
+    return resolved;
+  }
+
   async function transmitBeacon(source: Ax25Call, settings: SavedRadioAprsBeacon): Promise<{ ok: boolean; detail: string }> {
     const block = beaconTransmitBlock();
 
@@ -481,7 +546,17 @@ export function createAprsHostSession(options?: {
       return { ok: false, detail: block };
     }
 
-    const ax25 = encodeAprsBeaconFrame(source, settings);
+    const resolved = resolveBeaconSettings(settings);
+
+    if (!resolved) {
+      const detail = (settings.locationSource ?? 'custom') === 'station'
+        ? BEACON_STATION_LOCATION_ERROR
+        : 'The position beacon could not be encoded';
+
+      return { ok: false, detail };
+    }
+
+    const ax25 = encodeAprsBeaconFrame(source, resolved);
 
     if (!ax25) {
       return { ok: false, detail: 'The position beacon could not be encoded' };
@@ -495,7 +570,7 @@ export function createAprsHostSession(options?: {
 
     record('tx-frame', frame, 'Position beacon. Not a KISS enter command.');
     options?.onAx25Ui?.(ax25, 'transmitted');
-    lastBeaconAt = clock;
+    lastBeaconAt = now();
     lastBeaconDetail = 'Sent';
     return { ok: true, detail: 'Sent' };
   }
@@ -1797,8 +1872,8 @@ export function createAprsHostSession(options?: {
     kissConfirmed = false;
     commandTextAtConfirm = commandText.length;
     cancelWaiting(reason);
-    stopBeaconInterval('Stopped. Nothing further will be sent.');
     record('note', new Uint8Array(), reason);
+    publish();
   }
 
   function stopBeaconInterval(detail: string): void {
@@ -2648,7 +2723,6 @@ export function createAprsHostSession(options?: {
     },
     async sendBeacon(input) {
       const source = canonicalAx25Call(input.mine);
-      const settingsError = aprsBeaconSettingsError(input.settings);
 
       if (!source) {
         const detail = callsignError(input.mine) ?? 'Set My callsign to beacon';
@@ -2657,8 +2731,13 @@ export function createAprsHostSession(options?: {
         return { ok: false, detail: lastBeaconDetail };
       }
 
-      if (settingsError) {
-        lastBeaconDetail = `Not sent. ${settingsError}`;
+      const resolved = resolveBeaconSettings(input.settings);
+
+      if (!resolved) {
+        const detail = (input.settings.locationSource ?? 'custom') === 'station'
+          ? BEACON_STATION_LOCATION_ERROR
+          : (aprsBeaconSettingsError(input.settings) ?? 'The position beacon could not be encoded');
+        lastBeaconDetail = `Not sent. ${detail}`;
         publish();
         return { ok: false, detail: lastBeaconDetail };
       }
@@ -2693,18 +2772,24 @@ export function createAprsHostSession(options?: {
           return 'Listen is not open. Interval beacons were not started.';
         }
 
-        const gate = beaconTransmitBlock();
+        const gate = beaconIntervalArmBlock();
 
         if (gate) {
           return gate;
         }
 
         identity = source;
+        const alreadyArmed = beaconIntervalArmed;
+        const minutesChanged = alreadyArmed && beaconIntervalMinutes !== minutes;
         beaconIntervalArmed = true;
         beaconIntervalMinutes = minutes;
         beaconIntervalSource = source;
         beaconIntervalSettings = input.settings;
-        lastIntervalBeaconAt = clock;
+
+        if (!alreadyArmed || minutesChanged) {
+          lastIntervalBeaconAt = now();
+        }
+
         ensureAdvanceTimer();
         publish();
         return undefined;
@@ -2716,6 +2801,21 @@ export function createAprsHostSession(options?: {
       stopRetryIfIdle();
       publish();
       return undefined;
+    },
+    getBeaconIntervalState() {
+      if (!beaconIntervalArmed || !beaconIntervalSettings || !beaconIntervalSource) {
+        return undefined;
+      }
+
+      return {
+        minutes: beaconIntervalMinutes,
+        mine: formatAx25Call(beaconIntervalSource),
+        settings: beaconIntervalSettings,
+      };
+    },
+    async runBeaconIntervalDueCheck() {
+      await maybeSendIntervalBeacon();
+      publish();
     },
     cancel(key) {
       waiting.delete(key);
@@ -2752,21 +2852,7 @@ export function createAprsHostSession(options?: {
         await transmitWaiting(item);
       }
 
-      if (
-        beaconIntervalArmed
-        && beaconIntervalSource
-        && beaconIntervalSettings
-        && kissConfirmed
-        && allowHardwareTransmit
-        && clock - lastIntervalBeaconAt >= beaconIntervalMinutes * 60_000
-      ) {
-        lastIntervalBeaconAt = clock;
-        const result = await transmitBeacon(beaconIntervalSource, beaconIntervalSettings);
-
-        if (!result.ok) {
-          lastBeaconDetail = result.detail.startsWith('Not sent') ? result.detail : `Not sent. ${result.detail}`;
-        }
-      }
+      await maybeSendIntervalBeacon();
 
       stopRetryIfIdle();
       publish();
