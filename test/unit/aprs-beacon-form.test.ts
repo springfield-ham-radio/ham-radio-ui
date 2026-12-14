@@ -750,6 +750,149 @@ describe('AprsBeacon layout', () => {
     expect(add.attributes('disabled')).toBeDefined();
   });
 
+  it('blocks Save in station mode without station location when a message row is invalid', async () => {
+    const storeRef = ref(defaultStationAntennaStore());
+    stateStore.set('station-antenna-store', storeRef);
+    localStorage.setItem(
+      SAVED_RADIOS_STORAGE_KEY,
+      JSON.stringify({
+        radios: [{
+          id: 'radio-1',
+          name: 'Mobile',
+          manufacturer: 'Kenwood',
+          model: 'TM-D710',
+          serialPort: '/dev/ttyUSB0',
+          createdAt: 1,
+          updatedAt: 1,
+          stationId: HOME_STATION_ID,
+          aprsBeacon: {
+            latitude: 0,
+            longitude: 0,
+            symbolTable: '/',
+            symbolCode: '-',
+            path: 'WIDE1-1,WIDE2-1',
+            intervalMinutes: 30,
+            locationSource: 'station',
+          },
+        }],
+      }),
+    );
+    stateStore.set('saved-radios', ref(readSavedRadioStore()));
+
+    const wrapper = mountBeacon();
+    await openBeaconModal(wrapper);
+    await wrapper.findAll('button').find((button) => button.text() === 'Add message')!.trigger('click');
+    await nextTick();
+    const second = findMessageInput(wrapper, 1);
+    await second.setValue('bad{');
+    await second.trigger('input');
+
+    await wrapper.findAll('button').find((button) => button.text() === 'Save')!.trigger('click');
+    await nextTick();
+
+    expect(wrapper.find('.u-modal').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Message 2:');
+    expect(storedBeacon()?.comments).toBeUndefined();
+  });
+
+  it('removes a message row from the modal', async () => {
+    const wrapper = mountBeacon();
+    await openBeaconModal(wrapper);
+    await wrapper.findAll('button').find((button) => button.text() === 'Add message')!.trigger('click');
+    await nextTick();
+    expect(messageFieldInputs(wrapper)).toHaveLength(2);
+    await wrapper.find('button[aria-label="Remove message 2"]').trigger('click');
+    await nextTick();
+    expect(messageFieldInputs(wrapper)).toHaveLength(1);
+  });
+
+  it('Cancel restores message rows after add, edit, and delete', async () => {
+    const wrapper = mountBeacon();
+    await openBeaconModal(wrapper);
+    const first = findMessageInput(wrapper);
+    await first.setValue('keep');
+    await first.trigger('input');
+    await wrapper.findAll('button').find((button) => button.text() === 'Add message')!.trigger('click');
+    await nextTick();
+    await findMessageInput(wrapper, 1).setValue('temp');
+    await findMessageInput(wrapper, 1).trigger('input');
+    await wrapper.find('button[aria-label="Remove message 2"]').trigger('click');
+    await nextTick();
+    await wrapper.findAll('button').find((button) => button.text() === 'Cancel')!.trigger('click');
+    await nextTick();
+
+    await openBeaconModal(wrapper);
+    expect(messageFieldInputs(wrapper)).toHaveLength(1);
+    expect((findMessageInput(wrapper).element as HTMLInputElement).value).toBe('');
+  });
+
+  it('truncates every message row when altitude is set', async () => {
+    const wrapper = mountBeacon();
+    await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
+    await wrapper.findAll('button').find((button) => button.text() === 'Add message')!.trigger('click');
+    await nextTick();
+    const first = findMessageInput(wrapper, 0);
+    const second = findMessageInput(wrapper, 1);
+    await first.setValue('c'.repeat(50));
+    await first.trigger('input');
+    await second.setValue('d'.repeat(50));
+    await second.trigger('input');
+    await findAltitudeInput(wrapper).setValue('1180');
+    await findAltitudeInput(wrapper).trigger('input');
+    await nextTick();
+    expect((first.element as HTMLInputElement).value.length).toBeLessThanOrEqual(34);
+    expect((second.element as HTMLInputElement).value.length).toBeLessThanOrEqual(34);
+  });
+
+  it('drops blank message rows on Save', async () => {
+    const wrapper = mountBeacon();
+    await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
+    await fillDmsCoordinate(wrapper, 'latitude', 30.5187);
+    await fillDmsCoordinate(wrapper, 'longitude', -97.879);
+    await findMessageInput(wrapper).setValue('only');
+    await findMessageInput(wrapper).trigger('input');
+    await wrapper.findAll('button').find((button) => button.text() === 'Add message')!.trigger('click');
+    await nextTick();
+    await wrapper.findAll('button').find((button) => button.text() === 'Save')!.trigger('click');
+    await nextTick();
+    expect(storedBeacon()?.comments).toEqual(['only']);
+  });
+
+  it('shows message count on the badge and rotation detail in the tooltip', async () => {
+    const wrapper = mountBeacon();
+    await openBeaconModal(wrapper);
+    await chooseCustomLocation(wrapper);
+    await fillDmsCoordinate(wrapper, 'latitude', 30.5187);
+    await fillDmsCoordinate(wrapper, 'longitude', -97.879);
+    await findMessageInput(wrapper).setValue('one');
+    await findMessageInput(wrapper).trigger('input');
+    await wrapper.findAll('button').find((button) => button.text() === 'Add message')!.trigger('click');
+    await nextTick();
+    await findMessageInput(wrapper, 1).setValue('two');
+    await findMessageInput(wrapper, 1).trigger('input');
+    await wrapper.findAll('button').find((button) => button.text() === 'Add message')!.trigger('click');
+    await nextTick();
+    await findMessageInput(wrapper, 2).setValue('three');
+    await findMessageInput(wrapper, 2).trigger('input');
+    await wrapper.find('.u-switch').trigger('click');
+    await wrapper.findAll('button').find((button) => button.text() === 'Save')!.trigger('click');
+    await flushPromises();
+
+    hostStub.snapshots.value = {
+      'radio-1': kissReadySnapshot(true, {
+        lastBeaconAt: 1_700_000_000_000,
+        lastBeaconDetail: 'Sent',
+        lastBeaconMessage: { position: 2, total: 3 },
+      }),
+    };
+    await nextTick();
+    expect(beaconBadgeButton(wrapper).text()).toContain('· 3 messages');
+    const tooltip = wrapper.find('.u-tooltip').attributes('title');
+    expect(tooltip).toContain('message 2 of 3');
+  });
+
   it('keeps an armed interval when station location is removed and shows a warning after a skipped send', async () => {
     localStorage.setItem(
       SAVED_RADIOS_STORAGE_KEY,

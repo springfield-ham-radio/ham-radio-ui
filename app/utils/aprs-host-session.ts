@@ -1,6 +1,5 @@
 import {
   aprsBeaconSettingsError,
-  beaconCommentsList,
   clampBeaconIntervalMinutes,
   encodeAprsBeaconFrame,
   pickBeaconMessage,
@@ -561,13 +560,10 @@ export function createAprsHostSession(options?: {
       return { ok: false, detail };
     }
 
-    const picked = pickBeaconMessage(beaconCommentsList(settings), beaconMessageIndex);
-    const encodeSettings: SavedRadioAprsBeacon = {
-      ...resolved,
-      comment: picked.comment,
-      comments: undefined,
-    };
-    const ax25 = encodeAprsBeaconFrame(source, encodeSettings);
+    const indexAtStart = beaconMessageIndex;
+    const generationAtStart = generation;
+    const picked = pickBeaconMessage(resolved.comments, indexAtStart);
+    const ax25 = encodeAprsBeaconFrame(source, { ...resolved, comment: picked.comment });
 
     if (!ax25) {
       return { ok: false, detail: 'The position beacon could not be encoded' };
@@ -584,7 +580,11 @@ export function createAprsHostSession(options?: {
     lastBeaconAt = now();
     lastBeaconDetail = 'Sent';
     lastBeaconMessage = picked.total > 0 ? { position: picked.position, total: picked.total } : undefined;
-    beaconMessageIndex += 1;
+
+    if (generation === generationAtStart) {
+      beaconMessageIndex = indexAtStart + 1;
+    }
+
     return { ok: true, detail: 'Sent' };
   }
 

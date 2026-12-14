@@ -19,9 +19,9 @@ import {
   parseBeaconDecimalDegrees,
   parseSavedRadioAprsBeacon,
   pickBeaconMessage,
-  beaconCommentsList,
+  beaconMessageRowError,
+  normalizeBeaconComments,
   APRS_BEACON_MAX_MESSAGES,
-  commentsFromMessageRows,
 } from '~/utils/aprs-beacon';
 import { decodeAx25UiAprs } from '~/utils/aprs-decode';
 import { createKissDecoderState, encodeKissData, pushKissBytes } from '~/utils/aprs-kiss';
@@ -225,19 +225,32 @@ describe('APRS position beacon encode', () => {
       comments: ['', '  ok  ', 3, 'bad{'],
       comment: 'legacy',
     })?.comments).toEqual(['ok', 'bad{']);
+    expect(parseSavedRadioAprsBeacon({ ...beacon, comments: [], comment: 'legacy' })?.comments).toBeUndefined();
+    expect(parseSavedRadioAprsBeacon({ ...beacon, comment: '   ' })?.comments).toBeUndefined();
   });
 
-  it('caps stored comments at ten and names message rows in settings errors', () => {
+  it('truncates comments array entries when altitude is set during parse', () => {
+    const longComment = 'c'.repeat(43);
+    const parsed = parseSavedRadioAprsBeacon({
+      ...beacon,
+      comments: [longComment],
+      altitudeFt: 100,
+    });
+
+    expect(parsed?.comments?.[0]?.length).toBeLessThanOrEqual(APRS_BEACON_COMMENT_MAX_WITH_ALTITUDE);
+  });
+
+  it('caps stored comments at ten and names visible message rows in errors', () => {
     const comments = Array.from({ length: 12 }, (_entry, index) => `m${index}`);
     const parsed = parseSavedRadioAprsBeacon({ ...beacon, altitudeFt: undefined, comments });
     expect(parsed?.comments).toHaveLength(APRS_BEACON_MAX_MESSAGES);
 
     expect(aprsBeaconSettingsError({ ...beacon, comments: ['{bad'] })).toBe('Message 1: The characters { | and ~ are reserved');
+    expect(beaconMessageRowError(2, 'bad{', undefined)).toBe('Message 2: The characters { | and ~ are reserved');
     expect(pickBeaconMessage(['a', 'b', 'c'], 0)).toEqual({ comment: 'a', position: 1, total: 3 });
     expect(pickBeaconMessage(['a', 'b', 'c'], 3)).toEqual({ comment: 'a', position: 1, total: 3 });
     expect(pickBeaconMessage(undefined, 5)).toEqual({ comment: undefined, position: 0, total: 0 });
-    expect(beaconCommentsList({ ...beacon, comment: 'x', comments: ['y'] })).toEqual(['y']);
-    expect(commentsFromMessageRows(['  A  ', '', 'B'], undefined)).toEqual(['A', 'B']);
+    expect(normalizeBeaconComments(['  A  ', '', 'B'], undefined)).toEqual(['A', 'B']);
   });
 
   it('applyBeaconFormSharedFields drops cleared altitude and comment from the base object', () => {

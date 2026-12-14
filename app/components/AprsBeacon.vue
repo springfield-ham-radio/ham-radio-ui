@@ -5,7 +5,8 @@ import {
   APRS_BEACON_MAX_MESSAGES,
   APRS_BEACON_PATH_DEFAULT,
   APRS_BEACON_SYMBOLS,
-  commentsFromMessageRows,
+  beaconMessageRowError,
+  normalizeBeaconComments,
   aprsBeaconSettingsError,
   beaconAltitudeError,
   beaconCommentError,
@@ -146,18 +147,11 @@ function customCoordinateInputsEmpty(): boolean {
 const badgeLocationSourceLabel = computed(() =>
   ((settings.value.locationSource ?? 'custom') === 'station' ? 'Station' : 'Custom'));
 
-function messageRowsFromStored(stored: SavedRadioAprsBeacon): string[] {
-  const comments = stored.comments ?? (stored.comment ? [stored.comment] : []);
-
-  return comments.length > 0 ? [...comments] : [''];
-}
-
 function applyStored(stored: SavedRadioAprsBeacon): void {
   const mode = stored.locationSource === 'station' ? 'station' : 'custom';
   locationMode.value = mode;
-  const { comment: _legacy, ...rest } = stored;
-  settings.value = { ...rest };
-  messageRows.value = messageRowsFromStored(stored);
+  settings.value = { ...stored };
+  messageRows.value = stored.comments?.length ? [...stored.comments] : [''];
   altitudeText.value = stored.altitudeFt !== undefined ? String(stored.altitudeFt) : '';
   symbolKey.value = `${stored.symbolTable}${stored.symbolCode}`;
 
@@ -225,10 +219,10 @@ function draftFromParts(
     return undefined;
   }
 
-  const { altitudeFt: _dropped, comment: _legacy, comments: _comments, ...settingsRest } = settingsBase;
+  const { altitudeFt: _dropped, comments: _comments, ...settingsRest } = settingsBase;
 
   const altitudeFt = altitude.feet;
-  const comments = commentsFromMessageRows(messageRows.value, altitudeFt);
+  const comments = normalizeBeaconComments(messageRows.value, altitudeFt);
 
   return {
     ...settingsRest,
@@ -386,7 +380,25 @@ function messageRowError(index: number): string | undefined {
     return undefined;
   }
 
-  return beaconCommentError(messageRows.value[index] ?? '', messageAltitudeFt.value);
+  return beaconMessageRowError(index + 1, messageRows.value[index] ?? '', messageAltitudeFt.value);
+}
+
+function messageRowsSaveError(): string | undefined {
+  for (let index = 0; index < messageRows.value.length; index += 1) {
+    const row = messageRows.value[index] ?? '';
+
+    if (row.trim().length === 0) {
+      continue;
+    }
+
+    const error = beaconMessageRowError(index + 1, row, messageAltitudeFt.value);
+
+    if (error) {
+      return error;
+    }
+  }
+
+  return undefined;
 }
 
 const altitudeError = computed(() => (showAltFieldError() ? beaconAltitudeError(altitudeText.value) : undefined));
@@ -446,8 +458,8 @@ const formError = computed(() => {
 
 function buildSettings(): SavedRadioAprsBeacon | undefined {
   const altitudeFt = parseBeaconAltitudeFeet(altitudeText.value).feet;
-  const comments = commentsFromMessageRows(messageRows.value, altitudeFt);
-  const { comment: _legacy, comments: _stored, ...settingsWithoutMessages } = settings.value;
+  const comments = normalizeBeaconComments(messageRows.value, altitudeFt);
+  const { comments: _stored, ...settingsWithoutMessages } = settings.value;
   const shared = applyBeaconFormSharedFields(
     {
       ...settingsWithoutMessages,
@@ -844,8 +856,8 @@ function saveModal(): void {
   modalValidated.value = true;
 
   const rejected = locationMode.value === 'station'
-    ? [formError.value, pathError.value, altitudeError.value]
-    : [formError.value, pathError.value, latitudeError.value, longitudeError.value, altitudeError.value];
+    ? [formError.value, pathError.value, altitudeError.value, messageRowsSaveError()]
+    : [formError.value, pathError.value, latitudeError.value, longitudeError.value, altitudeError.value, messageRowsSaveError()];
 
   if (rejected.some(Boolean)) {
     return;
