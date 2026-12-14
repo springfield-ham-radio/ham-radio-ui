@@ -256,7 +256,7 @@ export function landingDevFixture(): LandingDevFixture {
     symbolTable: '/',
     symbolCode: '-',
     path: 'WIDE1-1,WIDE2-1',
-    comment: 'HamBench landing',
+    comments: ['HamBench landing'],
     intervalMinutes: 30,
   };
 

@@ -2,6 +2,7 @@ import {
   aprsBeaconSettingsError,
   clampBeaconIntervalMinutes,
   encodeAprsBeaconFrame,
+  pickBeaconMessage,
   type SavedRadioAprsBeacon,
 } from '~/utils/aprs-beacon';
 import { canonicalAx25Call, formatAx25Call, parseAx25Ui, type Ax25Call } from '~/utils/aprs-ax25';
@@ -158,6 +159,7 @@ export interface AprsHostSnapshot {
   messages: AprsHostMessage[];
   lastBeaconAt?: number;
   lastBeaconDetail?: string;
+  lastBeaconMessage?: { position: number; total: number };
   beaconIntervalArmed: boolean;
 }
 
@@ -362,6 +364,8 @@ export function createAprsHostSession(options?: {
   let retryTimer: ReturnType<typeof setInterval> | undefined;
   let lastBeaconAt: number | undefined;
   let lastBeaconDetail: string | undefined;
+  let lastBeaconMessage: { position: number; total: number } | undefined;
+  let beaconMessageIndex = 0;
   let beaconIntervalArmed = false;
   let beaconIntervalMinutes = 30;
   let beaconIntervalSource: Ax25Call | undefined;
@@ -556,7 +560,10 @@ export function createAprsHostSession(options?: {
       return { ok: false, detail };
     }
 
-    const ax25 = encodeAprsBeaconFrame(source, resolved);
+    const indexAtStart = beaconMessageIndex;
+    const generationAtStart = generation;
+    const picked = pickBeaconMessage(resolved.comments, indexAtStart);
+    const ax25 = encodeAprsBeaconFrame(source, { ...resolved, comment: picked.comment });
 
     if (!ax25) {
       return { ok: false, detail: 'The position beacon could not be encoded' };
@@ -572,6 +579,12 @@ export function createAprsHostSession(options?: {
     options?.onAx25Ui?.(ax25, 'transmitted');
     lastBeaconAt = now();
     lastBeaconDetail = 'Sent';
+    lastBeaconMessage = picked.total > 0 ? { position: picked.position, total: picked.total } : undefined;
+
+    if (generation === generationAtStart) {
+      beaconMessageIndex = indexAtStart + 1;
+    }
+
     return { ok: true, detail: 'Sent' };
   }
 
@@ -2247,6 +2260,7 @@ export function createAprsHostSession(options?: {
 
   const onError = (cause: Error): void => {
     error = cause.message;
+    stopBeaconInterval('Stopped. Nothing further will be sent.');
     publish();
   };
 
@@ -2338,6 +2352,7 @@ export function createAprsHostSession(options?: {
         messages: messages.map((message) => ({ ...message })),
         lastBeaconAt,
         lastBeaconDetail,
+        lastBeaconMessage,
         beaconIntervalArmed,
       };
     },
@@ -2360,6 +2375,8 @@ export function createAprsHostSession(options?: {
       beaconIntervalSettings = undefined;
       lastBeaconAt = undefined;
       lastBeaconDetail = undefined;
+      lastBeaconMessage = undefined;
+      beaconMessageIndex = 0;
       commandText = new Uint8Array();
       commandTextAtConfirm = 0;
       commandPhase = 'idle';
