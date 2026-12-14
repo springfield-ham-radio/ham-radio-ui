@@ -2260,6 +2260,7 @@ export function createAprsHostSession(options?: {
 
   const onError = (cause: Error): void => {
     error = cause.message;
+    stopBeaconInterval('Stopped. Nothing further will be sent.');
     publish();
   };
 
