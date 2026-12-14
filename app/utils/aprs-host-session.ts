@@ -486,23 +486,36 @@ export function createAprsHostSession(options?: {
     }
   }
 
-  function beaconIntervalArmBlock(): string | undefined {
+  function beaconSessionTransmitBlock(
+    listenClosedDetail: string,
+    noHardwareTransmitDetail: string,
+  ): string | undefined {
     if (!port?.isOpen) {
-      return 'Listen is not open. Interval beacons were not started.';
+      return listenClosedDetail;
     }
 
     if (!allowHardwareTransmit) {
-      return 'This session does not transmit.';
+      return noHardwareTransmitDetail;
     }
 
     return undefined;
   }
 
-  function beaconTransmitBlock(): string | undefined {
-    const armed = beaconIntervalArmBlock();
+  function beaconIntervalArmBlock(): string | undefined {
+    return beaconSessionTransmitBlock(
+      'Listen is not open. Interval beacons were not started.',
+      'This session does not transmit.',
+    );
+  }
 
-    if (armed) {
-      return armed.replace('Interval beacons were not started.', 'Nothing was sent.');
+  function beaconTransmitBlock(): string | undefined {
+    const block = beaconSessionTransmitBlock(
+      'Listen is not open. Nothing was sent.',
+      'This session does not transmit.',
+    );
+
+    if (block) {
+      return block;
     }
 
     if (!kissConfirmed) {
