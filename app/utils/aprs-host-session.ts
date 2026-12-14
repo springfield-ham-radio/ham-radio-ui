@@ -486,13 +486,23 @@ export function createAprsHostSession(options?: {
     }
   }
 
-  function beaconTransmitBlock(): string | undefined {
+  function beaconIntervalArmBlock(): string | undefined {
     if (!port?.isOpen) {
-      return 'Listen is not open. Nothing was sent.';
+      return 'Listen is not open. Interval beacons were not started.';
     }
 
     if (!allowHardwareTransmit) {
       return 'This session does not transmit.';
+    }
+
+    return undefined;
+  }
+
+  function beaconTransmitBlock(): string | undefined {
+    const armed = beaconIntervalArmBlock();
+
+    if (armed) {
+      return armed.replace('Interval beacons were not started.', 'Nothing was sent.');
     }
 
     if (!kissConfirmed) {
@@ -1849,8 +1859,8 @@ export function createAprsHostSession(options?: {
     kissConfirmed = false;
     commandTextAtConfirm = commandText.length;
     cancelWaiting(reason);
-    stopBeaconInterval('Stopped. Nothing further will be sent.');
     record('note', new Uint8Array(), reason);
+    publish();
   }
 
   function stopBeaconInterval(detail: string): void {
@@ -2749,7 +2759,7 @@ export function createAprsHostSession(options?: {
           return 'Listen is not open. Interval beacons were not started.';
         }
 
-        const gate = beaconTransmitBlock();
+        const gate = beaconIntervalArmBlock();
 
         if (gate) {
           return gate;

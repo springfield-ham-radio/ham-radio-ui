@@ -513,7 +513,7 @@ const intervalFormGateError = computed(() => {
   return formError.value ?? 'Enter latitude and longitude in degrees, minutes, and seconds.';
 });
 
-const intervalDisarmBlocked = computed(() => Boolean(mineBlock.value ?? intervalFormGateError.value ?? kissBlock.value));
+const intervalDisarmBlocked = computed(() => Boolean(mineBlock.value ?? intervalFormGateError.value));
 
 const intervalBlocked = computed(() => intervalDisarmBlocked.value || Boolean(stationLocationBlock.value));
 
@@ -544,11 +544,32 @@ const beaconSendFailed = computed(() => snapshot.value?.lastBeaconDetail?.starts
 
 const beaconNeedsSetup = computed(() => !mineReady.value || !resolvedBeaconSettings());
 
+const intervalWaitingForKiss = computed(() =>
+  snapshot.value?.beaconIntervalArmed === true && snapshot.value.kissConfirmed !== true);
+
+const beaconNowTooltip = computed(() => {
+  const block = sendBlock.value;
+
+  if (!block) {
+    return undefined;
+  }
+
+  if (kissBlock.value && block === kissBlock.value) {
+    return 'Waiting for KISS confirmation';
+  }
+
+  return block;
+});
+
 const badgeLabel = computed(() => {
   const sourceSuffix = ` · ${badgeLocationSourceLabel.value}`;
 
   if (beaconNeedsSetup.value) {
     return 'Beacon: Set up';
+  }
+
+  if (intervalWaitingForKiss.value) {
+    return 'Beacon: Interval on · waiting for KISS';
   }
 
   if (snapshot.value?.beaconIntervalArmed) {
@@ -563,6 +584,10 @@ const badgeColor = computed((): 'neutral' | 'success' | 'warning' => {
     return 'warning';
   }
 
+  if (intervalWaitingForKiss.value) {
+    return 'neutral';
+  }
+
   if (snapshot.value?.beaconIntervalArmed) {
     return 'success';
   }
@@ -571,6 +596,10 @@ const badgeColor = computed((): 'neutral' | 'success' | 'warning' => {
 });
 
 const badgeTooltip = computed(() => {
+  if (intervalWaitingForKiss.value) {
+    return 'Beacons start when HamBench confirms the radio is in KISS mode.';
+  }
+
   const status = beaconStatus.value;
 
   if (!snapshot.value?.beaconIntervalArmed) {
@@ -784,7 +813,7 @@ function saveModal(): void {
           @click="openModal"
         />
       </UTooltip>
-      <UTooltip v-if="sendBlock" :text="sendBlock">
+      <UTooltip v-if="sendBlock" :text="beaconNowTooltip">
         <UButton color="neutral" variant="solid" label="Beacon now" disabled />
       </UTooltip>
       <UButton
