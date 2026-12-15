@@ -878,7 +878,8 @@ function saveModal(): void {
 </script>
 
 <template>
-  <section class="w-full rounded-md border border-default p-2">
+  <section class="rounded-md border border-default p-2">
+    <h3 class="mb-2 text-sm font-medium text-highlighted">Beacon</h3>
     <div class="flex flex-wrap items-center gap-2">
       <UTooltip :text="badgeTooltip">
         <UButton
