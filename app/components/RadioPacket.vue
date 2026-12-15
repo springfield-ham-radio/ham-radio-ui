@@ -21,6 +21,7 @@ const props = defineProps<{
 }>();
 
 const host = useAprsHost();
+const { settings: timeDisplay } = useTimeDisplay();
 const monitor = useAprs();
 const packet = usePacket();
 const { requestedModes } = useAprsTncMode();
@@ -334,7 +335,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
           </thead>
           <tbody class="font-mono">
             <tr v-for="row in state?.visible ?? []" :key="row.id" class="border-t border-default align-top">
-              <td class="px-2 py-1 whitespace-nowrap text-muted">{{ formatPacketTime(row.at) }}</td>
+              <td class="px-2 py-1 whitespace-nowrap text-muted">{{ formatPacketTime(row.at, timeDisplay) }}</td>
               <td class="px-2 py-1 whitespace-nowrap">{{ row.source }}</td>
               <td class="px-2 py-1 whitespace-nowrap">{{ row.destination }}</td>
               <td class="px-2 py-1 whitespace-nowrap">{{ row.path }}</td>

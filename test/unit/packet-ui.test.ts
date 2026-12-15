@@ -101,11 +101,13 @@ describe('Packet monitor and terminal', () => {
     expect(resumed.paused).toBe(false);
     expect(resumed.rows).toHaveLength(4);
 
-    const copy = formatPacketCopy(filterPacketRows(monitor.rows, '', 'I'), 'America/Chicago');
-    expect(copy.startsWith('12:00:00 ')).toBe(true);
+    const packetTimeDisplay = { zone: 'local' as const, clock: '24h' as const };
+    const packetTimeZone = 'America/Chicago';
+    const copy = formatPacketCopy(filterPacketRows(monitor.rows, '', 'I'), packetTimeDisplay, packetTimeZone);
+    expect(copy.startsWith('12:00:00 CST ')).toBe(true);
     expect(copy).not.toContain('18:00:00');
-    expect(formatPacketTime(at, 'America/Chicago')).toBe('12:00:00');
-    expect(formatPacketTime(Date.UTC(2026, 10, 11, 23, 42, 58), 'America/Chicago')).toBe('17:42:58');
+    expect(formatPacketTime(at, packetTimeDisplay, packetTimeZone)).toBe('12:00:00 CST');
+    expect(formatPacketTime(Date.UTC(2026, 10, 11, 23, 42, 58), packetTimeDisplay, packetTimeZone)).toBe('17:42:58 CST');
     expect(copy).toContain('W1AW-1>KF5UFJ,WIDE1-1*');
     expect(copy).toContain('N(S)=1');
     expect(copy).toContain('N(R)=0');
@@ -140,8 +142,8 @@ describe('Packet monitor and terminal', () => {
     expect(packetLinePayload('Hello\n')?.[5]).toBe(0x0d);
     expect(packetLinePayload('bad\u0001')).toBeUndefined();
     const at = Date.UTC(2026, 10, 11, 23, 42, 58);
-    const clock = { at, timeZone: 'America/Chicago' };
-    expect(packetScrollText('', [{ kind: 'rx', text: 'Hi\r' }, { kind: 'status', text: 'Connected to W1AW.' }], 'Bye', clock)).toBe('17:42:58 Bye\n17:42:58 Hi\n17:42:58 [Connected to W1AW.]\n');
+    const clock = { at, timeDisplay: { zone: 'local' as const, clock: '24h' as const }, timeZone: 'America/Chicago' };
+    expect(packetScrollText('', [{ kind: 'rx', text: 'Hi\r' }, { kind: 'status', text: 'Connected to W1AW.' }], 'Bye', clock)).toBe('17:42:58 CST Bye\n17:42:58 CST Hi\n17:42:58 CST [Connected to W1AW.]\n');
 
     expect(PACKET_DEFAULT_SETTINGS.acceptIncoming).toBe(false);
     expect(readPacketSettings({ getItem: () => null }).acceptIncoming).toBe(false);

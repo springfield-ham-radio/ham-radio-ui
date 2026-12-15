@@ -43,6 +43,7 @@ const emit = defineEmits<{
 }>();
 
 const mapCanvas = useTemplateRef('mapCanvas');
+const { settings: timeDisplay } = useTimeDisplay();
 const heardNowMs = computed(() => props.nowMs ?? Date.now());
 const collection = computed(() => aprsMapFeatures(props.stations, props.selectedCall, heardNowMs.value));
 const ownCollection = computed(() => {
@@ -68,6 +69,8 @@ const popupKey = computed(() => {
     station.comment?.value ?? '',
     station.positionComment?.value ?? '',
     station.lastHeardAt,
+    timeDisplay.value.zone,
+    timeDisplay.value.clock,
   ].join('|');
 });
 
@@ -197,7 +200,7 @@ function buildPopupContent(station: AprsStation): HTMLDivElement {
   root.style.fontSize = '12px';
   root.style.lineHeight = '1.4';
 
-  for (const [index, line] of aprsMapPopupLines(station, heardNowMs.value).entries()) {
+  for (const [index, line] of aprsMapPopupLines(station, heardNowMs.value, timeDisplay.value).entries()) {
     const row = document.createElement('div');
 
     if (index === 0) {

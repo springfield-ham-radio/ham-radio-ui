@@ -30,7 +30,6 @@ import { landingDevFixture } from '~/utils/landing-dev-fixture';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import { canonicalAx25Call } from '~/utils/aprs-ax25';
 import { callsignError } from '~/utils/aprs-message';
-import { formatAprsHeardAt } from '~/utils/aprs-display';
 import {
   dmsInputFromDecimal,
   emptyDmsInput,
@@ -47,6 +46,7 @@ const props = defineProps<{
 }>();
 
 const host = useAprsHost();
+const { formatDateTime } = useTimeFormat();
 const { radioById, rememberSavedRadioAprsBeacon } = useSavedRadios();
 const { store: antennaStore, selectedStationId } = useStationAntennas();
 const landingFixture = computed(() => landingFixtureActiveOnClient());
@@ -581,10 +581,10 @@ const beaconStatus = computed(() => {
     const msg = snapshot.value?.lastBeaconMessage;
 
     if (msg && msg.total > 1) {
-      return `Sent ${formatAprsHeardAt(at)} · message ${msg.position} of ${msg.total}`;
+      return `Sent ${formatDateTime(at, { seconds: true })} · message ${msg.position} of ${msg.total}`;
     }
 
-    return `Sent ${formatAprsHeardAt(at)}`;
+    return `Sent ${formatDateTime(at, { seconds: true })}`;
   }
 
   return detail;

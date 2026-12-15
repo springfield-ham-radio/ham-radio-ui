@@ -15,6 +15,8 @@ import { readSavedRadioStore, SAVED_RADIOS_STORAGE_KEY } from '../../app/utils/s
 import { useAprsHost } from '../../app/composables/useAprsHost.ts';
 import { useSavedRadios } from '../../app/composables/useSavedRadios.ts';
 import { useStationAntennas } from '../../app/composables/useStationAntennas.ts';
+import { useTimeDisplay } from '../../app/composables/useTimeDisplay.ts';
+import { useTimeFormat } from '../../app/composables/useTimeFormat.ts';
 
 const stateStore = new Map<string, ReturnType<typeof ref>>();
 const HOME_STATION_LABEL_SNIPPET = 'Home ·';
@@ -320,6 +322,8 @@ describe('AprsBeacon layout', () => {
     vi.stubGlobal('useSavedRadios', useSavedRadios);
     vi.stubGlobal('useStationAntennas', useStationAntennas);
     vi.stubGlobal('useOperatorLicense', () => ({ homeGridsquare: ref(undefined) }));
+    vi.stubGlobal('useTimeDisplay', useTimeDisplay);
+    vi.stubGlobal('useTimeFormat', useTimeFormat);
     vi.stubGlobal('onScopeDispose', () => undefined);
     vi.stubGlobal('watch', watch);
     vi.stubGlobal('ref', ref);

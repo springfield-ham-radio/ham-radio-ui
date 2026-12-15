@@ -4,25 +4,27 @@ import { encodeKissData } from '../../app/utils/aprs-kiss.ts';
 import {
   APRS_HOST_TRACE_FIXTURE,
   formatTrace,
-  formatTraceClock,
   makeTraceLine,
   serialEventHeadline,
   serialTranscript,
 } from '../../app/utils/aprs-serial-trace.ts';
+import { formatTime } from '../../app/utils/time-format.ts';
 
 const at = Date.UTC(2026, 10, 11, 19, 45, 2);
+const localTrace = { timeZone: 'America/Chicago', timeDisplay: { zone: 'local' as const, clock: '24h' as const } };
+const utcTrace = { timeZone: 'UTC', timeDisplay: { zone: 'utc' as const, clock: '24h' as const } };
 
 describe('serial transcript', () => {
   it('shows local hours, not the UTC clock', () => {
-    expect(formatTraceClock(at, 'UTC')).toBe('19:45:02');
-    expect(formatTraceClock(at, 'America/Chicago')).toBe('13:45:02');
+    expect(formatTime(at, utcTrace.timeDisplay, { seconds: true, timeZone: utcTrace.timeZone })).toBe('19:45:02 UTC');
+    expect(formatTime(at, localTrace.timeDisplay, { seconds: true, timeZone: localTrace.timeZone })).toBe('13:45:02 CST');
   });
 
   it('joins command text across chunks and splits on CR/LF', () => {
     const rows = serialTranscript([
       makeTraceLine(at, 'rx', new TextEncoder().encode('DA 110101000000\r\nHB 1200\r\n'), '30 command-text'),
       makeTraceLine(at + 20, 'rx', new TextEncoder().encode('cmd:HBAUD    was 1200\r\ncmd:'), '23 command-text'),
-    ], { timeZone: 'America/Chicago' });
+    ], localTrace);
 
     expect(rows.map((row) => row.text)).toEqual([
       'DA 110101000000',
@@ -31,7 +33,7 @@ describe('serial transcript', () => {
       'HBAUD    was 1200',
       'cmd:',
     ]);
-    expect(rows.every((row) => row.arrow === '←' && row.time === '13:45:02' && row.hex.length > 0)).toBe(true);
+    expect(rows.every((row) => row.arrow === '←' && row.time === '13:45:02 CST' && row.hex.length > 0)).toBe(true);
     expect(rows[0]?.hex.startsWith('44 41')).toBe(true);
   });
 
@@ -50,7 +52,7 @@ describe('serial transcript', () => {
       makeTraceLine(at + 100, 'rx', encodeKissData(ax25), '1 KISS, AX.25 UI'),
       makeTraceLine(at + 100, 'note', new Uint8Array(), 'AX.25 UI seen.'),
       makeTraceLine(at + 200, 'note', new Uint8Array(), 'The TNC is not answering. The radio may not be in PACKET mode. Nothing more was written.'),
-    ], { timeZone: 'America/Chicago' });
+    ], localTrace);
 
     expect(rows[0]).toMatchObject({ arrow: '→', text: 'KISS ON', who: 'HamBench' });
     expect(rows[0]?.detail).toContain('kernel acceptance');
@@ -60,17 +62,17 @@ describe('serial transcript', () => {
     expect(rows[3]?.text).toBe('KISS confirmed');
     expect(rows[4]?.text).toBe('The TNC is not answering');
     expect(rows[4]?.detail).toContain('PACKET mode');
-    expect(formatTrace(rows.length ? [makeTraceLine(at, 'rx', encodeKissData(ax25), '1 KISS')] : [], { timeZone: 'UTC' })).toContain('c0');
+    expect(formatTrace(rows.length ? [makeTraceLine(at, 'rx', encodeKissData(ax25), '1 KISS')] : [], utcTrace)).toContain('c0');
   });
 
   it('copies hex and does not treat the fixture as HTML', () => {
-    const copied = formatTrace(APRS_HOST_TRACE_FIXTURE, { timeZone: 'America/Chicago' });
-    expect(copied).toContain('13:45:02');
+    const copied = formatTrace(APRS_HOST_TRACE_FIXTURE, localTrace);
+    expect(copied).toContain('13:45:02 CST');
     expect(copied).toContain('44 41');
     expect(copied).toContain('FIXTURE, not from the radio');
     expect(copied).not.toContain('<script>');
     expect(serialEventHeadline('KISS on, waiting for traffic.')).toBe('Waiting for first station to confirm KISS');
-    const view = serialTranscript(APRS_HOST_TRACE_FIXTURE, { timeZone: 'America/Chicago' });
+    const view = serialTranscript(APRS_HOST_TRACE_FIXTURE, localTrace);
     expect(view.some((row) => row.text === 'KISS ON' && row.arrow === '→')).toBe(true);
     expect(view.some((row) => row.echo && row.text === 'KISS ON')).toBe(true);
     expect(view.some((row) => row.text.startsWith('K5KTF-4>APRS,WIDE2-1:'))).toBe(true);
@@ -105,7 +107,7 @@ describe('serial transcript', () => {
     const rows = serialTranscript([
       makeTraceLine(at + 1000, 'rx', kiss.subarray(0, split), 'incomplete, 8 held'),
       makeTraceLine(at + 1030, 'rx', kiss.subarray(split), '1 KISS, AX.25 UI'),
-    ], { timeZone: 'America/Chicago' });
+    ], localTrace);
 
     expect(rows.map((row) => row.text)).toEqual(['K5KTF-4>APRX29:!3031.12NI09752.74W&K5KTF TX/RX-iGate']);
     expect(rows[0]?.text.includes('\\x')).toBe(false);
@@ -119,7 +121,7 @@ describe('serial transcript', () => {
       makeTraceLine(at + 10, 'rx', written.subarray(0, 4), '4 command-text'),
       makeTraceLine(at + 15, 'note', new Uint8Array(), 'Listening for a KISS frame or command text.'),
       makeTraceLine(at + 20, 'rx', written.subarray(4), '4 command-text'),
-    ], { timeZone: 'America/Chicago' });
+    ], localTrace);
 
     expect(rows.map((row) => ({ arrow: row.arrow, text: row.text, echo: row.echo }))).toEqual([
       { arrow: '→', text: 'KISS ON', echo: false },
@@ -139,7 +141,7 @@ describe('serial transcript', () => {
       makeTraceLine(at + 1000, 'tx-command', new TextEncoder().encode('RESTART\r'), 'RESTART written once after cmd:. KISS unconfirmed.'),
       makeTraceLine(at + 1000, 'rx', new TextEncoder().encode('RESTART\r\n'), 'echo of the last write, not a KISS frame, 1 command-text'),
     ];
-    const copied = formatTrace(lines, { timeZone: 'UTC' }).split('\n');
+    const copied = formatTrace(lines, utcTrace).split('\n');
     const tx = copied.findIndex((row) => row.includes('TX-COMMAND') && row.includes('KISS ON\\r'));
     const echo = copied.findIndex((row) => row.includes('RX') && row.includes('KISS ON\\r'));
     const newline = copied.findIndex((row) => row.includes('RX') && row.includes('\\n'));
@@ -165,7 +167,7 @@ describe('serial transcript', () => {
     expect(copied[restartEcho]).toContain('echo of the last write, not a KISS frame');
     expect(copied[restartEcho]).not.toContain('echo of the last write, echo of the last write');
 
-    const view = serialTranscript(lines, { timeZone: 'UTC' });
+    const view = serialTranscript(lines, utcTrace);
     const writeRow = view.findIndex((row) => row.arrow === '→' && row.text === 'KISS ON');
     const echoRow = view.findIndex((row) => row.echo && row.text === 'KISS ON');
 
@@ -180,7 +182,7 @@ describe('serial transcript', () => {
       makeTraceLine(at, 'rx', monitor, 'startup banner, no CR'),
       makeTraceLine(at + 10, 'tx-command', written, 'KISS ON written once. Plugin accepted 8 bytes. That is kernel acceptance, not a radio echo.'),
       makeTraceLine(at + 20, 'rx', written, '8 command-text'),
-    ], { timeZone: 'America/Chicago' });
+    ], localTrace);
 
     expect(rows.map((row) => ({ arrow: row.arrow, text: row.text, echo: row.echo, detail: row.detail }))).toEqual([
       { arrow: '←', text: 'cmd:', echo: false, detail: undefined },
@@ -197,7 +199,7 @@ describe('serial transcript', () => {
       makeTraceLine(at, 'rx', stream.subarray(0, 3), '3 command-text'),
       makeTraceLine(at + 5, 'tx-command', written, 'KISS ON written once. Plugin accepted 8 bytes.'),
       makeTraceLine(at + 10, 'rx', stream.subarray(3), 'command-text'),
-    ], { timeZone: 'America/Chicago' });
+    ], localTrace);
 
     expect(rows.map((row) => ({ arrow: row.arrow, text: row.text, echo: row.echo }))).toEqual([
       { arrow: '→', text: 'KISS ON', echo: false },
@@ -216,7 +218,7 @@ describe('serial transcript', () => {
       makeTraceLine(at + 5, 'rx', stream.subarray(0, 3), '3 command-text'),
       makeTraceLine(at + 6, 'tx-command', written, 'KISS ON written once. Plugin accepted 8 bytes.'),
       makeTraceLine(at + 10, 'rx', stream.subarray(3), 'command-text'),
-    ], { timeZone: 'America/Chicago' });
+    ], localTrace);
 
     expect(rows.map((row) => ({ arrow: row.arrow, text: row.text, echo: row.echo }))).toEqual([
       { arrow: '←', text: 'cmd:', echo: false },
@@ -236,7 +238,7 @@ describe('serial transcript', () => {
       makeTraceLine(at + 2, 'rx', stream.subarray(0, 3), '3 command-text'),
       makeTraceLine(at + 3, 'tx-command', new TextEncoder().encode('KISS ON\r'), 'KISS ON written once. Plugin accepted 8 bytes.'),
       makeTraceLine(at + 4, 'rx', stream.subarray(3), 'command-text'),
-    ], { timeZone: 'America/Chicago' });
+    ], localTrace);
 
     expect(rows.map((row) => ({ arrow: row.arrow, text: row.text, echo: row.echo }))).toEqual([
       { arrow: '→', text: 'RESTART', echo: false },

@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeAprsMonitorLine } from '../../app/utils/aprs-decode.ts';
 import { APRS_MAP_EXAMPLE_TEXT } from '../../app/utils/aprs-map-example.ts';
-import { formatAprsHeardAt } from '../../app/utils/aprs-display.ts';
+import { formatDateTime } from '../../app/utils/time-format.ts';
+
+const mapTimeDisplay = { zone: 'local' as const, clock: '24h' as const };
+const mapTimeZone = 'America/Chicago';
+
+function mapLastHeard(iso: string): string {
+  return formatDateTime(iso, mapTimeDisplay, { seconds: true, timeZone: mapTimeZone });
+}
 import {
   APRS_OWN_BEACON_RING_COLOR,
   aprsMapBounds,
@@ -309,7 +316,10 @@ describe('APRS map points', () => {
 
     expect(aprsMapFeatures([station]).features).toEqual([]);
     expect(aprsMapBounds(aprsMapFeatures([]))).toBeUndefined();
-    expect(aprsMapPopupLines(station)).toEqual(['N0CALL', `Last heard ${formatAprsHeardAt('2026-11-07T18:00:00.000Z')}`]);
+    expect(aprsMapPopupLines(station, Date.now(), mapTimeDisplay, mapTimeZone)).toEqual([
+      'N0CALL',
+      `Last heard ${mapLastHeard('2026-11-07T18:00:00.000Z')}`,
+    ]);
     expect(aprsMapPopupLines(station).join(' ')).not.toContain('97');
   });
 
@@ -318,11 +328,13 @@ describe('APRS map points', () => {
     const station = stations[0];
 
     expect(station).toBeDefined();
-    expect(aprsMapPopupLines(station!, Date.parse('2026-11-07T18:00:00.000Z')).slice(0, 4)).toEqual([
+    expect(
+      aprsMapPopupLines(station!, Date.parse('2026-11-07T18:00:00.000Z'), mapTimeDisplay, mapTimeZone).slice(0, 4),
+    ).toEqual([
       'K5KTF-4',
       '30° 31.12′ N 97° 52.74′ W',
       'Heard Direct',
-      `Last heard ${formatAprsHeardAt('2026-11-07T18:00:00.000Z')}`,
+      `Last heard ${mapLastHeard('2026-11-07T18:00:00.000Z')}`,
     ]);
     expect(aprsMapPopupLines(station!)).toContain('K5KTF TX/RX-iGate');
   });

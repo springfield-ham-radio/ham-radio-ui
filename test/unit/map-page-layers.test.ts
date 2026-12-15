@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { decodeAprsMonitorLine } from '../../app/utils/aprs-decode.ts';
-import { formatAprsHeardAt } from '../../app/utils/aprs-display.ts';
+import { formatDateTime } from '../../app/utils/time-format.ts';
+
+const mapTimeDisplay = { zone: 'local' as const, clock: '24h' as const };
+const mapTimeZone = 'America/Chicago';
+
+function mapLastHeard(iso: string): string {
+  return formatDateTime(iso, mapTimeDisplay, { seconds: true, timeZone: mapTimeZone });
+}
 import { APRS_MAP_EXAMPLE_TEXT } from '../../app/utils/aprs-map-example.ts';
 import { aprsStationCirclePaint, aprsStationLabelLayout, aprsStationLabelPaint } from '../../app/utils/aprs-map.ts';
 import { createAprsFoldState, foldAprsLine, type AprsStation } from '../../app/utils/aprs-stations.ts';
@@ -619,9 +626,9 @@ describe('mapAprsFeatures', () => {
     expect(k5ktf?.properties.lastHeardAt).toBe('2026-11-07T18:00:00.000Z');
     expect(k5ktf?.geometry.coordinates[0]).toBeCloseTo(-(97 + 52.74 / 60), 5);
     expect(k5ktf?.geometry.coordinates[1]).toBeCloseTo(30 + 31.12 / 60, 5);
-    expect(mapAprsPopupLines(k5ktf!.properties)).toEqual([
+    expect(mapAprsPopupLines(k5ktf!.properties, undefined, Date.now(), mapTimeDisplay, mapTimeZone)).toEqual([
       'K5KTF-4',
-      `Last heard ${formatAprsHeardAt('2026-11-07T18:00:00.000Z')}`,
+      `Last heard ${mapLastHeard('2026-11-07T18:00:00.000Z')}`,
       'K5KTF TX/RX-iGate',
     ]);
   });
@@ -638,9 +645,9 @@ describe('mapAprsFeatures', () => {
     expect(feature?.properties.callsign).toBe('N0CALL');
     expect(feature?.properties.lastHeardAt).toBe('2026-11-07T18:05:00.000Z');
     expect(feature?.properties.comment).toBe('');
-    expect(mapAprsPopupLines(feature!.properties)).toEqual([
+    expect(mapAprsPopupLines(feature!.properties, undefined, Date.now(), mapTimeDisplay, mapTimeZone)).toEqual([
       'N0CALL',
-      `Last heard ${formatAprsHeardAt('2026-11-07T18:05:00.000Z')}`,
+      `Last heard ${mapLastHeard('2026-11-07T18:05:00.000Z')}`,
     ]);
   });
 

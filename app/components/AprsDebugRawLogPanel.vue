@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useFixedVirtualRows } from '~/composables/useFixedVirtualRows';
-import { formatAprsHeardAt } from '~/utils/aprs-display';
 import { APRS_HOST_TRACE_FIXTURE, formatTrace, serialTranscript } from '~/utils/aprs-serial-trace';
 
 const props = defineProps<{
@@ -8,6 +7,9 @@ const props = defineProps<{
 }>();
 
 const monitor = useAprs();
+const { formatDateTime } = useTimeFormat();
+const { settings: timeDisplay } = useTimeDisplay();
+const traceTime = computed(() => ({ timeDisplay: timeDisplay.value }));
 const host = useAprsHost();
 const route = useRoute();
 
@@ -15,8 +17,8 @@ const traceFixture = computed(() => import.meta.dev && route.query.fixture === '
 const snapshot = computed(() => (props.cardId ? monitor.snapshots.value[props.cardId] : undefined));
 const hostSnapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
 const traceLines = computed(() => (traceFixture.value ? APRS_HOST_TRACE_FIXTURE : (hostSnapshot.value?.trace ?? [])));
-const traceText = computed(() => formatTrace(traceLines.value));
-const transcript = computed(() => serialTranscript(traceLines.value));
+const traceText = computed(() => formatTrace(traceLines.value, traceTime.value));
+const transcript = computed(() => serialTranscript(traceLines.value, traceTime.value));
 const showTraceHex = ref(false);
 const isConnected = computed(() => snapshot.value?.connected === true);
 const kissListening = computed(() => hostSnapshot.value?.connected === true);
@@ -123,7 +125,7 @@ function onClear(): void {
       <div v-else :style="{ paddingTop: `${logPadTop}px`, paddingBottom: `${logPadBottom}px` }">
         <div v-for="row in logRows" :key="log[row.index]?.id ?? row.key" class="flex h-6 gap-3 whitespace-nowrap">
           <template v-if="log[row.index]">
-            <span class="text-muted">{{ formatAprsHeardAt(log[row.index]!.receivedAt) }}</span>
+            <span class="text-muted">{{ formatDateTime(log[row.index]!.receivedAt, { seconds: true }) }}</span>
             <span class="w-24 shrink-0 uppercase text-muted">{{ log[row.index]!.disposition }}</span>
             <span class="text-highlighted">{{ log[row.index]!.text }}</span>
             <span v-if="log[row.index]!.note" class="text-muted">{{ log[row.index]!.note }}</span>

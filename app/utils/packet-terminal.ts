@@ -4,7 +4,9 @@
  */
 
 import { canonicalAx25Call, type Ax25Call } from '~/utils/aprs-ax25';
-import { formatTraceClock } from '~/utils/aprs-serial-trace';
+import type { TimeDisplaySettings } from '~/utils/time-display';
+import { DEFAULT_TIME_DISPLAY_SETTINGS } from '~/utils/time-display';
+import { formatTime } from '~/utils/time-format';
 import type { ConnectionStatus } from '~/utils/connection-status';
 import type { PacketLinkPhase } from '~/utils/packet-link';
 import type { PacketDetectPhase } from '~/utils/packet-port';
@@ -255,9 +257,11 @@ export function packetScrollText(
   current: string,
   notices: ReadonlyArray<{ kind: 'status' | 'rx'; text: string }>,
   sent?: string,
-  clock?: { at: number; timeZone?: string },
+  clock?: { at: number; timeDisplay?: TimeDisplaySettings; timeZone?: string },
 ): string {
-  const stamp = clock ? `${formatTraceClock(clock.at, clock.timeZone)} ` : '';
+  const stamp = clock
+    ? `${formatTime(clock.at, clock.timeDisplay ?? DEFAULT_TIME_DISPLAY_SETTINGS, { seconds: true, timeZone: clock.timeZone })} `
+    : '';
   let next = current;
 
   if (sent !== undefined && sent.length > 0) {

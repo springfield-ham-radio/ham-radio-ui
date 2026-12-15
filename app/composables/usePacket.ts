@@ -163,6 +163,7 @@ function linkIdle(runtime: Runtime): boolean {
  */
 export function usePacket() {
   const host = useAprsHost();
+  const { settings: timeDisplay } = useTimeDisplay();
   const states = useState<Record<string, PacketCardState>>('packet-card-state', () => ({}));
   migratePacketRadiosOnce();
 
@@ -229,7 +230,10 @@ export function usePacket() {
   }
 
   function apply(runtime: Runtime, step: { notices: Array<{ kind: 'status' | 'rx'; text: string }> }, sent?: string): void {
-    runtime.scrollback = packetScrollText(runtime.scrollback, step.notices, sent, { at: Date.now() });
+    runtime.scrollback = packetScrollText(runtime.scrollback, step.notices, sent, {
+      at: Date.now(),
+      timeDisplay: timeDisplay.value,
+    });
 
     if (step.notices.some((notice) => notice.kind === 'status' && notice.text.startsWith('Ignored'))) {
       runtime.error = undefined;
@@ -613,7 +617,10 @@ export function usePacket() {
       return '';
     }
 
-    return formatPacketCopy(filterPacketRows(runtime.monitor.rows, runtime.filterCall, runtime.filterType));
+    return formatPacketCopy(
+      filterPacketRows(runtime.monitor.rows, runtime.filterCall, runtime.filterType),
+      timeDisplay.value,
+    );
   }
 
   function clearScrollback(cardId: string): void {

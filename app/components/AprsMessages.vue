@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { aprsConversationCall, aprsConversations, aprsHeardAudience, formatAprsChatTime } from '~/utils/aprs-conversations';
+import { aprsConversationCall, aprsConversations, aprsHeardAudience } from '~/utils/aprs-conversations';
 import type { AprsHostMessage } from '~/utils/aprs-host-session';
 import { landingAprsExampleMessages } from '~/utils/landing-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
@@ -26,6 +26,7 @@ const landingFixture = computed(() => landingFixtureEnabled(import.meta.dev, rou
 const example = computed(() => import.meta.dev && (route.query.fixture === 'aprs-messages' || route.query.fixture === 'aprs-host-trace'));
 const landingAprsMessagesReady = useState('landing-aprs-messages-ready', () => false);
 const host = useAprsHost();
+const { formatTime } = useTimeFormat();
 const { send, cancel } = host;
 const snapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
 
@@ -225,7 +226,7 @@ function onCancel(key: string): void {
             >
               <span class="flex items-baseline justify-between gap-2">
                 <span class="truncate font-mono text-sm text-highlighted">{{ row.callsign }}</span>
-                <span class="shrink-0 text-xs text-muted">{{ formatAprsChatTime(row.latest.at) }}</span>
+                <span class="shrink-0 text-xs text-muted">{{ formatTime(row.latest.at) }}</span>
               </span>
               <span class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <span class="min-w-0 truncate text-xs text-muted">{{ row.latest.text }}</span>
@@ -280,7 +281,7 @@ function onCancel(key: string): void {
               <p v-if="message.detail && !(landingFixture && message.status === 'blocked')" class="text-xs text-muted">
                 {{ message.detail }}
               </p>
-              <p class="text-xs text-muted">{{ formatAprsChatTime(message.at) }}</p>
+              <p class="text-xs text-muted">{{ formatTime(message.at) }}</p>
             </div>
           </div>
 
