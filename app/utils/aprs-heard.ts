@@ -3,6 +3,21 @@ import type { AprsStation } from '~/utils/aprs-stations';
 /** Direct copy heard inside this window wins over a newer digipeated or internet copy. */
 export const APRS_HEARD_DIRECT_WINDOW_MS = 30 * 60 * 1000;
 
+/** Stations not heard within this window are drawn faded on the list and maps. */
+export const APRS_STATION_STALE_MS = 24 * 60 * 60 * 1000;
+
+export const APRS_STATION_STALE_OPACITY = 0.45;
+
+export function isAprsStationStale(lastHeardAt: string, nowMs: number): boolean {
+  const heardMs = Date.parse(lastHeardAt);
+
+  if (!Number.isFinite(heardMs) || heardMs > nowMs) {
+    return false;
+  }
+
+  return nowMs - heardMs > APRS_STATION_STALE_MS;
+}
+
 export const APRS_STATION_DIRECT_MARKER_COLOR = '#22c55e';
 
 export const APRS_STATION_DIGI_MARKER_COLOR = '#a855f7';

@@ -10,7 +10,9 @@ import {
   aprsHeardBadgeText,
   aprsHeardDetailPrimary,
   aprsHeardDetailSecondary,
+  APRS_STATION_STALE_OPACITY,
   aprsStationPassesDirectOnlyFilter,
+  isAprsStationStale,
 } from '~/utils/aprs-heard';
 import {
   APRS_OWN_BEACON_MARKER_COLOR,
@@ -499,6 +501,13 @@ function dismissMapDetails(): void {
                   type="button"
                   class="flex h-14 w-full flex-col justify-center gap-0.5 border-b border-default px-2 text-left"
                   :class="selected?.callsign === filteredStations[row.index]?.callsign ? 'bg-elevated' : ''"
+                  :style="
+                    filteredStations[row.index]
+                    && isAprsStationStale(filteredStations[row.index]!.lastHeardAt, aprsNowMs)
+                    && selected?.callsign !== filteredStations[row.index]!.callsign
+                      ? { opacity: APRS_STATION_STALE_OPACITY }
+                      : undefined
+                  "
                   :aria-current="selected?.callsign === filteredStations[row.index]?.callsign ? 'true' : undefined"
                   @click="selectStation(filteredStations[row.index]?.callsign)"
                 >

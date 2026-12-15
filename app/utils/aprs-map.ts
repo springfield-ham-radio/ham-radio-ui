@@ -11,9 +11,11 @@ import { formatAprsHeardAt } from '~/utils/aprs-display';
 import {
   APRS_STATION_DIGI_MARKER_COLOR,
   APRS_STATION_DIRECT_MARKER_COLOR,
+  APRS_STATION_STALE_OPACITY,
   aprsHeardPopupLine,
   aprsMapHeardProperty,
   aprsStationHeardStatus,
+  isAprsStationStale,
 } from '~/utils/aprs-heard';
 import { expireDayLabel } from '~/utils/aprs-station-ui';
 import type { AprsStation } from '~/utils/aprs-stations';
@@ -36,6 +38,18 @@ export const APRS_OWN_BEACON_RING_COLOR = '#fbbf24';
 export const APRS_MAP_HEARD_LEGEND_FOOTNOTE =
   'A digipeater that repeats without marking the path still shows as direct.';
 
+/** Map marker and label opacity when `stale` is set and the pin is not selected. */
+export function aprsStationStalePaintOpacity(): NonNullable<CircleLayerSpecification['paint']>['circle-opacity'] {
+  return [
+    'case',
+    ['==', ['get', 'selected'], 1],
+    1,
+    ['==', ['get', 'stale'], 1],
+    APRS_STATION_STALE_OPACITY,
+    1,
+  ];
+}
+
 /**
  * Circle paint shared by the APRS tab map and the main Map APRS layer.
  *
@@ -43,6 +57,8 @@ export const APRS_MAP_HEARD_LEGEND_FOOTNOTE =
  * `selected` 0 keeps the default marker.
  */
 export function aprsStationCirclePaint(): NonNullable<CircleLayerSpecification['paint']> {
+  const staleOpacity = aprsStationStalePaintOpacity();
+
   return {
     'circle-radius': ['case', ['==', ['get', 'selected'], 1], 8, 6],
     'circle-color': [
@@ -55,8 +71,10 @@ export function aprsStationCirclePaint(): NonNullable<CircleLayerSpecification['
       APRS_STATION_DIGI_MARKER_COLOR,
       APRS_STATION_SENT_MARKER_COLOR,
     ],
+    'circle-opacity': staleOpacity,
     'circle-stroke-width': 2,
     'circle-stroke-color': '#ffffff',
+    'circle-stroke-opacity': staleOpacity,
   };
 }
 
@@ -97,6 +115,7 @@ export function aprsStationLabelPaint(): NonNullable<SymbolLayerSpecification['p
     'text-halo-color': '#0f172a',
     'text-halo-width': ['case', ['==', ['get', 'selected'], 1], 2, 1.75],
     'text-halo-blur': 0,
+    'text-opacity': aprsStationStalePaintOpacity(),
   };
 }
 
@@ -108,6 +127,8 @@ export interface AprsMapFeatureProperties {
   selected: 0 | 1;
   /** MapLibre paint key: direct, digi, or none. */
   heard: 'direct' | 'digi' | 'none';
+  /** 1 when last heard is older than 24 hours (not applied to the own-beacon layer). */
+  stale: 0 | 1;
 }
 
 export interface AprsMapFeature {
@@ -193,6 +214,7 @@ export function aprsMapFeatures(
         lastHeardAt: station.position?.heardAt ?? station.lastHeardAt,
         selected: station.callsign === selectedCall ? 1 : 0,
         heard: aprsMapHeardProperty(aprsStationHeardStatus(station, nowMs)),
+        stale: isAprsStationStale(station.lastHeardAt, nowMs) ? 1 : 0,
       },
     });
   }
@@ -265,6 +287,7 @@ export function aprsMapOwnBeaconFeature(position: AprsMapOwnBeaconPosition | und
       lastHeardAt: '',
       selected: 0,
       heard: 'none',
+      stale: 0,
     },
   };
 }

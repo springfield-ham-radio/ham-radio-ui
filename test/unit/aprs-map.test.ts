@@ -20,6 +20,7 @@ import {
   aprsStationCirclePaint,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
+  aprsStationStalePaintOpacity,
   isPlottableAprsPosition,
   resolveAprsMapOwnBeaconPosition,
 } from '../../app/utils/aprs-map.ts';
@@ -31,7 +32,11 @@ import {
   updateRadioStation,
 } from '../../app/utils/antenna-station.ts';
 import { createAprsFoldState, foldAprsLine, type AprsStation } from '../../app/utils/aprs-stations.ts';
-import { APRS_STATION_DIGI_MARKER_COLOR, APRS_STATION_DIRECT_MARKER_COLOR } from '../../app/utils/aprs-heard.ts';
+import {
+  APRS_STATION_DIGI_MARKER_COLOR,
+  APRS_STATION_DIRECT_MARKER_COLOR,
+  APRS_STATION_STALE_OPACITY,
+} from '../../app/utils/aprs-heard.ts';
 
 function stationsFrom(text: string): AprsStation[] {
   const state = createAprsFoldState();
@@ -328,6 +333,46 @@ describe('APRS map points', () => {
     expect(paint['circle-color']).toContain(APRS_STATION_DIRECT_MARKER_COLOR);
     expect(paint['circle-color']).toContain(APRS_STATION_DIGI_MARKER_COLOR);
     expect(paint['circle-color']?.[1]).toEqual(['==', ['get', 'selected'], 1]);
+  });
+
+  it('fades stale markers and labels unless selected', () => {
+    const staleOpacity = aprsStationStalePaintOpacity();
+    const paint = aprsStationCirclePaint();
+    const labelPaint = aprsStationLabelPaint();
+
+    expect(staleOpacity).toEqual(['case', ['==', ['get', 'selected'], 1], 1, ['==', ['get', 'stale'], 1], APRS_STATION_STALE_OPACITY, 1]);
+    expect(paint['circle-opacity']).toEqual(staleOpacity);
+    expect(paint['circle-stroke-opacity']).toEqual(staleOpacity);
+    expect(labelPaint['text-opacity']).toEqual(staleOpacity);
+  });
+
+  it('sets the stale property from lastHeardAt', () => {
+    const state = createAprsFoldState();
+    const line = 'N0CALL>APRS:!4903.50N/07201.75W-';
+    const now = Date.parse('2026-06-15T12:00:00.000Z');
+
+    foldAprsLine(state, line, decodeAprsMonitorLine(line), '2026-06-14T11:00:00.000Z');
+
+    const stale = aprsMapFeatures(state.stations, undefined, now).features[0];
+
+    expect(stale?.properties.stale).toBe(1);
+
+    foldAprsLine(state, 'fresh', decodeAprsMonitorLine(line), '2026-06-15T11:30:00.000Z');
+
+    const fresh = aprsMapFeatures(state.stations, undefined, now).features[0];
+
+    expect(fresh?.properties.stale).toBe(0);
+  });
+
+  it('does not mark the own-beacon feature stale', () => {
+    const feature = aprsMapOwnBeaconFeature({
+      callsign: 'N0CALL',
+      latitude: 49.05,
+      longitude: -72.03,
+      label: '49° 03.00′ N 72° 01.80′ W',
+    });
+
+    expect(feature?.properties.stale).toBe(0);
   });
 });
 

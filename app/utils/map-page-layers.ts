@@ -804,6 +804,7 @@ export function mapAprsFeatures(stations: readonly AprsStation[], nowMs: number 
           lastHeardAt: station?.lastHeardAt ?? feature.properties.lastHeardAt,
           selected: 0,
           heard: feature.properties.heard,
+          stale: feature.properties.stale,
           comment: station?.comment?.value ?? '',
         },
       };
