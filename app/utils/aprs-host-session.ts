@@ -2797,15 +2797,19 @@ export function createAprsHostSession(options?: {
 
         identity = source;
         const alreadyArmed = beaconIntervalArmed;
-        const minutesChanged = alreadyArmed && beaconIntervalMinutes !== minutes;
+        const oldMinutes = beaconIntervalMinutes;
+        const minutesChanged = alreadyArmed && oldMinutes !== minutes;
         beaconIntervalArmed = true;
-        beaconIntervalMinutes = minutes;
         beaconIntervalSource = source;
         beaconIntervalSettings = input.settings;
 
-        if (!alreadyArmed || minutesChanged) {
+        if (!alreadyArmed) {
           lastIntervalBeaconAt = now();
+        } else if (minutesChanged && now() - lastIntervalBeaconAt >= oldMinutes * 60_000) {
+          lastIntervalBeaconAt = now() - minutes * 60_000;
         }
+
+        beaconIntervalMinutes = minutes;
 
         ensureAdvanceTimer();
         publish();
