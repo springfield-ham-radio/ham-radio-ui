@@ -1,12 +1,9 @@
-import { ref, shallowRef } from 'vue';
+import { ref } from 'vue';
 import { createAprsFoldState, type AprsFoldState, type AprsStation } from '~/utils/aprs-stations';
 
 /** One ordered station list for the whole app (newest first). */
 export const aprsSharedStationList: AprsStation[] = [];
 export const aprsSharedStationByCall = new Map<string, AprsStation>();
-
-/** Shallow ref over the shared list (legacy). */
-export const aprsSharedStationsRef = shallowRef(aprsSharedStationList);
 
 /** New array identity after each `notifyAprsSharedStationsChanged` (one shallow copy per publish). */
 export let aprsSharedStationsPublished: readonly AprsStation[] = aprsSharedStationList;
