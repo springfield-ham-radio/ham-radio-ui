@@ -34,5 +34,10 @@ export default defineAppConfig({
         content: selectDropdownContent,
       },
     },
+    tooltip: {
+      slots: {
+        content: selectDropdownContent,
+      },
+    },
   },
 });
