@@ -373,13 +373,6 @@ function toggleOverlay(id: string, checked: boolean): void {
         <div v-if="chartSeries.length > 0" class="flex flex-col gap-3">
           <SwrChart :series="chartSeries" :title="description" />
 
-          <ul class="flex flex-wrap gap-3 text-xs text-muted">
-            <li v-for="entry in chartSeries" :key="entry.id" class="flex items-center gap-1.5">
-              <span class="inline-block size-2.5 rounded-full" :style="{ backgroundColor: entry.color }" />
-              {{ entry.label }}
-            </li>
-          </ul>
-
           <div v-if="overlayChoices.length > 0" class="flex flex-col gap-2">
             <p class="text-xs font-medium text-highlighted">Overlay other sweeps</p>
             <label
