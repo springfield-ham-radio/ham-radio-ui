@@ -1,26 +1,5 @@
 import type { AprsWeather } from '~/utils/aprs-decode';
 
-/** Local clock label for a received line. Pass `timeZone` in tests. */
-export function formatAprsHeardAt(iso: string, timeZone?: string): string {
-  const date = new Date(iso);
-
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-    timeZoneName: 'short',
-  }).format(date);
-}
-
 /** One labeled line per weather field that was present in the packet. */
 export function aprsWeatherLines(weather: AprsWeather): string[] {
   const lines: string[] = [];

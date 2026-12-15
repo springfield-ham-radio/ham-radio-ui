@@ -685,8 +685,9 @@ describe('APRS host session', () => {
 
     expect(lines[0]?.at).toBe(1_000);
     expect(lines.at(-1)?.at).toBe(31_000);
-    expect(formatTrace(lines, { timeZone: 'UTC' })).toContain('00:00:01');
-    expect(formatTrace(lines, { timeZone: 'UTC' })).toContain('00:00:31');
+    const utcTrace = { timeZone: 'UTC', timeDisplay: { zone: 'utc' as const, clock: '24h' as const } };
+    expect(formatTrace(lines, utcTrace)).toContain('00:00:01 UTC');
+    expect(formatTrace(lines, utcTrace)).toContain('00:00:31 UTC');
   });
 
   it('times out a quiet port without a second write, and drops a prompt on reconnect', async () => {
@@ -961,8 +962,9 @@ describe('APRS host session', () => {
     expect(escaped).toContain('\\x00');
     expect(escaped).toContain('\\x11');
     expect(escaped).toContain('\\xc0');
-    expect(formatTrace(APRS_HOST_TRACE_FIXTURE)).toContain('FIXTURE, not from the radio');
-    expect(formatTrace(APRS_HOST_TRACE_FIXTURE)).not.toContain('<script>');
+    const utcTrace = { timeZone: 'UTC', timeDisplay: { zone: 'utc' as const, clock: '24h' as const } };
+    expect(formatTrace(APRS_HOST_TRACE_FIXTURE, utcTrace)).toContain('FIXTURE, not from the radio');
+    expect(formatTrace(APRS_HOST_TRACE_FIXTURE, utcTrace)).not.toContain('<script>');
 
     vi.useFakeTimers();
     let time = 0;

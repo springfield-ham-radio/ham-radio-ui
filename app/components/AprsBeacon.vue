@@ -30,7 +30,6 @@ import { landingDevFixture } from '~/utils/landing-dev-fixture';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import { canonicalAx25Call } from '~/utils/aprs-ax25';
 import { callsignError } from '~/utils/aprs-message';
-import { formatAprsHeardAt } from '~/utils/aprs-display';
 import {
   dmsInputFromDecimal,
   emptyDmsInput,
@@ -47,6 +46,7 @@ const props = defineProps<{
 }>();
 
 const host = useAprsHost();
+const { formatDateTime } = useTimeFormat();
 const { radioById, rememberSavedRadioAprsBeacon } = useSavedRadios();
 const { store: antennaStore, selectedStationId } = useStationAntennas();
 const landingFixture = computed(() => landingFixtureActiveOnClient());
@@ -569,25 +569,36 @@ const intervalSwitchDisabled = computed(() => {
   return Boolean(stationLocationBlock.value && !intervalArmed.value);
 });
 
-const beaconStatus = computed(() => {
+const beaconLastSentAt = computed((): number | null => {
   const detail = snapshot.value?.lastBeaconDetail;
   const at = snapshot.value?.lastBeaconAt;
 
-  if (!detail) {
-    return 'Not sent this connection';
-  }
-
   if (at !== undefined && detail === 'Sent') {
-    const msg = snapshot.value?.lastBeaconMessage;
-
-    if (msg && msg.total > 1) {
-      return `Sent ${formatAprsHeardAt(at)} · message ${msg.position} of ${msg.total}`;
-    }
-
-    return `Sent ${formatAprsHeardAt(at)}`;
+    return at;
   }
 
-  return detail;
+  return null;
+});
+
+const beaconLastMessage = computed(() => snapshot.value?.lastBeaconMessage);
+
+const beaconStatusSummary = computed(() => {
+  const at = beaconLastSentAt.value;
+
+  const detail = snapshot.value?.lastBeaconDetail;
+
+  if (at === null) {
+    return detail ?? 'Not sent this connection';
+  }
+
+  const msg = beaconLastMessage.value;
+  const time = formatDateTime(at, { seconds: true });
+
+  if (msg && msg.total > 1) {
+    return `Sent ${time} · message ${msg.position} of ${msg.total}`;
+  }
+
+  return `Sent ${time}`;
 });
 
 const savedMessageCount = computed(() => {
@@ -658,7 +669,7 @@ const badgeTooltip = computed(() => {
     return 'Beacons start when HamBench confirms the radio is in KISS mode.';
   }
 
-  const status = beaconStatus.value;
+  const status = beaconStatusSummary.value;
 
   if (!snapshot.value?.beaconIntervalArmed) {
     return `${status}. Off each Connect.`;
@@ -913,7 +924,14 @@ function saveModal(): void {
     >
       <template #body>
         <p class="mb-3 text-xs text-muted">
-          <span>{{ beaconStatus }}</span>
+          <span v-if="!snapshot?.lastBeaconDetail">Not sent this connection</span>
+          <span v-else-if="beaconLastSentAt != null">
+            Sent <TimeText :value="beaconLastSentAt" :seconds="true" />
+            <template v-if="beaconLastMessage && beaconLastMessage.total > 1">
+              · message {{ beaconLastMessage.position }} of {{ beaconLastMessage.total }}
+            </template>
+          </span>
+          <span v-else>{{ snapshot.lastBeaconDetail }}</span>
           <template v-if="modalSettingsSummary">
             <span class="text-muted"> · </span>
             <span :class="stationLocationMissing ? 'text-warning' : undefined">{{ modalSettingsSummary }}</span>

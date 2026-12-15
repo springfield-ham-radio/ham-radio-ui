@@ -129,6 +129,8 @@
               </ClientOnly>
             </div>
           </div>
+
+          <TimeDisplayPreference />
         </section>
 
         <section v-else-if="currentSection === 'updates'" class="flex flex-col gap-4">

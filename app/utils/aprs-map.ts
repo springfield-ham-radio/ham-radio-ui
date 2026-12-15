@@ -7,7 +7,8 @@ import {
   resolveBeaconForSend,
 } from '~/utils/aprs-beacon-location';
 import type { StationAntennaStore } from '~/utils/antenna-station';
-import { formatAprsHeardAt } from '~/utils/aprs-display';
+import type { TimeDisplaySettings } from '~/utils/time-display';
+import { formatDateTime } from '~/utils/time-format';
 import {
   APRS_STATION_DIGI_MARKER_COLOR,
   APRS_STATION_DIRECT_MARKER_COLOR,
@@ -478,7 +479,12 @@ export function aprsMapDetailsCall(
 /**
  * Lines for the selected marker. Omitted when that field was not decoded.
  */
-export function aprsMapPopupLines(station: AprsStation, nowMs: number = Date.now()): string[] {
+export function aprsMapPopupLines(
+  station: AprsStation,
+  timeDisplay: TimeDisplaySettings,
+  nowMs: number = Date.now(),
+  timeZone?: string,
+): string[] {
   const lines = [station.callsign];
 
   if (station.position) {
@@ -491,7 +497,7 @@ export function aprsMapPopupLines(station: AprsStation, nowMs: number = Date.now
     lines.push(heardLine);
   }
 
-  lines.push(`Last heard ${formatAprsHeardAt(station.lastHeardAt)}`);
+  lines.push(`Last heard ${formatDateTime(station.lastHeardAt, timeDisplay, { seconds: true, timeZone })}`);
 
   if (station.positionComment) {
     lines.push(station.positionComment.value);

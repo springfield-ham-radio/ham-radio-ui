@@ -34,7 +34,12 @@ import {
   type PacketSettings,
   type PacketSettingsStorage,
 } from '~/utils/packet-settings';
-import { packetLinePayload, packetPeerPath, packetScrollText } from '~/utils/packet-terminal';
+import {
+  appendPacketScrollLines,
+  packetLinePayload,
+  packetPeerPath,
+  type PacketScrollLine,
+} from '~/utils/packet-terminal';
 import {
   readSavedRadioStore,
   upsertSavedRadio,
@@ -54,7 +59,7 @@ export interface PacketCardState {
   settings: PacketSettings;
   phase: PacketLinkPhase | 'none';
   peer?: string;
-  scrollback: string;
+  scrollbackLines: PacketScrollLine[];
   error?: string;
   sessionId?: string;
   sessionCount: number;
@@ -68,7 +73,7 @@ interface Runtime {
   mux?: PacketMux;
   muxBuild?: PacketMuxBuildParams;
   settings: PacketSettings;
-  scrollback: string;
+  scrollbackLines: PacketScrollLine[];
   filterCall: string;
   filterType: PacketTypeFilter;
   error?: string;
@@ -163,6 +168,7 @@ function linkIdle(runtime: Runtime): boolean {
  */
 export function usePacket() {
   const host = useAprsHost();
+  const { settings: timeDisplay } = useTimeDisplay();
   const states = useState<Record<string, PacketCardState>>('packet-card-state', () => ({}));
   migratePacketRadiosOnce();
 
@@ -185,7 +191,7 @@ export function usePacket() {
     const created: Runtime = {
       monitor: createPacketMonitor(),
       settings,
-      scrollback: '',
+      scrollbackLines: [],
       filterCall: '',
       filterType: 'all',
       writing: false,
@@ -217,7 +223,7 @@ export function usePacket() {
         settings: runtime.settings,
         phase: activePhase(runtime),
         peer: live?.peer,
-        scrollback: runtime.scrollback,
+        scrollbackLines: runtime.scrollbackLines,
         error: runtime.error,
         sessionId: runtime.sessionId,
         sessionCount: runtime.mux?.snapshots().length ?? 0,
@@ -229,7 +235,7 @@ export function usePacket() {
   }
 
   function apply(runtime: Runtime, step: { notices: Array<{ kind: 'status' | 'rx'; text: string }> }, sent?: string): void {
-    runtime.scrollback = packetScrollText(runtime.scrollback, step.notices, sent, { at: Date.now() });
+    runtime.scrollbackLines = appendPacketScrollLines(runtime.scrollbackLines, step.notices, sent, Date.now());
 
     if (step.notices.some((notice) => notice.kind === 'status' && notice.text.startsWith('Ignored'))) {
       runtime.error = undefined;
@@ -613,12 +619,15 @@ export function usePacket() {
       return '';
     }
 
-    return formatPacketCopy(filterPacketRows(runtime.monitor.rows, runtime.filterCall, runtime.filterType));
+    return formatPacketCopy(
+      filterPacketRows(runtime.monitor.rows, runtime.filterCall, runtime.filterType),
+      timeDisplay.value,
+    );
   }
 
   function clearScrollback(cardId: string): void {
     const runtime = runtimeFor(cardId);
-    runtime.scrollback = '';
+    runtime.scrollbackLines = [];
     publish(cardId);
   }
 

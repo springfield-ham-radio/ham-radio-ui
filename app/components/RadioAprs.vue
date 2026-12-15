@@ -30,7 +30,7 @@ import {
   resolveAprsMapOwnBeaconPosition,
 } from '~/utils/aprs-map';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
-import { aprsWeatherLines, formatAprsHeardAt } from '~/utils/aprs-display';
+import { aprsWeatherLines } from '~/utils/aprs-display';
 import { callsignError } from '~/utils/aprs-message';
 import type { AprsConnectionMode } from '~/utils/aprs-connection';
 import { serialEventHeadline } from '~/utils/aprs-serial-trace';
@@ -522,7 +522,7 @@ function dismissMapDetails(): void {
                           {{ aprsHeardBadgeText(filteredStations[row.index]!, aprsNowMs) }}
                         </span>
                       </span>
-                      <span class="shrink-0 text-xs text-muted">{{ formatAprsHeardAt(filteredStations[row.index]!.lastHeardAt) }}</span>
+                      <TimeText class="shrink-0 text-xs text-muted" :value="filteredStations[row.index]!.lastHeardAt" :seconds="true" />
                     </span>
                     <span class="truncate text-xs text-muted">
                       {{ filteredStations[row.index]!.position?.value.label ?? 'No position in the packets decoded so far' }}
@@ -538,9 +538,9 @@ function dismissMapDetails(): void {
                 <dt class="text-muted">Callsign</dt>
                 <dd class="font-mono text-highlighted">{{ selected.callsign }}</dd>
                 <dt class="text-muted">First heard</dt>
-                <dd>{{ formatAprsHeardAt(selected.firstHeardAt ?? selected.lastHeardAt) }}</dd>
+                <dd><TimeText :value="selected.firstHeardAt ?? selected.lastHeardAt" :seconds="true" /></dd>
                 <dt class="text-muted">Last heard</dt>
-                <dd>{{ formatAprsHeardAt(selected.lastHeardAt) }}</dd>
+                <dd><TimeText :value="selected.lastHeardAt" :seconds="true" /></dd>
                 <template v-if="heardDetailPrimary">
                   <dt class="text-muted">Heard</dt>
                   <dd>{{ heardDetailPrimary }}</dd>
@@ -555,20 +555,20 @@ function dismissMapDetails(): void {
                   <dt class="text-muted">Position</dt>
                   <dd>
                     {{ selected.position.value.label }}
-                    <span class="text-muted">· {{ formatAprsHeardAt(selected.position.heardAt) }}</span>
+                    <span class="text-muted">· <TimeText :value="selected.position.heardAt" :seconds="true" /></span>
                   </dd>
                 </template>
                 <template v-if="selected.courseDegrees">
                   <dt class="text-muted">Course</dt>
-                  <dd>{{ selected.courseDegrees.value }}° · {{ formatAprsHeardAt(selected.courseDegrees.heardAt) }}</dd>
+                  <dd>{{ selected.courseDegrees.value }}° · <TimeText :value="selected.courseDegrees.heardAt" :seconds="true" /></dd>
                 </template>
                 <template v-if="selected.speedKnots">
                   <dt class="text-muted">Speed</dt>
-                  <dd>{{ selected.speedKnots.value.toFixed(0) }} kn · {{ formatAprsHeardAt(selected.speedKnots.heardAt) }}</dd>
+                  <dd>{{ selected.speedKnots.value.toFixed(0) }} kn · <TimeText :value="selected.speedKnots.heardAt" :seconds="true" /></dd>
                 </template>
                 <template v-if="selected.altitude">
                   <dt class="text-muted">Altitude</dt>
-                  <dd>{{ selected.altitude.value }} · {{ formatAprsHeardAt(selected.altitude.heardAt) }}</dd>
+                  <dd>{{ selected.altitude.value }} · <TimeText :value="selected.altitude.heardAt" :seconds="true" /></dd>
                 </template>
                 <template v-if="selected.positionComment">
                   <dt class="text-muted">Position comment</dt>
@@ -583,7 +583,7 @@ function dismissMapDetails(): void {
                   <dd>
                     <span class="font-mono">{{ selected.message.value.addressee }}</span>
                     · {{ selected.message.value.kind }} · {{ selected.message.value.text }}
-                    <span class="text-muted">· {{ formatAprsHeardAt(selected.message.heardAt) }}</span>
+                    <span class="text-muted">· <TimeText :value="selected.message.heardAt" :seconds="true" /></span>
                   </dd>
                 </template>
                 <template v-if="selected.statusText">
@@ -594,7 +594,7 @@ function dismissMapDetails(): void {
                   <dt class="text-muted">Weather</dt>
                   <dd>
                     <p v-for="line in weather" :key="line">{{ line }}</p>
-                    <p class="text-muted">{{ formatAprsHeardAt(selected.weather.heardAt) }}</p>
+                    <p class="text-muted"><TimeText :value="selected.weather.heardAt" :seconds="true" /></p>
                   </dd>
                 </template>
                 <template v-if="selected.reportedName">

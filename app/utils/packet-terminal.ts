@@ -4,7 +4,8 @@
  */
 
 import { canonicalAx25Call, type Ax25Call } from '~/utils/aprs-ax25';
-import { formatTraceClock } from '~/utils/aprs-serial-trace';
+import type { TimeDisplaySettings } from '~/utils/time-display';
+import { formatTime } from '~/utils/time-format';
 import type { ConnectionStatus } from '~/utils/connection-status';
 import type { PacketLinkPhase } from '~/utils/packet-link';
 import type { PacketDetectPhase } from '~/utils/packet-port';
@@ -235,11 +236,14 @@ export function packetPeerPath(text: string): { path?: Ax25Call[]; error?: strin
   return { path };
 }
 
-function stampLines(body: string, stamp: string): string {
-  if (stamp.length === 0 || body.length === 0) {
-    return body;
-  }
+export interface PacketScrollLine {
+  at: number;
+  text: string;
+}
 
+const PACKET_SCROLL_CAP = 32_000;
+
+function splitBodyLines(body: string): string[] {
   const ends = body.endsWith('\n');
   const lines = body.split('\n');
 
@@ -247,37 +251,54 @@ function stampLines(body: string, stamp: string): string {
     lines.pop();
   }
 
-  const stamped = lines.map((line) => `${stamp}${line}`).join('\n');
-  return ends ? `${stamped}\n` : stamped;
+  return lines;
 }
 
-export function packetScrollText(
-  current: string,
+function trimPacketScrollLines(lines: PacketScrollLine[]): PacketScrollLine[] {
+  let total = lines.reduce((sum, line) => sum + line.text.length + 32, 0);
+  let start = 0;
+
+  while (start < lines.length && total > PACKET_SCROLL_CAP) {
+    total -= lines[start]!.text.length + 32;
+    start += 1;
+  }
+
+  return start === 0 ? lines : lines.slice(start);
+}
+
+export function appendPacketScrollLines(
+  lines: PacketScrollLine[],
   notices: ReadonlyArray<{ kind: 'status' | 'rx'; text: string }>,
-  sent?: string,
-  clock?: { at: number; timeZone?: string },
-): string {
-  const stamp = clock ? `${formatTraceClock(clock.at, clock.timeZone)} ` : '';
-  let next = current;
+  sent: string | undefined,
+  at: number,
+): PacketScrollLine[] {
+  const next = [...lines];
+  const push = (text: string): void => {
+    next.push({ at, text });
+  };
 
   if (sent !== undefined && sent.length > 0) {
-    next += stampLines(`${sent.replace(/[\r\n]+$/u, '')}\n`, stamp);
+    for (const line of splitBodyLines(`${sent.replace(/[\r\n]+$/u, '')}\n`)) {
+      push(line);
+    }
   }
 
   for (const notice of notices) {
     if (notice.kind === 'rx') {
       const text = notice.text.replace(/\r\n/gu, '\n').replace(/\r/gu, '\n');
-      next += text.endsWith('\n') ? stampLines(text, stamp) : stampLines(`${text}\n`, stamp);
+      const body = text.endsWith('\n') ? text : `${text}\n`;
+
+      for (const line of splitBodyLines(body)) {
+        push(line);
+      }
     } else if (notice.text.length > 0) {
-      next += stampLines(`[${notice.text}]\n`, stamp);
+      push(`[${notice.text}]`);
     }
   }
 
-  const cap = 32_000;
+  return trimPacketScrollLines(next);
+}
 
-  if (next.length > cap) {
-    return next.slice(next.length - cap);
-  }
-
-  return next;
+export function renderPacketScrollback(lines: readonly PacketScrollLine[], timeDisplay: TimeDisplaySettings): string {
+  return lines.map((line) => `${formatTime(line.at, timeDisplay, { seconds: true })} ${line.text}`).join('\n');
 }

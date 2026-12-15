@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { aprsConversationCall, aprsConversations, aprsHeardAudience, formatAprsChatTime } from '~/utils/aprs-conversations';
+import { aprsConversationCall, aprsConversations, aprsHeardAudience } from '~/utils/aprs-conversations';
 import type { AprsHostMessage } from '~/utils/aprs-host-session';
 import { landingAprsExampleMessages } from '~/utils/landing-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
@@ -225,7 +225,7 @@ function onCancel(key: string): void {
             >
               <span class="flex items-baseline justify-between gap-2">
                 <span class="truncate font-mono text-sm text-highlighted">{{ row.callsign }}</span>
-                <span class="shrink-0 text-xs text-muted">{{ formatAprsChatTime(row.latest.at) }}</span>
+                <TimeText class="shrink-0 text-xs text-muted" variant="time" :value="row.latest.at" />
               </span>
               <span class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <span class="min-w-0 truncate text-xs text-muted">{{ row.latest.text }}</span>
@@ -280,7 +280,7 @@ function onCancel(key: string): void {
               <p v-if="message.detail && !(landingFixture && message.status === 'blocked')" class="text-xs text-muted">
                 {{ message.detail }}
               </p>
-              <p class="text-xs text-muted">{{ formatAprsChatTime(message.at) }}</p>
+              <p class="text-xs text-muted"><TimeText variant="time" :value="message.at" /></p>
             </div>
           </div>
 

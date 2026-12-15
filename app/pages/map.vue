@@ -147,6 +147,7 @@ const { qsos: libraryQsos, refresh: refreshStationLog } = useStationLog();
 const { stations: libraryStations, antennas: libraryAntennas, selectedStationId } = useStationAntennas();
 const { snapshots: aprsSnapshots, watchCard: watchAprsCard } = useAprs();
 const sharedAprsStations = useAprsSharedStations();
+const { settings: timeDisplay } = useTimeDisplay();
 
 const useMapFixture = computed(() => import.meta.dev && route.query.fixture === 'map');
 const useLandingFixture = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
@@ -197,6 +198,14 @@ function watchHeardAprsCards(): void {
 
 watchHeardAprsCards();
 watch(aprsSnapshots, watchHeardAprsCards);
+
+watch(timeDisplay, () => {
+  if (!aprsPopupCallsign || !popup) {
+    return;
+  }
+
+  openAprsPopup(aprsPopupCallsign, popup.getLngLat());
+});
 
 const heardAprsStations = computed(() => {
   if (fixture.value) {
@@ -1187,6 +1196,7 @@ function openAprsPopup(callsign: string, lngLat: LngLatLike): void {
       lastHeardAt: station.lastHeardAt,
       comment: station.comment?.value,
     },
+    timeDisplay.value,
     station,
     aprsNowMs.value,
   );

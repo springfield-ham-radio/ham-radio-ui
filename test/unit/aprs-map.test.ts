@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeAprsMonitorLine } from '../../app/utils/aprs-decode.ts';
 import { APRS_MAP_EXAMPLE_TEXT } from '../../app/utils/aprs-map-example.ts';
-import { formatAprsHeardAt } from '../../app/utils/aprs-display.ts';
 import {
   APRS_OWN_BEACON_RING_COLOR,
   aprsMapBounds,
@@ -37,6 +36,9 @@ import {
   APRS_STATION_DIRECT_MARKER_COLOR,
   APRS_STATION_STALE_OPACITY,
 } from '../../app/utils/aprs-heard.ts';
+
+const mapTimeDisplay = { zone: 'local' as const, clock: '24h' as const };
+const mapTimeZone = 'America/Chicago';
 
 function stationsFrom(text: string): AprsStation[] {
   const state = createAprsFoldState();
@@ -309,8 +311,11 @@ describe('APRS map points', () => {
 
     expect(aprsMapFeatures([station]).features).toEqual([]);
     expect(aprsMapBounds(aprsMapFeatures([]))).toBeUndefined();
-    expect(aprsMapPopupLines(station)).toEqual(['N0CALL', `Last heard ${formatAprsHeardAt('2026-11-07T18:00:00.000Z')}`]);
-    expect(aprsMapPopupLines(station).join(' ')).not.toContain('97');
+    expect(aprsMapPopupLines(station, mapTimeDisplay, Date.now(), mapTimeZone)).toEqual([
+      'N0CALL',
+      'Last heard 2026-11-07 12:00:00 CST',
+    ]);
+    expect(aprsMapPopupLines(station, mapTimeDisplay, Date.now(), mapTimeZone).join(' ')).not.toContain('97');
   });
 
   it('includes a comment in the selection text only when it was decoded', () => {
@@ -318,13 +323,15 @@ describe('APRS map points', () => {
     const station = stations[0];
 
     expect(station).toBeDefined();
-    expect(aprsMapPopupLines(station!, Date.parse('2026-11-07T18:00:00.000Z')).slice(0, 4)).toEqual([
+    expect(
+      aprsMapPopupLines(station!, mapTimeDisplay, Date.parse('2026-11-07T18:00:00.000Z'), mapTimeZone).slice(0, 4),
+    ).toEqual([
       'K5KTF-4',
       '30° 31.12′ N 97° 52.74′ W',
       'Heard Direct',
-      `Last heard ${formatAprsHeardAt('2026-11-07T18:00:00.000Z')}`,
+      'Last heard 2026-11-07 12:00:00 CST',
     ]);
-    expect(aprsMapPopupLines(station!)).toContain('K5KTF TX/RX-iGate');
+    expect(aprsMapPopupLines(station!, mapTimeDisplay)).toContain('K5KTF TX/RX-iGate');
   });
 
   it('paints selected markers first, then direct and digipeated fills', () => {

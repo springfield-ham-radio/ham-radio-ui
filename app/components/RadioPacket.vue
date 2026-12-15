@@ -2,7 +2,7 @@
 import { canonicalAx25Call } from '~/utils/aprs-ax25';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import { packetNeedsHostNotice } from '~/utils/aprs-connection';
-import { formatPacketTime, packetFixturePayloads } from '~/utils/packet-monitor';
+import { packetFixturePayloads } from '~/utils/packet-monitor';
 import type { PacketTypeFilter } from '~/utils/packet-monitor';
 import { packetMyCallLabel } from '~/utils/packet-settings';
 import {
@@ -11,6 +11,7 @@ import {
   packetLinkStatus,
   packetTerminalView,
   packetToolbarStatusLine,
+  renderPacketScrollback,
 } from '~/utils/packet-terminal';
 import { useScrolledShadow } from '~/composables/useScrolledShadow';
 
@@ -40,6 +41,16 @@ const profile = computed(() => {
 });
 const hostSnapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
 const state = computed(() => (props.cardId ? packet.states.value[props.cardId] : undefined));
+const { settings: timeDisplay } = useTimeFormat();
+const scrollbackText = computed(() => {
+  const lines = state.value?.scrollbackLines;
+
+  if (!lines || lines.length === 0) {
+    return ' ';
+  }
+
+  return renderPacketScrollback(lines, timeDisplay.value);
+});
 const baseCall = computed(() => identityFor(choiceForRadio(savedRadio.value)).callSign);
 const ssidLocked = computed(() => baseCall.value?.includes('-') === true);
 const myCall = computed(() => packetMyCallLabel(baseCall.value, state.value?.settings.ssid ?? 0));
@@ -334,7 +345,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
           </thead>
           <tbody class="font-mono">
             <tr v-for="row in state?.visible ?? []" :key="row.id" class="border-t border-default align-top">
-              <td class="px-2 py-1 whitespace-nowrap text-muted">{{ formatPacketTime(row.at) }}</td>
+              <td class="px-2 py-1 whitespace-nowrap text-muted"><TimeText variant="time" :value="row.at" :seconds="true" /></td>
               <td class="px-2 py-1 whitespace-nowrap">{{ row.source }}</td>
               <td class="px-2 py-1 whitespace-nowrap">{{ row.destination }}</td>
               <td class="px-2 py-1 whitespace-nowrap">{{ row.path }}</td>
@@ -406,7 +417,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
       <p class="shrink-0 text-xs text-muted">
         Defaults are paclen 128, maxframe 4, T1 3 s, T3 3 min, N2 10, modulo 8. An unsolicited SABM is ignored while Accept incoming connections is off, so the radio stays silent. SSID and Accept incoming are saved on this radio. Other settings apply on the next link. Leaving this tab sends DISC and stops the timers.
       </p>
-      <pre class="min-h-0 flex-1 overflow-auto whitespace-pre-wrap rounded-xl bg-default p-3 font-mono text-sm shadow-sm ring-1 ring-default">{{ state?.scrollback || ' ' }}</pre>
+      <pre class="min-h-0 flex-1 overflow-auto whitespace-pre-wrap rounded-xl bg-default p-3 font-mono text-sm shadow-sm ring-1 ring-default">{{ scrollbackText }}</pre>
       <form class="flex shrink-0 gap-2" @submit.prevent="onSend">
         <UInput v-model="line" class="flex-1 font-mono" placeholder="Line to send" :disabled="!terminal.canSend" />
         <UButton type="submit" label="Send" :disabled="!terminal.canSend" />

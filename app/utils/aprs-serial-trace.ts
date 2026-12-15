@@ -9,6 +9,8 @@
 import { canonicalAx25Call, encodeAx25Ui, parseAx25Ui } from '~/utils/aprs-ax25';
 import { decodeAx25UiAprs } from '~/utils/aprs-decode';
 import { createKissDecoderState, encodeKissData, pushKissBytes, type KissFrame } from '~/utils/aprs-kiss';
+import type { TimeDisplaySettings } from '~/utils/time-display';
+import { formatTime } from '~/utils/time-format';
 
 export const APRS_TRACE_CAP = 100;
 export const APRS_TRACE_SHOW_BYTES = 128;
@@ -83,22 +85,18 @@ export function pushTraceLine(lines: AprsTraceLine[], line: AprsTraceLine): numb
   return dropped;
 }
 
-/** Local `HH:MM:SS`. Pass `timeZone` in tests. The clock is not UTC. */
-export function formatTraceClock(at: number, timeZone?: string): string {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(at));
-  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? '00';
-
-  return `${value('hour')}:${value('minute')}:${value('second')}`;
+export interface TraceTimeOptions {
+  timeDisplay: TimeDisplaySettings;
+  /** Fixed zone for Local mode (tests). */
+  timeZone?: string;
 }
 
-export function formatTraceLine(line: AprsTraceLine, options?: { timeZone?: string; echo?: boolean }): string {
-  const time = formatTraceClock(line.at, options?.timeZone);
+function traceClock(at: number, options: TraceTimeOptions): string {
+  return formatTime(at, options.timeDisplay, { seconds: true, timeZone: options.timeZone });
+}
+
+export function formatTraceLine(line: AprsTraceLine, options: TraceTimeOptions & { echo?: boolean }): string {
+  const time = traceClock(line.at, options);
   const arrow = line.direction === 'rx' ? '←' : line.direction === 'note' ? '·' : '→';
   const note = options?.echo && !line.note.includes('echo of the last write')
     ? (line.note.length > 0 ? `${line.note}, echo of the last write` : 'echo of the last write')
@@ -484,7 +482,7 @@ function startsWithCmd(bytes: readonly number[], index: number): boolean {
  * write's echo. The echo can finish in a later chunk that also holds the
  * TNC response. KISS bytes keep one decoder for the whole log.
  */
-export function serialTranscript(lines: readonly AprsTraceLine[], options?: { timeZone?: string }): SerialTranscriptRow[] {
+export function serialTranscript(lines: readonly AprsTraceLine[], options: TraceTimeOptions): SerialTranscriptRow[] {
   const rows: SerialTranscriptRow[] = [];
   let pendingAt = 0;
   let pendingEcho = false;
@@ -516,7 +514,7 @@ export function serialTranscript(lines: readonly AprsTraceLine[], options?: { ti
     }
 
     pushRow({
-      time: formatTraceClock(pendingAt, options?.timeZone),
+      time: traceClock(pendingAt, options),
       arrow: '←',
       who: 'radio',
       text,
@@ -579,7 +577,7 @@ export function serialTranscript(lines: readonly AprsTraceLine[], options?: { ti
     for (const frame of frames) {
       const text = kissLine(frame);
       pushRow({
-        time: formatTraceClock(line.at, options?.timeZone),
+        time: traceClock(line.at, options),
         arrow: '←',
         who: 'radio',
         text,
@@ -594,7 +592,7 @@ export function serialTranscript(lines: readonly AprsTraceLine[], options?: { ti
     if (line.direction === 'note') {
       const text = serialEventHeadline(line.note);
       pushRow({
-        time: formatTraceClock(line.at, options?.timeZone),
+        time: traceClock(line.at, options),
         arrow: '·',
         who: 'note',
         text,
@@ -620,7 +618,7 @@ export function serialTranscript(lines: readonly AprsTraceLine[], options?: { ti
       const frame = decoded?.frames.find((item) => (item.command & 0x0f) === 0);
       const text = frame ? kissLine(frame) : commandLabel(line);
       pushRow({
-        time: formatTraceClock(line.at, options?.timeZone),
+        time: traceClock(line.at, options),
         arrow: '→',
         who: 'HamBench',
         text,
@@ -675,6 +673,6 @@ export const APRS_HOST_TRACE_FIXTURE: readonly AprsTraceLine[] = [
   makeTraceLine(Date.UTC(2026, 10, 11, 19, 49, 1), 'rx', new TextEncoder().encode('S ON\r\nKISS     was OFF\r\n'), 'command-text'),
 ] as const;
 
-export function formatTrace(lines: readonly AprsTraceLine[], options?: { timeZone?: string }): string {
+export function formatTrace(lines: readonly AprsTraceLine[], options: TraceTimeOptions): string {
   return presentTrace(lines).map((item) => formatTraceLine(item.line, { ...options, echo: item.echo })).join('\n');
 }
