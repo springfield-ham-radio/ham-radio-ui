@@ -222,6 +222,10 @@
           <RadioStationPreference />
         </section>
 
+        <section v-else-if="currentSection === 'aprs'" class="flex flex-col gap-4">
+          <PreferencesAprs />
+        </section>
+
         <section v-else-if="currentSection === 'serial'" class="flex flex-col gap-4">
           <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
             <div class="flex items-center justify-between gap-4 px-4 py-3">
@@ -572,6 +576,7 @@ type PreferenceSection =
   | 'drivers'
   | 'stations'
   | 'serial'
+  | 'aprs'
   | 'developer'
   | 'sniffer';
 
@@ -629,6 +634,12 @@ const sections = [
     label: 'Serial ports',
     icon: 'i-lucide-usb',
     tileClass: 'bg-orange-500',
+  },
+  {
+    id: 'aprs' as const,
+    label: 'APRS',
+    icon: 'i-lucide-antenna',
+    tileClass: 'bg-lime-600',
   },
   {
     id: 'developer' as const,
@@ -1205,6 +1216,7 @@ const currentSection = computed<PreferenceSection>(() => {
     section === 'channels' ||
     section === 'drivers' ||
     section === 'serial' ||
+    section === 'aprs' ||
     section === 'updates' ||
     section === 'developer' ||
     section === 'sniffer'

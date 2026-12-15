@@ -612,6 +612,36 @@ CREATE INDEX idx_saved_channels_pack_channel_id ON saved_channels(pack_channel_i
 "#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 17,
+            description: "create_aprs_stations",
+            sql: r#"
+CREATE TABLE aprs_stations (
+  callsign TEXT PRIMARY KEY NOT NULL,
+  first_heard_at INTEGER NOT NULL,
+  last_heard_at INTEGER NOT NULL,
+  packet_count INTEGER NOT NULL DEFAULT 0,
+  last_heard_direct_at INTEGER,
+  last_heard_digi_at INTEGER,
+  last_digipeater TEXT,
+  last_heard_internet_at INTEGER,
+  last_gate TEXT,
+  latitude REAL,
+  longitude REAL,
+  position_heard_at INTEGER,
+  symbol_table TEXT,
+  symbol_code TEXT,
+  comment TEXT,
+  comment_heard_at INTEGER,
+  last_path TEXT,
+  last_raw TEXT,
+  extras TEXT,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX idx_aprs_stations_last_heard ON aprs_stations(last_heard_at DESC);
+"#,
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()

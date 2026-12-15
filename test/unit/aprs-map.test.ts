@@ -95,25 +95,36 @@ describe('APRS map caption', () => {
     };
 
     expect(aprsMapCaption(input)).toBe('1 on the map.');
-    expect(aprsMapHelpText(input)).toContain('not heard this session');
-    expect(aprsMapHelpText(input)).toContain('does not export its stored station list');
-    expect(aprsMapHelpText(input)).toContain('digipeater that repeats without marking the path');
+    const retention = { expireEnabled: true, expireDays: 15 };
+
+    expect(aprsMapHelpText(input, retention)).toContain('saved from earlier sessions');
+    expect(aprsMapHelpText(input, retention)).toContain('15 days unheard');
+    expect(aprsMapHelpText({ ...input, plottedCount: 1 }, { expireEnabled: true, expireDays: 1 })).toContain('1 day unheard');
+    expect(aprsMapHelpText(input, retention)).toContain('does not export its stored station list');
+    expect(aprsMapHelpText(input, retention)).toContain('digipeater that repeats without marking the path');
 
     const heardOnly = aprsMapHelpText({
       plottedCount: 3,
       heardPlottedCount: 3,
       hasOwnBeacon: false,
       unlocatedCount: 0,
-    });
-    expect(heardOnly).toContain('Heard this session only');
+    }, retention);
+    expect(heardOnly).toContain('Includes stations saved from earlier sessions');
 
     const mixed = aprsMapHelpText({
       plottedCount: 2,
       heardPlottedCount: 1,
       hasOwnBeacon: true,
       unlocatedCount: 1,
-    });
-    expect(mixed).toContain('Other pins were heard this session only');
+    }, retention);
+    expect(mixed).toContain('Includes this radio’s beacon');
+
+    expect(aprsMapHelpText({
+      plottedCount: 3,
+      heardPlottedCount: 3,
+      hasOwnBeacon: false,
+      unlocatedCount: 0,
+    }, { expireEnabled: false, expireDays: 15 })).toContain('never removed automatically');
   });
 });
 

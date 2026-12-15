@@ -1,8 +1,8 @@
 import { parseAx25Ui } from '~/utils/aprs-ax25';
 import { decodeAprsMonitorLine, decodeAx25UiAprs, type AprsDecodedPacket } from '~/utils/aprs-decode';
 import { consumeAprsBytes, createAprsLineBuffer, takeAprsPartial, type AprsLineBuffer } from '~/utils/aprs-line-buffer';
+import { createAprsSessionFoldState, notifyAprsSharedStationsChanged } from '~/utils/aprs-shared-stations';
 import {
-  createAprsFoldState,
   foldAprsLine,
   type AprsFoldOrigin,
   type AprsFoldState,
@@ -47,9 +47,17 @@ export interface AprsReceiveSession {
  * The port object is only listened to and closed. This session has no
  * method that writes bytes, and it does not send a TNC command.
  */
-export function createAprsReceiveSession(now: () => string = () => new Date().toISOString()): AprsReceiveSession {
+export interface AprsReceiveSessionOptions {
+  foldState?: AprsFoldState;
+  onHeardStation?: (station: AprsStation) => void;
+}
+
+export function createAprsReceiveSession(
+  now: () => string = () => new Date().toISOString(),
+  options?: AprsReceiveSessionOptions,
+): AprsReceiveSession {
   const lines: AprsLineBuffer = createAprsLineBuffer();
-  const folded: AprsFoldState = createAprsFoldState();
+  const folded: AprsFoldState = options?.foldState ?? createAprsSessionFoldState();
   let port: AprsBytePort | undefined;
   let path: string | undefined;
   let error: string | undefined;
@@ -57,6 +65,8 @@ export function createAprsReceiveSession(now: () => string = () => new Date().to
   const listeners = new Set<() => void>();
 
   function publish(): void {
+    notifyAprsSharedStationsChanged();
+
     for (const listener of listeners) {
       listener();
     }
@@ -79,7 +89,11 @@ export function createAprsReceiveSession(now: () => string = () => new Date().to
           }
         : decodeAprsMonitorLine(line.text);
 
-      foldAprsLine(folded, line.text, packet, now());
+      const heard = foldAprsLine(folded, line.text, packet, now());
+
+      if (heard) {
+        options?.onHeardStation?.(heard);
+      }
     }
 
     if (current === generation) {
@@ -101,7 +115,7 @@ export function createAprsReceiveSession(now: () => string = () => new Date().to
       connected: port?.isOpen === true,
       path,
       error,
-      stations: folded.stations.map((station) => ({ ...station })),
+      stations: folded.stations,
       log: folded.log.map((entry) => ({ ...entry })),
     };
   }
@@ -165,7 +179,7 @@ export function createAprsReceiveSession(now: () => string = () => new Date().to
     publish();
   }
 
-  function ingestAx25Ui(payload: Uint8Array, options?: { origin?: AprsFoldOrigin }): void {
+  function ingestAx25Ui(payload: Uint8Array, foldOptions?: { origin?: AprsFoldOrigin }): void {
     const ax25 = parseAx25Ui(payload);
 
     if (!ax25) {
@@ -173,7 +187,12 @@ export function createAprsReceiveSession(now: () => string = () => new Date().to
     }
 
     const packet = decodeAx25UiAprs(ax25);
-    foldAprsLine(folded, packet.raw, packet, now(), { origin: options?.origin });
+    const heard = foldAprsLine(folded, packet.raw, packet, now(), foldOptions);
+
+    if (heard) {
+      options?.onHeardStation?.(heard);
+    }
+
     publish();
   }
 
@@ -203,8 +222,8 @@ export function createAprsReceiveSession(now: () => string = () => new Date().to
   }
 
   function clear(): void {
-    folded.stations = [];
     folded.log = [];
+    folded.nextLogId = 1;
     publish();
   }
 

@@ -1,7 +1,7 @@
 import type { AprsDecodedPacket, AprsPosition, AprsWeather } from '~/utils/aprs-decode';
 
 /** Oldest stations past this count are dropped. */
-export const APRS_STATION_LIMIT = 300;
+export const APRS_STATION_LIMIT = 2000;
 
 /** Oldest raw lines past this count are dropped. */
 export const APRS_LOG_LIMIT = 500;
@@ -14,6 +14,7 @@ export interface AprsTimed<T> {
 export interface AprsStation {
   callsign: string;
   packetCount: number;
+  firstHeardAt?: string;
   lastHeardAt: string;
   lastHeardDirectAt?: string;
   lastHeardDigiAt?: string;
@@ -44,12 +45,42 @@ export interface AprsLogLine {
 
 export interface AprsFoldState {
   stations: AprsStation[];
+  stationByCall: Map<string, AprsStation>;
   log: AprsLogLine[];
   nextLogId: number;
 }
 
-export function createAprsFoldState(): AprsFoldState {
-  return { stations: [], log: [], nextLogId: 1 };
+export function createAprsFoldState(options?: {
+  stations?: AprsStation[];
+  stationByCall?: Map<string, AprsStation>;
+}): AprsFoldState {
+  return {
+    stations: options?.stations ?? [],
+    stationByCall: options?.stationByCall ?? new Map(),
+    log: [],
+    nextLogId: 1,
+  };
+}
+
+function moveStationToFront(state: AprsFoldState, station: AprsStation): void {
+  const index = state.stations.indexOf(station);
+
+  if (index <= 0) {
+    return;
+  }
+
+  state.stations.splice(index, 1);
+  state.stations.unshift(station);
+}
+
+function trimStationCap(state: AprsFoldState): void {
+  while (state.stations.length > APRS_STATION_LIMIT) {
+    const dropped = state.stations.pop()!;
+
+    if (state.stationByCall.get(dropped.callsign) === dropped) {
+      state.stationByCall.delete(dropped.callsign);
+    }
+  }
 }
 
 export type AprsFoldOrigin = 'received' | 'transmitted';
@@ -71,7 +102,7 @@ export function foldAprsLine(
   packet: AprsDecodedPacket,
   receivedAt: string,
   options?: FoldAprsLineOptions,
-): void {
+): AprsStation | undefined {
   state.log.push({
     id: state.nextLogId,
     receivedAt,
@@ -86,13 +117,14 @@ export function foldAprsLine(
   }
 
   if (!packet.source) {
-    return;
+    return undefined;
   }
 
-  const existing = state.stations.find((station) => station.callsign === packet.source);
+  const existing = state.stationByCall.get(packet.source);
   const station: AprsStation = existing ?? {
     callsign: packet.source,
     packetCount: 0,
+    firstHeardAt: receivedAt,
     lastHeardAt: receivedAt,
     lastPacket: packet,
   };
@@ -146,14 +178,19 @@ export function foldAprsLine(
   }
 
   if (!existing) {
-    state.stations.push(station);
+    state.stationByCall.set(station.callsign, station);
+    state.stations.unshift(station);
+  } else {
+    moveStationToFront(state, station);
   }
 
-  state.stations.sort((left, right) => right.lastHeardAt.localeCompare(left.lastHeardAt) || left.callsign.localeCompare(right.callsign));
+  trimStationCap(state);
 
-  if (state.stations.length > APRS_STATION_LIMIT) {
-    state.stations.length = APRS_STATION_LIMIT;
+  if (options?.origin === 'transmitted') {
+    return undefined;
   }
+
+  return station;
 }
 
 function replaceField<K extends 'comment' | 'positionComment' | 'courseDegrees' | 'speedKnots' | 'altitude' | 'statusText' | 'reportedName'>(

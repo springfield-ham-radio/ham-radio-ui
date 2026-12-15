@@ -3,6 +3,8 @@ import { aprsPortMissingMessage } from '~/utils/aprs-d710';
 import { openAprsReceivePort } from '~/utils/aprs-serial';
 import type { AprsHostFlowControl, AprsHostSerialLines } from '~/utils/aprs-serial-options';
 import { isPortMissingError } from '~/utils/serial-port-reconnect';
+import { aprsMyCallField } from '~/utils/aprs-my-call';
+import { flushAprsStationWritesBestEffort, markHeardAprsStationForPersistence } from '~/utils/aprs-station-persist';
 import {
   aprsHoldPaths,
   createAprsReceiveSession,
@@ -10,13 +12,18 @@ import {
   type AprsReceiveSession,
   type AprsSessionSnapshot,
 } from '~/utils/aprs-session';
-import type { AprsFoldOrigin } from '~/utils/aprs-stations';
+import type { AprsFoldOrigin, AprsStation } from '~/utils/aprs-stations';
 
 const sessions = new Map<string, AprsReceiveSession>();
+let resolveMyCall: (cardId: string) => string = () => '';
 
 /** Fold a KISS UI payload into the station list. No port is opened and nothing is written. */
 export function ingestAprsAx25Ui(cardId: string, payload: Uint8Array, options?: { origin?: AprsFoldOrigin }): void {
   sessionFor(cardId).ingestAx25Ui(payload, options);
+}
+
+function persistHeardStation(cardId: string, station: AprsStation): void {
+  markHeardAprsStationForPersistence(resolveMyCall(cardId), station);
 }
 
 function sessionFor(cardId: string): AprsReceiveSession {
@@ -26,7 +33,9 @@ function sessionFor(cardId: string): AprsReceiveSession {
     return existing;
   }
 
-  const created = createAprsReceiveSession();
+  const created = createAprsReceiveSession(undefined, {
+    onHeardStation: (station) => persistHeardStation(cardId, station),
+  });
   sessions.set(cardId, created);
   return created;
 }
@@ -38,7 +47,15 @@ function sessionFor(cardId: string): AprsReceiveSession {
  * cannot open it at the same time. Disconnect releases the hold.
  */
 export function useAprs() {
+  const { radioById } = useSavedRadios();
+  const { choiceForRadio, identityFor } = useOperatorLicense();
   const { lockedPorts, setHolderPorts } = useCatPortLock();
+
+  resolveMyCall = (cardId: string) => {
+    const radio = radioById(cardId);
+
+    return aprsMyCallField(radio?.aprsMyCall, identityFor(choiceForRadio(radio)).callSign);
+  };
   const cardPorts = useState<Record<string, string>>('aprs-card-ports', () => ({}));
   const hostPorts = useState<Record<string, string>>('aprs-host-card-ports', () => ({}));
   const snapshots = useState<Record<string, AprsSessionSnapshot>>('aprs-snapshots', () => ({}));
@@ -147,6 +164,7 @@ export function useAprs() {
     }
 
     await session.disconnect();
+    await flushAprsStationWritesBestEffort();
     syncHolds(nextAprsPortHolds(cardPorts.value, cardId, undefined));
     publish(cardId);
   }

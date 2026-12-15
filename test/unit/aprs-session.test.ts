@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canonicalAx25Call, encodeAx25Ui } from '../../app/utils/aprs-ax25.ts';
 import { createAprsReceiveSession, nextAprsPortHolds, type AprsBytePort } from '../../app/utils/aprs-session.ts';
+import { createAprsFoldState } from '../../app/utils/aprs-stations.ts';
 import { aprsSerialOpenOptions } from '../../app/utils/aprs-serial-options.ts';
 
 class FakeAprsPort implements AprsBytePort {
@@ -59,7 +60,7 @@ function clock(): { now: () => string; advance: () => void } {
 
 describe('APRS receive session', () => {
   it('folds a KISS UI position without opening a port', () => {
-    const session = createAprsReceiveSession(() => '2026-01-01T00:00:00.000Z');
+    const session = createAprsReceiveSession(() => '2026-01-01T00:00:00.000Z', { foldState: createAprsFoldState() });
     const source = canonicalAx25Call('K5KTF-4');
     const via = canonicalAx25Call('WIDE1-1');
     const frame = source && via ? encodeAx25Ui(source, '!3031.12NI09752.74W&K5KTF TX/RX-iGate', [via]) : undefined;
@@ -77,7 +78,7 @@ describe('APRS receive session', () => {
 
   it('opens without writing, decodes a split line, and ignores bytes after disconnect', async () => {
     const time = clock();
-    const session = createAprsReceiveSession(time.now);
+    const session = createAprsReceiveSession(time.now, { foldState: createAprsFoldState() });
     const port = new FakeAprsPort();
 
     await session.connect('/dev/cu.aprs', async () => port);
@@ -99,7 +100,7 @@ describe('APRS receive session', () => {
   });
 
   it('keeps a malformed line in the log', async () => {
-    const session = createAprsReceiveSession(() => '2026-01-01T00:00:00.000Z');
+    const session = createAprsReceiveSession(() => '2026-01-01T00:00:00.000Z', { foldState: createAprsFoldState() });
     const port = new FakeAprsPort();
 
     await session.connect('/dev/cu.aprs', async () => port);
@@ -112,7 +113,7 @@ describe('APRS receive session', () => {
   });
 
   it('reports an open failure and closes a port that lost the race', async () => {
-    const session = createAprsReceiveSession();
+    const session = createAprsReceiveSession(undefined, { foldState: createAprsFoldState() });
 
     await session.connect('/dev/missing', async () => {
       throw new Error('adapter missing');
@@ -144,7 +145,7 @@ describe('APRS receive session', () => {
   });
 
   it('closes after a port error and can clear the log without writing', async () => {
-    const session = createAprsReceiveSession();
+    const session = createAprsReceiveSession(undefined, { foldState: createAprsFoldState() });
     const port = new FakeAprsPort();
 
     await session.connect('/dev/cu.aprs', async () => port);
@@ -160,6 +161,7 @@ describe('APRS receive session', () => {
     session.clear();
 
     expect(session.snapshot().log).toEqual([]);
+    expect(session.snapshot().stations).toHaveLength(1);
     expect(port.writes).toEqual([]);
   });
 

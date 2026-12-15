@@ -35,7 +35,9 @@ import { serialEventHeadline } from '~/utils/aprs-serial-trace';
 import { aprsMyCallField } from '~/utils/aprs-my-call';
 import { landingDevFixture } from '~/utils/landing-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
+import { useAprsSharedStations } from '~/composables/useAprsShared';
 import { useLandingReady } from '~/composables/useLandingReady';
+import { readAprsStationSettings } from '~/utils/aprs-station-settings';
 import { useScrolledShadow } from '~/composables/useScrolledShadow';
 
 const props = defineProps<{
@@ -161,9 +163,17 @@ const activeMode = computed<AprsConnectionMode>(() => {
 
   return selectedMode.value;
 });
-const stations = computed(() => snapshot.value?.stations ?? []);
+const sharedStations = useAprsSharedStations();
+const stations = computed(() => sharedStations.value);
 const aprsNowMs = ref(Date.now());
 const directOnlyFilter = ref(false);
+
+watch(stations, (list) => {
+  if (selectedCall.value && !list.some((station) => station.callsign === selectedCall.value)) {
+    selectedCall.value = undefined;
+    detailsCall.value = undefined;
+  }
+});
 
 let aprsNowTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -243,7 +253,12 @@ const mapCaptionInput = computed(() => ({
 
 const mapCaption = computed(() => aprsMapCaption(mapCaptionInput.value));
 
-const mapHelp = computed(() => aprsMapHelpText(mapCaptionInput.value));
+const aprsSettingsRevision = useState('aprs-station-settings-revision', () => 0);
+
+const mapHelp = computed(() => {
+  void aprsSettingsRevision.value;
+  return aprsMapHelpText(mapCaptionInput.value, readAprsStationSettings(localStorage));
+});
 
 const landingAprsMessagesReady = useState('landing-aprs-messages-ready', () => false);
 const landingAprsMapIdle = useState('landing-aprs-map-idle', () => false);
@@ -506,6 +521,8 @@ function dismissMapDetails(): void {
               <dl v-else class="grid max-w-3xl grid-cols-[10rem_1fr] gap-x-3 gap-y-2 text-sm">
                 <dt class="text-muted">Callsign</dt>
                 <dd class="font-mono text-highlighted">{{ selected.callsign }}</dd>
+                <dt class="text-muted">First heard</dt>
+                <dd>{{ formatAprsHeardAt(selected.firstHeardAt ?? selected.lastHeardAt) }}</dd>
                 <dt class="text-muted">Last heard</dt>
                 <dd>{{ formatAprsHeardAt(selected.lastHeardAt) }}</dd>
                 <template v-if="heardDetailPrimary">

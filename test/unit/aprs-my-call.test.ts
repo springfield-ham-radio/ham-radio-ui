@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { aprsMyCallField } from '~/utils/aprs-my-call';
+import { aprsCallsignsMatch, aprsMyCallField } from '~/utils/aprs-my-call';
 
 describe('APRS My callsign field', () => {
   it('prefills from the operator callsign when nothing is stored', () => {
@@ -19,6 +19,14 @@ describe('APRS My callsign field', () => {
 
   it('falls back when the stored value is invalid', () => {
     expect(aprsMyCallField('1BAD', 'KF5UFJ')).toBe('KF5UFJ');
+  });
+});
+
+describe('aprsCallsignsMatch', () => {
+  it('matches canonical AX.25 forms', () => {
+    expect(aprsCallsignsMatch('KF5UFJ-1', 'kf5ufj-1')).toBe(true);
+    expect(aprsCallsignsMatch('KF5UFJ', 'KF5UFJ-0')).toBe(true);
+    expect(aprsCallsignsMatch('KF5UFJ-1', 'KF5UFJ-7')).toBe(false);
   });
 });
 

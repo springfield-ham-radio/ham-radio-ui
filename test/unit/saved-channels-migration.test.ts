@@ -50,9 +50,9 @@ describe('saved channel migrations', () => {
   const source = readFileSync(new URL('../../src-tauri/src/lib.rs', import.meta.url), 'utf8');
   const migrations = readSqlMigrations(source);
 
-  it('numbers migrations 1 through 16 and stores repeater records without new coordinate columns', () => {
+  it('numbers migrations 1 through 17 and stores repeater records without new coordinate columns', () => {
     expect(migrations.map((migration) => migration.version)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
     ]);
 
     const record = migrations.find((migration) => migration.version === 14);
@@ -159,5 +159,24 @@ describe('saved channel migrations', () => {
       expect.arrayContaining(['pack_id', 'description', 'author', 'pack_version', 'pack_updated', 'pack_source_url']),
     );
     expect(columnNames(database, 'saved_channels')).toContain('pack_channel_id');
+  });
+
+  it('creates aprs_stations in migration 17', () => {
+    const migration = migrations.find((entry) => entry.version === 17);
+
+    expect(migration?.description).toBe('create_aprs_stations');
+    expect(migration?.sql).toContain('CREATE TABLE aprs_stations');
+    expect(migration?.sql).toContain('last_heard_at INTEGER NOT NULL');
+    expect(migration?.sql).toContain('idx_aprs_stations_last_heard');
+
+    const database = new DatabaseSync(':memory:');
+
+    for (const entry of migrations) {
+      database.exec(entry.sql);
+    }
+
+    expect(columnNames(database, 'aprs_stations')).toEqual(
+      expect.arrayContaining(['callsign', 'first_heard_at', 'last_heard_at', 'last_raw', 'extras']),
+    );
   });
 });
