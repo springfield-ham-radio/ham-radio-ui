@@ -1,7 +1,12 @@
+// @vitest-environment happy-dom
 import type { LineSeriesOption } from 'echarts/charts';
 import type { XAXisComponentOption, YAXisComponentOption } from 'echarts/types/dist/shared';
-import { describe, expect, it } from 'vitest';
-import { buildSwrChartOption } from '../../app/utils/swr-chart-option.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildSwrChartOption,
+  readSwrChartThemeColors,
+  resolveCssColor,
+} from '../../app/utils/swr-chart-option.ts';
 
 describe('buildSwrChartOption', () => {
   const theme = {
@@ -75,5 +80,40 @@ describe('buildSwrChartOption', () => {
 
     expect(tooltipText).toContain('146 MHz');
     expect(tooltipText).toContain('1.34');
+
+    const unsafeTooltip = tooltip.formatter?.([
+      {
+        axisValue: 146,
+        seriesName: '2026-12-01 <b>x</b>',
+        marker: '● ',
+        data: { value: [146, 1.3], actualSwr: 1.34 },
+      },
+    ]);
+
+    expect(unsafeTooltip).toContain('&lt;b&gt;x&lt;/b&gt;');
+    expect(unsafeTooltip).not.toContain('<b>x</b>');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('resolves Nuxt UI CSS variables to rgb and a translucent band fill', () => {
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      color: 'oklch(0.55 0.2 250)',
+    } as CSSStyleDeclaration);
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      fillStyle: '',
+      fillRect: vi.fn(),
+      getImageData: () => ({ data: Uint8ClampedArray.from([37, 99, 235, 255]) }),
+    } as unknown as CanvasRenderingContext2D);
+
+    const primary = resolveCssColor('--ui-primary', '#000000');
+    expect(primary).toMatch(/^rgb\(/);
+
+    const theme = readSwrChartThemeColors();
+    expect(theme.bandFill).toMatch(/^rgba\(/);
+    expect(Number(theme.bandFill.match(/,\s*([\d.]+)\)$/)?.[1])).toBeLessThan(1);
   });
 });

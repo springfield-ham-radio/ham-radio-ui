@@ -54,20 +54,78 @@ const FALLBACK_THEME: SwrChartThemeColors = {
   bandFill: 'rgba(37, 99, 235, 0.12)',
 };
 
+let cssColorProbe: HTMLElement | undefined;
+
+export function resolveCssColor(cssVariable: string, fallback: string): string {
+  if (typeof document === 'undefined') {
+    return fallback;
+  }
+
+  if (!cssColorProbe) {
+    cssColorProbe = document.createElement('span');
+    cssColorProbe.setAttribute('aria-hidden', 'true');
+    cssColorProbe.style.position = 'fixed';
+    cssColorProbe.style.left = '-9999px';
+    cssColorProbe.style.visibility = 'hidden';
+    cssColorProbe.style.pointerEvents = 'none';
+    document.documentElement.appendChild(cssColorProbe);
+  }
+
+  cssColorProbe.style.color = `var(${cssVariable})`;
+  const computed = getComputedStyle(cssColorProbe).color.trim();
+
+  if (!computed || computed === 'transparent') {
+    return fallback;
+  }
+
+  return normalizeColorToRgb(computed, fallback);
+}
+
+function normalizeColorToRgb(color: string, fallback: string): string {
+  if (typeof document === 'undefined') {
+    return fallback;
+  }
+
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+
+    if (!context) {
+      return color.startsWith('rgb') ? color : fallback;
+    }
+
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+
+    if (alpha === 0) {
+      return fallback;
+    }
+
+    if (alpha === 255) {
+      return `rgb(${red}, ${green}, ${blue})`;
+    }
+
+    return `rgba(${red}, ${green}, ${blue}, ${alpha / 255})`;
+  } catch {
+    return color.startsWith('rgb') ? color : fallback;
+  }
+}
+
 export function readSwrChartThemeColors(): SwrChartThemeColors {
   if (typeof document === 'undefined') {
     return { ...FALLBACK_THEME };
   }
 
-  const style = getComputedStyle(document.documentElement);
-  const read = (variable: string, fallback: string) => style.getPropertyValue(variable).trim() || fallback;
-  const primary = read('--ui-primary', '#2563eb');
+  const primary = resolveCssColor('--ui-primary', '#2563eb');
 
   return {
-    textMuted: read('--ui-text-muted', FALLBACK_THEME.textMuted),
-    border: read('--ui-border', FALLBACK_THEME.border),
-    warning: read('--ui-warning', FALLBACK_THEME.warning),
-    error: read('--ui-error', FALLBACK_THEME.error),
+    textMuted: resolveCssColor('--ui-text-muted', FALLBACK_THEME.textMuted),
+    border: resolveCssColor('--ui-border', FALLBACK_THEME.border),
+    warning: resolveCssColor('--ui-warning', FALLBACK_THEME.warning),
+    error: resolveCssColor('--ui-error', FALLBACK_THEME.error),
     bandFill: withAlpha(primary, 0.14),
   };
 }
@@ -154,7 +212,10 @@ export function buildSwrChartOption(input: {
       axisPointer: {
         type: 'line',
       },
-      backgroundColor: input.dark ? 'rgba(23, 23, 23, 0.96)' : 'rgba(255, 255, 255, 0.96)',
+      backgroundColor: withAlpha(
+        resolveCssColor('--ui-bg', input.dark ? 'rgb(23, 23, 23)' : 'rgb(255, 255, 255)'),
+        0.96,
+      ),
       borderColor: theme.border,
       textStyle: {
         color: theme.textMuted,
@@ -174,7 +235,7 @@ export function buildSwrChartOption(input: {
           const point = item.data as SwrChartDataPoint;
           const swr = point?.actualSwr ?? point?.value?.[1] ?? 0;
 
-          return `${item.marker}${item.seriesName}: ${swr.toFixed(2)}`;
+          return `${item.marker}${escapeHtmlText(String(item.seriesName))}: ${swr.toFixed(2)}`;
         });
 
         return `${freqLabel}<br/>${lines.join('<br/>')}`;
@@ -289,13 +350,38 @@ function buildBandMarkArea(
   };
 }
 
+function escapeHtmlText(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function parseRgbComponents(color: string): { r: number; g: number; b: number } | undefined {
+  const match = color.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+
+  if (!match) {
+    return undefined;
+  }
+
+  return {
+    r: Number(match[1]),
+    g: Number(match[2]),
+    b: Number(match[3]),
+  };
+}
+
 function withAlpha(color: string, alpha: number): string {
   if (!color) {
     return FALLBACK_THEME.bandFill;
   }
 
-  if (color.startsWith('rgba(') || color.startsWith('rgb(')) {
-    return color;
+  const rgb = parseRgbComponents(color);
+
+  if (rgb) {
+    return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
   }
 
   if (color.startsWith('#') && (color.length === 7 || color.length === 4)) {
@@ -309,5 +395,5 @@ function withAlpha(color: string, alpha: number): string {
     return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
   }
 
-  return color;
+  return FALLBACK_THEME.bandFill;
 }
