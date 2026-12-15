@@ -18,7 +18,6 @@ import {
   isChannelPackSourceUrl,
   isHttpsSourceUrl,
 } from '~/utils/channel-pack-fetch';
-import { formatChannelPackUpdated } from '~/utils/format-date';
 import {
   anchorIdIfStillVisible,
   applyMacRowSelection,
@@ -31,7 +30,6 @@ import { bandNameForFrequency } from '~/utils/transmit-privileges';
 import {
   buildLibraryPrintDocument,
   emptyPrintReason,
-  formatChannelPrintDate,
   printScopeSummary,
   resolvePrintRows,
   type ChannelPrintLibraryRow,
@@ -131,6 +129,7 @@ const addToRadio = entry(IMPORT_EXPORT_IDS.addToRadio);
 const { focusedCardId } = useRadioBoard();
 const { stations, selectedStationId } = useStationAntennas();
 const { unit: storedDistanceUnit } = useDistanceUnit();
+const { formatDate } = useTimeFormat();
 const distanceUnit = computed(() => (landingFixtureActive.value ? 'mi' : storedDistanceUnit.value));
 const distanceStations = computed(() =>
   landingFixtureActive.value ? landingDevFixture().stations : stations.value,
@@ -211,7 +210,7 @@ const activePackMetadataLine = computed(() => {
   }
 
   const version = group.packVersion ? `version ${group.packVersion}` : 'version —';
-  const updated = group.packUpdated ? `updated ${formatChannelPackUpdated(group.packUpdated)}` : 'updated —';
+  const updated = group.packUpdated ? `updated ${formatDate(group.packUpdated)}` : 'updated —';
 
   return `${version} · ${updated}`;
 });
@@ -1336,7 +1335,7 @@ function buildLibraryPrintContext() {
         layout: options.layout,
         groupLabel,
         callSign: options.callSign,
-        printedOn: formatChannelPrintDate(new Date()),
+        printedOn: formatDate(new Date()),
         rows,
         columnVisibility: columnVisibility.value,
         includeDistance: Boolean(distanceStartPoint.value),

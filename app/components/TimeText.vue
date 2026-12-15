@@ -13,7 +13,7 @@ const props = withDefaults(
   },
 );
 
-const { formatDate, formatDateTime, formatTime } = useTimeFormat();
+const { formatDate, formatDateTime, formatTime, tooltip } = useTimeFormat();
 
 const parsed = computed(() => {
   if (props.value === null) {
@@ -48,8 +48,19 @@ const label = computed(() => {
 
   return formatDateTime(props.value, options);
 });
+
+const tooltipText = computed(() => {
+  if (!parsed.value || props.variant === 'date' || props.value === null) {
+    return undefined;
+  }
+
+  return tooltip(props.value);
+});
 </script>
 
 <template>
-  <time v-if="parsed" :datetime="parsed.iso">{{ label }}</time>
+  <UTooltip v-if="parsed && tooltipText" :text="tooltipText">
+    <time :datetime="parsed.iso">{{ label }}</time>
+  </UTooltip>
+  <time v-else-if="parsed" :datetime="parsed.iso">{{ label }}</time>
 </template>

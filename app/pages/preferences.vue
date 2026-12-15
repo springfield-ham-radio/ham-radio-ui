@@ -167,7 +167,8 @@
               </div>
 
               <p class="text-sm" :class="status === 'error' ? 'text-error' : 'text-muted'">
-                {{ updaterStatusLabel }}
+                <template v-if="updaterStatusLabel !== undefined">{{ updaterStatusLabel }}</template>
+                <template v-else-if="lastCheckAt">Last checked <TimeText :value="lastCheckAt" />.</template>
               </p>
 
               <UProgress
@@ -1296,7 +1297,7 @@ const updaterStatusLabel = computed(() => {
   }
 
   if (lastCheckAt.value) {
-    return `Last checked ${new Date(lastCheckAt.value).toLocaleString()}.`;
+    return undefined;
   }
 
   return 'Not checked yet.';

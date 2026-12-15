@@ -64,7 +64,7 @@ describe('channel-print', () => {
       manufacturer: 'Yaesu',
       model: 'FT5D',
       callSign: 'KF5UFJ',
-      printedOn: 'Oct 17, 2026',
+      printedOn: '2026-10-17',
       channels: [...radioRows].reverse(),
       extraFields: [{ fieldId: 'power', label: 'Power' }],
     });
@@ -76,7 +76,7 @@ describe('channel-print', () => {
       { label: 'Radio', value: 'Go-kit' },
       { label: 'Model', value: 'Yaesu · FT5D' },
       { label: 'Call sign', value: 'KF5UFJ' },
-      { label: 'Printed', value: 'Oct 17, 2026' },
+      { label: 'Printed', value: '2026-10-17' },
     ]);
   });
 
@@ -86,7 +86,7 @@ describe('channel-print', () => {
       cardName: 'Go-kit',
       manufacturer: 'Yaesu',
       model: 'FT5D',
-      printedOn: 'Oct 17, 2026',
+      printedOn: '2026-10-17',
       channels: radioRows,
       extraFields: [],
     });
@@ -181,7 +181,7 @@ describe('channel-print', () => {
     const wallet = buildLibraryPrintDocument({
       layout: 'wallet',
       groupLabel: 'All',
-      printedOn: 'Oct 17, 2026',
+      printedOn: '2026-10-17',
       rows: [repeater],
       columnVisibility: {},
       includeDistance: false,
@@ -216,7 +216,7 @@ describe('channel-print', () => {
     const hiddenBand = buildLibraryPrintDocument({
       layout: 'full',
       groupLabel: 'Repeaters',
-      printedOn: 'Oct 17, 2026',
+      printedOn: '2026-10-17',
       rows: [channel],
       columnVisibility: { band: false },
       includeDistance: false,
@@ -228,7 +228,7 @@ describe('channel-print', () => {
     const allColumns = buildLibraryPrintDocument({
       layout: 'full',
       groupLabel: 'Repeaters',
-      printedOn: 'Oct 17, 2026',
+      printedOn: '2026-10-17',
       rows: [channel],
       columnVisibility: { band: false },
       includeDistance: false,
@@ -239,7 +239,7 @@ describe('channel-print', () => {
     const document = buildLibraryPrintDocument({
       layout: 'wallet',
       groupLabel: 'Repeaters',
-      printedOn: 'Oct 17, 2026',
+      printedOn: '2026-10-17',
       rows: [channel],
       columnVisibility: { name: true },
       includeDistance: false,

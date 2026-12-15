@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { formatDateTime } from '../../app/utils/time-format.ts';
 import {
   backupFileSegment,
   backupKindLabel,
+  backupTimestampInstant,
   captureRadioImageBackup,
   defaultRadioImageBackupSettings,
-  formatBackupTimestampLabel,
   matchBackupConfiguration,
   parseBackupFileName,
   parseRadioImageBackupSettings,
@@ -118,7 +119,21 @@ describe('radio image backup files', () => {
     });
     expect(backupFileSegment('Yaesu Musen')).toBe('Yaesu-Musen');
     expect(backupKindLabel('prewrite')).toBe('Before write');
-    expect(formatBackupTimestampLabel('20261003-171455')).toBe('2026-10-03 17:14:55');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('parses a local backup stamp in the configured time zone', () => {
+    vi.stubEnv('TZ', 'America/Chicago');
+
+    const instant = backupTimestampInstant('20261003-171455');
+
+    expect(instant?.at).toEqual(new Date(2026, 9, 3, 17, 14, 55));
+    expect(formatDateTime(instant!.at, { zone: 'utc', clock: '24h' }, { seconds: true })).toBe(
+      '2026-10-03 22:14:55 UTC',
+    );
   });
 
   it('should match a backup to the installed radio', () => {
@@ -153,6 +168,11 @@ describe('radio image backup files', () => {
 
     expect(plan.fileName).toBe(fileName.replace('_prewrite.img', '-2_prewrite.img'));
     expect(plan.pruneFileNames).toEqual([]);
+    const dupParsed = parseBackupFileName(plan.fileName);
+
+    expect(dupParsed).toBeDefined();
+    expect(backupKindLabel(dupParsed!.kind)).toBe('Before write');
+    expect(backupTimestampInstant(dupParsed!.timestamp)?.duplicate).toBe('2');
   });
 });
 

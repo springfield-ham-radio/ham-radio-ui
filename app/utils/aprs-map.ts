@@ -8,7 +8,7 @@ import {
 } from '~/utils/aprs-beacon-location';
 import type { StationAntennaStore } from '~/utils/antenna-station';
 import type { TimeDisplaySettings } from '~/utils/time-display';
-import { formatDateTime } from '~/utils/time-format';
+import { formatDateTime, tooltip } from '~/utils/time-format';
 import {
   APRS_STATION_DIGI_MARKER_COLOR,
   APRS_STATION_DIRECT_MARKER_COLOR,
@@ -476,6 +476,11 @@ export function aprsMapDetailsCall(
   return event.callsigns.includes(open) ? open : undefined;
 }
 
+export interface MapPopupLine {
+  text: string;
+  title?: string;
+}
+
 /**
  * Lines for the selected marker. Omitted when that field was not decoded.
  */
@@ -484,47 +489,50 @@ export function aprsMapPopupLines(
   timeDisplay: TimeDisplaySettings,
   nowMs: number = Date.now(),
   timeZone?: string,
-): string[] {
-  const lines = [station.callsign];
+): MapPopupLine[] {
+  const lines: MapPopupLine[] = [{ text: station.callsign }];
 
   if (station.position) {
-    lines.push(station.position.value.label);
+    lines.push({ text: station.position.value.label });
   }
 
   const heardLine = aprsHeardPopupLine(station, nowMs);
 
   if (heardLine) {
-    lines.push(heardLine);
+    lines.push({ text: heardLine });
   }
 
-  lines.push(`Last heard ${formatDateTime(station.lastHeardAt, timeDisplay, { seconds: true, timeZone })}`);
+  lines.push({
+    text: `Last heard ${formatDateTime(station.lastHeardAt, timeDisplay, { seconds: true, timeZone })}`,
+    title: tooltip(station.lastHeardAt, timeDisplay, { timeZone }),
+  });
 
   if (station.positionComment) {
-    lines.push(station.positionComment.value);
+    lines.push({ text: station.positionComment.value });
   }
 
   if (station.comment) {
-    lines.push(station.comment.value);
+    lines.push({ text: station.comment.value });
   }
 
   if (station.courseDegrees) {
-    lines.push(`Course ${station.courseDegrees.value}°`);
+    lines.push({ text: `Course ${station.courseDegrees.value}°` });
   }
 
   if (station.speedKnots) {
-    lines.push(`Speed ${station.speedKnots.value.toFixed(0)} kn`);
+    lines.push({ text: `Speed ${station.speedKnots.value.toFixed(0)} kn` });
   }
 
   if (station.altitude) {
-    lines.push(`Altitude ${station.altitude.value}`);
+    lines.push({ text: `Altitude ${station.altitude.value}` });
   }
 
   if (station.statusText) {
-    lines.push(station.statusText.value);
+    lines.push({ text: station.statusText.value });
   }
 
   if (station.message) {
-    lines.push(`Message ${station.message.value.addressee}: ${station.message.value.text}`);
+    lines.push({ text: `Message ${station.message.value.addressee}: ${station.message.value.text}` });
   }
 
   return lines;

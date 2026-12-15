@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import {
   backupKindLabel,
+  backupTimestampInstant,
   defaultRadioImageBackupSettings,
-  formatBackupTimestampLabel,
   parseBackupFileName,
   parseRadioImageBackupSettings,
   readRadioImageBackupSettings,
@@ -40,12 +40,14 @@ const rows = computed(() =>
   sortBackupsNewestFirst(backups.value).map((backup) => {
     const parsed = parseBackupFileName(backup.fileName);
 
+    const stamp = parsed ? backupTimestampInstant(parsed.timestamp) : undefined;
+
     return {
       fileName: backup.fileName,
       title: parsed ? `${parsed.manufacturer} ${parsed.model}` : backup.fileName,
-      detail: parsed
-        ? `${formatBackupTimestampLabel(parsed.timestamp)} · ${backupKindLabel(parsed.kind)}`
-        : 'Radio image backup',
+      at: stamp?.at,
+      suffix: stamp?.duplicate ? ` (${stamp.duplicate})` : '',
+      kind: parsed ? backupKindLabel(parsed.kind) : undefined,
     };
   }),
 );
@@ -246,7 +248,10 @@ const defaults = defaultRadioImageBackupSettings();
           <li v-for="row in rows" :key="row.fileName" class="flex items-center justify-between gap-3 py-2">
             <div class="min-w-0">
               <p class="truncate text-sm font-medium text-highlighted">{{ row.title }}</p>
-              <p class="truncate text-xs text-muted">{{ row.detail }}</p>
+              <p v-if="row.at" class="truncate text-xs text-muted">
+                <TimeText :value="row.at" :seconds="true" />{{ row.suffix }} · {{ row.kind }}
+              </p>
+              <p v-else class="truncate text-xs text-muted">Radio image backup</p>
             </div>
             <UButton
               :label="restoreRadioImage.label"

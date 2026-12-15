@@ -12,7 +12,7 @@ const CHICAGO = 'America/Chicago';
 const decNoonUtc = Date.UTC(2026, 11, 12, 18, 0, 0);
 const decAfternoonUtc = '2026-12-12T21:05:42.000Z';
 const julyAfternoonUtc = '2026-07-12T21:05:42.000Z';
-const midnightUtc = '2026-12-12T06:00:00.000Z';
+const chicagoMidnight = '2026-12-12T06:00:00.000Z';
 const localSettings = { zone: 'local' as const, clock: '24h' as const };
 
 describe('time formatter', () => {
@@ -31,12 +31,12 @@ describe('time formatter', () => {
       '2026-12-12 3:05:42 PM CST',
     );
     expect(formatTime(decAfternoonUtc, settings, { timeZone: CHICAGO })).toBe('3:05 PM CST');
-    expect(formatTime(midnightUtc, settings, { seconds: true, timeZone: CHICAGO })).toBe('12:00:00 AM CST');
+    expect(formatTime(chicagoMidnight, settings, { seconds: true, timeZone: CHICAGO })).toBe('12:00:00 AM CST');
     expect(formatTime(decNoonUtc, settings, { seconds: true, timeZone: CHICAGO })).toBe('12:00:00 PM CST');
   });
 
   it('formats 24-hour midnight and noon in local mode', () => {
-    expect(formatTime(midnightUtc, localSettings, { seconds: true, timeZone: CHICAGO })).toBe('00:00:00 CST');
+    expect(formatTime(chicagoMidnight, localSettings, { seconds: true, timeZone: CHICAGO })).toBe('00:00:00 CST');
     expect(formatTime(decNoonUtc, localSettings, { seconds: true, timeZone: CHICAGO })).toBe('12:00:00 CST');
   });
 
@@ -72,6 +72,18 @@ describe('time formatter', () => {
     expect(tooltip(decAfternoonUtc, localSettings, { timeZone: CHICAGO })).toBe('2026-12-12 21:05:42 UTC');
     expect(tooltip(decAfternoonUtc, { zone: 'utc', clock: '12h' }, { timeZone: CHICAGO })).toBe(
       '2026-12-12 3:05:42 PM CST',
+    );
+    expect(tooltip('2026-12-12T00:00:00Z', { zone: 'local', clock: '12h' }, { timeZone: CHICAGO })).toBe(
+      '2026-12-12 12:00:00 AM UTC',
+    );
+    expect(tooltip('2026-12-12T12:00:00Z', { zone: 'local', clock: '12h' }, { timeZone: CHICAGO })).toBe(
+      '2026-12-12 12:00:00 PM UTC',
+    );
+    expect(tooltip('2026-12-12T06:00:00Z', { zone: 'utc', clock: '12h' }, { timeZone: CHICAGO })).toBe(
+      '2026-12-12 12:00:00 AM CST',
+    );
+    expect(tooltip('2026-12-12T18:00:00Z', { zone: 'utc', clock: '12h' }, { timeZone: CHICAGO })).toBe(
+      '2026-12-12 12:00:00 PM CST',
     );
   });
 

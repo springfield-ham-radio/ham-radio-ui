@@ -1,9 +1,5 @@
 import type { SolarConditions } from '~/utils/propagation-solar';
 
-function formatPropagationUpdatedTime(iso: string): string {
-  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
-}
-
 export function propagationPageStatusLine(options: {
   loading: boolean;
   error?: string;
@@ -14,8 +10,7 @@ export function propagationPageStatusLine(options: {
   }
 
   if (!options.loading && options.conditions) {
-    const updated = formatPropagationUpdatedTime(options.conditions.fetchedAt);
-    return `SFI ${options.conditions.solarFlux} · K ${options.conditions.kIndex} · updated ${updated}`;
+    return `SFI ${options.conditions.solarFlux} · K ${options.conditions.kIndex}`;
   }
 
   return 'Loading…';

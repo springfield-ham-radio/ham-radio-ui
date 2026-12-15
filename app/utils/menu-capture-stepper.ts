@@ -10,11 +10,18 @@ export type MenuCaptureStepperWizardPhase =
   | 'restore'
   | 'export';
 
+export interface MenuCaptureStepDescriptionParts {
+  descriptionPrefix?: string;
+  descriptionAt?: string;
+}
+
 export interface MenuCaptureStepperItem extends StepperItem {
   /** 1-based index for the rail marker when the step is not complete. */
   stepIndex: number;
   /** When false, the restore step must not use completed styling while export is active. */
   showsAsComplete: boolean;
+  descriptionPrefix?: string;
+  descriptionAt?: string;
 }
 
 const RAIL_STEPS = ['baseline', 'change', 'restore', 'export'] as const;
@@ -27,32 +34,22 @@ export function menuCaptureStepperModelValue(phase: MenuCaptureStepperWizardPhas
   return phase;
 }
 
-export function formatMenuCaptureStatusTimestamp(iso: string): string {
-  const date = new Date(iso);
-
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-}
-
-export function menuCaptureBaselineStepDescription(session: MenuCaptureSessionState | undefined): string | undefined {
+export function menuCaptureBaselineStepDescription(
+  session: MenuCaptureSessionState | undefined,
+): MenuCaptureStepDescriptionParts | undefined {
   if (!session?.baselineReadAt || session.baselineByteLength === 0) {
     return undefined;
   }
 
-  const time = formatMenuCaptureStatusTimestamp(session.baselineReadAt);
-
-  return time ? `Baseline read ${time}` : undefined;
+  return { descriptionPrefix: 'Baseline read', descriptionAt: session.baselineReadAt };
 }
 
 export function menuCaptureCaptureStepDescription(
   session: MenuCaptureSessionState | undefined,
   phase: MenuCaptureStepperWizardPhase,
-): string | undefined {
+): MenuCaptureStepDescriptionParts | undefined {
   if (phase === 'review') {
-    return 'Review this change';
+    return { descriptionPrefix: 'Review this change' };
   }
 
   const keptCount = session?.steps.length ?? 0;
@@ -61,10 +58,14 @@ export function menuCaptureCaptureStepDescription(
     return undefined;
   }
 
-  return keptCount === 1 ? '1 menu captured' : `${keptCount} menus captured`;
+  return {
+    descriptionPrefix: keptCount === 1 ? '1 menu captured' : `${keptCount} menus captured`,
+  };
 }
 
-export function menuCaptureRestoreStepDescription(session: MenuCaptureSessionState | undefined): string | undefined {
+export function menuCaptureRestoreStepDescription(
+  session: MenuCaptureSessionState | undefined,
+): MenuCaptureStepDescriptionParts | undefined {
   const restore = session?.restore;
 
   if (!restore?.writtenAt) {
@@ -78,36 +79,34 @@ export function menuCaptureRestoreStepDescription(session: MenuCaptureSessionSta
       return undefined;
     }
 
-    const time = formatMenuCaptureStatusTimestamp(verifiedAt);
-
-    return time ? `Verified ${time}` : undefined;
+    return { descriptionPrefix: 'Verified', descriptionAt: verifiedAt };
   }
 
   if (restore.status === 'write-failed') {
-    return 'Write failed';
+    return { descriptionPrefix: 'Write failed' };
   }
 
   if (restore.status === 'read-failed') {
-    return 'Verify failed';
+    return { descriptionPrefix: 'Verify failed' };
   }
 
   if (restore.status === 'mismatch' || restore.matchesBaseline === false) {
-    return 'Did not match';
+    return { descriptionPrefix: 'Did not match' };
   }
 
   return undefined;
 }
 
-export function menuCaptureExportStepDescription(session: MenuCaptureSessionState | undefined): string | undefined {
+export function menuCaptureExportStepDescription(
+  session: MenuCaptureSessionState | undefined,
+): MenuCaptureStepDescriptionParts | undefined {
   const savedAt = session?.export?.savedAt ?? session?.completedAt;
 
   if (!savedAt) {
     return undefined;
   }
 
-  const time = formatMenuCaptureStatusTimestamp(savedAt);
-
-  return time ? `Saved ${time}` : undefined;
+  return { descriptionPrefix: 'Saved', descriptionAt: savedAt };
 }
 
 function railStepIndex(value: (typeof RAIL_STEPS)[number]): number {
@@ -133,6 +132,13 @@ export function menuCaptureRestoreStepShowsAsComplete(
   }
 
   return true;
+}
+
+function mergeStepDescription(parts: MenuCaptureStepDescriptionParts | undefined): Pick<MenuCaptureStepperItem, 'descriptionPrefix' | 'descriptionAt'> {
+  return {
+    descriptionPrefix: parts?.descriptionPrefix,
+    descriptionAt: parts?.descriptionAt,
+  };
 }
 
 export function buildMenuCaptureStepperItems(input: {
@@ -161,21 +167,21 @@ export function buildMenuCaptureStepperItems(input: {
       title: 'Baseline',
       value: 'baseline',
       stepIndex: 1,
-      description: menuCaptureBaselineStepDescription(input.session),
+      ...mergeStepDescription(menuCaptureBaselineStepDescription(input.session)),
       showsAsComplete: activeIndex > 0,
     },
     {
       title: 'Capture',
       value: 'change',
       stepIndex: 2,
-      description: menuCaptureCaptureStepDescription(input.session, input.phase),
+      ...mergeStepDescription(menuCaptureCaptureStepDescription(input.session, input.phase)),
       showsAsComplete: activeIndex > 1,
     },
     {
       title: 'Restore',
       value: 'restore',
       stepIndex: 3,
-      description: menuCaptureRestoreStepDescription(input.session),
+      ...mergeStepDescription(menuCaptureRestoreStepDescription(input.session)),
       showsAsComplete: restoreShowsComplete,
       ui: restoreUi,
     },
@@ -183,7 +189,7 @@ export function buildMenuCaptureStepperItems(input: {
       title: 'Export',
       value: 'export',
       stepIndex: 4,
-      description: menuCaptureExportStepDescription(input.session),
+      ...mergeStepDescription(menuCaptureExportStepDescription(input.session)),
       showsAsComplete: false,
     },
   ];

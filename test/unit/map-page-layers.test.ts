@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { tooltip } from '../../app/utils/time-format.ts';
 import { decodeAprsMonitorLine } from '../../app/utils/aprs-decode.ts';
 import { APRS_MAP_EXAMPLE_TEXT } from '../../app/utils/aprs-map-example.ts';
 import { aprsStationCirclePaint, aprsStationLabelLayout, aprsStationLabelPaint } from '../../app/utils/aprs-map.ts';
@@ -621,10 +622,15 @@ describe('mapAprsFeatures', () => {
     expect(k5ktf?.properties.lastHeardAt).toBe('2026-11-07T18:00:00.000Z');
     expect(k5ktf?.geometry.coordinates[0]).toBeCloseTo(-(97 + 52.74 / 60), 5);
     expect(k5ktf?.geometry.coordinates[1]).toBeCloseTo(30 + 31.12 / 60, 5);
-    expect(mapAprsPopupLines(k5ktf!.properties, mapTimeDisplay, undefined, Date.now(), mapTimeZone)).toEqual([
-      'K5KTF-4',
-      'Last heard 2026-11-07 12:00:00 CST',
-      'K5KTF TX/RX-iGate',
+    const k5ktfPopup = mapAprsPopupLines(k5ktf!.properties, mapTimeDisplay, undefined, Date.now(), mapTimeZone);
+
+    expect(k5ktfPopup).toEqual([
+      { text: 'K5KTF-4' },
+      {
+        text: 'Last heard 2026-11-07 12:00:00 CST',
+        title: tooltip('2026-11-07T18:00:00.000Z', mapTimeDisplay, { timeZone: mapTimeZone }),
+      },
+      { text: 'K5KTF TX/RX-iGate' },
     ]);
   });
 
@@ -640,9 +646,14 @@ describe('mapAprsFeatures', () => {
     expect(feature?.properties.callsign).toBe('N0CALL');
     expect(feature?.properties.lastHeardAt).toBe('2026-11-07T18:05:00.000Z');
     expect(feature?.properties.comment).toBe('');
-    expect(mapAprsPopupLines(feature!.properties, mapTimeDisplay, undefined, Date.now(), mapTimeZone)).toEqual([
-      'N0CALL',
-      'Last heard 2026-11-07 12:05:00 CST',
+    const n0callPopup = mapAprsPopupLines(feature!.properties, mapTimeDisplay, undefined, Date.now(), mapTimeZone);
+
+    expect(n0callPopup).toEqual([
+      { text: 'N0CALL' },
+      {
+        text: 'Last heard 2026-11-07 12:05:00 CST',
+        title: tooltip('2026-11-07T18:05:00.000Z', mapTimeDisplay, { timeZone: mapTimeZone }),
+      },
     ]);
   });
 
