@@ -3,8 +3,10 @@ import { canonicalAx25Call, encodeAx25Ui, parseAx25Ui } from '../../app/utils/ap
 import { decodeAprsMonitorLine, decodeAx25UiAprs } from '../../app/utils/aprs-decode.ts';
 import {
   APRS_HEARD_DIRECT_WINDOW_MS,
+  APRS_STATION_STALE_MS,
   aprsStationHeardStatus,
   classifyAprsHeardPath,
+  isAprsStationStale,
 } from '../../app/utils/aprs-heard.ts';
 import { createAprsFoldState, foldAprsLine, mergeAprsStationHeardFields, type AprsStation } from '../../app/utils/aprs-stations.ts';
 import { aprsMapFeatures, APRS_STATION_SENT_MARKER_COLOR, aprsStationCirclePaint } from '../../app/utils/aprs-map.ts';
@@ -156,6 +158,30 @@ describe('foldAprsLine heard timestamps', () => {
     const feature = aprsMapFeatures(state.stations, undefined, Date.parse('2026-01-01T00:00:00.000Z')).features[0];
 
     expect(feature?.properties.heard).toBe('none');
+  });
+});
+
+describe('isAprsStationStale', () => {
+  const now = Date.parse('2026-06-15T12:00:00.000Z');
+
+  it('is not stale just under 24 hours', () => {
+    expect(isAprsStationStale('2026-06-14T12:00:01.000Z', now)).toBe(false);
+  });
+
+  it('is stale just over 24 hours', () => {
+    expect(isAprsStationStale('2026-06-14T11:59:59.000Z', now)).toBe(true);
+  });
+
+  it('is not stale at exactly 24 hours', () => {
+    expect(isAprsStationStale(new Date(now - APRS_STATION_STALE_MS).toISOString(), now)).toBe(false);
+  });
+
+  it('treats a future last heard time as recent', () => {
+    expect(isAprsStationStale('2026-06-15T13:00:00.000Z', now)).toBe(false);
+  });
+
+  it('treats an invalid timestamp as recent', () => {
+    expect(isAprsStationStale('not-a-date', now)).toBe(false);
   });
 });
 
