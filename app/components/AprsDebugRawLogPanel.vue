@@ -7,7 +7,6 @@ const props = defineProps<{
 }>();
 
 const monitor = useAprs();
-const { formatDateTime } = useTimeFormat();
 const { settings: timeDisplay } = useTimeDisplay();
 const traceTime = computed(() => ({ timeDisplay: timeDisplay.value }));
 const host = useAprsHost();
@@ -125,7 +124,7 @@ function onClear(): void {
       <div v-else :style="{ paddingTop: `${logPadTop}px`, paddingBottom: `${logPadBottom}px` }">
         <div v-for="row in logRows" :key="log[row.index]?.id ?? row.key" class="flex h-6 gap-3 whitespace-nowrap">
           <template v-if="log[row.index]">
-            <span class="text-muted">{{ formatDateTime(log[row.index]!.receivedAt, { seconds: true }) }}</span>
+            <TimeText class="text-muted" :value="log[row.index]!.receivedAt" :seconds="true" />
             <span class="w-24 shrink-0 uppercase text-muted">{{ log[row.index]!.disposition }}</span>
             <span class="text-highlighted">{{ log[row.index]!.text }}</span>
             <span v-if="log[row.index]!.note" class="text-muted">{{ log[row.index]!.note }}</span>

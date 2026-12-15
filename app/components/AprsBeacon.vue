@@ -569,25 +569,48 @@ const intervalSwitchDisabled = computed(() => {
   return Boolean(stationLocationBlock.value && !intervalArmed.value);
 });
 
-const beaconStatus = computed(() => {
+const beaconLastSentAt = computed((): number | null => {
   const detail = snapshot.value?.lastBeaconDetail;
   const at = snapshot.value?.lastBeaconAt;
+
+  if (at !== undefined && detail === 'Sent') {
+    return at;
+  }
+
+  return null;
+});
+
+const beaconLastMessage = computed(() => snapshot.value?.lastBeaconMessage);
+
+const beaconStatusText = computed(() => {
+  const detail = snapshot.value?.lastBeaconDetail;
 
   if (!detail) {
     return 'Not sent this connection';
   }
 
-  if (at !== undefined && detail === 'Sent') {
-    const msg = snapshot.value?.lastBeaconMessage;
-
-    if (msg && msg.total > 1) {
-      return `Sent ${formatDateTime(at, { seconds: true })} · message ${msg.position} of ${msg.total}`;
-    }
-
-    return `Sent ${formatDateTime(at, { seconds: true })}`;
+  if (beaconLastSentAt.value !== null) {
+    return '';
   }
 
   return detail;
+});
+
+const beaconStatusSummary = computed(() => {
+  const at = beaconLastSentAt.value;
+
+  if (at === null) {
+    return beaconStatusText.value;
+  }
+
+  const msg = beaconLastMessage.value;
+  const time = formatDateTime(at, { seconds: true });
+
+  if (msg && msg.total > 1) {
+    return `Sent ${time} · message ${msg.position} of ${msg.total}`;
+  }
+
+  return `Sent ${time}`;
 });
 
 const savedMessageCount = computed(() => {
@@ -658,7 +681,7 @@ const badgeTooltip = computed(() => {
     return 'Beacons start when HamBench confirms the radio is in KISS mode.';
   }
 
-  const status = beaconStatus.value;
+  const status = beaconStatusSummary.value;
 
   if (!snapshot.value?.beaconIntervalArmed) {
     return `${status}. Off each Connect.`;
@@ -913,7 +936,13 @@ function saveModal(): void {
     >
       <template #body>
         <p class="mb-3 text-xs text-muted">
-          <span>{{ beaconStatus }}</span>
+          <span v-if="beaconLastSentAt == null">{{ beaconStatusText }}</span>
+          <span v-else>
+            Sent <TimeText :value="beaconLastSentAt" :seconds="true" />
+            <template v-if="beaconLastMessage && beaconLastMessage.total > 1">
+              · message {{ beaconLastMessage.position }} of {{ beaconLastMessage.total }}
+            </template>
+          </span>
           <template v-if="modalSettingsSummary">
             <span class="text-muted"> · </span>
             <span :class="stationLocationMissing ? 'text-warning' : undefined">{{ modalSettingsSummary }}</span>

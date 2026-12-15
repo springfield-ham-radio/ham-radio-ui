@@ -22,7 +22,7 @@ function resolveIntlTimeZone(settings: TimeDisplaySettings, timeZone?: string): 
   return timeZone;
 }
 
-function parseInstant(input: TimeInput): Date | undefined {
+export function parseTimeInstant(input: TimeInput): Date | undefined {
   if (input instanceof Date) {
     return Number.isNaN(input.getTime()) ? undefined : input;
   }
@@ -153,7 +153,7 @@ function formatParts(
 }
 
 export function formatDate(input: TimeInput, settings: TimeDisplaySettings, options: TimeFormatCallOptions = {}): string {
-  const date = parseInstant(input);
+  const date = parseTimeInstant(input);
 
   if (!date) {
     return rawInput(input);
@@ -163,7 +163,7 @@ export function formatDate(input: TimeInput, settings: TimeDisplaySettings, opti
 }
 
 export function formatTime(input: TimeInput, settings: TimeDisplaySettings, options: TimeFormatCallOptions = {}): string {
-  const date = parseInstant(input);
+  const date = parseTimeInstant(input);
 
   if (!date) {
     return rawInput(input);
@@ -177,7 +177,7 @@ export function formatDateTime(
   settings: TimeDisplaySettings,
   options: TimeFormatCallOptions = {},
 ): string {
-  const date = parseInstant(input);
+  const date = parseTimeInstant(input);
 
   if (!date) {
     return rawInput(input);
@@ -187,7 +187,7 @@ export function formatDateTime(
 }
 
 export function zoneLabel(settings: TimeDisplaySettings, options: TimeFormatCallOptions = {}, at: TimeInput = Date.now()): string {
-  const date = parseInstant(at);
+  const date = parseTimeInstant(at);
 
   if (!date) {
     return settings.zone === 'utc' ? 'UTC' : '';
