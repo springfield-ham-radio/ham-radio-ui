@@ -6,8 +6,6 @@
  * Turning backups off skips file creation entirely.
  */
 
-export const BACKUP_STAMP = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-(\d+))?$/;
-
 export const RADIO_IMAGE_BACKUP_SETTINGS_KEY = 'ham-radio-image-backups';
 
 /** CHIRP keeps image backups for a year. Match that unless the operator chooses otherwise. */
@@ -165,6 +163,8 @@ export function backupFileSegment(value: string): string {
 
   return cleaned.length > 0 ? cleaned : 'radio';
 }
+
+export const BACKUP_STAMP = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-(\d+))?$/;
 
 /** Local `YYYYMMDD-HHMMSS` stamp, matching the clock the operator sees. */
 export function formatBackupTimestamp(date: Date): string {

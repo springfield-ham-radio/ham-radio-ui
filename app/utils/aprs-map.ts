@@ -476,14 +476,14 @@ export function aprsMapDetailsCall(
   return event.callsigns.includes(open) ? open : undefined;
 }
 
-/**
- * Lines for the selected marker. Omitted when that field was not decoded.
- */
 export interface MapPopupLine {
   text: string;
   title?: string;
 }
 
+/**
+ * Lines for the selected marker. Omitted when that field was not decoded.
+ */
 export function aprsMapPopupLines(
   station: AprsStation,
   timeDisplay: TimeDisplaySettings,
