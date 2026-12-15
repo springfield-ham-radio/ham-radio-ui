@@ -227,6 +227,39 @@ describe('APRS station persistence', () => {
     expect(__aprsStationDirtySizeForTests()).toBe(0);
   });
 
+  it('shutdown resolves when a background flush rejects', async () => {
+    __setAprsStationPersistEnabledForTests(true);
+    mockDatabase();
+    let rejectBatch!: (cause: Error) => void;
+    const batchPromise = new Promise<void>((_, reject) => {
+      rejectBatch = reject;
+    });
+    commitSqlTransaction.mockImplementation(() => batchPromise);
+    markAprsStationDirty(station('N0CALL', '2026-01-01T00:00:00.000Z'));
+
+    const background = flushAprsStationWrites();
+    await Promise.resolve();
+    const shutdown = shutdownAprsStationPersistence();
+    rejectBatch(new Error('background flush failed'));
+
+    await expect(background).rejects.toThrow('background flush failed');
+    await expect(shutdown).resolves.toBeUndefined();
+  });
+
+  it('shutdown resolves within about 2 seconds when commit never settles', async () => {
+    vi.useFakeTimers();
+    __setAprsStationPersistEnabledForTests(true);
+    mockDatabase();
+    commitSqlTransaction.mockImplementation(() => new Promise(() => {}));
+    markAprsStationDirty(station('N0CALL', '2026-01-01T00:00:00.000Z'));
+
+    const shutdown = shutdownAprsStationPersistence();
+    await vi.advanceTimersByTimeAsync(2_100);
+    await expect(shutdown).resolves.toBeUndefined();
+
+    vi.useRealTimers();
+  });
+
   it('shutdown resolves without throwing when every flush fails', async () => {
     __setAprsStationPersistEnabledForTests(true);
     mockDatabase();
@@ -250,6 +283,29 @@ describe('APRS station persistence', () => {
 
     expect(commitSqlTransaction.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(__aprsStationDirtySizeForTests()).toBe(0);
+  });
+
+  it('drops rows dirtied while DELETE is pending from memory and dirty', async () => {
+    __setAprsStationPersistEnabledForTests(true);
+    let finishDelete!: () => void;
+    const deleteDone = new Promise<void>((resolve) => {
+      finishDelete = resolve;
+    });
+    const { execute } = mockDatabase();
+    execute.mockImplementation(async (sql: string) => {
+      if (sql === 'DELETE FROM aprs_stations') {
+        await deleteDone;
+      }
+    });
+    markAprsStationDirty(station('KEPT', '2026-01-01T00:00:00.000Z'));
+    const clearing = clearSavedAprsStations();
+    await vi.waitUntil(() => execute.mock.calls.some((call) => call[0] === 'DELETE FROM aprs_stations'));
+    markAprsStationDirty(station('LATE', '2026-01-02T00:00:00.000Z'));
+    finishDelete();
+    await clearing;
+
+    expect(__aprsStationDirtySizeForTests()).toBe(0);
+    expect(aprsSharedStationList).toHaveLength(0);
   });
 
   it('clears the database after flushing the queue', async () => {
