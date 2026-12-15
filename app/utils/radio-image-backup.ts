@@ -6,12 +6,7 @@
  * Turning backups off skips file creation entirely.
  */
 
-import type { TimeDisplaySettings } from '~/utils/time-display';
-import {
-  formatDateTime,
-  instantFromWallClockInZone,
-  type TimeFormatCallOptions,
-} from '~/utils/time-format';
+export const BACKUP_STAMP = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-(\d+))?$/;
 
 export const RADIO_IMAGE_BACKUP_SETTINGS_KEY = 'ham-radio-image-backups';
 
@@ -178,48 +173,24 @@ export function formatBackupTimestamp(date: Date): string {
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 }
 
-function instantFromBackupFileTimestamp(timestamp: string, timeZone?: string): Date | undefined {
-  const match = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-(\d+))?$/.exec(timestamp);
+export function backupTimestampInstant(timestamp: string): { at: Date; duplicate?: string } | undefined {
+  const match = BACKUP_STAMP.exec(timestamp);
 
   if (!match) {
     return undefined;
   }
 
-  const clock = {
-    year: Number(match[1]),
-    month: Number(match[2]),
-    day: Number(match[3]),
-    hour: Number(match[4]),
-    minute: Number(match[5]),
-    second: Number(match[6]),
+  return {
+    at: new Date(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3]),
+      Number(match[4]),
+      Number(match[5]),
+      Number(match[6]),
+    ),
+    duplicate: match[7],
   };
-
-  if (timeZone) {
-    return instantFromWallClockInZone(clock, timeZone);
-  }
-
-  return new Date(clock.year, clock.month - 1, clock.day, clock.hour, clock.minute, clock.second);
-}
-
-export function formatBackupTimestampLabel(
-  timestamp: string,
-  settings: TimeDisplaySettings,
-  options: TimeFormatCallOptions = {},
-): string {
-  const match = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-(\d+))?$/.exec(timestamp);
-
-  if (!match) {
-    return timestamp;
-  }
-
-  const instant = instantFromBackupFileTimestamp(timestamp, options.timeZone);
-
-  if (!instant) {
-    return timestamp;
-  }
-
-  const duplicate = match[7] ? ` (${match[7]})` : '';
-  return `${formatDateTime(instant, settings, { ...options, seconds: true })}${duplicate}`;
 }
 
 export function backupKindLabel(kind: RadioImageBackupKind): string {

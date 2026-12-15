@@ -8,15 +8,16 @@ useHead({ title: 'Propagation' });
 const conditions = ref<SolarConditions | undefined>();
 const loading = ref(false);
 const error = ref<string | undefined>();
-const { settings: timeDisplay } = useTimeDisplay();
-
 const pageSubtitle = computed(() =>
   propagationPageStatusLine({
     loading: loading.value,
     error: error.value,
     conditions: conditions.value,
-    timeDisplay: timeDisplay.value,
   }),
+);
+
+const showPropagationUpdated = computed(
+  () => !loading.value && conditions.value !== undefined,
 );
 
 async function refresh(force = false): Promise<void> {
@@ -46,9 +47,12 @@ onMounted(() => {
   <AppPage
     page="propagation"
     body="scroll"
-    :subtitle="pageSubtitle"
     help="Live NOAA solar indices and a WWV-style estimate of which HF bands look open."
   >
+    <template #subtitle>
+      {{ pageSubtitle }}<template v-if="showPropagationUpdated">
+        · updated <TimeText variant="time" :value="conditions!.fetchedAt" /></template>
+    </template>
     <template #secondary="{ compact }">
       <UButton
         icon="i-lucide-refresh-cw"

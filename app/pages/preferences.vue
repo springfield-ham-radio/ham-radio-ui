@@ -167,7 +167,8 @@
               </div>
 
               <p class="text-sm" :class="status === 'error' ? 'text-error' : 'text-muted'">
-                {{ updaterStatusLabel }}
+                <template v-if="updaterStatusLabel !== undefined">{{ updaterStatusLabel }}</template>
+                <template v-else-if="lastCheckAt">Last checked <TimeText :value="lastCheckAt" />.</template>
               </p>
 
               <UProgress
@@ -686,7 +687,6 @@ const {
   applyUpdateAndRelaunch,
   setAutoUpdateEnabled,
 } = useAppUpdater();
-const { formatDateTime } = useTimeFormat();
 const initialSerialPortSettings = readSerialPortSettings();
 const filterCommonPorts = ref(initialSerialPortSettings.filterCommonPorts);
 const excludedPortNames = ref([...initialSerialPortSettings.excludedPortNames]);
@@ -1297,7 +1297,7 @@ const updaterStatusLabel = computed(() => {
   }
 
   if (lastCheckAt.value) {
-    return `Last checked ${formatDateTime(lastCheckAt.value)}.`;
+    return undefined;
   }
 
   return 'Not checked yet.';

@@ -1,7 +1,4 @@
 import type { RadioSettings } from '@springfield/ham-radio-api';
-import { formatChannelPrintDate as formatChannelPrintDateCore } from '~/utils/format-date';
-import type { TimeDisplaySettings } from '~/utils/time-display';
-import type { TimeFormatCallOptions } from '~/utils/time-format';
 import { extraChannelTableFields } from '~/utils/channel-table';
 import { duplexFromFrequencies, formatFrequencyMHz } from '~/utils/channel-edit';
 import { linkedNodeBadges } from '~/utils/linked-nodes';
@@ -454,14 +451,6 @@ export function buildLibraryPrintDocument(input: BuildLibraryPrintDocumentInput)
     rows: input.rows.map((channel) => libraryRowCells(channel, columnIds)),
     walletLines: [],
   };
-}
-
-export function formatChannelPrintDate(
-  date: Date,
-  settings: TimeDisplaySettings,
-  options: TimeFormatCallOptions = {},
-): string {
-  return formatChannelPrintDateCore(date, settings, options);
 }
 
 export function emptyPrintReason(rowCount: number): string | undefined {

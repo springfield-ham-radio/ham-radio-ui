@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createStationLogQso, type StationLogQsoInput } from '../../app/utils/station-log-db.ts';
 import {
-  formatStationLogLocalTime,
   stationLogBandLabel,
   stationLogPotaRef,
   stationLogQrzStatus,
@@ -73,13 +72,6 @@ describe('station-log-summary', () => {
       { label: 'CW', count: 1 },
       { label: 'FM', count: 1 },
     ]);
-  });
-
-  it('formats log time with appearance preferences', () => {
-    expect(formatStationLogLocalTime(startedAt, { zone: 'utc', clock: '24h' })).toBe('2024-06-15 14:30 UTC');
-    expect(formatStationLogLocalTime(startedAt, { zone: 'local', clock: '24h' }, { timeZone: 'America/Chicago' })).toBe(
-      '2024-06-15 09:30 CDT',
-    );
   });
 
   it('returns an empty summary for an empty log', () => {

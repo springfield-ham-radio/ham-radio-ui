@@ -54,7 +54,7 @@ const tooltipText = computed(() => {
     return undefined;
   }
 
-  return tooltip(props.value, { seconds: true });
+  return tooltip(props.value);
 });
 </script>
 

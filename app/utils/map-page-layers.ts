@@ -15,10 +15,10 @@ import {
   type StationAntenna,
 } from '~/utils/antenna-station';
 import { aprsHeardPopupLine } from '~/utils/aprs-heard';
-import { aprsMapFeatures, type AprsMapFeatureProperties } from '~/utils/aprs-map';
+import { aprsMapFeatures, type AprsMapFeatureProperties, type MapPopupLine } from '~/utils/aprs-map';
 import { mergeAprsStationHeardFields } from '~/utils/aprs-stations';
 import type { TimeDisplaySettings } from '~/utils/time-display';
-import { formatDateTime } from '~/utils/time-format';
+import { formatDateTime, tooltip } from '~/utils/time-format';
 import type { AprsStation } from '~/utils/aprs-stations';
 import { MAP_PAGE_ALL_STORED_GROUPS, type MapPageGroupSelection } from '~/utils/map-page-settings';
 import { coordinatesFromPair, type SavedChannel } from '~/utils/saved-channels-db';
@@ -822,22 +822,25 @@ export function mapAprsPopupLines(
   station?: AprsStation,
   nowMs: number = Date.now(),
   timeZone?: string,
-): string[] {
-  const lines = [input.callsign];
+): MapPopupLine[] {
+  const lines: MapPopupLine[] = [{ text: input.callsign }];
 
   if (station) {
     const heardLine = aprsHeardPopupLine(station, nowMs);
 
     if (heardLine) {
-      lines.push(heardLine);
+      lines.push({ text: heardLine });
     }
   }
 
-  lines.push(`Last heard ${formatDateTime(input.lastHeardAt, timeDisplay, { seconds: true, timeZone })}`);
+  lines.push({
+    text: `Last heard ${formatDateTime(input.lastHeardAt, timeDisplay, { seconds: true, timeZone })}`,
+    title: tooltip(input.lastHeardAt, timeDisplay, { timeZone }),
+  });
   const comment = input.comment?.trim();
 
   if (comment) {
-    lines.push(comment);
+    lines.push({ text: comment });
   }
 
   return lines;

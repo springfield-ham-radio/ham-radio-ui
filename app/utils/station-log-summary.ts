@@ -1,6 +1,4 @@
 import { adifBandFromFrequencyHz, type StationLogQso } from '~/utils/station-log-db';
-import type { TimeDisplaySettings } from '~/utils/time-display';
-import { formatDateTime, type TimeFormatCallOptions } from '~/utils/time-format';
 
 export interface StationLogBreakdownRow {
   label: string;
@@ -107,15 +105,6 @@ export function stationLogModeLabel(qso: Pick<StationLogQso, 'mode'>): string {
   }
 
   return mode.toUpperCase();
-}
-
-/** QSO start time for the log table, following appearance time preferences. */
-export function formatStationLogLocalTime(
-  ms: number,
-  settings: TimeDisplaySettings,
-  options: TimeFormatCallOptions = {},
-): string {
-  return formatDateTime(ms, settings, options);
 }
 
 function breakdown(counts: Map<string, number>): StationLogBreakdownRow[] {

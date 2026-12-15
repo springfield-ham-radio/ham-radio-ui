@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { ChannelPackDocument } from '~/utils/channel-pack';
-import { formatChannelPackUpdated } from '~/utils/format-date';
 import {
   CHANNEL_PACK_DIFF_PREVIEW_LIMIT,
   type ChannelPackDiffEntry,
@@ -24,7 +23,7 @@ const emit = defineEmits<{
   apply: [];
 }>();
 
-const { settings: timeDisplay } = useTimeDisplay();
+const { formatDate } = useTimeFormat();
 
 const blockedReason = computed(() => (props.resolution.action === 'blocked' ? props.resolution.reason : undefined));
 const canApply = computed(() => !blockedReason.value && groupName.value.trim().length > 0);
@@ -37,7 +36,7 @@ const summaryLine = computed(
 const headerDescription = computed(() => {
   const author = props.pack.author ? `${props.pack.author} · ` : '';
 
-  return `${author}version ${props.pack.version} · updated ${formatChannelPackUpdated(props.pack.updated, timeDisplay.value)}`;
+  return `${author}version ${props.pack.version} · updated ${formatDate(props.pack.updated)}`;
 });
 
 function diffPrefix(kind: ChannelPackDiffEntry['kind']): string {
