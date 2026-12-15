@@ -339,16 +339,30 @@ export function aprsMapCaption(input: AprsMapCaptionInput): string {
   return `${input.plottedCount} on the map${unlocatedSuffix}.`;
 }
 
+export interface AprsMapHelpRetention {
+  expireEnabled: boolean;
+  expireDays: number;
+}
+
+function aprsSavedStationRetentionText(retention: AprsMapHelpRetention): string {
+  if (!retention.expireEnabled) {
+    return 'Saved stations are never removed automatically.';
+  }
+
+  return `Saved stations are removed after ${retention.expireDays} days unheard.`;
+}
+
 /** Map-specific notes for the help icon beside the station count. */
-export function aprsMapHelpText(input: AprsMapCaptionInput): string {
+export function aprsMapHelpText(input: AprsMapCaptionInput, retention: AprsMapHelpRetention): string {
+  const saved = `Includes stations saved from earlier sessions. ${aprsSavedStationRetentionText(retention)} The radio does not export its stored station list.`;
   let session: string;
 
   if (!input.hasOwnBeacon) {
-    session = 'Heard this session only. The radio does not export its stored station list.';
+    session = saved;
   } else if (input.heardPlottedCount === 0) {
-    session = 'Includes this radio’s beacon position; not heard this session. The radio does not export its stored station list.';
+    session = `Includes this radio’s beacon position. ${saved}`;
   } else {
-    session = 'Includes this radio’s beacon. Other pins were heard this session only. The radio does not export its stored station list.';
+    session = `Includes this radio’s beacon. ${saved}`;
   }
 
   return `${session} ${APRS_MAP_HEARD_LEGEND_FOOTNOTE}`;

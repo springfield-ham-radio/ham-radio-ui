@@ -46,7 +46,6 @@ import {
   mapTripNeedsStartMessage,
   mapAprsDismissPopupOnBackgroundClick,
   mapAprsFeatures,
-  mapAprsHeardStations,
   mapAprsPopupLines,
   storedLibraryGroups,
 } from '~/utils/map-page-layers';
@@ -82,6 +81,7 @@ import {
   type StationLogMapPoint,
 } from '~/utils/station-log-map';
 import type { SavedChannel } from '~/utils/saved-channels-db';
+import { useAprsSharedStations } from '~/composables/useAprsShared';
 import { useLandingReady } from '~/composables/useLandingReady';
 import {
   MAP_PAGE_HELP,
@@ -146,6 +146,7 @@ const { channels: libraryChannels, groups: allGroups, memberships, refresh } = u
 const { qsos: libraryQsos, refresh: refreshStationLog } = useStationLog();
 const { stations: libraryStations, antennas: libraryAntennas, selectedStationId } = useStationAntennas();
 const { snapshots: aprsSnapshots, watchCard: watchAprsCard } = useAprs();
+const sharedAprsStations = useAprsSharedStations();
 
 const useMapFixture = computed(() => import.meta.dev && route.query.fixture === 'map');
 const useLandingFixture = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
@@ -202,7 +203,7 @@ const heardAprsStations = computed(() => {
     return fixture.value.aprsStations;
   }
 
-  return mapAprsHeardStations(Object.values(aprsSnapshots.value).map((snapshot) => snapshot.stations));
+  return sharedAprsStations.value;
 });
 
 const storedGroups = computed(() => storedLibraryGroups(groups.value));

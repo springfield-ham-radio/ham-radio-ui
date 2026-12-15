@@ -795,8 +795,13 @@ function coordinate(degrees: number, minutes: number, hundredths: number, negati
   return negative ? -value : value;
 }
 
-function formatCoordinatePair(latitude: number, longitude: number): string {
+/** Degrees and decimal minutes with hemisphere, matching decoded position labels. */
+export function formatAprsCoordinatePair(latitude: number, longitude: number): string {
   return `${formatAxis(latitude, 'N', 'S')} ${formatAxis(longitude, 'E', 'W')}`;
+}
+
+function formatCoordinatePair(latitude: number, longitude: number): string {
+  return formatAprsCoordinatePair(latitude, longitude);
 }
 
 function formatAxis(value: number, positive: string, negative: string): string {

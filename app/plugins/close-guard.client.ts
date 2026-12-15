@@ -1,5 +1,6 @@
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { shutdownAprsStationPersistence } from '~/utils/aprs-station-persist';
 import { handleAppQuitRequested, handleWindowCloseRequested, registerBrowserBeforeUnload } from '~/utils/close-guard';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { unsavedMemoryCardNames } from '~/utils/unsaved-memory-guard';
@@ -28,6 +29,7 @@ export default defineNuxtPlugin(() => {
       const mainWindow = getCurrentWindow();
 
       await mainWindow.onCloseRequested(async (event) => {
+        await shutdownAprsStationPersistence();
         await handleWindowCloseRequested({
           unsavedCardNames: unsavedNames(),
           event,
@@ -37,14 +39,14 @@ export default defineNuxtPlugin(() => {
       });
 
       await listen('app-quit', () => {
-        void handleAppQuitRequested({
+        void shutdownAprsStationPersistence().then(() => handleAppQuitRequested({
           unsavedCardNames: unsavedNames(),
           confirmQuit: confirmQuitUnsaved,
           exitApp: async (code) => {
             const { exit } = await import('@tauri-apps/plugin-process');
             await exit(code);
           },
-        });
+        }));
       });
     } catch {
       // Browser dev without the Tauri runtime.

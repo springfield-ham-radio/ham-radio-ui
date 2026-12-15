@@ -2,7 +2,7 @@
 
 **Status:** accepted  
 **Date:** 2026-11-07  
-**Related:** [aprs.md](../aprs.md), [cat.md](../cat.md), [0031](./0031-aprs-heard-path.md)
+**Related:** [aprs.md](../aprs.md), [cat.md](../cat.md), [0031](./0031-aprs-heard-path.md), [0035](./0035-saved-aprs-stations.md)
 
 ## Context
 
@@ -17,6 +17,7 @@ Kenwood copies received APRS traffic to the COM jack when menu 604 OUTPUT is ON.
 - Claim the port in the same hold list as CAT so Read, Write, and CAT cannot open it. Releasing the card or pressing Disconnect closes the handle and drops the hold.
 - Parse TNC2 monitor lines in-process. Decode only fields the packet contains. Keep every raw line, including malformed and unsupported packets, in a bounded log. Station rows update field-by-field and keep an older position when a later packet has none.
 - The operator's APRS adapter and baud live on the saved radio (`aprsSerialPort`, `aprsBaudRate`). Saving them does not write the memory `serialPort` or `baudRate`, and the reverse is also true. Connect uses those APRS fields when set. Kiss-only radios (`aprs.mode` `kiss`; see [ADR 0025](./0025-aprs-kiss-only-host.md)) may Connect without a saved `aprsSerialPort` by opening the saved memory/CAT port at the profile baud instead.
+- Heard stations persist locally across restarts; see [ADR 0035](./0035-saved-aprs-stations.md).
 - Show the tab when the installed module sets `capabilities.aprsReceive`. Until that field exists, a TM-D710 model id still shows the tab. A/E/S and G use different port menu numbers; a bare TM-D710 id shows both in the preferences help until the faceplate is confirmed.
 - Plot a station only when its own decoded latitude and longitude are finite and in range. Do not invent a position for ambiguity, objects, or unsupported packets. Fit the map to those stations once; later packets update markers without moving the camera. The log is the session's monitor text, not a copy of the radio's internal station list.
 - No APRS-IS connection, no igate, and no radio menu writes. The passive monitor does not beacon. Opt-in host position beacons are described in [0027](./0027-aprs-position-beacon.md).

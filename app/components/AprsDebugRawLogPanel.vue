@@ -117,7 +117,7 @@ function onClear(): void {
         @click="onClear"
       />
     </div>
-    <p class="shrink-0 text-xs text-muted">Passive text and KISS UI frames land here. Clear decoded lines also clears the station list. It does not write.</p>
+    <p class="shrink-0 text-xs text-muted">Passive text and KISS UI frames land here. Clear decoded lines removes only this session’s raw log, not saved stations. It does not write.</p>
     <div ref="logScroller" class="max-h-36 shrink-0 overflow-auto font-mono text-xs leading-6">
       <p v-if="log.length === 0" class="py-3 text-muted">Raw lines stay here even when the packet is malformed or not decoded.</p>
       <div v-else :style="{ paddingTop: `${logPadTop}px`, paddingBottom: `${logPadBottom}px` }">
