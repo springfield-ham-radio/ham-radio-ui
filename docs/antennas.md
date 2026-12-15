@@ -39,6 +39,12 @@ Each saved radio can also link to an operating **station** (Home, Cabin, and so 
 
 The list is stored in browser localStorage (`ham-radio-station-antennas`). Older payloads that only had a flat antenna list are migrated onto a **Home** station. It is not a radio module and is not synced to GitHub.
 
+### SWR log
+
+Each antenna row under **Preferences → Stations** and each whip under **Preferences → Radios** has an **SWR** button. It opens a slideover where you record **sweeps**: a calendar date (shown as YYYY-MM-DD), an optional note, and SWR readings at dial frequencies in MHz (0.1–1300 MHz). Invalid rows are not saved. Two or more readings in a sweep draw a line; one reading appears as a dot. You can overlay other sweeps for the same antenna on one graph with a legend of date and note (multiple sweeps on the same day with no note are numbered **(1)**, **(2)**, and so on, oldest first). The chart shades overlapping U.S. ham bands, draws dashed lines at SWR 1.5 and 2.0, and auto-scales the SWR axis up to a maximum of 10 (the top tick reads **>10** when a reading is above 10). Hover along the frequency axis to see each overlaid sweep’s real SWR at that MHz (including values above 10).
+
+Sweeps are stored separately in localStorage (`ham-radio-antenna-swr`). Deleting an antenna, removing its station, or removing a radio that carries whips deletes that antenna’s sweeps. Remove confirmations mention the sweep count when it is greater than zero.
+
 ## Propagation
 
 The **Antenna** card sits above solar indices.

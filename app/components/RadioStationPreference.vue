@@ -1,20 +1,38 @@
 <script setup lang="ts">
 import { formatStationLocation, type RadioStation } from '~/utils/antenna-station';
+import { sweepCountForAntennas, swrSweepDeletePhrase } from '~/utils/antenna-swr';
 
 const {
   stations,
+  antennas,
   canRemoveStation,
   addStation,
   saveStation,
   removeStation,
   syncRadioStationAntennas,
 } = useStationAntennas();
+const { store: swrStore } = useAntennaSwr();
 const { radios, unlinkRadiosFromStation } = useSavedRadios();
 
 const editorOpen = ref(false);
 const editing = ref<RadioStation | undefined>();
 const removeConfirmOpen = ref(false);
 const pendingRemove = ref<RadioStation | undefined>();
+
+const removeConfirmMessage = computed(() => {
+  const station = pendingRemove.value;
+
+  if (!station) {
+    return '';
+  }
+
+  const antennaIds = antennas.value
+    .filter((antenna) => !antenna.radioId && antenna.stationId === station.id)
+    .map((antenna) => antenna.id);
+  const sweepPhrase = swrSweepDeletePhrase(sweepCountForAntennas(swrStore.value, antennaIds));
+
+  return `Remove ${station.nickname} and the antennas assigned to it${sweepPhrase}? Radios linked to this site will no longer name it.`;
+});
 
 function openCreate(): void {
   editing.value = undefined;
@@ -134,13 +152,7 @@ function confirmRemove(): void {
       <div class="flex flex-col gap-4 p-5">
         <div>
           <h2 class="text-lg font-semibold text-highlighted">Remove station?</h2>
-          <p class="mt-2 text-sm text-muted">
-            {{
-              pendingRemove
-                ? `Remove ${pendingRemove.nickname} and the antennas assigned to it? Radios linked to this site will no longer name it.`
-                : ''
-            }}
-          </p>
+          <p class="mt-2 text-sm text-muted">{{ removeConfirmMessage }}</p>
         </div>
         <div class="flex justify-end gap-2">
           <UButton label="Cancel" color="neutral" variant="ghost" @click="cancelRemove" />

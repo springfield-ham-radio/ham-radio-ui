@@ -47,6 +47,7 @@
     "@tauri-apps/plugin-sql": "^2.7.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
     "buffer": "^6.0.3",
+    "echarts": "^6.1.0",
     "eventemitter3": "^5.0.4",
     "fflate": "^0.8.4",
     "katex": "^0.19.1",
@@ -56,6 +57,7 @@
     "sortablejs": "^1.15.7",
     "tauri-plugin-serialplugin-api": "4.2.6",
     "vue": "^3.5.47",
+    "vue-echarts": "^8.4.0",
     "vue-router": "^5.7.0"
   },
   "devDependencies": {

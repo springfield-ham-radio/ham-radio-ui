@@ -1502,7 +1502,7 @@ function optionalTimestamp(value: unknown): number | undefined {
   return timestamp > 0 ? timestamp : 1;
 }
 
-function createAntennaId(now: number): string {
+export function createAntennaId(now: number): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
     return globalThis.crypto.randomUUID();
   }
