@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { parseTimeInstant, type TimeInput } from '~/utils/time-format';
+import { parseTimeInstant } from '~/utils/time-format';
 
 const props = withDefaults(
   defineProps<{
@@ -26,7 +26,7 @@ const parsed = computed(() => {
     return undefined;
   }
 
-  return { iso: instant.toISOString(), value: props.value as TimeInput };
+  return { iso: instant.toISOString() };
 });
 
 const label = computed(() => {
@@ -36,17 +36,17 @@ const label = computed(() => {
     return '';
   }
 
-  const options = props.seconds ? { seconds: true as const } : undefined;
+  const options = { seconds: props.seconds };
 
   if (props.variant === 'time') {
-    return formatTime(row.value, options);
+    return formatTime(props.value, options);
   }
 
   if (props.variant === 'date') {
-    return formatDate(row.value, options);
+    return formatDate(props.value, options);
   }
 
-  return formatDateTime(row.value, options);
+  return formatDateTime(props.value, options);
 });
 </script>
 
