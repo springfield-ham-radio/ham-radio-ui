@@ -70,6 +70,11 @@ vi.stubGlobal('useStationAntennas', () => ({
   syncRadioStationAntennas: vi.fn(),
 }));
 
+vi.stubGlobal('useAntennaSwr', () => ({
+  store: ref({ version: 1, sweeps: [] }),
+  removeSweepsForAntennas: vi.fn(),
+}));
+
 vi.stubGlobal('useAddSavedRadio', () => ({ addSavedRadio: vi.fn() }));
 vi.stubGlobal('useCat', () => ({ disconnect }));
 vi.stubGlobal('useAprs', () => ({ disconnect: vi.fn() }));

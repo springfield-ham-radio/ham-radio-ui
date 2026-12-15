@@ -4,12 +4,14 @@ import { effectiveAprsSerialPort } from '~/utils/aprs-connection';
 import { serialPortLabel } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import { formatEquipmentBands, radioBandsFromConfig } from '~/utils/radio-bands';
-import { savedRadioAntennaDetailNames } from '~/utils/antenna-station';
+import { antennasOnRadio, savedRadioAntennaDetailNames } from '~/utils/antenna-station';
+import { antennaIdsFromRadioDelete, sweepCountForAntennas } from '~/utils/antenna-swr';
 import { savedRadioModelLabel, type SavedRadio, type SavedRadioDraft } from '~/utils/saved-radios';
 
 const { radios, saveRadio, deleteRadio } = useSavedRadios();
 const { addSavedRadio } = useAddSavedRadio();
 const { removeRadioAntennas, stations, store: stationAntennaStore, syncRadioStationAntennas } = useStationAntennas();
+const { store: swrStore, removeSweepsForAntennas } = useAntennaSwr();
 const { cardMemoryUnsaved, clearCardSession, configurations } = useRadio();
 const { cardById, closeCard } = useRadioBoard();
 const { disconnect } = useCat();
@@ -68,6 +70,13 @@ const removeConfirmDescription = computed(() => {
     description += ' That card has unsaved memory edits that will be lost.';
   }
 
+  const antennaIds = antennaIdsFromRadioDelete(antennasOnRadio(stationAntennaStore.value, radio.id), radio.id);
+  const sweepCount = sweepCountForAntennas(swrStore.value, antennaIds);
+
+  if (sweepCount > 0) {
+    description += ` This also removes ${sweepCount} SWR sweep${sweepCount === 1 ? '' : 's'}.`;
+  }
+
   return description;
 });
 
@@ -95,6 +104,7 @@ async function confirmRemove(): Promise<void> {
 
     clearCardSession(radio.id);
     closeCard(radio.id);
+    removeSweepsForAntennas(antennaIdsFromRadioDelete(antennasOnRadio(stationAntennaStore.value, radio.id), radio.id));
     removeRadioAntennas(radio.id);
     deleteRadio(radio.id);
   }
