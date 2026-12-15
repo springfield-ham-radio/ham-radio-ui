@@ -13,9 +13,6 @@ import {
   __setAprsStationPersistEnabledForTests,
   initAprsStationPersistence,
   markHeardAprsStationForPersistence,
-  aprsRowToStation,
-  aprsStationToRow,
-  buildAprsStationUpsertSql,
   clearSavedAprsStations,
   countAprsStationsBeforeCutoff,
   cutoffMsForSettings,
@@ -25,6 +22,11 @@ import {
   shutdownAprsStationPersistence,
   sweepAprsStations,
 } from '~/utils/aprs-station-persist';
+import {
+  aprsRowToStation,
+  aprsStationToRow,
+  buildAprsStationUpsertSql,
+} from '~/utils/aprs-station-rows';
 import { createAprsFoldState, foldAprsLine, type AprsStation } from '~/utils/aprs-stations';
 import { createAprsReceiveSession } from '~/utils/aprs-session';
 import { createAprsSessionFoldState, subscribeAprsSharedStations } from '~/utils/aprs-shared-stations';
@@ -225,7 +227,18 @@ describe('APRS station persistence', () => {
     expect(__aprsStationDirtySizeForTests()).toBe(0);
   });
 
-  it('drains every dirty row on shutdown', async () => {
+  it('shutdown resolves without throwing when every flush fails', async () => {
+    __setAprsStationPersistEnabledForTests(true);
+    mockDatabase();
+    commitSqlTransaction.mockRejectedValue(new Error('disk full'));
+    markAprsStationDirty(station('N0CALL', '2026-01-01T00:00:00.000Z'));
+
+    await expect(shutdownAprsStationPersistence()).resolves.toBeUndefined();
+
+    expect(__aprsStationDirtySizeForTests()).toBeGreaterThan(0);
+  });
+
+  it('drains a queue bigger than one batch on shutdown when the database works', async () => {
     __setAprsStationPersistEnabledForTests(true);
     mockDatabase();
 
