@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { ChannelGroup } from '~/utils/channel-groups';
 import type { ChannelPackDocument } from '~/utils/channel-pack';
-import { formatChannelPackUpdated } from '~/utils/format-date';
 import {
   assessChannelPackUpdate,
   ChannelPackFetchError,
@@ -27,6 +26,7 @@ const emit = defineEmits<{
   ];
 }>();
 
+const { formatDate } = useTimeFormat();
 const loading = ref(false);
 const failure = shallowRef<ChannelPackFetchFailure | null>(null);
 const remote = shallowRef<ChannelPackDocument | null>(null);
@@ -138,9 +138,9 @@ const alertDescription = computed(() => {
     return undefined;
   }
 
-  const remoteLine = `Remote version ${remote.value.version} · updated ${formatChannelPackUpdated(remote.value.updated)}`;
+  const remoteLine = `Remote version ${remote.value.version} · updated ${formatDate(remote.value.updated)}`;
   const localLine = props.group.packVersion || props.group.packUpdated
-    ? `Your group version ${props.group.packVersion ?? '—'} · updated ${props.group.packUpdated ? formatChannelPackUpdated(props.group.packUpdated) : '—'}`
+    ? `Your group version ${props.group.packVersion ?? '—'} · updated ${props.group.packUpdated ? formatDate(props.group.packUpdated) : '—'}`
     : undefined;
 
   if (packIdMismatch.value) {

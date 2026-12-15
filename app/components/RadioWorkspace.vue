@@ -42,7 +42,6 @@ import { privilegeValue } from '~/utils/license-people';
 import {
   buildRadioPrintDocument,
   emptyPrintReason,
-  formatChannelPrintDate,
   printScopeSummary,
   resolvePrintRows,
   type ChannelPrintRadioRow,
@@ -78,6 +77,7 @@ const landingHeroOpenEditorChannel = useState<number | undefined>(
 );
 const landingHeroEditorReady = useState('landing-hero-editor-ready', () => false);
 const { openPrintDialog, registerRadioProvider, unregisterRadioProvider } = useChannelPrint();
+const { formatDate } = useTimeFormat();
 
 const {
   channels,
@@ -1292,7 +1292,7 @@ function buildRadioPrintContext() {
         manufacturer,
         model,
         callSign: options.callSign,
-        printedOn: formatChannelPrintDate(new Date()),
+        printedOn: formatDate(new Date()),
         channels,
         extraFields: channelUiFields.value.map((field) => ({
           fieldId: field.fieldId,

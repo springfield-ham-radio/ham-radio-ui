@@ -9,7 +9,7 @@ describe('propagation page status', () => {
     ).toBe('Could not load');
   });
 
-  it('should format SFI and K with an updated time when data is present', () => {
+  it('should format SFI and K without the updated clause', () => {
     const line = propagationPageStatusLine({
       loading: false,
       conditions: {
@@ -19,7 +19,7 @@ describe('propagation page status', () => {
       },
     });
 
-    expect(line).toMatch(/^SFI 148 · K 2 · updated \d{1,2}:\d{2}\s?[AP]M$/);
+    expect(line).toBe('SFI 148 · K 2');
   });
 
   it('should keep the last good indices when a refresh fails', () => {

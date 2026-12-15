@@ -122,12 +122,15 @@
                     class="inline-flex items-center gap-0.5 font-medium"
                     @click="column.toggleSorting()"
                   >
-                    Local Time
+                    Time
                     <UIcon
                       :name="column.getIsSorted() === 'asc' ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
                       class="size-3.5 text-muted"
                     />
                   </button>
+                </template>
+                <template #startedAt-cell="{ row }">
+                  <TimeText :value="row.original.startedAt" />
                 </template>
                 <template #theirCallsign-cell="{ row }">
                   <span :data-qso-row-id="row.original.id">{{ row.original.theirCallsign }}</span>
@@ -192,7 +195,6 @@ import { formatFrequencyMHz } from '~/utils/channel-edit';
 import type { StationLogQso, StationLogQsoInput } from '~/utils/station-log-db';
 import { locationKeyForQso, qslTableLabel } from '~/utils/station-log-map';
 import {
-  formatStationLogLocalTime,
   stationLogBandLabel,
   stationLogPotaRef,
   stationLogQrzStatus,
@@ -265,7 +267,6 @@ const tableMeta = computed(() => {
 });
 
 interface DisplayQso extends StationLogQso {
-  startedLabel: string;
   bandLabel: string;
   modeLabel: string;
   frequencyLabel: string;
@@ -283,7 +284,6 @@ const summary = computed(() => summarizeStationLog(filteredQsos.value));
 const displayQsos = computed<DisplayQso[]>(() => {
   return filteredQsos.value.map((qso) => ({
     ...qso,
-    startedLabel: formatStationLogLocalTime(qso.startedAt),
     bandLabel: stationLogBandLabel(qso),
     modeLabel: qso.submode ? `${qso.mode}/${qso.submode}` : qso.mode,
     frequencyLabel: qso.frequencyHz !== undefined ? formatFrequencyMHz(qso.frequencyHz) : '—',
@@ -317,8 +317,7 @@ const logDefaults = computed<Partial<StationLogQsoInput>>(() => {
 const columns: TableColumn<DisplayQso>[] = [
   {
     accessorKey: 'startedAt',
-    header: 'Local Time',
-    cell: ({ row }) => row.original.startedLabel,
+    header: 'Time',
   },
   {
     accessorKey: 'theirCallsign',

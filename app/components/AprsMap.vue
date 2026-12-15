@@ -207,7 +207,12 @@ function buildPopupContent(station: AprsStation): HTMLDivElement {
       row.style.fontWeight = '600';
     }
 
-    row.textContent = line;
+    row.textContent = line.text;
+
+    if (line.title) {
+      row.title = line.title;
+    }
+
     root.append(row);
   }
 

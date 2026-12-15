@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { MenuCaptureSessionState } from '../../app/utils/menu-capture.ts';
 import {
   buildMenuCaptureStepperItems,
-  formatMenuCaptureStatusTimestamp,
   menuCaptureBaselineStepDescription,
   menuCaptureCaptureStepDescription,
   menuCaptureExportStepDescription,
@@ -33,24 +32,20 @@ describe('menuCaptureStepperModelValue', () => {
   });
 });
 
-describe('formatMenuCaptureStatusTimestamp', () => {
-  it('formats local time as 24-hour HH:mm', () => {
-    expect(formatMenuCaptureStatusTimestamp('2026-11-24T14:02:00.000Z')).toBe('14:02');
-    expect(formatMenuCaptureStatusTimestamp('2026-11-23T09:05:00.000Z')).toBe('09:05');
-  });
-});
-
 describe('menu capture stepper descriptions', () => {
   it('leaves baseline empty before a stored read', () => {
     expect(menuCaptureBaselineStepDescription(session({ baselineReadAt: '', baselineByteLength: 0 }))).toBeUndefined();
   });
 
-  it('formats a baseline read time', () => {
-    expect(menuCaptureBaselineStepDescription(session())).toBe('Baseline read 14:02');
+  it('returns baseline prefix and instant', () => {
+    expect(menuCaptureBaselineStepDescription(session())).toEqual({
+      descriptionPrefix: 'Baseline read',
+      descriptionAt: '2026-11-24T14:02:00.000Z',
+    });
   });
 
   it('shows review copy on the capture step', () => {
-    expect(menuCaptureCaptureStepDescription(session(), 'review')).toBe('Review this change');
+    expect(menuCaptureCaptureStepDescription(session(), 'review')).toEqual({ descriptionPrefix: 'Review this change' });
   });
 
   it('counts kept menus after the first keep', () => {
@@ -58,22 +53,22 @@ describe('menu capture stepper descriptions', () => {
       steps: [{ index: 1 } as MenuCaptureSessionState['steps'][number]],
     });
 
-    expect(menuCaptureCaptureStepDescription(withSteps, 'change')).toBe('1 menu captured');
-    expect(menuCaptureCaptureStepDescription(session({ steps: [{ index: 1 }, { index: 2 }] as MenuCaptureSessionState['steps'] }), 'more')).toBe(
-      '2 menus captured',
-    );
+    expect(menuCaptureCaptureStepDescription(withSteps, 'change')).toEqual({ descriptionPrefix: '1 menu captured' });
+    expect(menuCaptureCaptureStepDescription(session({ steps: [{ index: 1 }, { index: 2 }] as MenuCaptureSessionState['steps'] }), 'more')).toEqual({
+      descriptionPrefix: '2 menus captured',
+    });
   });
 
   it('maps restore failures and verified times', () => {
-    expect(menuCaptureRestoreStepDescription(session({ restore: { status: 'write-failed', writtenAt: 't' } }))).toBe(
-      'Write failed',
-    );
-    expect(
-      menuCaptureRestoreStepDescription(session({ restore: { status: 'read-failed', writtenAt: 't' } })),
-    ).toBe('Verify failed');
-    expect(menuCaptureRestoreStepDescription(session({ restore: { status: 'mismatch', writtenAt: 't' } }))).toBe(
-      'Did not match',
-    );
+    expect(menuCaptureRestoreStepDescription(session({ restore: { status: 'write-failed', writtenAt: 't' } }))).toEqual({
+      descriptionPrefix: 'Write failed',
+    });
+    expect(menuCaptureRestoreStepDescription(session({ restore: { status: 'read-failed', writtenAt: 't' } }))).toEqual({
+      descriptionPrefix: 'Verify failed',
+    });
+    expect(menuCaptureRestoreStepDescription(session({ restore: { status: 'mismatch', writtenAt: 't' } }))).toEqual({
+      descriptionPrefix: 'Did not match',
+    });
     expect(
       menuCaptureRestoreStepDescription(
         session({
@@ -85,14 +80,18 @@ describe('menu capture stepper descriptions', () => {
           },
         }),
       ),
-    ).toBe('Verified 14:05');
+    ).toEqual({ descriptionPrefix: 'Verified', descriptionAt: '2026-11-24T14:05:00.000Z' });
   });
 
-  it('formats export saved time from session export or completedAt', () => {
-    expect(
-      menuCaptureExportStepDescription(session({ export: { savedAt: '2026-11-24T14:10:00.000Z' } })),
-    ).toBe('Saved 14:10');
-    expect(menuCaptureExportStepDescription(session({ completedAt: '2026-11-24T14:10:00.000Z' }))).toBe('Saved 14:10');
+  it('returns export saved instant', () => {
+    expect(menuCaptureExportStepDescription(session({ export: { savedAt: '2026-11-24T14:10:00.000Z' } }))).toEqual({
+      descriptionPrefix: 'Saved',
+      descriptionAt: '2026-11-24T14:10:00.000Z',
+    });
+    expect(menuCaptureExportStepDescription(session({ completedAt: '2026-11-24T14:10:00.000Z' }))).toEqual({
+      descriptionPrefix: 'Saved',
+      descriptionAt: '2026-11-24T14:10:00.000Z',
+    });
   });
 });
 
@@ -115,14 +114,14 @@ describe('menuCaptureRestoreStepShowsAsComplete', () => {
 });
 
 describe('buildMenuCaptureStepperItems', () => {
-  it('builds four rail steps with descriptions', () => {
+  it('builds four rail steps with description parts', () => {
     const items = buildMenuCaptureStepperItems({
       session: session({ steps: [{ index: 1 } as MenuCaptureSessionState['steps'][number]] }),
       phase: 'change',
     });
 
     expect(items.map((item) => item.title)).toEqual(['Baseline', 'Capture', 'Restore', 'Export']);
-    expect(items[0]?.description).toBe('Baseline read 14:02');
-    expect(items[1]?.description).toBe('1 menu captured');
+    expect(items[0]).toMatchObject({ descriptionPrefix: 'Baseline read', descriptionAt: '2026-11-24T14:02:00.000Z' });
+    expect(items[1]).toMatchObject({ descriptionPrefix: '1 menu captured' });
   });
 });

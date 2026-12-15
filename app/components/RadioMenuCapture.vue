@@ -500,6 +500,12 @@ function onStopSessionClick(): void {
           content: 'min-w-0 flex-1',
         }"
       >
+        <template #description="{ item }">
+          <template v-if="item.descriptionPrefix">
+            {{ item.descriptionPrefix }}
+            <TimeText v-if="item.descriptionAt" variant="time" :value="item.descriptionAt" />
+          </template>
+        </template>
         <template #indicator="{ item }">
           <UIcon
             v-if="item.showsAsComplete"
@@ -605,8 +611,14 @@ function onStopSessionClick(): void {
           variant="subtle"
           icon="i-lucide-triangle-alert"
           title="This writes the baseline image"
-          :description="`HamBench will write the baseline read from ${session?.baselineReadAt ?? 'this session'} back to the radio. Every menu you changed on the radio will be reverted.`"
-        />
+        >
+          <template #description>
+            HamBench will write the baseline read from
+            <TimeText v-if="session?.baselineReadAt" :value="session.baselineReadAt" />
+            <template v-else>this session</template>
+            back to the radio. Every menu you changed on the radio will be reverted.
+          </template>
+        </UAlert>
         <UCheckbox v-model="restoreConfirmed" label="I understand. Write the original baseline image to the radio." />
         <UButton
           label="Write original image to radio"

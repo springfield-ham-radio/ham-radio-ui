@@ -4,7 +4,7 @@ The **Channels** tab is HamBench’s portable channel list. The page header show
 
 ## Channel packs
 
-Use **Import / Export** on the Channels page. **Import pack** and **Export pack** read and write a `.hpack` JSON file for one library group. A pack carries the group name, optional author and description, a free-text version, an `updated` timestamp, and an optional `source` URL for a club-hosted file. Export always includes every channel in the open group, not a selection.
+Use **Import / Export** on the Channels page. **Import pack** and **Export pack** read and write a `.hpack` JSON file for one library group. A pack carries the group name, optional author and description, a free-text version, an `updated` timestamp, and an optional `source` URL for a club-hosted file. Export always includes every channel in the open group, not a selection. A bare `updated` date (no time) is read as midnight UTC, so west of UTC it may display as the previous calendar day under **Preferences → Appearance → Times**.
 
 RepeaterBook rows are left out of an export unless you check **Include RepeaterBook rows** and have written permission from RepeaterBook. Included rows carry `provenance: "repeaterbook"` so a later export omits them again by default.
 

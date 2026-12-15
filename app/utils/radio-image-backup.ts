@@ -164,6 +164,8 @@ export function backupFileSegment(value: string): string {
   return cleaned.length > 0 ? cleaned : 'radio';
 }
 
+export const BACKUP_STAMP = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-(\d+))?$/;
+
 /** Local `YYYYMMDD-HHMMSS` stamp, matching the clock the operator sees. */
 export function formatBackupTimestamp(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
@@ -171,15 +173,24 @@ export function formatBackupTimestamp(date: Date): string {
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 }
 
-export function formatBackupTimestampLabel(timestamp: string): string {
-  const match = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-(\d+))?$/.exec(timestamp);
+export function backupTimestampInstant(timestamp: string): { at: Date; duplicate?: string } | undefined {
+  const match = BACKUP_STAMP.exec(timestamp);
 
   if (!match) {
-    return timestamp;
+    return undefined;
   }
 
-  const duplicate = match[7] ? ` (${match[7]})` : '';
-  return `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}:${match[6]}${duplicate}`;
+  return {
+    at: new Date(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3]),
+      Number(match[4]),
+      Number(match[5]),
+      Number(match[6]),
+    ),
+    duplicate: match[7],
+  };
 }
 
 export function backupKindLabel(kind: RadioImageBackupKind): string {
