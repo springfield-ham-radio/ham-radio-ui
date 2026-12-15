@@ -248,6 +248,118 @@ export function plotSwrForChart(reading: SwrReading): { plotSwr: number; offScal
   return { plotSwr: offScale ? CHART_Y_MAX : reading.swr, offScale };
 }
 
+export interface SwrChartTick {
+  value: number;
+  label: string;
+}
+
+export function swrChartNiceStep(spanMHz: number, targetTickCount = 6): number {
+  if (!Number.isFinite(spanMHz) || spanMHz <= 0) {
+    return 1;
+  }
+
+  const rough = spanMHz / Math.max(2, targetTickCount - 1);
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const normalized = rough / magnitude;
+  let niceUnit = 10;
+
+  if (normalized <= 1) {
+    niceUnit = 1;
+  } else if (normalized <= 2) {
+    niceUnit = 2;
+  } else if (normalized <= 5) {
+    niceUnit = 5;
+  }
+
+  return niceUnit * magnitude;
+}
+
+export function formatSwrChartMHzTick(valueMHz: number, stepMHz: number): string {
+  if (stepMHz >= 1) {
+    return String(Math.round(valueMHz));
+  }
+
+  const fractionDigits = stepMHz >= 0.1 ? 1 : stepMHz >= 0.01 ? 2 : 3;
+  const fixed = valueMHz.toFixed(fractionDigits);
+
+  return fixed.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
+}
+
+export function swrChartXTicks(xMinMHz: number, xMaxMHz: number): SwrChartTick[] {
+  const span = xMaxMHz - xMinMHz;
+
+  if (span <= 0) {
+    return [{ value: xMinMHz, label: formatSwrChartMHzTick(xMinMHz, 1) }];
+  }
+
+  let stepMHz = swrChartNiceStep(span, 6);
+  let ticks = buildSwrChartTicksInRange(xMinMHz, xMaxMHz, stepMHz);
+
+  while (ticks.length > 7) {
+    stepMHz = swrChartNiceStep(span, ticks.length - 1);
+    ticks = buildSwrChartTicksInRange(xMinMHz, xMaxMHz, stepMHz);
+    if (ticks.length > 7) {
+      stepMHz *= 2;
+      ticks = buildSwrChartTicksInRange(xMinMHz, xMaxMHz, stepMHz);
+    }
+  }
+
+  while (ticks.length < 4 && stepMHz > span / 50) {
+    stepMHz /= 2;
+    ticks = buildSwrChartTicksInRange(xMinMHz, xMaxMHz, stepMHz);
+  }
+
+  return ticks.map((value) => ({
+    value,
+    label: formatSwrChartMHzTick(value, stepMHz),
+  }));
+}
+
+export function swrChartYTicks(yMax: number, offScaleAbove10: boolean): SwrChartTick[] {
+  const ticks: SwrChartTick[] = [];
+  const seen = new Set<number>();
+
+  function pushTick(value: number, label: string): void {
+    const key = Math.round(value * 100);
+
+    if (seen.has(key) || value < 1 - 1e-9 || value > yMax + 1e-9) {
+      return;
+    }
+
+    seen.add(key);
+    ticks.push({ value, label });
+  }
+
+  for (const anchor of [1, 1.5, 2, 3]) {
+    pushTick(anchor, anchor.toFixed(1));
+  }
+
+  const topWhole = Math.min(10, Math.floor(yMax + 1e-9));
+
+  for (let whole = 4; whole <= topWhole; whole += 1) {
+    if (whole === 10 && offScaleAbove10) {
+      pushTick(10, '>10');
+    } else {
+      pushTick(whole, String(whole));
+    }
+  }
+
+  return ticks.sort((left, right) => left.value - right.value);
+}
+
+function buildSwrChartTicksInRange(minMHz: number, maxMHz: number, stepMHz: number): number[] {
+  const ticks: number[] = [];
+  const first = Math.ceil((minMHz - stepMHz * 0.001) / stepMHz) * stepMHz;
+
+  for (let tick = first; tick <= maxMHz + stepMHz * 0.001; tick += stepMHz) {
+    if (tick >= minMHz - stepMHz * 0.001 && tick <= maxMHz + stepMHz * 0.001) {
+      ticks.push(Number(tick.toPrecision(12)));
+    }
+  }
+
+  return ticks;
+}
+
 export function hamBandsOverlappingMHz(xMinMHz: number, xMaxMHz: number): Array<{ id: string; name: string; startMHz: number; endMHz: number }> {
   const overlays: Array<{ id: string; name: string; startMHz: number; endMHz: number }> = [];
 

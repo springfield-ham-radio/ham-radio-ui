@@ -11,7 +11,9 @@ import {
   removeSwrSweepsForAntennas,
   serializeSwrStore,
   swrChartXDomain,
+  swrChartXTicks,
   swrChartYDomain,
+  swrChartYTicks,
   swrDuplicateFrequencyError,
   swrSweepDeletePhrase,
   todayIsoDate,
@@ -147,5 +149,23 @@ describe('swr chart math', () => {
   it('returns overlapping ham bands across the x range', () => {
     const overlays = hamBandsOverlappingMHz(143, 149);
     expect(overlays.some((overlay) => overlay.id === '2m')).toBe(true);
+  });
+
+  it('chooses round MHz ticks inside the padded domain', () => {
+    const domain = swrChartXDomain([144, 148]);
+    const ticks = swrChartXTicks(domain.xMinMHz, domain.xMaxMHz);
+    const labels = ticks.map((tick) => tick.label);
+
+    expect(ticks.length).toBeGreaterThanOrEqual(4);
+    expect(ticks.length).toBeLessThanOrEqual(7);
+    expect(labels).toContain('144');
+    expect(labels).toContain('148');
+    expect(labels.every((label) => !label.includes('.'))).toBe(true);
+  });
+
+  it('labels the top y tick >10 when readings exceed 10', () => {
+    expect(swrChartYTicks(3, false).map((tick) => tick.label)).toEqual(['1.0', '1.5', '2.0', '3.0']);
+    expect(swrChartYTicks(10, true).find((tick) => tick.value === 10)?.label).toBe('>10');
+    expect(swrChartYTicks(10, false).find((tick) => tick.value === 10)?.label).toBe('10');
   });
 });

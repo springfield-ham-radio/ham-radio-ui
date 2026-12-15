@@ -371,7 +371,7 @@ function toggleOverlay(id: string, checked: boolean): void {
         </div>
 
         <div v-if="chartSeries.length > 0" class="flex flex-col gap-3">
-          <SwrChart :series="chartSeries" />
+          <SwrChart :series="chartSeries" :title="description" />
 
           <ul class="flex flex-wrap gap-3 text-xs text-muted">
             <li v-for="entry in chartSeries" :key="entry.id" class="flex items-center gap-1.5">
