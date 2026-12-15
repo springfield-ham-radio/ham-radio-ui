@@ -73,6 +73,8 @@ describe('time formatter', () => {
     expect(tooltip(decAfternoonUtc, { zone: 'utc', clock: '12h' }, { timeZone: CHICAGO })).toBe(
       '2026-12-12 3:05:42 PM CST',
     );
+    expect(tooltip(midnightUtc, { zone: 'local', clock: '12h' }, { timeZone: CHICAGO })).toBe('2026-12-12 6:00:00 AM UTC');
+    expect(tooltip(decNoonUtc, { zone: 'local', clock: '12h' }, { timeZone: CHICAGO })).toBe('2026-12-12 6:00:00 PM UTC');
   });
 
   it('shows invalid input unchanged', () => {

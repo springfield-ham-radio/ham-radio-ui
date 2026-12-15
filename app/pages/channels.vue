@@ -131,6 +131,7 @@ const addToRadio = entry(IMPORT_EXPORT_IDS.addToRadio);
 const { focusedCardId } = useRadioBoard();
 const { stations, selectedStationId } = useStationAntennas();
 const { unit: storedDistanceUnit } = useDistanceUnit();
+const { settings: timeDisplay } = useTimeDisplay();
 const distanceUnit = computed(() => (landingFixtureActive.value ? 'mi' : storedDistanceUnit.value));
 const distanceStations = computed(() =>
   landingFixtureActive.value ? landingDevFixture().stations : stations.value,
@@ -211,7 +212,9 @@ const activePackMetadataLine = computed(() => {
   }
 
   const version = group.packVersion ? `version ${group.packVersion}` : 'version —';
-  const updated = group.packUpdated ? `updated ${formatChannelPackUpdated(group.packUpdated)}` : 'updated —';
+  const updated = group.packUpdated
+    ? `updated ${formatChannelPackUpdated(group.packUpdated, timeDisplay.value)}`
+    : 'updated —';
 
   return `${version} · ${updated}`;
 });
@@ -1336,7 +1339,7 @@ function buildLibraryPrintContext() {
         layout: options.layout,
         groupLabel,
         callSign: options.callSign,
-        printedOn: formatChannelPrintDate(new Date()),
+        printedOn: formatChannelPrintDate(new Date(), timeDisplay.value),
         rows,
         columnVisibility: columnVisibility.value,
         includeDistance: Boolean(distanceStartPoint.value),

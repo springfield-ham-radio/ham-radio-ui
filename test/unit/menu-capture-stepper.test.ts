@@ -11,6 +11,10 @@ import {
   menuCaptureStepperModelValue,
 } from '../../app/utils/menu-capture-stepper.ts';
 
+const CHICAGO = 'America/Chicago';
+const localSettings = { zone: 'local' as const, clock: '24h' as const };
+const formatOptions = { timeZone: CHICAGO };
+
 function session(overrides: Partial<MenuCaptureSessionState> = {}): MenuCaptureSessionState {
   return {
     sessionId: 's',
@@ -34,19 +38,25 @@ describe('menuCaptureStepperModelValue', () => {
 });
 
 describe('formatMenuCaptureStatusTimestamp', () => {
-  it('formats local time as 24-hour HH:mm', () => {
-    expect(formatMenuCaptureStatusTimestamp('2026-11-24T14:02:00.000Z')).toBe('14:02');
-    expect(formatMenuCaptureStatusTimestamp('2026-11-23T09:05:00.000Z')).toBe('09:05');
+  it('formats local time with zone in a fixed timezone', () => {
+    expect(formatMenuCaptureStatusTimestamp('2026-11-24T14:02:00.000Z', localSettings, formatOptions)).toBe(
+      '08:02 CST',
+    );
+    expect(formatMenuCaptureStatusTimestamp('2026-11-23T09:05:00.000Z', localSettings, formatOptions)).toBe(
+      '03:05 CST',
+    );
   });
 });
 
 describe('menu capture stepper descriptions', () => {
   it('leaves baseline empty before a stored read', () => {
-    expect(menuCaptureBaselineStepDescription(session({ baselineReadAt: '', baselineByteLength: 0 }))).toBeUndefined();
+    expect(
+      menuCaptureBaselineStepDescription(session({ baselineReadAt: '', baselineByteLength: 0 }), localSettings, formatOptions),
+    ).toBeUndefined();
   });
 
   it('formats a baseline read time', () => {
-    expect(menuCaptureBaselineStepDescription(session())).toBe('Baseline read 14:02');
+    expect(menuCaptureBaselineStepDescription(session(), localSettings, formatOptions)).toBe('Baseline read 08:02 CST');
   });
 
   it('shows review copy on the capture step', () => {
@@ -65,13 +75,13 @@ describe('menu capture stepper descriptions', () => {
   });
 
   it('maps restore failures and verified times', () => {
-    expect(menuCaptureRestoreStepDescription(session({ restore: { status: 'write-failed', writtenAt: 't' } }))).toBe(
+    expect(menuCaptureRestoreStepDescription(session({ restore: { status: 'write-failed', writtenAt: 't' } }), localSettings)).toBe(
       'Write failed',
     );
-    expect(
-      menuCaptureRestoreStepDescription(session({ restore: { status: 'read-failed', writtenAt: 't' } })),
-    ).toBe('Verify failed');
-    expect(menuCaptureRestoreStepDescription(session({ restore: { status: 'mismatch', writtenAt: 't' } }))).toBe(
+    expect(menuCaptureRestoreStepDescription(session({ restore: { status: 'read-failed', writtenAt: 't' } }), localSettings)).toBe(
+      'Verify failed',
+    );
+    expect(menuCaptureRestoreStepDescription(session({ restore: { status: 'mismatch', writtenAt: 't' } }), localSettings)).toBe(
       'Did not match',
     );
     expect(
@@ -84,15 +94,19 @@ describe('menu capture stepper descriptions', () => {
             matchesBaseline: true,
           },
         }),
+        localSettings,
+        formatOptions,
       ),
-    ).toBe('Verified 14:05');
+    ).toBe('Verified 08:05 CST');
   });
 
   it('formats export saved time from session export or completedAt', () => {
     expect(
-      menuCaptureExportStepDescription(session({ export: { savedAt: '2026-11-24T14:10:00.000Z' } })),
-    ).toBe('Saved 14:10');
-    expect(menuCaptureExportStepDescription(session({ completedAt: '2026-11-24T14:10:00.000Z' }))).toBe('Saved 14:10');
+      menuCaptureExportStepDescription(session({ export: { savedAt: '2026-11-24T14:10:00.000Z' } }), localSettings, formatOptions),
+    ).toBe('Saved 08:10 CST');
+    expect(menuCaptureExportStepDescription(session({ completedAt: '2026-11-24T14:10:00.000Z' }), localSettings, formatOptions)).toBe(
+      'Saved 08:10 CST',
+    );
   });
 });
 
@@ -119,10 +133,12 @@ describe('buildMenuCaptureStepperItems', () => {
     const items = buildMenuCaptureStepperItems({
       session: session({ steps: [{ index: 1 } as MenuCaptureSessionState['steps'][number]] }),
       phase: 'change',
+      timeDisplay: localSettings,
+      timeFormatOptions: formatOptions,
     });
 
     expect(items.map((item) => item.title)).toEqual(['Baseline', 'Capture', 'Restore', 'Export']);
-    expect(items[0]?.description).toBe('Baseline read 14:02');
+    expect(items[0]?.description).toBe('Baseline read 08:02 CST');
     expect(items[1]?.description).toBe('1 menu captured');
   });
 });

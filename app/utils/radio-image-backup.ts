@@ -6,6 +6,13 @@
  * Turning backups off skips file creation entirely.
  */
 
+import type { TimeDisplaySettings } from '~/utils/time-display';
+import {
+  formatDateTime,
+  instantFromWallClockInZone,
+  type TimeFormatCallOptions,
+} from '~/utils/time-format';
+
 export const RADIO_IMAGE_BACKUP_SETTINGS_KEY = 'ham-radio-image-backups';
 
 /** CHIRP keeps image backups for a year. Match that unless the operator chooses otherwise. */
@@ -171,15 +178,48 @@ export function formatBackupTimestamp(date: Date): string {
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 }
 
-export function formatBackupTimestampLabel(timestamp: string): string {
+function instantFromBackupFileTimestamp(timestamp: string, timeZone?: string): Date | undefined {
+  const match = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-(\d+))?$/.exec(timestamp);
+
+  if (!match) {
+    return undefined;
+  }
+
+  const clock = {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+    hour: Number(match[4]),
+    minute: Number(match[5]),
+    second: Number(match[6]),
+  };
+
+  if (timeZone) {
+    return instantFromWallClockInZone(clock, timeZone);
+  }
+
+  return new Date(clock.year, clock.month - 1, clock.day, clock.hour, clock.minute, clock.second);
+}
+
+export function formatBackupTimestampLabel(
+  timestamp: string,
+  settings: TimeDisplaySettings,
+  options: TimeFormatCallOptions = {},
+): string {
   const match = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-(\d+))?$/.exec(timestamp);
 
   if (!match) {
     return timestamp;
   }
 
+  const instant = instantFromBackupFileTimestamp(timestamp, options.timeZone);
+
+  if (!instant) {
+    return timestamp;
+  }
+
   const duplicate = match[7] ? ` (${match[7]})` : '';
-  return `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}:${match[6]}${duplicate}`;
+  return `${formatDateTime(instant, settings, { ...options, seconds: true })}${duplicate}`;
 }
 
 export function backupKindLabel(kind: RadioImageBackupKind): string {

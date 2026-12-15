@@ -17,9 +17,10 @@ describe('propagation page status', () => {
         kIndex: 2,
         fetchedAt: '2026-12-05T16:40:00.000Z',
       },
+      timeDisplay: { zone: 'utc', clock: '12h' },
     });
 
-    expect(line).toMatch(/^SFI 148 · K 2 · updated \d{1,2}:\d{2}\s?[AP]M$/);
+    expect(line).toBe('SFI 148 · K 2 · updated 4:40 PM UTC');
   });
 
   it('should keep the last good indices when a refresh fails', () => {

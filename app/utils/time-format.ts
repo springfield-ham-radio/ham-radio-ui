@@ -125,6 +125,53 @@ export function formatDateTime(
   return date ? formatParts(date, settings, options, 'datetime') : rawInput(input);
 }
 
+export interface WallClockParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+}
+
+function readWallClockInZone(date: Date, timeZone: string): WallClockParts {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+
+  const value = (type: Intl.DateTimeFormatPartTypes): number => Number(part(parts, type));
+
+  return {
+    year: value('year'),
+    month: value('month'),
+    day: value('day'),
+    hour: value('hour'),
+    minute: value('minute'),
+    second: value('second'),
+  };
+}
+
+/** Interpret wall-clock fields in an IANA zone and return the corresponding instant. */
+export function instantFromWallClockInZone(clock: WallClockParts, timeZone: string): Date {
+  let utcMs = Date.UTC(clock.year, clock.month - 1, clock.day, clock.hour, clock.minute, clock.second);
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const shown = readWallClockInZone(new Date(utcMs), timeZone);
+    const wanted = Date.UTC(clock.year, clock.month - 1, clock.day, clock.hour, clock.minute, clock.second);
+    const actual = Date.UTC(shown.year, shown.month - 1, shown.day, shown.hour, shown.minute, shown.second);
+    utcMs += wanted - actual;
+  }
+
+  return new Date(utcMs);
+}
+
 export function zoneLabel(settings: TimeDisplaySettings, options: TimeFormatCallOptions = {}, at: TimeInput = Date.now()): string {
   const date = parseTimeInstant(at);
 

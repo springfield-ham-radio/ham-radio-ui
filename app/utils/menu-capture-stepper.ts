@@ -1,6 +1,8 @@
 import type { StepperItem } from '@nuxt/ui';
 import type { MenuCaptureSessionState } from '~/utils/menu-capture';
 import { menuCaptureRestoreIsVerified } from '~/utils/menu-capture-restore';
+import type { TimeDisplaySettings } from '~/utils/time-display';
+import { formatTime, type TimeFormatCallOptions } from '~/utils/time-format';
 
 export type MenuCaptureStepperWizardPhase =
   | 'baseline'
@@ -27,22 +29,26 @@ export function menuCaptureStepperModelValue(phase: MenuCaptureStepperWizardPhas
   return phase;
 }
 
-export function formatMenuCaptureStatusTimestamp(iso: string): string {
-  const date = new Date(iso);
+export function formatMenuCaptureStatusTimestamp(
+  iso: string,
+  settings: TimeDisplaySettings,
+  options: TimeFormatCallOptions = {},
+): string {
+  const formatted = formatTime(iso, settings, options);
 
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return formatted.length > 0 ? formatted : '';
 }
 
-export function menuCaptureBaselineStepDescription(session: MenuCaptureSessionState | undefined): string | undefined {
+export function menuCaptureBaselineStepDescription(
+  session: MenuCaptureSessionState | undefined,
+  settings: TimeDisplaySettings,
+  options: TimeFormatCallOptions = {},
+): string | undefined {
   if (!session?.baselineReadAt || session.baselineByteLength === 0) {
     return undefined;
   }
 
-  const time = formatMenuCaptureStatusTimestamp(session.baselineReadAt);
+  const time = formatMenuCaptureStatusTimestamp(session.baselineReadAt, settings, options);
 
   return time ? `Baseline read ${time}` : undefined;
 }
@@ -64,7 +70,11 @@ export function menuCaptureCaptureStepDescription(
   return keptCount === 1 ? '1 menu captured' : `${keptCount} menus captured`;
 }
 
-export function menuCaptureRestoreStepDescription(session: MenuCaptureSessionState | undefined): string | undefined {
+export function menuCaptureRestoreStepDescription(
+  session: MenuCaptureSessionState | undefined,
+  settings: TimeDisplaySettings,
+  options: TimeFormatCallOptions = {},
+): string | undefined {
   const restore = session?.restore;
 
   if (!restore?.writtenAt) {
@@ -78,7 +88,7 @@ export function menuCaptureRestoreStepDescription(session: MenuCaptureSessionSta
       return undefined;
     }
 
-    const time = formatMenuCaptureStatusTimestamp(verifiedAt);
+    const time = formatMenuCaptureStatusTimestamp(verifiedAt, settings, options);
 
     return time ? `Verified ${time}` : undefined;
   }
@@ -98,14 +108,18 @@ export function menuCaptureRestoreStepDescription(session: MenuCaptureSessionSta
   return undefined;
 }
 
-export function menuCaptureExportStepDescription(session: MenuCaptureSessionState | undefined): string | undefined {
+export function menuCaptureExportStepDescription(
+  session: MenuCaptureSessionState | undefined,
+  settings: TimeDisplaySettings,
+  options: TimeFormatCallOptions = {},
+): string | undefined {
   const savedAt = session?.export?.savedAt ?? session?.completedAt;
 
   if (!savedAt) {
     return undefined;
   }
 
-  const time = formatMenuCaptureStatusTimestamp(savedAt);
+  const time = formatMenuCaptureStatusTimestamp(savedAt, settings, options);
 
   return time ? `Saved ${time}` : undefined;
 }
@@ -138,10 +152,13 @@ export function menuCaptureRestoreStepShowsAsComplete(
 export function buildMenuCaptureStepperItems(input: {
   session: MenuCaptureSessionState | undefined;
   phase: MenuCaptureStepperWizardPhase;
+  timeDisplay: TimeDisplaySettings;
+  timeFormatOptions?: TimeFormatCallOptions;
 }): MenuCaptureStepperItem[] {
   const activeValue = menuCaptureStepperModelValue(input.phase);
   const activeIndex = railStepIndex(activeValue);
   const restoreShowsComplete = menuCaptureRestoreStepShowsAsComplete(input.session, activeValue);
+  const formatOptions = input.timeFormatOptions;
 
   const restoreIncompleteOnExport =
     activeValue === 'export' &&
@@ -161,7 +178,7 @@ export function buildMenuCaptureStepperItems(input: {
       title: 'Baseline',
       value: 'baseline',
       stepIndex: 1,
-      description: menuCaptureBaselineStepDescription(input.session),
+      description: menuCaptureBaselineStepDescription(input.session, input.timeDisplay, formatOptions),
       showsAsComplete: activeIndex > 0,
     },
     {
@@ -175,7 +192,7 @@ export function buildMenuCaptureStepperItems(input: {
       title: 'Restore',
       value: 'restore',
       stepIndex: 3,
-      description: menuCaptureRestoreStepDescription(input.session),
+      description: menuCaptureRestoreStepDescription(input.session, input.timeDisplay, formatOptions),
       showsAsComplete: restoreShowsComplete,
       ui: restoreUi,
     },
@@ -183,7 +200,7 @@ export function buildMenuCaptureStepperItems(input: {
       title: 'Export',
       value: 'export',
       stepIndex: 4,
-      description: menuCaptureExportStepDescription(input.session),
+      description: menuCaptureExportStepDescription(input.session, input.timeDisplay, formatOptions),
       showsAsComplete: false,
     },
   ];

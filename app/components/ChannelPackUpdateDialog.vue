@@ -27,6 +27,7 @@ const emit = defineEmits<{
   ];
 }>();
 
+const { settings: timeDisplay } = useTimeDisplay();
 const loading = ref(false);
 const failure = shallowRef<ChannelPackFetchFailure | null>(null);
 const remote = shallowRef<ChannelPackDocument | null>(null);
@@ -138,9 +139,9 @@ const alertDescription = computed(() => {
     return undefined;
   }
 
-  const remoteLine = `Remote version ${remote.value.version} · updated ${formatChannelPackUpdated(remote.value.updated)}`;
+  const remoteLine = `Remote version ${remote.value.version} · updated ${formatChannelPackUpdated(remote.value.updated, timeDisplay.value)}`;
   const localLine = props.group.packVersion || props.group.packUpdated
-    ? `Your group version ${props.group.packVersion ?? '—'} · updated ${props.group.packUpdated ? formatChannelPackUpdated(props.group.packUpdated) : '—'}`
+    ? `Your group version ${props.group.packVersion ?? '—'} · updated ${props.group.packUpdated ? formatChannelPackUpdated(props.group.packUpdated, timeDisplay.value) : '—'}`
     : undefined;
 
   if (packIdMismatch.value) {

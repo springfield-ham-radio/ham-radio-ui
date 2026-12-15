@@ -686,6 +686,7 @@ const {
   applyUpdateAndRelaunch,
   setAutoUpdateEnabled,
 } = useAppUpdater();
+const { formatDateTime } = useTimeFormat();
 const initialSerialPortSettings = readSerialPortSettings();
 const filterCommonPorts = ref(initialSerialPortSettings.filterCommonPorts);
 const excludedPortNames = ref([...initialSerialPortSettings.excludedPortNames]);
@@ -1296,7 +1297,7 @@ const updaterStatusLabel = computed(() => {
   }
 
   if (lastCheckAt.value) {
-    return `Last checked ${new Date(lastCheckAt.value).toLocaleString()}.`;
+    return `Last checked ${formatDateTime(lastCheckAt.value)}.`;
   }
 
   return 'Not checked yet.';

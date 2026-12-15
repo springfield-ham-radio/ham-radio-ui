@@ -24,6 +24,8 @@ const emit = defineEmits<{
   apply: [];
 }>();
 
+const { settings: timeDisplay } = useTimeDisplay();
+
 const blockedReason = computed(() => (props.resolution.action === 'blocked' ? props.resolution.reason : undefined));
 const canApply = computed(() => !blockedReason.value && groupName.value.trim().length > 0);
 const actionLabel = computed(() => (props.resolution.action === 'create' ? 'Create group' : 'Update group'));
@@ -35,7 +37,7 @@ const summaryLine = computed(
 const headerDescription = computed(() => {
   const author = props.pack.author ? `${props.pack.author} · ` : '';
 
-  return `${author}version ${props.pack.version} · updated ${formatChannelPackUpdated(props.pack.updated)}`;
+  return `${author}version ${props.pack.version} · updated ${formatChannelPackUpdated(props.pack.updated, timeDisplay.value)}`;
 });
 
 function diffPrefix(kind: ChannelPackDiffEntry['kind']): string {

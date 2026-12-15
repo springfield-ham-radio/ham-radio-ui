@@ -29,6 +29,7 @@ const { entry, run } = useImportExportRunner();
 const restoreRadioImage = entry(IMPORT_EXPORT_IDS.restoreRadioImage);
 
 const desktop = isTauriRuntime();
+const { settings: timeDisplay } = useTimeDisplay();
 const settings = ref<RadioImageBackupSettings>(readRadioImageBackupSettings());
 const backups = ref<RadioImageBackupListing[]>([]);
 const listError = ref('');
@@ -44,7 +45,7 @@ const rows = computed(() =>
       fileName: backup.fileName,
       title: parsed ? `${parsed.manufacturer} ${parsed.model}` : backup.fileName,
       detail: parsed
-        ? `${formatBackupTimestampLabel(parsed.timestamp)} · ${backupKindLabel(parsed.kind)}`
+        ? `${formatBackupTimestampLabel(parsed.timestamp, timeDisplay.value)} · ${backupKindLabel(parsed.kind)}`
         : 'Radio image backup',
     };
   }),

@@ -85,12 +85,26 @@ const exportCompleted = ref(false);
 const exporting = ref(false);
 const lastSavedToDownloadsPath = ref<string | undefined>();
 
+const { settings: timeDisplay } = useTimeDisplay();
+const { formatDateTime } = useTimeFormat();
+
 const stepperItems = computed(() =>
   buildMenuCaptureStepperItems({
     session: session.value,
     phase: phase.value,
+    timeDisplay: timeDisplay.value,
   }),
 );
+
+const restoreBaselineDescription = computed(() => {
+  const at = session.value?.baselineReadAt;
+
+  if (!at) {
+    return 'HamBench will write the baseline read from this session back to the radio. Every menu you changed on the radio will be reverted.';
+  }
+
+  return `HamBench will write the baseline read from ${formatDateTime(at)} back to the radio. Every menu you changed on the radio will be reverted.`;
+});
 
 const stepperModelValue = computed(() => menuCaptureStepperModelValue(phase.value));
 
@@ -605,7 +619,7 @@ function onStopSessionClick(): void {
           variant="subtle"
           icon="i-lucide-triangle-alert"
           title="This writes the baseline image"
-          :description="`HamBench will write the baseline read from ${session?.baselineReadAt ?? 'this session'} back to the radio. Every menu you changed on the radio will be reverted.`"
+          :description="restoreBaselineDescription"
         />
         <UCheckbox v-model="restoreConfirmed" label="I understand. Write the original baseline image to the radio." />
         <UButton

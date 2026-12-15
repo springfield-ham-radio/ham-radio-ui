@@ -8,12 +8,14 @@ useHead({ title: 'Propagation' });
 const conditions = ref<SolarConditions | undefined>();
 const loading = ref(false);
 const error = ref<string | undefined>();
+const { settings: timeDisplay } = useTimeDisplay();
 
 const pageSubtitle = computed(() =>
   propagationPageStatusLine({
     loading: loading.value,
     error: error.value,
     conditions: conditions.value,
+    timeDisplay: timeDisplay.value,
   }),
 );
 

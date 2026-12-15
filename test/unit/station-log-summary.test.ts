@@ -75,9 +75,11 @@ describe('station-log-summary', () => {
     ]);
   });
 
-  it('formats local time in an explicit timezone', () => {
-    expect(formatStationLogLocalTime(startedAt, 'UTC')).toBe('2024-06-15 14:30');
-    expect(formatStationLogLocalTime(startedAt, 'America/Chicago')).toBe('2024-06-15 09:30');
+  it('formats log time with appearance preferences', () => {
+    expect(formatStationLogLocalTime(startedAt, { zone: 'utc', clock: '24h' })).toBe('2024-06-15 14:30 UTC');
+    expect(formatStationLogLocalTime(startedAt, { zone: 'local', clock: '24h' }, { timeZone: 'America/Chicago' })).toBe(
+      '2024-06-15 09:30 CDT',
+    );
   });
 
   it('returns an empty summary for an empty log', () => {

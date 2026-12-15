@@ -1,4 +1,6 @@
 import { adifBandFromFrequencyHz, type StationLogQso } from '~/utils/station-log-db';
+import type { TimeDisplaySettings } from '~/utils/time-display';
+import { formatDateTime, type TimeFormatCallOptions } from '~/utils/time-format';
 
 export interface StationLogBreakdownRow {
   label: string;
@@ -107,25 +109,13 @@ export function stationLogModeLabel(qso: Pick<StationLogQso, 'mode'>): string {
   return mode.toUpperCase();
 }
 
-/**
- * Local date and time as YYYY-MM-DD HH:mm in the given IANA timezone.
- * Omit the timezone to use the computer's local zone.
- */
-export function formatStationLogLocalTime(ms: number, timeZone?: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(ms));
-
-  const value = (type: Intl.DateTimeFormatPartTypes): string =>
-    parts.find((part) => part.type === type)?.value ?? '';
-
-  return `${value('year')}-${value('month')}-${value('day')} ${value('hour')}:${value('minute')}`;
+/** QSO start time for the log table, following appearance time preferences. */
+export function formatStationLogLocalTime(
+  ms: number,
+  settings: TimeDisplaySettings,
+  options: TimeFormatCallOptions = {},
+): string {
+  return formatDateTime(ms, settings, options);
 }
 
 function breakdown(counts: Map<string, number>): StationLogBreakdownRow[] {

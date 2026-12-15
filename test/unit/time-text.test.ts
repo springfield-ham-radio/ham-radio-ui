@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TimeText from '../../app/components/TimeText.vue';
 import { useTimeDisplay } from '../../app/composables/useTimeDisplay.ts';
 import { useTimeFormat } from '../../app/composables/useTimeFormat.ts';
+import { tooltip as formatTooltip } from '../../app/utils/time-format.ts';
 
 const stateStore = new Map<string, ReturnType<typeof ref>>();
 const decInstant = '2026-12-12T21:05:42.000Z';
@@ -38,6 +39,14 @@ describe('TimeText', () => {
         variant: 'time',
         seconds: true,
       },
+      global: {
+        stubs: {
+          UTooltip: {
+            props: ['text'],
+            template: '<span class="u-tooltip" :data-tooltip="text"><slot /></span>',
+          },
+        },
+      },
     });
 
     const time = wrapper.find('time');
@@ -48,8 +57,10 @@ describe('TimeText', () => {
   });
 
   it('renders nothing when value is null or invalid', () => {
-    expect(mount(TimeText, { props: { value: null } }).find('time').exists()).toBe(false);
-    expect(mount(TimeText, { props: { value: 'not-a-date' } }).find('time').exists()).toBe(false);
+    const stub = { stubs: { UTooltip: { template: '<span><slot /></span>' } } };
+
+    expect(mount(TimeText, { props: { value: null }, global: stub }).find('time').exists()).toBe(false);
+    expect(mount(TimeText, { props: { value: 'not-a-date' }, global: stub }).find('time').exists()).toBe(false);
   });
 
   it('updates when display settings change', async () => {
@@ -58,6 +69,14 @@ describe('TimeText', () => {
 
     const wrapper = mount(TimeText, {
       props: { value: decInstant, variant: 'time', seconds: true },
+      global: {
+        stubs: {
+          UTooltip: {
+            props: ['text'],
+            template: '<span class="u-tooltip" :data-tooltip="text"><slot /></span>',
+          },
+        },
+      },
     });
 
     expect(wrapper.find('time').text()).toBe('21:05:42 UTC');
@@ -71,5 +90,42 @@ describe('TimeText', () => {
     await nextTick();
 
     expect(wrapper.find('time').text()).toBe('21:05:42 UTC');
+  });
+
+  it('wraps clock times in a zone tooltip', async () => {
+    const { settings, setZone } = useTimeDisplay();
+    setZone('utc');
+
+    const wrapper = mount(TimeText, {
+      props: { value: decInstant, variant: 'datetime', seconds: true },
+      global: {
+        stubs: {
+          UTooltip: {
+            props: ['text'],
+            template: '<span class="u-tooltip" :data-tooltip="text"><slot /></span>',
+          },
+        },
+      },
+    });
+
+    expect(wrapper.find('.u-tooltip').attributes('data-tooltip')).toBe(formatTooltip(decInstant, settings.value));
+    expect(wrapper.find('time').exists()).toBe(true);
+  });
+
+  it('skips tooltips on date-only values', () => {
+    const wrapper = mount(TimeText, {
+      props: { value: decInstant, variant: 'date' },
+      global: {
+        stubs: {
+          UTooltip: {
+            props: ['text'],
+            template: '<span class="u-tooltip" :data-tooltip="text"><slot /></span>',
+          },
+        },
+      },
+    });
+
+    expect(wrapper.find('.u-tooltip').exists()).toBe(false);
+    expect(wrapper.find('time').text()).toBe('2026-12-12');
   });
 });

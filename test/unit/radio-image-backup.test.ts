@@ -118,7 +118,9 @@ describe('radio image backup files', () => {
     });
     expect(backupFileSegment('Yaesu Musen')).toBe('Yaesu-Musen');
     expect(backupKindLabel('prewrite')).toBe('Before write');
-    expect(formatBackupTimestampLabel('20261003-171455')).toBe('2026-10-03 17:14:55');
+    expect(
+      formatBackupTimestampLabel('20261003-171455', { zone: 'local', clock: '24h' }, { timeZone: 'America/Chicago' }),
+    ).toBe('2026-10-03 17:14:55 CDT');
   });
 
   it('should match a backup to the installed radio', () => {

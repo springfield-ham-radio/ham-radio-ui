@@ -78,6 +78,7 @@ const landingHeroOpenEditorChannel = useState<number | undefined>(
 );
 const landingHeroEditorReady = useState('landing-hero-editor-ready', () => false);
 const { openPrintDialog, registerRadioProvider, unregisterRadioProvider } = useChannelPrint();
+const { settings: timeDisplay } = useTimeDisplay();
 
 const {
   channels,
@@ -1292,7 +1293,7 @@ function buildRadioPrintContext() {
         manufacturer,
         model,
         callSign: options.callSign,
-        printedOn: formatChannelPrintDate(new Date()),
+        printedOn: formatChannelPrintDate(new Date(), timeDisplay.value),
         channels,
         extraFields: channelUiFields.value.map((field) => ({
           fieldId: field.fieldId,
