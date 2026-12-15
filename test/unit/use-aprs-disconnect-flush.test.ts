@@ -1,13 +1,17 @@
 import { effectScope, ref } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const flushAprsStationWrites = vi.fn(async () => undefined);
+const flushAprsStationWrites = vi.fn();
 const stateStore = new Map<string, ReturnType<typeof ref>>();
 
-vi.mock('~/utils/aprs-station-persist', () => ({
-  flushAprsStationWrites: (...args: unknown[]) => flushAprsStationWrites(...args),
-  markHeardAprsStationForPersistence: vi.fn(),
-}));
+vi.mock('~/utils/aprs-station-persist', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/utils/aprs-station-persist')>();
+
+  return {
+    ...actual,
+    flushAprsStationWrites: (...args: unknown[]) => flushAprsStationWrites(...args),
+  };
+});
 
 vi.mock('~/utils/aprs-serial', () => ({
   openAprsReceivePort: vi.fn(),

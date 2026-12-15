@@ -29,24 +29,33 @@ export default defineNuxtPlugin(() => {
       const mainWindow = getCurrentWindow();
 
       await mainWindow.onCloseRequested(async (event) => {
-        await shutdownAprsStationPersistence();
-        await handleWindowCloseRequested({
-          unsavedCardNames: unsavedNames(),
-          event,
-          confirmQuit: confirmQuitUnsaved,
-          destroyWindow: () => mainWindow.destroy(),
-        });
+        try {
+          await shutdownAprsStationPersistence();
+        } finally {
+          await handleWindowCloseRequested({
+            unsavedCardNames: unsavedNames(),
+            event,
+            confirmQuit: confirmQuitUnsaved,
+            destroyWindow: () => mainWindow.destroy(),
+          });
+        }
       });
 
       await listen('app-quit', () => {
-        void shutdownAprsStationPersistence().then(() => handleAppQuitRequested({
-          unsavedCardNames: unsavedNames(),
-          confirmQuit: confirmQuitUnsaved,
-          exitApp: async (code) => {
-            const { exit } = await import('@tauri-apps/plugin-process');
-            await exit(code);
-          },
-        }));
+        void (async () => {
+          try {
+            await shutdownAprsStationPersistence();
+          } finally {
+            await handleAppQuitRequested({
+              unsavedCardNames: unsavedNames(),
+              confirmQuit: confirmQuitUnsaved,
+              exitApp: async (code) => {
+                const { exit } = await import('@tauri-apps/plugin-process');
+                await exit(code);
+              },
+            });
+          }
+        })();
       });
     } catch {
       // Browser dev without the Tauri runtime.

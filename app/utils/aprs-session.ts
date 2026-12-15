@@ -115,7 +115,7 @@ export function createAprsReceiveSession(
       connected: port?.isOpen === true,
       path,
       error,
-      stations: folded.stations.map((station) => ({ ...station })),
+      stations: folded.stations,
       log: folded.log.map((entry) => ({ ...entry })),
     };
   }

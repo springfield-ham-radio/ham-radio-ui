@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { decodeAprsMonitorLine } from '~/utils/aprs-decode';
 import {
   aprsSharedStationList,
-  aprsSharedStationsRef,
+  aprsSharedStationsGeneration,
+  aprsSharedStationsPublished,
   clearAprsSharedStations,
   createAprsSessionFoldState,
   notifyAprsSharedStationsChanged,
@@ -24,7 +25,10 @@ function sampleStation(call: string): AprsStation {
 
 /** Mirrors `useAprsSharedStations` without Nuxt auto-imports. */
 function sharedStationsComputed() {
-  return computed(() => aprsSharedStationsRef.value);
+  return computed(() => {
+    aprsSharedStationsGeneration.value;
+    return aprsSharedStationsPublished;
+  });
 }
 
 describe('APRS shared station list reactivity', () => {

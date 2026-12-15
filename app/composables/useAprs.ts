@@ -4,8 +4,7 @@ import { openAprsReceivePort } from '~/utils/aprs-serial';
 import type { AprsHostFlowControl, AprsHostSerialLines } from '~/utils/aprs-serial-options';
 import { isPortMissingError } from '~/utils/serial-port-reconnect';
 import { aprsMyCallField } from '~/utils/aprs-my-call';
-import { subscribeAprsSharedStations } from '~/utils/aprs-shared-stations';
-import { flushAprsStationWrites, markHeardAprsStationForPersistence } from '~/utils/aprs-station-persist';
+import { flushAprsStationWritesBestEffort, markHeardAprsStationForPersistence } from '~/utils/aprs-station-persist';
 import {
   aprsHoldPaths,
   createAprsReceiveSession,
@@ -17,11 +16,6 @@ import type { AprsFoldOrigin, AprsStation } from '~/utils/aprs-stations';
 
 const sessions = new Map<string, AprsReceiveSession>();
 let resolveMyCall: (cardId: string) => string = () => '';
-let republishSnapshots: (() => void) | undefined;
-
-subscribeAprsSharedStations(() => {
-  republishSnapshots?.();
-});
 
 /** Fold a KISS UI payload into the station list. No port is opened and nothing is written. */
 export function ingestAprsAx25Ui(cardId: string, payload: Uint8Array, options?: { origin?: AprsFoldOrigin }): void {
@@ -79,12 +73,6 @@ export function useAprs() {
 
     snapshots.value = { ...snapshots.value, [cardId]: session.snapshot() };
   }
-
-  republishSnapshots = () => {
-    for (const cardId of sessions.keys()) {
-      publish(cardId);
-    }
-  };
 
   function syncHolds(next: Record<string, string>): void {
     cardPorts.value = next;
@@ -176,7 +164,7 @@ export function useAprs() {
     }
 
     await session.disconnect();
-    await flushAprsStationWrites();
+    await flushAprsStationWritesBestEffort();
     syncHolds(nextAprsPortHolds(cardPorts.value, cardId, undefined));
     publish(cardId);
   }

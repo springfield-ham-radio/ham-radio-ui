@@ -124,22 +124,72 @@ async function flushOneBatch(forShutdown = false): Promise<boolean> {
   }
 }
 
-export async function flushAprsStationWrites(options?: { forShutdown?: boolean }): Promise<void> {
-  while (flushInFlight) await flushInFlight;
+async function awaitInFlightFlush(forShutdown: boolean): Promise<void> {
+  if (!flushInFlight) {
+    return;
+  }
+
+  try {
+    await flushInFlight;
+  } catch (cause) {
+    if (!forShutdown) {
+      throw cause;
+    }
+  }
+}
+
+async function runFlushAprsStationWrites(forShutdown: boolean): Promise<void> {
+  await awaitInFlightFlush(forShutdown);
+
   while (dirty.size > 0) {
-    flushInFlight = flushOneBatch(options?.forShutdown === true).finally(() => {
+    flushInFlight = flushOneBatch(forShutdown).finally(() => {
       flushInFlight = undefined;
     });
-    if (!(await flushInFlight)) break;
+
+    if (!(await flushInFlight)) {
+      break;
+    }
+  }
+}
+
+export async function flushAprsStationWrites(options?: { forShutdown?: boolean }): Promise<void> {
+  const forShutdown = options?.forShutdown === true;
+
+  if (forShutdown) {
+    try {
+      await runFlushAprsStationWrites(true);
+    } catch {
+      // Best effort during shutdown; errors are handled by the caller.
+    }
+
+    return;
+  }
+
+  await runFlushAprsStationWrites(false);
+}
+
+export async function flushAprsStationWritesBestEffort(): Promise<void> {
+  try {
+    await flushAprsStationWrites();
+  } catch (cause) {
+    logFlushFailure(cause);
   }
 }
 
 export async function clearSavedAprsStations(): Promise<void> {
   await flushAprsStationWrites();
-  dirty.clear();
+
   if (persistenceEnabled) {
     await (await getStationLogDatabase()).execute('DELETE FROM aprs_stations');
   }
+
+  dirty.clear();
+
+  if (flushTimer !== undefined) {
+    clearTimeout(flushTimer);
+    flushTimer = undefined;
+  }
+
   clearAprsSharedStations();
   notifyAprsSavedStationCountChanged();
 }
@@ -182,21 +232,46 @@ export async function applyAprsStationSettingsChange(settings: AprsStationSettin
 }
 
 export async function shutdownAprsStationPersistence(): Promise<void> {
-  if (flushTimer !== undefined) {
-    clearTimeout(flushTimer);
-    flushTimer = undefined;
-  }
-  const started = Date.now();
-  let attempts = 0;
   let exitLogged = false;
-  while ((dirty.size > 0 || flushInFlight) && attempts < SHUTDOWN_FLUSH_MAX_ATTEMPTS && Date.now() - started < SHUTDOWN_FLUSH_LIMIT_MS) {
-    attempts += 1;
-    await flushAprsStationWrites({ forShutdown: true });
-    if (dirty.size === 0) return;
-  }
-  if (dirty.size > 0 && !exitLogged) {
+
+  const logExitFailure = () => {
+    if (exitLogged) {
+      return;
+    }
+
     exitLogged = true;
     console.warn('Could not save all APRS stations before exit');
+  };
+
+  try {
+    if (flushTimer !== undefined) {
+      clearTimeout(flushTimer);
+      flushTimer = undefined;
+    }
+
+    await Promise.race([
+      (async () => {
+        let attempts = 0;
+
+        while ((dirty.size > 0 || flushInFlight) && attempts < SHUTDOWN_FLUSH_MAX_ATTEMPTS) {
+          attempts += 1;
+          await flushAprsStationWrites({ forShutdown: true });
+
+          if (dirty.size === 0 && !flushInFlight) {
+            return;
+          }
+        }
+      })(),
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, SHUTDOWN_FLUSH_LIMIT_MS);
+      }),
+    ]);
+
+    if (dirty.size > 0 || flushInFlight) {
+      logExitFailure();
+    }
+  } catch {
+    logExitFailure();
   }
 }
 

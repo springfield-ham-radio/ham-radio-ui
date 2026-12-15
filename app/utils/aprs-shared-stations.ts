@@ -1,12 +1,23 @@
-import { shallowRef, triggerRef } from 'vue';
+import { ref, shallowRef } from 'vue';
 import { createAprsFoldState, type AprsFoldState, type AprsStation } from '~/utils/aprs-stations';
 
 /** One ordered station list for the whole app (newest first). */
 export const aprsSharedStationList: AprsStation[] = [];
 export const aprsSharedStationByCall = new Map<string, AprsStation>();
 
-/** Shallow ref over the shared list; call `notifyAprsSharedStationsChanged` after in-place edits. */
+/** Shallow ref over the shared list (legacy). */
 export const aprsSharedStationsRef = shallowRef(aprsSharedStationList);
+
+/** New array identity after each `notifyAprsSharedStationsChanged` (one shallow copy per publish). */
+export let aprsSharedStationsPublished: readonly AprsStation[] = aprsSharedStationList;
+
+/** Bumped on every shared-list edit so computeds and watches re-run. */
+export const aprsSharedStationsGeneration = ref(0);
+
+function publishSharedStationsView(): void {
+  aprsSharedStationsPublished = [...aprsSharedStationList];
+  aprsSharedStationsGeneration.value += 1;
+}
 
 const listeners = new Set<() => void>();
 
@@ -25,7 +36,7 @@ export function subscribeAprsSharedStations(listener: () => void): () => void {
 }
 
 export function notifyAprsSharedStationsChanged(): void {
-  triggerRef(aprsSharedStationsRef);
+  publishSharedStationsView();
 
   for (const listener of listeners) {
     listener();
