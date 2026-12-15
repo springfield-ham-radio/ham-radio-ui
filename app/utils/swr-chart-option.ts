@@ -12,6 +12,7 @@ import {
   hamBandsOverlappingMHz,
   plotSwrForChart,
   swrChartXDomain,
+  swrChartYAxisTickValues,
   swrChartYMax,
   type SwrReading,
 } from '~/utils/antenna-swr';
@@ -190,6 +191,7 @@ export function buildSwrChartOption(input: {
   });
 
   const { yMax, showTopClampLabel, interval } = swrChartYMax(plottedSwrValues, hasReadingAboveTen);
+  const yTickValues = swrChartYAxisTickValues(yMax, interval);
 
   return {
     backgroundColor: 'transparent',
@@ -283,7 +285,6 @@ export function buildSwrChartOption(input: {
       name: 'SWR',
       min: 1,
       max: yMax,
-      interval,
       nameLocation: 'middle',
       nameRotate: 90,
       nameGap: 52,
@@ -294,6 +295,7 @@ export function buildSwrChartOption(input: {
       axisLabel: {
         color: theme.textMuted,
         fontSize: 11,
+        customValues: yTickValues,
         formatter(value: number) {
           if (showTopClampLabel && value >= yMax - 1e-9) {
             return '>10';
@@ -306,15 +308,19 @@ export function buildSwrChartOption(input: {
           return value.toFixed(1).replace(/\.0$/, '');
         },
       },
-      axisLine: {
-        lineStyle: {
-          color: theme.border,
-        },
+      axisTick: {
+        alignWithLabel: true,
+        customValues: yTickValues,
       },
       splitLine: {
         lineStyle: {
           color: theme.border,
           opacity: 0.35,
+        },
+      },
+      axisLine: {
+        lineStyle: {
+          color: theme.border,
         },
       },
     },
@@ -359,12 +365,12 @@ function buildMarkLines(
       {
         yAxis: 1.5,
         lineStyle: { color: theme.warning, type: 'dashed', width: 1.5 },
-        label: { color: theme.warning, formatter: '1.5' },
+        label: { color: theme.warning, formatter: '1.5', position: 'insideEndBottom' },
       },
       {
         yAxis: 2,
         lineStyle: { color: theme.error, type: 'dashed', width: 1.5 },
-        label: { color: theme.error, formatter: '2.0' },
+        label: { color: theme.error, formatter: '2.0', position: 'insideEndTop' },
       },
       ...bandEdges.map((edge) => ({
         xAxis: edge.xAxis,

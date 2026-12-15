@@ -6,6 +6,7 @@ import {
   sortSwrReadings,
   swrDateFieldError,
   swrDuplicateFrequencyError,
+  sweepDisplayLabels,
   todayIsoDate,
   type SwrReading,
   type SwrSweep,
@@ -66,6 +67,7 @@ watch(sweeps, () => {
 });
 
 const selectedSweep = computed(() => sweeps.value.find((sweep) => sweep.id === selectedId.value));
+const sweepLabels = computed(() => sweepDisplayLabels(sweeps.value));
 
 const chartSeries = computed((): SwrChartSeries[] => {
   const series: SwrChartSeries[] = [];
@@ -74,7 +76,7 @@ const chartSeries = computed((): SwrChartSeries[] => {
   if (primary && primary.readings.length > 0) {
     series.push({
       id: primary.id,
-      label: sweepLabel(primary),
+      label: sweepLabels.value.get(primary.id) ?? primary.date,
       color: PRIMARY_COLOR,
       readings: primary.readings,
       primary: true,
@@ -92,7 +94,7 @@ const chartSeries = computed((): SwrChartSeries[] => {
 
     series.push({
       id: sweep.id,
-      label: sweepLabel(sweep),
+      label: sweepLabels.value.get(sweep.id) ?? sweep.date,
       color: OVERLAY_COLORS[overlayIndex % OVERLAY_COLORS.length]!,
       readings: sweep.readings,
     });
@@ -103,11 +105,6 @@ const chartSeries = computed((): SwrChartSeries[] => {
 });
 
 const overlayChoices = computed(() => sweeps.value.filter((sweep) => sweep.id !== selectedId.value));
-
-function sweepLabel(sweep: SwrSweep): string {
-  const note = sweep.note?.trim();
-  return note ? `${sweep.date} — ${note}` : sweep.date;
-}
 
 function close(): void {
   emit('update:open', false);
@@ -384,7 +381,7 @@ function toggleOverlay(id: string, checked: boolean): void {
                 :model-value="overlayIds.includes(sweep.id)"
                 @update:model-value="toggleOverlay(sweep.id, $event === true)"
               />
-              {{ sweepLabel(sweep) }}
+              {{ sweepLabels.get(sweep.id) ?? sweep.date }}
             </label>
           </div>
         </div>

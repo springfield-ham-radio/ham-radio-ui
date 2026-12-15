@@ -72,9 +72,11 @@ describe('buildSwrChartOption', () => {
     });
 
     expect((option.yAxis as YAXisComponentOption).max).toBe(10);
+    expect((option.yAxis as YAXisComponentOption).axisLabel?.customValues).toEqual([1, 2, 4, 6, 8, 10]);
 
     const yFormatter = (option.yAxis as YAXisComponentOption).axisLabel?.formatter as (value: number) => string;
     expect(yFormatter(10)).toBe('>10');
+    expect(yFormatter(8)).toBe('8');
 
     expect(option.series).toHaveLength(2);
 

@@ -245,6 +245,77 @@ function niceRoundUpSwrPadded(value: number): number {
   return Math.ceil(value / 2) * 2;
 }
 
+export function sweepBaseLabel(sweep: SwrSweep): string {
+  const note = sweep.note?.trim();
+
+  return note ? `${sweep.date} · ${note}` : sweep.date;
+}
+
+export function sweepDisplayLabels(sweeps: readonly SwrSweep[]): Map<string, string> {
+  const ordered = [...sweeps].sort(
+    (left, right) => left.createdAt - right.createdAt || left.id.localeCompare(right.id),
+  );
+  const baseCounts = new Map<string, number>();
+
+  for (const sweep of ordered) {
+    const base = sweepBaseLabel(sweep);
+    baseCounts.set(base, (baseCounts.get(base) ?? 0) + 1);
+  }
+
+  const running = new Map<string, number>();
+  const labels = new Map<string, string>();
+
+  for (const sweep of ordered) {
+    const base = sweepBaseLabel(sweep);
+    const duplicateGroup = (baseCounts.get(base) ?? 0) > 1;
+
+    if (!duplicateGroup) {
+      labels.set(sweep.id, base);
+      continue;
+    }
+
+    const suffix = (running.get(base) ?? 0) + 1;
+    running.set(base, suffix);
+    labels.set(sweep.id, `${base} (${suffix})`);
+  }
+
+  return labels;
+}
+
+export function swrChartYAxisTickValues(yMax: number, interval: number): number[] {
+  const ticks: number[] = [1];
+
+  if (yMax <= 1) {
+    return ticks;
+  }
+
+  if (interval === 0.5) {
+    for (let value = 1.5; value <= yMax + 1e-9; value += 0.5) {
+      ticks.push(Math.round(value * 2) / 2);
+    }
+
+    return ticks;
+  }
+
+  if (interval === 1) {
+    for (let value = 2; value <= yMax + 1e-9; value += 1) {
+      ticks.push(value);
+    }
+
+    return ticks;
+  }
+
+  if (yMax >= 2) {
+    ticks.push(2);
+  }
+
+  for (let value = 4; value <= yMax + 1e-9; value += 2) {
+    ticks.push(value);
+  }
+
+  return ticks;
+}
+
 export function swrChartYMax(
   plottedSwrValues: readonly number[],
   hasReadingAboveTen: boolean,

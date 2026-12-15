@@ -12,7 +12,9 @@ import {
   serializeSwrStore,
   swrChartXDomain,
   swrChartYDomain,
+  swrChartYAxisTickValues,
   swrChartYMax,
+  sweepDisplayLabels,
   swrDuplicateFrequencyError,
   swrSweepDeletePhrase,
   todayIsoDate,
@@ -114,6 +116,30 @@ describe('todayIsoDate', () => {
   });
 });
 
+describe('sweep display labels', () => {
+  it('disambiguates duplicate dates and leaves distinct dates or notes alone', () => {
+    const sweeps = [
+      sampleSweep({ id: 'a', date: '2026-12-10', createdAt: 1 }),
+      sampleSweep({ id: 'b', date: '2026-12-11', createdAt: 2 }),
+      sampleSweep({ id: 'c', date: '2026-12-15', createdAt: 3 }),
+      sampleSweep({ id: 'd', date: '2026-12-15', createdAt: 4 }),
+      sampleSweep({ id: 'e', date: '2026-12-15', createdAt: 5 }),
+      sampleSweep({ id: 'f', date: '2026-12-15', note: 'morning', createdAt: 6 }),
+      sampleSweep({ id: 'g', date: '2026-12-15', note: 'evening', createdAt: 7 }),
+    ];
+
+    const labels = sweepDisplayLabels(sweeps);
+
+    expect(labels.get('a')).toBe('2026-12-10');
+    expect(labels.get('b')).toBe('2026-12-11');
+    expect(labels.get('c')).toBe('2026-12-15 (1)');
+    expect(labels.get('d')).toBe('2026-12-15 (2)');
+    expect(labels.get('e')).toBe('2026-12-15 (3)');
+    expect(labels.get('f')).toBe('2026-12-15 · morning');
+    expect(labels.get('g')).toBe('2026-12-15 · evening');
+  });
+});
+
 describe('swr delete confirm phrase', () => {
   it('should use singular sweep text for one sweep', () => {
     expect(swrSweepDeletePhrase(1)).toBe(' and its 1 SWR sweep');
@@ -137,6 +163,12 @@ describe('swr chart math', () => {
   it('raises y to at least 3 and caps at 10', () => {
     expect(swrChartYDomain([1.2]).yMax).toBe(3);
     expect(swrChartYDomain([15]).yMax).toBe(10);
+  });
+
+  it('aligns y-axis tick values with min at 1', () => {
+    expect(swrChartYAxisTickValues(10, 2)).toEqual([1, 2, 4, 6, 8, 10]);
+    expect(swrChartYAxisTickValues(3, 0.5)).toEqual([1, 1.5, 2, 2.5, 3]);
+    expect(swrChartYAxisTickValues(5, 1)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('auto-scales the y max from plotted values', () => {
