@@ -407,18 +407,25 @@ function dismissMapDetails(): void {
       class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3"
       @scroll.passive="onScroll"
     >
-      <div v-if="activeMode === 'host'" class="mb-2 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
-      <UFormField label="My callsign" :error="mineError" class="w-40">
-        <UInput ref="mineInput" :model-value="mine" class="w-full" placeholder="N0CALL" autocapitalize="characters" @update:model-value="onMine" />
-      </UFormField>
-      <USwitch
-        :model-value="hostSnapshot?.ackOptIn === true"
-        label="Automatically acknowledge messages addressed to my callsign"
-        :description="ackDetail"
-        @update:model-value="onAck"
-      />
+      <div v-if="activeMode === 'host'" class="@container mb-2 shrink-0">
+        <div class="grid gap-2 @min-[42rem]:grid-cols-2">
+          <div class="rounded-md border border-default p-2">
+            <h3 class="mb-2 text-sm font-medium text-highlighted">My station</h3>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <UFormField label="My callsign" :error="mineError" class="w-40">
+                <UInput ref="mineInput" :model-value="mine" class="w-full" placeholder="N0CALL" autocapitalize="characters" @update:model-value="onMine" />
+              </UFormField>
+              <USwitch
+                :model-value="hostSnapshot?.ackOptIn === true"
+                label="Automatically acknowledge messages addressed to my callsign"
+                :description="ackDetail"
+                @update:model-value="onAck"
+              />
+            </div>
+          </div>
+          <AprsBeacon :card-id="cardId" :mine="mine" class="shrink-0" />
+        </div>
       </div>
-      <AprsBeacon v-if="activeMode === 'host'" :card-id="cardId" :mine="mine" class="mb-2 shrink-0" />
 
       <UAlert
       v-if="tncPreview"
