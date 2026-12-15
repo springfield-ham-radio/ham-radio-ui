@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SwrChartSeries } from '~/components/SwrChart.vue';
 import {
-  parseSwrFrequencyMHz,
+  freqMHzFromSwrField,
   parseSwrValue,
   sortSwrReadings,
   swrDateFieldError,
@@ -191,7 +191,7 @@ function validateEditor(): boolean {
     }
 
     if (!freqError && !swrError) {
-      const freqMHz = parseSwrFrequencyMHz(freqText);
+      const freqMHz = freqMHzFromSwrField(freqText);
       const swr = parseSwrValue(swrText);
 
       if (freqMHz === undefined || swr === undefined) {
@@ -223,7 +223,7 @@ function persistEditor(): void {
   const readings = sortSwrReadings(
     freqTexts.value
       .map((freqText, index) => {
-        const freqMHz = parseSwrFrequencyMHz(freqText);
+        const freqMHz = freqMHzFromSwrField(freqText);
         const swr = parseSwrValue(swrTexts.value[index] ?? '');
 
         if (freqMHz === undefined || swr === undefined) {

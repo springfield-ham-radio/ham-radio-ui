@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
-  antennaIdsFromRadioDelete,
-  antennaIdsFromStationDelete,
   defaultSwrStore,
+  freqMHzFromSwrField,
   hamBandsOverlappingMHz,
-  parseSwrFrequencyMHz,
   parseSwrStore,
   parseSwrValue,
-  plotSwrReading,
+  plotSwrForChart,
   pruneSwrStoreToAntennas,
   removeSweepsForAntennaIds,
   serializeSwrStore,
   swrChartScales,
+  swrChartXDomain,
+  swrChartYDomain,
   swrDuplicateFrequencyError,
   swrFrequencyFieldError,
+  swrSweepDeletePhrase,
   swrValueFieldError,
   type SwrStore,
   type SwrSweep,
@@ -40,8 +41,7 @@ function sampleSweep(overrides: Partial<SwrSweep> = {}): SwrSweep {
 describe('antenna-swr store', () => {
   it('parses and serializes version 1 sweeps', () => {
     const store: SwrStore = { version: 1, sweeps: [sampleSweep()] };
-    const parsed = parseSwrStore(serializeSwrStore(store));
-    expect(parsed).toEqual(store);
+    expect(parseSwrStore(serializeSwrStore(store))).toEqual(store);
   });
 
   it('drops corrupt JSON and wrong versions', () => {
@@ -69,13 +69,27 @@ describe('antenna-swr store', () => {
 
     expect(pruneSwrStoreToAntennas(store, ['ant-1']).sweeps).toEqual([]);
   });
+
+  it('removes sweeps when antenna ids are dropped', () => {
+    const store: SwrStore = {
+      version: 1,
+      sweeps: [
+        sampleSweep({ antennaId: 'ant-1' }),
+        sampleSweep({ id: 'sweep-2', antennaId: 'ant-2' }),
+      ],
+    };
+
+    expect(removeSweepsForAntennaIds(store, ['ant-1']).sweeps).toEqual([
+      sampleSweep({ id: 'sweep-2', antennaId: 'ant-2' }),
+    ]);
+  });
 });
 
 describe('antenna-swr validation', () => {
   it('enforces frequency range and MHz parsing', () => {
     expect(swrFrequencyFieldError('abc')).toBe('Enter a frequency in MHz');
     expect(swrFrequencyFieldError('0.05')).toMatch(/0.1/);
-    expect(parseSwrFrequencyMHz('146.52')).toBe(146.52);
+    expect(freqMHzFromSwrField('146.52')).toBe(146.52);
   });
 
   it('enforces SWR bounds and decimals', () => {
@@ -90,56 +104,54 @@ describe('antenna-swr validation', () => {
   });
 });
 
-describe('antenna-swr delete cascade helpers', () => {
-  const antennas = [
-    { id: 'site-1', stationId: 'station-a' },
-    { id: 'site-2', stationId: 'station-a' },
-    { id: 'whip-1', radioId: 'radio-a' },
-  ];
+describe('swr delete confirm phrase', () => {
+  it('should omit text when there are no sweeps', () => {
+    expect(swrSweepDeletePhrase(0)).toBe('');
+  });
 
-  it('counts sweeps for antennas removed with a station or radio', () => {
-    const store: SwrStore = {
-      version: 1,
-      sweeps: [
-        sampleSweep({ antennaId: 'site-1' }),
-        sampleSweep({ id: 'sweep-2', antennaId: 'whip-1' }),
-      ],
-    };
+  it('should use singular sweep text for one sweep', () => {
+    expect(swrSweepDeletePhrase(1)).toBe(' and its 1 SWR sweep');
+  });
 
-    const stationIds = antennaIdsFromStationDelete(antennas, 'station-a');
-    expect(stationIds).toEqual(['site-1', 'site-2']);
-
-    const radioIds = antennaIdsFromRadioDelete(antennas, 'radio-a');
-    expect(radioIds).toEqual(['whip-1']);
-
-    expect(removeSweepsForAntennaIds(store, stationIds).sweeps).toEqual([
-      sampleSweep({ id: 'sweep-2', antennaId: 'whip-1' }),
-    ]);
+  it('should pluralize for multiple sweeps', () => {
+    expect(swrSweepDeletePhrase(2)).toBe(' and its 2 SWR sweeps');
   });
 });
 
 describe('swr chart math', () => {
-  it('pads the x axis by 2% and caps y at 10', () => {
-    const scales = swrChartScales([144, 148], [1.8, 15]);
+  it('pads a multi-point x domain by 2%', () => {
+    const domain = swrChartXDomain([144, 148]);
+    expect(domain.xMinMHz).toBeCloseTo(144 - (4 * 0.02), 5);
+    expect(domain.xMaxMHz).toBeCloseTo(148 + (4 * 0.02), 5);
+  });
+
+  it('pads a single reading x domain', () => {
+    const domain = swrChartXDomain([146]);
+    const pad = 146 * 0.02 * 0.02;
+    expect(domain.xMinMHz).toBeCloseTo(146 - pad, 5);
+    expect(domain.xMaxMHz).toBeCloseTo(146 + pad, 5);
+  });
+
+  it('raises y to at least 3 and caps at 10', () => {
+    expect(swrChartYDomain([1.2]).yMax).toBe(3);
+    expect(swrChartYDomain([15]).yMax).toBe(10);
+  });
+
+  it('combines x and y scales', () => {
+    const scales = swrChartScales([146], [12]);
     expect(scales.yMax).toBe(10);
-    expect(scales.xMinMHz).toBeCloseTo(144 - (4 * 0.02), 5);
-    expect(scales.xMaxMHz).toBeCloseTo(148 + (4 * 0.02), 5);
-    expect(scales.yMax).toBe(Math.min(10, Math.max(3, 15)));
+    expect(scales.yMin).toBe(1);
   });
 
-  it('raises the y axis to at least 3', () => {
-    expect(swrChartScales([146], [1.2]).yMax).toBe(3);
-  });
-
-  it('marks readings above 10 as off scale for plotting', () => {
-    const plotted = plotSwrReading({ freqMHz: 146, swr: 12 });
+  it('marks readings above 10 for plotting', () => {
+    const plotted = plotSwrForChart({ freqMHz: 146, swr: 12 });
     expect(plotted.plotSwr).toBe(10);
     expect(plotted.offScale).toBe(true);
   });
 
   it('returns overlapping ham bands across the x range', () => {
     const overlays = hamBandsOverlappingMHz(143, 149);
-    expect(overlays.some((overlay) => overlay.band.id === '2m')).toBe(true);
-    expect(overlays.find((overlay) => overlay.band.id === '2m')?.startMHz).toBeGreaterThanOrEqual(143);
+    expect(overlays.some((overlay) => overlay.id === '2m')).toBe(true);
+    expect(overlays.find((overlay) => overlay.id === '2m')?.startMHz).toBeGreaterThanOrEqual(143);
   });
 });

@@ -6,6 +6,7 @@ import {
   formatAntennaProduct,
   type StationAntenna,
 } from '~/utils/antenna-station';
+import { swrSweepDeletePhrase } from '~/utils/antenna-swr';
 
 const props = defineProps<{
   stationId?: string;
@@ -14,6 +15,7 @@ const props = defineProps<{
 
 const { antennas, addAntenna, saveAntenna, removeAntenna } = useStationAntennas();
 const { radios } = useSavedRadios();
+const { countSweeps } = useAntennaSwr();
 
 function usedByRadiosLabel(antenna: StationAntenna): string | undefined {
   const ids = antenna.usedByRadioIds;
@@ -37,6 +39,20 @@ const editorOpen = ref(false);
 const editing = ref<StationAntenna | undefined>();
 const removeConfirmOpen = ref(false);
 const pendingRemove = ref<StationAntenna | undefined>();
+const swrOpen = ref(false);
+const swrAntennaId = ref<string | undefined>();
+const swrAntennaLabel = ref<string | undefined>();
+
+const removeConfirmMessage = computed(() => {
+  const antenna = pendingRemove.value;
+
+  if (!antenna) {
+    return '';
+  }
+
+  const place = props.radioId ? 'radio' : 'station';
+  return `Remove ${antenna.nickname} from this ${place}${swrSweepDeletePhrase(countSweeps(antenna.id))}?`;
+});
 
 const mountedAntennas = computed(() =>
   props.radioId
@@ -75,6 +91,12 @@ function cancelRemove(): void {
   pendingRemove.value = undefined;
 }
 
+function openSwrLog(antenna: StationAntenna): void {
+  swrAntennaId.value = antenna.id;
+  swrAntennaLabel.value = antenna.nickname;
+  swrOpen.value = true;
+}
+
 function confirmRemove(): void {
   const antenna = pendingRemove.value;
 
@@ -105,6 +127,13 @@ function confirmRemove(): void {
           <p v-if="usedByRadiosLabel(antenna)" class="truncate text-xs text-muted">{{ usedByRadiosLabel(antenna) }}</p>
         </div>
         <div class="flex shrink-0 items-center gap-1">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            label="SWR"
+            @click="openSwrLog(antenna)"
+          />
           <UButton
             color="neutral"
             variant="ghost"
@@ -147,18 +176,18 @@ function confirmRemove(): void {
     @save="onSave"
   />
 
+  <SwrLogSlideover
+    v-model:open="swrOpen"
+    :antenna-id="swrAntennaId"
+    :antenna-label="swrAntennaLabel"
+  />
+
   <UModal v-model:open="removeConfirmOpen" :ui="{ content: 'sm:max-w-md' }">
     <template #content>
       <div class="flex flex-col gap-4 p-5">
         <div>
           <h2 class="text-lg font-semibold text-highlighted">Remove antenna?</h2>
-          <p class="mt-2 text-sm text-muted">
-            {{
-              pendingRemove
-                ? `Remove ${pendingRemove.nickname} from this ${radioId ? 'radio' : 'station'}?`
-                : ''
-            }}
-          </p>
+          <p class="mt-2 text-sm text-muted">{{ removeConfirmMessage }}</p>
         </div>
         <div class="flex justify-end gap-2">
           <UButton label="Cancel" color="neutral" variant="ghost" @click="cancelRemove" />

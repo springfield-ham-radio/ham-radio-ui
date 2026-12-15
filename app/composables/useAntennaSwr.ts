@@ -1,17 +1,13 @@
 import {
-  addSweepToStore,
   createSwrSweepId,
   defaultSwrStore,
   parseSwrStore,
   pruneSwrStoreToAntennas,
   readSwrStore,
-  removeSweepFromStore,
   removeSweepsForAntennaIds,
-  replaceSweepInStore,
   serializeSwrStore,
   sortSwrReadings,
   sweepCountForAntenna,
-  sweepsForAntenna,
   todayIsoDate,
   writeSwrStore,
   type SwrReading,
@@ -24,30 +20,29 @@ export function useAntennaSwr() {
   const store = useState<SwrStore>('antenna-swr-store', () => defaultSwrStore());
   const hydrated = useState('antenna-swr-store-hydrated', () => false);
 
-  function validAntennaIdSet(): Set<string> {
-    return new Set(antennas.value.map((antenna) => antenna.id));
+  function validIds(): string[] {
+    return antennas.value.map((antenna) => antenna.id);
   }
 
   function persist(next: SwrStore): void {
-    const pruned = pruneSwrStoreToAntennas(next, [...validAntennaIdSet()]);
-    const plain = parseSwrStore(serializeSwrStore(pruned));
-    store.value = plain;
-    writeSwrStore(plain);
+    const pruned = pruneSwrStoreToAntennas(next, validIds());
+    store.value = parseSwrStore(serializeSwrStore(pruned));
+    writeSwrStore(store.value);
   }
 
   if (import.meta.client && !hydrated.value) {
-    store.value = readSwrStore(validAntennaIdSet());
+    store.value = readSwrStore(new Set(validIds()));
     hydrated.value = true;
   }
 
   watch(
-    () => antennas.value.map((antenna) => antenna.id).join(','),
+    () => validIds().join(','),
     () => {
       if (!import.meta.client || !hydrated.value) {
         return;
       }
 
-      const pruned = pruneSwrStoreToAntennas(store.value, [...validAntennaIdSet()]);
+      const pruned = pruneSwrStoreToAntennas(store.value, validIds());
 
       if (pruned.sweeps.length !== store.value.sweeps.length) {
         persist(pruned);
@@ -56,7 +51,9 @@ export function useAntennaSwr() {
   );
 
   function listSweeps(antennaId: string): SwrSweep[] {
-    return sweepsForAntenna(store.value, antennaId);
+    return store.value.sweeps
+      .filter((sweep) => sweep.antennaId === antennaId)
+      .sort((left, right) => right.date.localeCompare(left.date) || right.updatedAt - left.updatedAt);
   }
 
   function countSweeps(antennaId: string): number {
@@ -64,15 +61,7 @@ export function useAntennaSwr() {
   }
 
   function removeSweepsForAntenna(antennaId: string): void {
-    removeSweepsForAntennas([antennaId]);
-  }
-
-  function removeSweepsForAntennas(antennaIds: readonly string[]): void {
-    if (antennaIds.length === 0) {
-      return;
-    }
-
-    persist(removeSweepsForAntennaIds(store.value, antennaIds));
+    persist(removeSweepsForAntennaIds(store.value, [antennaId]));
   }
 
   function createSweep(
@@ -89,7 +78,7 @@ export function useAntennaSwr() {
       createdAt: now,
       updatedAt: now,
     };
-    persist(addSweepToStore(store.value, sweep));
+    persist({ version: 1, sweeps: [...store.value.sweeps, sweep] });
     return sweep;
   }
 
@@ -110,12 +99,15 @@ export function useAntennaSwr() {
       readings: sortSwrReadings(input.readings),
       updatedAt: Date.now(),
     };
-    persist(replaceSweepInStore(store.value, updated));
+    persist({
+      version: 1,
+      sweeps: store.value.sweeps.map((entry) => (entry.id === id ? updated : entry)),
+    });
     return updated;
   }
 
   function deleteSweep(id: string): void {
-    persist(removeSweepFromStore(store.value, id));
+    persist({ version: 1, sweeps: store.value.sweeps.filter((sweep) => sweep.id !== id) });
   }
 
   return {
@@ -123,7 +115,6 @@ export function useAntennaSwr() {
     listSweeps,
     countSweeps,
     removeSweepsForAntenna,
-    removeSweepsForAntennas,
     createSweep,
     saveSweep,
     deleteSweep,

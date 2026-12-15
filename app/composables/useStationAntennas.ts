@@ -46,6 +46,7 @@ import {
   type AntennaBandId,
   type AntennaTypeId,
 } from '~/utils/antenna-types';
+import { deleteSwrSweepsForAntennas, type SwrStore } from '~/utils/antenna-swr';
 
 /**
  * Shared stations, owned antennas, and Propagation what-if draft.
@@ -106,6 +107,22 @@ export function useStationAntennas() {
     const plain = parseStationAntennaStore(raw);
     store.value = plain;
     writeStationAntennaStore(plain);
+  }
+
+  function syncSwrAfterAntennaRemoval(
+    dropAntennaIds: readonly string[],
+    validAntennaIds: readonly string[],
+  ): void {
+    if (dropAntennaIds.length === 0) {
+      return;
+    }
+
+    const next = deleteSwrSweepsForAntennas(dropAntennaIds, validAntennaIds);
+    const hydrated = useState('antenna-swr-store-hydrated');
+
+    if (hydrated.value) {
+      useState<SwrStore>('antenna-swr-store').value = next;
+    }
   }
 
   function addAntenna(draft: AntennaDraft): StationAntenna {
@@ -170,11 +187,18 @@ export function useStationAntennas() {
   }
 
   function removeAntenna(id: string): void {
-    persist(removeAntennaFromStore(store.value, id));
+    const next = removeAntennaFromStore(store.value, id);
+    syncSwrAfterAntennaRemoval([id], next.antennas.map((antenna) => antenna.id));
+    persist(next);
   }
 
   function removeRadioAntennas(radioId: string): void {
-    persist(removeAntennasForRadio(store.value, radioId));
+    const dropIds = store.value.antennas
+      .filter((antenna) => antenna.radioId === radioId)
+      .map((antenna) => antenna.id);
+    const next = removeAntennasForRadio(store.value, radioId);
+    syncSwrAfterAntennaRemoval(dropIds, next.antennas.map((antenna) => antenna.id));
+    persist(next);
   }
 
   function selectAntenna(id: string): void {
@@ -213,7 +237,12 @@ export function useStationAntennas() {
   }
 
   function removeStation(id: string): void {
-    persist(removeStationFromStore(store.value, id));
+    const dropIds = store.value.antennas
+      .filter((antenna) => !antenna.radioId && antenna.stationId === id)
+      .map((antenna) => antenna.id);
+    const next = removeStationFromStore(store.value, id);
+    syncSwrAfterAntennaRemoval(dropIds, next.antennas.map((antenna) => antenna.id));
+    persist(next);
   }
 
   function selectStation(id: string): void {

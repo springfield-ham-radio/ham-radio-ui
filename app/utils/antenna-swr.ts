@@ -1,13 +1,14 @@
-import { AMATEUR_BANDS, type AmateurBand } from '~/utils/amateur-bands';
+import { AMATEUR_BANDS } from '~/utils/amateur-bands';
 import { parseFrequencyMHz } from '~/utils/channel-edit';
 
 export const ANTENNA_SWR_STORAGE_KEY = 'ham-radio-antenna-swr';
 
-export const SWR_FREQ_MIN_MHZ = 0.1;
-export const SWR_FREQ_MAX_MHZ = 1300;
-export const SWR_MIN = 1;
-export const SWR_MAX = 99.9;
-export const SWR_CHART_Y_CAP = 10;
+const FREQ_MIN_MHZ = 0.1;
+const FREQ_MAX_MHZ = 1300;
+const SWR_MIN = 1;
+const SWR_MAX = 99.9;
+const CHART_Y_MAX = 10;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface SwrReading {
   freqMHz: number;
@@ -35,21 +36,6 @@ export interface SwrChartScales {
   yMin: number;
   yMax: number;
 }
-
-export interface SwrBandOverlay {
-  band: AmateurBand;
-  startMHz: number;
-  endMHz: number;
-}
-
-export interface SwrPlottedReading {
-  freqMHz: number;
-  swr: number;
-  plotSwr: number;
-  offScale: boolean;
-}
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function defaultSwrStore(): SwrStore {
   return { version: 1, sweeps: [] };
@@ -80,14 +66,14 @@ export function swrFrequencyFieldError(text: string): string | undefined {
 
   const mhz = hz / 1_000_000;
 
-  if (mhz < SWR_FREQ_MIN_MHZ || mhz > SWR_FREQ_MAX_MHZ) {
-    return `Frequency must be ${SWR_FREQ_MIN_MHZ}–${SWR_FREQ_MAX_MHZ} MHz`;
+  if (mhz < FREQ_MIN_MHZ || mhz > FREQ_MAX_MHZ) {
+    return `Frequency must be ${FREQ_MIN_MHZ}–${FREQ_MAX_MHZ} MHz`;
   }
 
   return undefined;
 }
 
-export function parseSwrFrequencyMHz(text: string): number | undefined {
+export function freqMHzFromSwrField(text: string): number | undefined {
   if (swrFrequencyFieldError(text) !== undefined) {
     return undefined;
   }
@@ -113,9 +99,9 @@ export function swrValueFieldError(text: string): string | undefined {
     return `SWR must be ${SWR_MIN}–${SWR_MAX}`;
   }
 
-  const decimalPart = trimmed.includes('.') ? trimmed.split('.')[1] : '';
+  const decimals = trimmed.includes('.') ? (trimmed.split('.')[1]?.length ?? 0) : 0;
 
-  if (decimalPart && decimalPart.length > 2) {
+  if (decimals > 2) {
     return 'At most 2 decimal places';
   }
 
@@ -142,9 +128,7 @@ export function swrDuplicateFrequencyError(
       continue;
     }
 
-    const otherHz = Math.round(readings[index]!.freqMHz * 1_000_000);
-
-    if (otherHz === hz) {
+    if (Math.round(readings[index]!.freqMHz * 1_000_000) === hz) {
       return 'Duplicate frequency in this sweep';
     }
   }
@@ -174,6 +158,14 @@ export function swrDateFieldError(text: string): string | undefined {
   }
 
   return undefined;
+}
+
+export function swrSweepDeletePhrase(count: number): string {
+  if (count <= 0) {
+    return '';
+  }
+
+  return ` and its ${count} SWR sweep${count === 1 ? '' : 's'}`;
 }
 
 export function parseSwrStore(raw: string | null, validAntennaIds?: ReadonlySet<string>): SwrStore {
@@ -216,8 +208,12 @@ export function serializeSwrStore(store: SwrStore): string {
   return JSON.stringify({ version: 1 as const, sweeps });
 }
 
+function swrStorageAvailable(): boolean {
+  return typeof localStorage !== 'undefined';
+}
+
 export function readSwrStore(validAntennaIds?: ReadonlySet<string>): SwrStore {
-  if (!import.meta.client) {
+  if (!swrStorageAvailable()) {
     return defaultSwrStore();
   }
 
@@ -229,7 +225,7 @@ export function readSwrStore(validAntennaIds?: ReadonlySet<string>): SwrStore {
 }
 
 export function writeSwrStore(store: SwrStore): void {
-  if (!import.meta.client) {
+  if (!swrStorageAvailable()) {
     return;
   }
 
@@ -242,12 +238,6 @@ export function pruneSwrStoreToAntennas(store: SwrStore, antennaIds: readonly st
     version: 1,
     sweeps: store.sweeps.filter((sweep) => valid.has(sweep.antennaId)),
   };
-}
-
-export function sweepsForAntenna(store: SwrStore, antennaId: string): SwrSweep[] {
-  return store.sweeps
-    .filter((sweep) => sweep.antennaId === antennaId)
-    .sort((left, right) => right.date.localeCompare(left.date) || right.updatedAt - left.updatedAt);
 }
 
 export function sweepCountForAntenna(store: SwrStore, antennaId: string): number {
@@ -272,87 +262,61 @@ export function removeSweepsForAntennaIds(store: SwrStore, antennaIds: readonly 
   };
 }
 
-export function addSweepToStore(
-  store: SwrStore,
-  sweep: SwrSweep,
+export function deleteSwrSweepsForAntennas(
+  dropAntennaIds: readonly string[],
+  validAntennaIds: readonly string[],
 ): SwrStore {
-  return {
-    version: 1,
-    sweeps: [...store.sweeps, normalizeSweep(sweep)!],
-  };
+  const valid = new Set(validAntennaIds);
+  const next = pruneSwrStoreToAntennas(
+    removeSweepsForAntennaIds(readSwrStore(valid), dropAntennaIds),
+    validAntennaIds,
+  );
+  writeSwrStore(next);
+  return next;
 }
 
-export function replaceSweepInStore(store: SwrStore, sweep: SwrSweep): SwrStore {
-  const normalized = normalizeSweep(sweep);
+export function swrChartXDomain(mhzValues: readonly number[]): { xMinMHz: number; xMaxMHz: number } {
+  const values = mhzValues.filter((value) => Number.isFinite(value));
 
-  if (!normalized) {
-    return store;
+  if (values.length === 0) {
+    return { xMinMHz: 0, xMaxMHz: 1 };
   }
 
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || min * 0.02 || 0.02;
+  const pad = span * 0.02;
+
   return {
-    version: 1,
-    sweeps: store.sweeps.map((entry) => (entry.id === sweep.id ? normalized : entry)),
+    xMinMHz: Math.max(0, min - pad),
+    xMaxMHz: max + pad,
   };
 }
 
-export function removeSweepFromStore(store: SwrStore, id: string): SwrStore {
-  return {
-    version: 1,
-    sweeps: store.sweeps.filter((sweep) => sweep.id !== id),
-  };
-}
-
-export function antennaIdsFromStationDelete(
-  antennas: readonly { id: string; stationId?: string; radioId?: string }[],
-  stationId: string,
-): string[] {
-  return antennas.filter((antenna) => !antenna.radioId && antenna.stationId === stationId).map((antenna) => antenna.id);
-}
-
-export function antennaIdsFromRadioDelete(
-  antennas: readonly { id: string; radioId?: string }[],
-  radioId: string,
-): string[] {
-  return antennas.filter((antenna) => antenna.radioId === radioId).map((antenna) => antenna.id);
-}
-
-export function swrChartScales(readingsMHz: readonly number[], swrValues: readonly number[]): SwrChartScales {
-  const xValues = readingsMHz.filter((value) => Number.isFinite(value));
-
-  if (xValues.length === 0) {
-    return { xMinMHz: 0, xMaxMHz: 1, yMin: 1, yMax: 3 };
-  }
-
-  const xMinRaw = Math.min(...xValues);
-  const xMaxRaw = Math.max(...xValues);
-  const xSpan = xMaxRaw - xMinRaw || xMinRaw * 0.02 || 0.02;
-  const xPad = xSpan * 0.02;
-
-  const yValues = swrValues.filter((value) => Number.isFinite(value));
-  const highestShown = yValues.length > 0 ? Math.max(...yValues) : 1;
-  const yMax = Math.min(SWR_CHART_Y_CAP, Math.max(3, highestShown));
+export function swrChartYDomain(swrValues: readonly number[]): { yMin: number; yMax: number } {
+  const values = swrValues.filter((value) => Number.isFinite(value));
+  const highest = values.length > 0 ? Math.max(...values) : 1;
 
   return {
-    xMinMHz: Math.max(0, xMinRaw - xPad),
-    xMaxMHz: xMaxRaw + xPad,
     yMin: 1,
-    yMax,
+    yMax: Math.min(CHART_Y_MAX, Math.max(3, highest)),
   };
 }
 
-export function plotSwrReading(reading: SwrReading): SwrPlottedReading {
-  const offScale = reading.swr > SWR_CHART_Y_CAP;
+export function swrChartScales(mhzValues: readonly number[], swrValues: readonly number[]): SwrChartScales {
+  const x = swrChartXDomain(mhzValues);
+  const y = swrChartYDomain(swrValues);
 
-  return {
-    freqMHz: reading.freqMHz,
-    swr: reading.swr,
-    plotSwr: offScale ? SWR_CHART_Y_CAP : reading.swr,
-    offScale,
-  };
+  return { xMinMHz: x.xMinMHz, xMaxMHz: x.xMaxMHz, yMin: y.yMin, yMax: y.yMax };
 }
 
-export function hamBandsOverlappingMHz(xMinMHz: number, xMaxMHz: number): SwrBandOverlay[] {
-  const overlays: SwrBandOverlay[] = [];
+export function plotSwrForChart(reading: SwrReading): { plotSwr: number; offScale: boolean } {
+  const offScale = reading.swr > CHART_Y_MAX;
+  return { plotSwr: offScale ? CHART_Y_MAX : reading.swr, offScale };
+}
+
+export function hamBandsOverlappingMHz(xMinMHz: number, xMaxMHz: number): Array<{ id: string; name: string; startMHz: number; endMHz: number }> {
+  const overlays: Array<{ id: string; name: string; startMHz: number; endMHz: number }> = [];
 
   for (const band of AMATEUR_BANDS) {
     const startMHz = band.axisStartHz / 1_000_000;
@@ -363,7 +327,8 @@ export function hamBandsOverlappingMHz(xMinMHz: number, xMaxMHz: number): SwrBan
     }
 
     overlays.push({
-      band,
+      id: band.id,
+      name: band.name,
       startMHz: Math.max(startMHz, xMinMHz),
       endMHz: Math.min(endMHz, xMaxMHz),
     });
@@ -401,34 +366,24 @@ function normalizeSweep(value: unknown): SwrSweep | undefined {
 
   const record = value as Record<string, unknown>;
   const id = typeof record.id === 'string' ? record.id.trim() : '';
-
-  if (!id) {
-    return undefined;
-  }
-
   const antennaId = typeof record.antennaId === 'string' ? record.antennaId.trim() : '';
-
-  if (!antennaId) {
-    return undefined;
-  }
-
   const date = typeof record.date === 'string' ? record.date.trim() : '';
 
-  if (swrDateFieldError(date) !== undefined) {
+  if (!id || !antennaId || swrDateFieldError(date) !== undefined) {
     return undefined;
   }
 
-  const createdAt = optionalTimestamp(record.createdAt) ?? Date.now();
-  const updatedAt = optionalTimestamp(record.updatedAt) ?? createdAt;
-  const note = optionalNote(record.note);
-  const readings = normalizeReadings(record.readings);
+  const note =
+    typeof record.note === 'string' && record.note.trim().length > 0 ? record.note.trim() : undefined;
+  const createdAt = readTimestamp(record.createdAt) ?? Date.now();
+  const updatedAt = readTimestamp(record.updatedAt) ?? createdAt;
 
   return {
     id,
     antennaId,
     date,
     note,
-    readings,
+    readings: normalizeReadings(record.readings),
     createdAt,
     updatedAt,
   };
@@ -468,61 +423,23 @@ function normalizeReading(value: unknown): SwrReading | undefined {
   }
 
   const record = value as Record<string, unknown>;
-  const freqMHz = optionalFreqMHz(record.freqMHz);
 
-  if (freqMHz === undefined) {
+  if (typeof record.freqMHz !== 'number' || typeof record.swr !== 'number') {
     return undefined;
   }
 
-  const swr = optionalSwr(record.swr);
+  const hz = Math.round(record.freqMHz * 1_000_000);
+  const freqMHz = hz / 1_000_000;
+  const swr = Math.round(record.swr * 100) / 100;
 
-  if (swr === undefined) {
+  if (freqMHz < FREQ_MIN_MHZ || freqMHz > FREQ_MAX_MHZ || swr < SWR_MIN || swr > SWR_MAX) {
     return undefined;
   }
 
   return { freqMHz, swr };
 }
 
-function optionalFreqMHz(value: unknown): number | undefined {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return undefined;
-  }
-
-  const hz = Math.round(value * 1_000_000);
-  const mhz = hz / 1_000_000;
-
-  if (mhz < SWR_FREQ_MIN_MHZ || mhz > SWR_FREQ_MAX_MHZ) {
-    return undefined;
-  }
-
-  return mhz;
-}
-
-function optionalSwr(value: unknown): number | undefined {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return undefined;
-  }
-
-  const rounded = Math.round(value * 100) / 100;
-
-  if (rounded < SWR_MIN || rounded > SWR_MAX) {
-    return undefined;
-  }
-
-  return rounded;
-}
-
-function optionalNote(value: unknown): string | undefined {
-  if (typeof value !== 'string') {
-    return undefined;
-  }
-
-  const trimmed = value.trim();
-
-  return trimmed.length > 0 ? trimmed : undefined;
-}
-
-function optionalTimestamp(value: unknown): number | undefined {
+function readTimestamp(value: unknown): number | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
     return undefined;
   }

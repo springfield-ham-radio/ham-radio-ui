@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {
   hamBandsOverlappingMHz,
-  plotSwrReading,
+  plotSwrForChart,
   swrChartScales,
   type SwrReading,
 } from '~/utils/antenna-swr';
@@ -66,22 +66,22 @@ const bandOverlays = computed(() =>
 );
 
 const yTicks = computed(() => {
-  const ticks: number[] = [scales.value.yMin];
-  const span = scales.value.yMax - scales.value.yMin;
+  const { yMin, yMax } = scales.value;
+  const mids: number[] = [];
 
-  for (let step = 0.5; step < span; step += 0.5) {
-    const value = scales.value.yMin + step;
-
-    if (value < scales.value.yMax) {
-      ticks.push(Math.round(value * 10) / 10);
-    }
+  if (yMax >= 1.5 && yMin <= 1.5) {
+    mids.push(1.5);
   }
 
-  if (scales.value.yMax > scales.value.yMin) {
-    ticks.push(scales.value.yMax);
+  if (yMax >= 2 && yMin <= 2) {
+    mids.push(2);
   }
 
-  return [...new Set(ticks)];
+  if (yMax > 3 && yMax <= 10) {
+    mids.push(3);
+  }
+
+  return [yMin, ...mids, yMax].filter((value, index, list) => list.indexOf(value) === index);
 });
 
 const xTicks = computed(() => {
@@ -111,7 +111,7 @@ function yPosition(swr: number): number {
 
 function linePath(readings: SwrReading[]): string {
   const points = readings.map((reading) => {
-    const plotted = plotSwrReading(reading);
+    const plotted = plotSwrForChart(reading);
     return `${xPosition(plotted.freqMHz)},${yPosition(plotted.plotSwr)}`;
   });
 
@@ -121,7 +121,7 @@ function linePath(readings: SwrReading[]): string {
 const tooltip = ref<{ x: number; y: number; freqMHz: number; swr: number; offScale: boolean } | null>(null);
 
 function showTooltip(event: MouseEvent, reading: SwrReading): void {
-  const plotted = plotSwrReading(reading);
+  const plotted = plotSwrForChart(reading);
   const rect = frame.value?.getBoundingClientRect();
 
   if (!rect) {
@@ -159,7 +159,7 @@ function hideTooltip(): void {
         stroke-width="1"
       />
 
-      <g v-for="overlay in bandOverlays" :key="overlay.band.id">
+      <g v-for="overlay in bandOverlays" :key="overlay.id">
         <rect
           :x="xPosition(overlay.startMHz)"
           :y="top"
@@ -173,7 +173,7 @@ function hideTooltip(): void {
           text-anchor="middle"
           class="fill-muted text-[9px]"
         >
-          {{ overlay.band.name }}
+          {{ overlay.name }}
         </text>
       </g>
 
@@ -212,7 +212,7 @@ function hideTooltip(): void {
         <g v-for="(reading, index) in entry.readings" :key="`${entry.id}-${index}`">
           <circle
             :cx="xPosition(reading.freqMHz)"
-            :cy="yPosition(plotSwrReading(reading).plotSwr)"
+            :cy="yPosition(plotSwrForChart(reading).plotSwr)"
             :r="entry.primary ? 4 : 3"
             :fill="entry.color"
             class="cursor-default"
@@ -221,9 +221,9 @@ function hideTooltip(): void {
             @mouseleave="hideTooltip"
           />
           <text
-            v-if="plotSwrReading(reading).offScale"
+            v-if="plotSwrForChart(reading).offScale"
             :x="xPosition(reading.freqMHz)"
-            :y="yPosition(plotSwrReading(reading).plotSwr) - 8"
+            :y="yPosition(plotSwrForChart(reading).plotSwr) - 8"
             text-anchor="middle"
             class="fill-muted text-[9px]"
           >
