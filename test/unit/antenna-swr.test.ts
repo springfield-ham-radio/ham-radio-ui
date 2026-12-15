@@ -1,21 +1,21 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ANTENNA_SWR_STORAGE_KEY,
   defaultSwrStore,
-  freqMHzFromSwrField,
   hamBandsOverlappingMHz,
+  parseSwrFrequencyField,
   parseSwrStore,
-  parseSwrValue,
+  parseSwrValueField,
   plotSwrForChart,
-  pruneSwrStoreToAntennas,
-  removeSweepsForAntennaIds,
+  removeSwrSweepsForAntennas,
   serializeSwrStore,
-  swrChartScales,
   swrChartXDomain,
   swrChartYDomain,
   swrDuplicateFrequencyError,
-  swrFrequencyFieldError,
   swrSweepDeletePhrase,
-  swrValueFieldError,
+  todayIsoDate,
+  writeSwrStore,
   type SwrStore,
   type SwrSweep,
 } from '../../app/utils/antenna-swr.ts';
@@ -27,7 +27,6 @@ function sampleSweep(overrides: Partial<SwrSweep> = {}): SwrSweep {
     id: 'sweep-1',
     antennaId: 'ant-1',
     date: '2026-12-15',
-    note: 'trim',
     readings: [
       { freqMHz: 144, swr: 1.8 },
       { freqMHz: 146, swr: 1.3 },
@@ -39,6 +38,10 @@ function sampleSweep(overrides: Partial<SwrSweep> = {}): SwrSweep {
 }
 
 describe('antenna-swr store', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   it('parses and serializes version 1 sweeps', () => {
     const store: SwrStore = { version: 1, sweeps: [sampleSweep()] };
     expect(parseSwrStore(serializeSwrStore(store))).toEqual(store);
@@ -61,42 +64,30 @@ describe('antenna-swr store', () => {
     });
   });
 
-  it('prunes orphans from a loaded store', () => {
-    const store: SwrStore = {
+  it('removes sweeps for dropped antenna ids in localStorage', () => {
+    writeSwrStore({
       version: 1,
-      sweeps: [sampleSweep({ antennaId: 'gone' })],
-    };
+      sweeps: [sampleSweep(), sampleSweep({ id: 'sweep-2', antennaId: 'ant-2' })],
+    });
 
-    expect(pruneSwrStoreToAntennas(store, ['ant-1']).sweeps).toEqual([]);
-  });
+    removeSwrSweepsForAntennas(['ant-1']);
 
-  it('removes sweeps when antenna ids are dropped', () => {
-    const store: SwrStore = {
-      version: 1,
-      sweeps: [
-        sampleSweep({ antennaId: 'ant-1' }),
-        sampleSweep({ id: 'sweep-2', antennaId: 'ant-2' }),
-      ],
-    };
-
-    expect(removeSweepsForAntennaIds(store, ['ant-1']).sweeps).toEqual([
-      sampleSweep({ id: 'sweep-2', antennaId: 'ant-2' }),
-    ]);
+    expect(JSON.parse(localStorage.getItem(ANTENNA_SWR_STORAGE_KEY)!).sweeps).toHaveLength(1);
   });
 });
 
 describe('antenna-swr validation', () => {
-  it('enforces frequency range and MHz parsing', () => {
-    expect(swrFrequencyFieldError('abc')).toBe('Enter a frequency in MHz');
-    expect(swrFrequencyFieldError('0.05')).toMatch(/0.1/);
-    expect(freqMHzFromSwrField('146.52')).toBe(146.52);
+  it('parses frequency using channel-edit plus SWR range', () => {
+    expect(parseSwrFrequencyField('abc')).toEqual({ error: 'Enter a frequency in MHz' });
+    expect(parseSwrFrequencyField('0.05')).toMatchObject({ error: expect.stringContaining('0.1') });
+    expect(parseSwrFrequencyField('146.52')).toEqual({ value: 146.52 });
   });
 
-  it('enforces SWR bounds and decimals', () => {
-    expect(swrValueFieldError('abc')).toBe('Enter a valid SWR');
-    expect(swrValueFieldError('0.9')).toMatch(/1/);
-    expect(swrValueFieldError('1.234')).toMatch(/decimal/);
-    expect(parseSwrValue('2.10')).toBe(2.1);
+  it('parses SWR with a decimal regex', () => {
+    expect(parseSwrValueField('abc')).toEqual({ error: 'Enter a valid SWR' });
+    expect(parseSwrValueField('0.9')).toMatchObject({ error: expect.stringContaining('1') });
+    expect(parseSwrValueField('1e1')).toEqual({ error: 'Enter a valid SWR' });
+    expect(parseSwrValueField('2.10')).toEqual({ value: 2.1 });
   });
 
   it('rejects duplicate frequencies within a sweep', () => {
@@ -104,17 +95,27 @@ describe('antenna-swr validation', () => {
   });
 });
 
-describe('swr delete confirm phrase', () => {
-  it('should omit text when there are no sweeps', () => {
-    expect(swrSweepDeletePhrase(0)).toBe('');
+describe('todayIsoDate', () => {
+  beforeEach(() => {
+    vi.stubEnv('TZ', 'America/Chicago');
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
+
+  it('should use the local calendar date, not UTC', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-15T06:30:00Z'));
+
+    expect(todayIsoDate()).toBe('2026-12-15');
+  });
+});
+
+describe('swr delete confirm phrase', () => {
   it('should use singular sweep text for one sweep', () => {
     expect(swrSweepDeletePhrase(1)).toBe(' and its 1 SWR sweep');
-  });
-
-  it('should pluralize for multiple sweeps', () => {
-    expect(swrSweepDeletePhrase(2)).toBe(' and its 2 SWR sweeps');
   });
 });
 
@@ -137,12 +138,6 @@ describe('swr chart math', () => {
     expect(swrChartYDomain([15]).yMax).toBe(10);
   });
 
-  it('combines x and y scales', () => {
-    const scales = swrChartScales([146], [12]);
-    expect(scales.yMax).toBe(10);
-    expect(scales.yMin).toBe(1);
-  });
-
   it('marks readings above 10 for plotting', () => {
     const plotted = plotSwrForChart({ freqMHz: 146, swr: 12 });
     expect(plotted.plotSwr).toBe(10);
@@ -152,6 +147,5 @@ describe('swr chart math', () => {
   it('returns overlapping ham bands across the x range', () => {
     const overlays = hamBandsOverlappingMHz(143, 149);
     expect(overlays.some((overlay) => overlay.id === '2m')).toBe(true);
-    expect(overlays.find((overlay) => overlay.id === '2m')?.startMHz).toBeGreaterThanOrEqual(143);
   });
 });

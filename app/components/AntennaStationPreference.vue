@@ -6,7 +6,7 @@ import {
   formatAntennaProduct,
   type StationAntenna,
 } from '~/utils/antenna-station';
-import { swrSweepDeletePhrase } from '~/utils/antenna-swr';
+import { sweepCountForAntennas, swrSweepDeletePhrase } from '~/utils/antenna-swr';
 
 const props = defineProps<{
   stationId?: string;
@@ -15,7 +15,7 @@ const props = defineProps<{
 
 const { antennas, addAntenna, saveAntenna, removeAntenna } = useStationAntennas();
 const { radios } = useSavedRadios();
-const { countSweeps } = useAntennaSwr();
+const { store: swrStore } = useAntennaSwr();
 
 function usedByRadiosLabel(antenna: StationAntenna): string | undefined {
   const ids = antenna.usedByRadioIds;
@@ -51,7 +51,7 @@ const removeConfirmMessage = computed(() => {
   }
 
   const place = props.radioId ? 'radio' : 'station';
-  return `Remove ${antenna.nickname} from this ${place}${swrSweepDeletePhrase(countSweeps(antenna.id))}?`;
+  return `Remove ${antenna.nickname} from this ${place}${swrSweepDeletePhrase(sweepCountForAntennas(swrStore.value, [antenna.id]))}?`;
 });
 
 const mountedAntennas = computed(() =>

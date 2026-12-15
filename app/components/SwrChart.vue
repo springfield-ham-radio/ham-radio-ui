@@ -2,7 +2,8 @@
 import {
   hamBandsOverlappingMHz,
   plotSwrForChart,
-  swrChartScales,
+  swrChartXDomain,
+  swrChartYDomain,
   type SwrReading,
 } from '~/utils/antenna-swr';
 import { formatFrequencyMHz } from '~/utils/channel-edit';
@@ -15,20 +16,25 @@ export interface SwrChartSeries {
   primary?: boolean;
 }
 
+interface PlottedPoint {
+  reading: SwrReading;
+  plotSwr: number;
+  offScale: boolean;
+}
+
 const props = withDefaults(
   defineProps<{
     series: SwrChartSeries[];
     height?: number;
   }>(),
-  {
-    height: 280,
-  },
+  { height: 280 },
 );
 
 const left = 44;
 const right = 16;
-const top = 12;
+const top = 20;
 const bottom = 36;
+const refLines = [1.5, 2] as const;
 
 const frame = ref<HTMLElement | null>(null);
 const width = ref(720);
@@ -53,75 +59,58 @@ onMounted(() => {
 });
 
 const allReadings = computed(() => props.series.flatMap((entry) => entry.readings));
+const xDomain = computed(() => swrChartXDomain(allReadings.value.map((reading) => reading.freqMHz)));
+const yDomain = computed(() => swrChartYDomain(allReadings.value.map((reading) => reading.swr)));
+const bandOverlays = computed(() => hamBandsOverlappingMHz(xDomain.value.xMinMHz, xDomain.value.xMaxMHz));
 
-const scales = computed(() =>
-  swrChartScales(
-    allReadings.value.map((reading) => reading.freqMHz),
-    allReadings.value.map((reading) => reading.swr),
-  ),
-);
-
-const bandOverlays = computed(() =>
-  hamBandsOverlappingMHz(scales.value.xMinMHz, scales.value.xMaxMHz),
+const plottedSeries = computed(() =>
+  props.series.map((entry) => ({
+    ...entry,
+    points: entry.readings.map((reading): PlottedPoint => ({ reading, ...plotSwrForChart(reading) })),
+  })),
 );
 
 const yTicks = computed(() => {
-  const { yMin, yMax } = scales.value;
-  const mids: number[] = [];
+  const { yMin, yMax } = yDomain.value;
+  const ticks = new Set<number>([yMin, yMax]);
 
-  if (yMax >= 1.5 && yMin <= 1.5) {
-    mids.push(1.5);
+  for (const line of refLines) {
+    if (line >= yMin && line <= yMax) {
+      ticks.add(line);
+    }
   }
 
-  if (yMax >= 2 && yMin <= 2) {
-    mids.push(2);
+  if (yMax >= 3) {
+    ticks.add(3);
   }
 
-  if (yMax > 3 && yMax <= 10) {
-    mids.push(3);
-  }
-
-  return [yMin, ...mids, yMax].filter((value, index, list) => list.indexOf(value) === index);
+  return [...ticks].sort((left, right) => left - right);
 });
 
 const xTicks = computed(() => {
-  const { xMinMHz, xMaxMHz } = scales.value;
+  const { xMinMHz, xMaxMHz } = xDomain.value;
   const span = xMaxMHz - xMinMHz;
-  const count = 5;
-  const ticks: number[] = [];
 
-  for (let index = 0; index <= count; index += 1) {
-    ticks.push(xMinMHz + (span * index) / count);
-  }
-
-  return ticks;
+  return Array.from({ length: 6 }, (_, index) => xMinMHz + (span * index) / 5);
 });
 
 function xPosition(freqMHz: number): number {
-  const { xMinMHz, xMaxMHz } = scales.value;
-  const fraction = (freqMHz - xMinMHz) / (xMaxMHz - xMinMHz || 1);
-  return left + fraction * plotWidth.value;
+  const { xMinMHz, xMaxMHz } = xDomain.value;
+  return left + ((freqMHz - xMinMHz) / (xMaxMHz - xMinMHz || 1)) * plotWidth.value;
 }
 
 function yPosition(swr: number): number {
-  const { yMin, yMax } = scales.value;
-  const fraction = (swr - yMin) / (yMax - yMin || 1);
-  return top + plotHeight.value - fraction * plotHeight.value;
+  const { yMin, yMax } = yDomain.value;
+  return top + plotHeight.value - ((swr - yMin) / (yMax - yMin || 1)) * plotHeight.value;
 }
 
-function linePath(readings: SwrReading[]): string {
-  const points = readings.map((reading) => {
-    const plotted = plotSwrForChart(reading);
-    return `${xPosition(plotted.freqMHz)},${yPosition(plotted.plotSwr)}`;
-  });
-
-  return points.join(' ');
+function linePath(points: PlottedPoint[]): string {
+  return points.map((point) => `${xPosition(point.reading.freqMHz)},${yPosition(point.plotSwr)}`).join(' ');
 }
 
-const tooltip = ref<{ x: number; y: number; freqMHz: number; swr: number; offScale: boolean } | null>(null);
+const tooltip = ref<{ x: number; y: number; freqMHz: number; swr: number } | null>(null);
 
-function showTooltip(event: MouseEvent, reading: SwrReading): void {
-  const plotted = plotSwrForChart(reading);
+function showTooltip(event: MouseEvent, point: PlottedPoint): void {
   const rect = frame.value?.getBoundingClientRect();
 
   if (!rect) {
@@ -131,9 +120,8 @@ function showTooltip(event: MouseEvent, reading: SwrReading): void {
   tooltip.value = {
     x: event.clientX - rect.left,
     y: event.clientY - rect.top,
-    freqMHz: reading.freqMHz,
-    swr: reading.swr,
-    offScale: plotted.offScale,
+    freqMHz: point.reading.freqMHz,
+    swr: point.reading.swr,
   };
 }
 
@@ -178,52 +166,42 @@ function hideTooltip(): void {
       </g>
 
       <line
+        v-for="ref in refLines"
+        :key="ref"
         :x1="left"
         :x2="left + plotWidth"
-        :y1="yPosition(1.5)"
-        :y2="yPosition(1.5)"
-        class="stroke-muted"
-        stroke-width="1"
-        stroke-dasharray="4 4"
-      />
-      <line
-        :x1="left"
-        :x2="left + plotWidth"
-        :y1="yPosition(2)"
-        :y2="yPosition(2)"
+        :y1="yPosition(ref)"
+        :y2="yPosition(ref)"
         class="stroke-muted"
         stroke-width="1"
         stroke-dasharray="4 4"
       />
 
-      <g
-        v-for="entry in series"
-        :key="entry.id"
-      >
+      <g v-for="entry in plottedSeries" :key="entry.id">
         <polyline
-          v-if="entry.readings.length >= 2"
-          :points="linePath(entry.readings)"
+          v-if="entry.points.length >= 2"
+          :points="linePath(entry.points)"
           fill="none"
           :stroke="entry.color"
           :stroke-width="entry.primary ? 2 : 1.25"
           stroke-linejoin="round"
           stroke-linecap="round"
         />
-        <g v-for="(reading, index) in entry.readings" :key="`${entry.id}-${index}`">
+        <g v-for="(point, index) in entry.points" :key="`${entry.id}-${index}`">
           <circle
-            :cx="xPosition(reading.freqMHz)"
-            :cy="yPosition(plotSwrForChart(reading).plotSwr)"
+            :cx="xPosition(point.reading.freqMHz)"
+            :cy="yPosition(point.plotSwr)"
             :r="entry.primary ? 4 : 3"
             :fill="entry.color"
             class="cursor-default"
-            @mouseenter="showTooltip($event, reading)"
-            @mousemove="showTooltip($event, reading)"
+            @mouseenter="showTooltip($event, point)"
+            @mousemove="showTooltip($event, point)"
             @mouseleave="hideTooltip"
           />
           <text
-            v-if="plotSwrForChart(reading).offScale"
-            :x="xPosition(reading.freqMHz)"
-            :y="yPosition(plotSwrForChart(reading).plotSwr) - 8"
+            v-if="point.offScale"
+            :x="xPosition(point.reading.freqMHz)"
+            :y="yPosition(point.plotSwr) - 8"
             text-anchor="middle"
             class="fill-muted text-[9px]"
           >
@@ -268,12 +246,7 @@ function hideTooltip(): void {
         </text>
       </g>
 
-      <text
-        :x="left + plotWidth / 2"
-        :y="height - 4"
-        text-anchor="middle"
-        class="fill-muted text-[10px]"
-      >
+      <text :x="left + plotWidth / 2" :y="height - 4" text-anchor="middle" class="fill-muted text-[10px]">
         MHz
       </text>
       <text
@@ -292,8 +265,7 @@ function hideTooltip(): void {
       class="pointer-events-none absolute z-10 rounded-md bg-default px-2 py-1 text-xs shadow-sm ring-1 ring-default"
       :style="{ left: `${tooltip.x + 12}px`, top: `${tooltip.y + 12}px` }"
     >
-      {{ formatFrequencyMHz(tooltip.freqMHz * 1_000_000) }} MHz ·
-      {{ tooltip.offScale ? '>10' : tooltip.swr.toFixed(2) }} SWR
+      {{ formatFrequencyMHz(tooltip.freqMHz * 1_000_000) }} MHz · {{ tooltip.swr.toFixed(2) }} SWR
     </div>
   </div>
 </template>

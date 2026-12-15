@@ -6,7 +6,7 @@ Propagation is a live HF conditions dashboard inside HamBench. It has two sectio
 - **Band openings** — a day/night table and a 24-hour heatmap estimating which HF bands (plus 6 m) are more likely open from those indices and local time.
 - **Antenna** — pick a station (grid and DMS coordinates when set), then an owned antenna from Preferences, or a scratch what-if. Gain, beam, and takeoff are catalog estimates, not a globe overlay. Station antennas may be tagged 2 m / 70 cm; those bands are not on the WWV openings chart.
 
-This is a WWV-style rule-of-thumb chart, **not** a VOACAP path forecast and **not** a live spot map. See [Antennas](./antennas.md) for stations, owned antennas, what-if, and the per-antenna SWR log in Preferences.
+This is a WWV-style rule-of-thumb chart, **not** a VOACAP path forecast and **not** a live spot map. See [Antennas](./antennas.md) for stations, owned antennas, and what-if.
 
 ## Open the page
 

@@ -64,14 +64,12 @@ const removeConfirmDescription = computed(() => {
     return '';
   }
 
-  let description = `Remove ${radio.name} and the antennas mounted on it? An open card for it will close. The driver stays installed.`;
+  const whipIds = antennasOnRadio(stationAntennaStore.value, radio.id).map((antenna) => antenna.id);
+  let description = `Remove ${radio.name} and the antennas mounted on it${swrSweepDeletePhrase(sweepCountForAntennas(swrStore.value, whipIds))}? An open card for it will close. The driver stays installed.`;
 
   if (cardMemoryUnsaved(radio.id)) {
     description += ' That card has unsaved memory edits that will be lost.';
   }
-
-  const whipIds = antennasOnRadio(stationAntennaStore.value, radio.id).map((antenna) => antenna.id);
-  description += swrSweepDeletePhrase(sweepCountForAntennas(swrStore.value, whipIds));
 
   return description;
 });

@@ -1,5 +1,6 @@
 import { AMATEUR_BANDS } from '~/utils/amateur-bands';
-import { parseFrequencyMHz } from '~/utils/channel-edit';
+import { createAntennaId } from '~/utils/antenna-station';
+import { frequencyMHzFieldError, parseFrequencyMHz } from '~/utils/channel-edit';
 
 export const ANTENNA_SWR_STORAGE_KEY = 'ham-radio-antenna-swr';
 
@@ -8,6 +9,7 @@ const FREQ_MAX_MHZ = 1300;
 const SWR_MIN = 1;
 const SWR_MAX = 99.9;
 const CHART_Y_MAX = 10;
+const SWR_TEXT_RE = /^\d+(\.\d{1,2})?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface SwrReading {
@@ -30,90 +32,60 @@ export interface SwrStore {
   sweeps: SwrSweep[];
 }
 
-export interface SwrChartScales {
-  xMinMHz: number;
-  xMaxMHz: number;
-  yMin: number;
-  yMax: number;
-}
+type ParseResult = { value: number } | { error: string };
 
 export function defaultSwrStore(): SwrStore {
   return { version: 1, sweeps: [] };
 }
 
 export function todayIsoDate(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
-export function createSwrSweepId(now: number = Date.now()): string {
-  if (typeof globalThis.crypto?.randomUUID === 'function') {
-    return globalThis.crypto.randomUUID();
-  }
-
-  return `swr-sweep-${now}`;
-}
+export { createAntennaId as createSwrSweepId };
 
 export function sortSwrReadings(readings: readonly SwrReading[]): SwrReading[] {
   return [...readings].sort((left, right) => left.freqMHz - right.freqMHz);
 }
 
-export function swrFrequencyFieldError(text: string): string | undefined {
-  const hz = parseFrequencyMHz(text);
+export function parseSwrFrequencyField(text: string): ParseResult {
+  const rangeError = frequencyMHzFieldError(text);
 
-  if (hz === undefined) {
-    return 'Enter a frequency in MHz';
+  if (rangeError) {
+    return { error: rangeError };
   }
 
+  const hz = parseFrequencyMHz(text)!;
   const mhz = hz / 1_000_000;
 
   if (mhz < FREQ_MIN_MHZ || mhz > FREQ_MAX_MHZ) {
-    return `Frequency must be ${FREQ_MIN_MHZ}–${FREQ_MAX_MHZ} MHz`;
+    return { error: `Frequency must be ${FREQ_MIN_MHZ}–${FREQ_MAX_MHZ} MHz` };
   }
 
-  return undefined;
+  return { value: mhz };
 }
 
-export function freqMHzFromSwrField(text: string): number | undefined {
-  if (swrFrequencyFieldError(text) !== undefined) {
-    return undefined;
-  }
-
-  const hz = parseFrequencyMHz(text);
-  return hz === undefined ? undefined : hz / 1_000_000;
-}
-
-export function swrValueFieldError(text: string): string | undefined {
+export function parseSwrValueField(text: string): ParseResult {
   const trimmed = text.trim();
 
   if (!trimmed) {
-    return 'Enter SWR';
+    return { error: 'Enter SWR' };
+  }
+
+  if (!SWR_TEXT_RE.test(trimmed)) {
+    return { error: 'Enter a valid SWR' };
   }
 
   const value = Number(trimmed);
 
-  if (!Number.isFinite(value)) {
-    return 'Enter a valid SWR';
-  }
-
   if (value < SWR_MIN || value > SWR_MAX) {
-    return `SWR must be ${SWR_MIN}–${SWR_MAX}`;
+    return { error: `SWR must be ${SWR_MIN}–${SWR_MAX}` };
   }
 
-  const decimals = trimmed.includes('.') ? (trimmed.split('.')[1]?.length ?? 0) : 0;
-
-  if (decimals > 2) {
-    return 'At most 2 decimal places';
-  }
-
-  return undefined;
-}
-
-export function parseSwrValue(text: string): number | undefined {
-  if (swrValueFieldError(text) !== undefined) {
-    return undefined;
-  }
-
-  return Math.round(Number(text.trim()) * 100) / 100;
+  return { value: Math.round(value * 100) / 100 };
 }
 
 export function swrDuplicateFrequencyError(
@@ -201,19 +173,11 @@ export function parseSwrStore(raw: string | null, validAntennaIds?: ReadonlySet<
 }
 
 export function serializeSwrStore(store: SwrStore): string {
-  const sweeps = store.sweeps
-    .map((sweep) => normalizeSweep(sweep))
-    .filter((sweep): sweep is SwrSweep => sweep !== undefined);
-
-  return JSON.stringify({ version: 1 as const, sweeps });
-}
-
-function swrStorageAvailable(): boolean {
-  return typeof localStorage !== 'undefined';
+  return JSON.stringify(store);
 }
 
 export function readSwrStore(validAntennaIds?: ReadonlySet<string>): SwrStore {
-  if (!swrStorageAvailable()) {
+  if (typeof localStorage === 'undefined') {
     return defaultSwrStore();
   }
 
@@ -225,23 +189,11 @@ export function readSwrStore(validAntennaIds?: ReadonlySet<string>): SwrStore {
 }
 
 export function writeSwrStore(store: SwrStore): void {
-  if (!swrStorageAvailable()) {
+  if (typeof localStorage === 'undefined') {
     return;
   }
 
   localStorage.setItem(ANTENNA_SWR_STORAGE_KEY, serializeSwrStore(store));
-}
-
-export function pruneSwrStoreToAntennas(store: SwrStore, antennaIds: readonly string[]): SwrStore {
-  const valid = new Set(antennaIds);
-  return {
-    version: 1,
-    sweeps: store.sweeps.filter((sweep) => valid.has(sweep.antennaId)),
-  };
-}
-
-export function sweepCountForAntenna(store: SwrStore, antennaId: string): number {
-  return store.sweeps.filter((sweep) => sweep.antennaId === antennaId).length;
 }
 
 export function sweepCountForAntennas(store: SwrStore, antennaIds: readonly string[]): number {
@@ -249,28 +201,16 @@ export function sweepCountForAntennas(store: SwrStore, antennaIds: readonly stri
   return store.sweeps.filter((sweep) => ids.has(sweep.antennaId)).length;
 }
 
-export function removeSweepsForAntennaIds(store: SwrStore, antennaIds: readonly string[]): SwrStore {
-  if (antennaIds.length === 0) {
-    return store;
+export function removeSwrSweepsForAntennas(dropAntennaIds: readonly string[]): SwrStore {
+  if (dropAntennaIds.length === 0) {
+    return readSwrStore();
   }
 
-  const ids = new Set(antennaIds);
-
-  return {
+  const drop = new Set(dropAntennaIds);
+  const next: SwrStore = {
     version: 1,
-    sweeps: store.sweeps.filter((sweep) => !ids.has(sweep.antennaId)),
+    sweeps: readSwrStore().sweeps.filter((sweep) => !drop.has(sweep.antennaId)),
   };
-}
-
-export function deleteSwrSweepsForAntennas(
-  dropAntennaIds: readonly string[],
-  validAntennaIds: readonly string[],
-): SwrStore {
-  const valid = new Set(validAntennaIds);
-  const next = pruneSwrStoreToAntennas(
-    removeSweepsForAntennaIds(readSwrStore(valid), dropAntennaIds),
-    validAntennaIds,
-  );
   writeSwrStore(next);
   return next;
 }
@@ -301,13 +241,6 @@ export function swrChartYDomain(swrValues: readonly number[]): { yMin: number; y
     yMin: 1,
     yMax: Math.min(CHART_Y_MAX, Math.max(3, highest)),
   };
-}
-
-export function swrChartScales(mhzValues: readonly number[], swrValues: readonly number[]): SwrChartScales {
-  const x = swrChartXDomain(mhzValues);
-  const y = swrChartYDomain(swrValues);
-
-  return { xMinMHz: x.xMinMHz, xMaxMHz: x.xMaxMHz, yMin: y.yMin, yMax: y.yMax };
 }
 
 export function plotSwrForChart(reading: SwrReading): { plotSwr: number; offScale: boolean } {

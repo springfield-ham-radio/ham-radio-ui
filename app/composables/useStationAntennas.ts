@@ -46,7 +46,8 @@ import {
   type AntennaBandId,
   type AntennaTypeId,
 } from '~/utils/antenna-types';
-import { deleteSwrSweepsForAntennas, type SwrStore } from '~/utils/antenna-swr';
+import { syncAntennaSwrFromStorage } from '~/composables/antenna-swr-state';
+import { removeSwrSweepsForAntennas } from '~/utils/antenna-swr';
 
 /**
  * Shared stations, owned antennas, and Propagation what-if draft.
@@ -117,12 +118,8 @@ export function useStationAntennas() {
       return;
     }
 
-    const next = deleteSwrSweepsForAntennas(dropAntennaIds, validAntennaIds);
-    const hydrated = useState('antenna-swr-store-hydrated');
-
-    if (hydrated.value) {
-      useState<SwrStore>('antenna-swr-store').value = next;
-    }
+    removeSwrSweepsForAntennas(dropAntennaIds);
+    syncAntennaSwrFromStorage(validAntennaIds);
   }
 
   function addAntenna(draft: AntennaDraft): StationAntenna {

@@ -1,22 +1,19 @@
 <script setup lang="ts">
 import type { SwrChartSeries } from '~/components/SwrChart.vue';
 import {
-  freqMHzFromSwrField,
-  parseSwrValue,
+  parseSwrFrequencyField,
+  parseSwrValueField,
   sortSwrReadings,
   swrDateFieldError,
   swrDuplicateFrequencyError,
-  swrFrequencyFieldError,
-  swrValueFieldError,
+  todayIsoDate,
   type SwrReading,
   type SwrSweep,
 } from '~/utils/antenna-swr';
-import { formatFrequencyMHz } from '~/utils/channel-edit';
 
 const props = defineProps<{
   open: boolean;
   antennaId?: string;
-  /** Shown in the slideover header when set. */
   antennaLabel?: string;
 }>();
 
@@ -24,26 +21,23 @@ const emit = defineEmits<{
   'update:open': [open: boolean];
 }>();
 
-const { listSweeps, createSweep, saveSweep, deleteSweep, todayIsoDate } = useAntennaSwr();
+const { listSweeps, createSweep, saveSweep, deleteSweep } = useAntennaSwr();
 
 const sweeps = computed(() => (props.antennaId ? listSweeps(props.antennaId) : []));
 const selectedId = ref<string | undefined>();
 const overlayIds = ref<string[]>([]);
 const deleteConfirmOpen = ref(false);
 const pendingDeleteId = ref<string | undefined>();
-
 const editingNew = ref(false);
 const editDate = ref('');
 const editNote = ref('');
 const editDateError = ref<string | undefined>();
-const freqTexts = ref<string[]>([]);
-const swrTexts = ref<string[]>([]);
-const rowErrors = ref<Array<{ freq?: string; swr?: string }>>([]);
+const rows = ref<Array<{ freq: string; swr: string; error?: { freq?: string; swr?: string } }>>([]);
+const readingsError = ref<string | undefined>();
 
 const OVERLAY_COLORS = ['#0ea5e9', '#22c55e', '#eab308', '#a855f7', '#f97316', '#14b8a6'];
 const PRIMARY_COLOR = '#2563eb';
 
-const title = computed(() => 'SWR log');
 const description = computed(() => props.antennaLabel?.trim() || props.antennaId || 'Antenna');
 
 watch(
@@ -87,6 +81,8 @@ const chartSeries = computed((): SwrChartSeries[] => {
     });
   }
 
+  let overlayIndex = 0;
+
   for (const id of overlayIds.value) {
     const sweep = sweeps.value.find((entry) => entry.id === id);
 
@@ -97,17 +93,16 @@ const chartSeries = computed((): SwrChartSeries[] => {
     series.push({
       id: sweep.id,
       label: sweepLabel(sweep),
-      color: OVERLAY_COLORS[series.length % OVERLAY_COLORS.length]!,
+      color: OVERLAY_COLORS[overlayIndex % OVERLAY_COLORS.length]!,
       readings: sweep.readings,
     });
+    overlayIndex += 1;
   }
 
   return series;
 });
 
-const overlayChoices = computed(() =>
-  sweeps.value.filter((sweep) => sweep.id !== selectedId.value),
-);
+const overlayChoices = computed(() => sweeps.value.filter((sweep) => sweep.id !== selectedId.value));
 
 function sweepLabel(sweep: SwrSweep): string {
   const note = sweep.note?.trim();
@@ -130,9 +125,8 @@ function startAddSweep(): void {
   editDate.value = todayIsoDate();
   editNote.value = '';
   editDateError.value = undefined;
-  freqTexts.value = [''];
-  swrTexts.value = [''];
-  rowErrors.value = [{}];
+  readingsError.value = undefined;
+  rows.value = [{ freq: '', swr: '', error: {} }];
 }
 
 function loadEditor(id: string | undefined): void {
@@ -141,105 +135,81 @@ function loadEditor(id: string | undefined): void {
   if (!sweep) {
     editDate.value = todayIsoDate();
     editNote.value = '';
-    freqTexts.value = [];
-    swrTexts.value = [];
-    rowErrors.value = [];
+    rows.value = [];
+    readingsError.value = undefined;
     return;
   }
 
   editDate.value = sweep.date;
   editNote.value = sweep.note ?? '';
   editDateError.value = undefined;
-  freqTexts.value = sweep.readings.map((reading) => formatFrequencyMHz(reading.freqMHz * 1_000_000));
-  swrTexts.value = sweep.readings.map((reading) => String(reading.swr));
-  rowErrors.value = sweep.readings.map(() => ({}));
+  readingsError.value = undefined;
+  rows.value = sweep.readings.map((reading) => ({
+    freq: String(reading.freqMHz),
+    swr: String(reading.swr),
+    error: {},
+  }));
 }
 
 function addReadingRow(): void {
-  freqTexts.value.push('');
-  swrTexts.value.push('');
-  rowErrors.value.push({});
+  rows.value.push({ freq: '', swr: '', error: {} });
 }
 
 function removeReadingRow(index: number): void {
-  freqTexts.value.splice(index, 1);
-  swrTexts.value.splice(index, 1);
-  rowErrors.value.splice(index, 1);
+  rows.value.splice(index, 1);
 }
 
-function validateEditor(): boolean {
+function validateEditor(): SwrReading[] | undefined {
   editDateError.value = swrDateFieldError(editDate.value);
-  let valid = editDateError.value === undefined;
+  readingsError.value = rows.value.length === 0 ? 'Add at least one reading.' : undefined;
+
   const parsed: SwrReading[] = [];
-  const nextRowErrors: Array<{ freq?: string; swr?: string }> = [];
+  let valid = editDateError.value === undefined && readingsError.value === undefined;
 
-  for (let index = 0; index < freqTexts.value.length; index += 1) {
-    const freqText = freqTexts.value[index] ?? '';
-    const swrText = swrTexts.value[index] ?? '';
-    const freqError = swrFrequencyFieldError(freqText);
-    const swrError = swrValueFieldError(swrText);
-    const row: { freq?: string; swr?: string } = {};
+  for (const row of rows.value) {
+    const freqResult = parseSwrFrequencyField(row.freq);
+    const swrResult = parseSwrValueField(row.swr);
+    const error: { freq?: string; swr?: string } = {};
 
-    if (freqError) {
-      row.freq = freqError;
+    if ('error' in freqResult) {
+      error.freq = freqResult.error;
       valid = false;
     }
 
-    if (swrError) {
-      row.swr = swrError;
+    if ('error' in swrResult) {
+      error.swr = swrResult.error;
       valid = false;
     }
 
-    if (!freqError && !swrError) {
-      const freqMHz = freqMHzFromSwrField(freqText);
-      const swr = parseSwrValue(swrText);
+    if (!('error' in freqResult) && !('error' in swrResult)) {
+      const duplicate = swrDuplicateFrequencyError(freqResult.value, parsed);
 
-      if (freqMHz === undefined || swr === undefined) {
+      if (duplicate) {
+        error.freq = duplicate;
         valid = false;
       } else {
-        const duplicate = swrDuplicateFrequencyError(freqMHz, parsed);
-
-        if (duplicate) {
-          row.freq = duplicate;
-          valid = false;
-        } else {
-          parsed.push({ freqMHz, swr });
-        }
+        parsed.push({ freqMHz: freqResult.value, swr: swrResult.value });
       }
     }
 
-    nextRowErrors.push(row);
+    row.error = error;
   }
 
-  rowErrors.value = nextRowErrors;
-  return valid;
+  return valid ? parsed : undefined;
 }
 
 function persistEditor(): void {
-  if (!props.antennaId || !validateEditor()) {
+  const readings = validateEditor();
+
+  if (!props.antennaId || !readings) {
     return;
   }
-
-  const readings = sortSwrReadings(
-    freqTexts.value
-      .map((freqText, index) => {
-        const freqMHz = freqMHzFromSwrField(freqText);
-        const swr = parseSwrValue(swrTexts.value[index] ?? '');
-
-        if (freqMHz === undefined || swr === undefined) {
-          return undefined;
-        }
-
-        return { freqMHz, swr };
-      })
-      .filter((reading): reading is SwrReading => reading !== undefined),
-  );
 
   const note = editNote.value.trim();
   const payload = {
     date: editDate.value.trim(),
     note: note.length > 0 ? note : undefined,
-    readings,
+    readings: sortSwrReadings(readings),
   };
 
   if (editingNew.value) {
@@ -284,21 +254,16 @@ function cancelDeleteSweep(): void {
 }
 
 function toggleOverlay(id: string, checked: boolean): void {
-  if (checked) {
-    if (!overlayIds.value.includes(id)) {
-      overlayIds.value = [...overlayIds.value, id];
-    }
-    return;
-  }
-
-  overlayIds.value = overlayIds.value.filter((entry) => entry !== id);
+  overlayIds.value = checked
+    ? [...new Set([...overlayIds.value, id])]
+    : overlayIds.value.filter((entry) => entry !== id);
 }
 </script>
 
 <template>
   <USlideover
     :open="open"
-    :title="title"
+    title="SWR log"
     :description="description"
     :ui="{ content: 'max-w-3xl' }"
     @update:open="emit('update:open', $event)"
@@ -317,11 +282,7 @@ function toggleOverlay(id: string, checked: boolean): void {
             class="flex items-center gap-2 px-3 py-2"
             :class="sweep.id === selectedId && !editingNew ? 'bg-muted/50' : ''"
           >
-            <button
-              type="button"
-              class="min-w-0 flex-1 text-left text-sm"
-              @click="selectSweep(sweep.id)"
-            >
+            <button type="button" class="min-w-0 flex-1 text-left text-sm" @click="selectSweep(sweep.id)">
               <span class="font-medium text-highlighted">{{ sweep.date }}</span>
               <span v-if="sweep.note" class="text-muted"> — {{ sweep.note }}</span>
               <span class="text-xs text-muted"> · {{ sweep.readings.length }} reading{{ sweep.readings.length === 1 ? '' : 's' }}</span>
@@ -343,7 +304,11 @@ function toggleOverlay(id: string, checked: boolean): void {
 
           <div class="grid gap-3 sm:grid-cols-2">
             <UFormField label="Date" :error="editDateError" required>
-              <UInput v-model="editDate" type="date" class="w-full tabular-nums" />
+              <UInput
+                v-model="editDate"
+                class="w-full tabular-nums"
+                placeholder="YYYY-MM-DD"
+              />
             </UFormField>
             <UFormField label="Note">
               <UInput v-model="editNote" class="w-full" placeholder="After trimming 2 cm" />
@@ -356,6 +321,8 @@ function toggleOverlay(id: string, checked: boolean): void {
               <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-plus" label="Add row" @click="addReadingRow" />
             </div>
 
+            <p v-if="readingsError" class="text-xs text-error">{{ readingsError }}</p>
+
             <div class="overflow-x-auto">
               <table class="min-w-full text-sm">
                 <thead>
@@ -366,24 +333,14 @@ function toggleOverlay(id: string, checked: boolean): void {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="(_, index) in freqTexts" :key="index">
+                  <tr v-for="(row, index) in rows" :key="index">
                     <td class="pb-2 pr-3 align-top">
-                      <UInput
-                        v-model="freqTexts[index]!"
-                        inputmode="decimal"
-                        class="w-full min-w-28 tabular-nums"
-                        placeholder="146.520"
-                      />
-                      <p v-if="rowErrors[index]?.freq" class="mt-1 text-xs text-error">{{ rowErrors[index]?.freq }}</p>
+                      <UInput v-model="row.freq" inputmode="decimal" class="w-full min-w-28 tabular-nums" placeholder="146.520" />
+                      <p v-if="row.error?.freq" class="mt-1 text-xs text-error">{{ row.error.freq }}</p>
                     </td>
                     <td class="pb-2 pr-3 align-top">
-                      <UInput
-                        v-model="swrTexts[index]!"
-                        inputmode="decimal"
-                        class="w-full min-w-20 tabular-nums"
-                        placeholder="1.5"
-                      />
-                      <p v-if="rowErrors[index]?.swr" class="mt-1 text-xs text-error">{{ rowErrors[index]?.swr }}</p>
+                      <UInput v-model="row.swr" inputmode="decimal" class="w-full min-w-20 tabular-nums" placeholder="1.5" />
+                      <p v-if="row.error?.swr" class="mt-1 text-xs text-error">{{ row.error.swr }}</p>
                     </td>
                     <td class="pb-2 align-top">
                       <UButton
@@ -399,7 +356,6 @@ function toggleOverlay(id: string, checked: boolean): void {
                 </tbody>
               </table>
             </div>
-            <p v-if="freqTexts.length === 0" class="text-xs text-muted">Add at least one frequency and SWR reading.</p>
           </div>
 
           <div class="flex justify-end gap-2">
