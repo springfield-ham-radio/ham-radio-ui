@@ -18,6 +18,8 @@ describe('APRS station settings', () => {
     expect(normalizeAprsStationExpireDays(0)).toBeUndefined();
     expect(normalizeAprsStationExpireDays('')).toBeUndefined();
     expect(normalizeAprsStationExpireDays(2.5)).toBeUndefined();
+    expect(normalizeAprsStationExpireDays('1e1')).toBeUndefined();
+    expect(normalizeAprsStationExpireDays('0x10')).toBeUndefined();
     expect(normalizeAprsStationExpireDays(366)).toBeUndefined();
     expect(normalizeAprsStationExpireDays(30)).toBe(30);
   });

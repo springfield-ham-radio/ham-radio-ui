@@ -15,6 +15,7 @@ import {
   aprsMapHeardProperty,
   aprsStationHeardStatus,
 } from '~/utils/aprs-heard';
+import { expireDayLabel } from '~/utils/aprs-station-ui';
 import type { AprsStation } from '~/utils/aprs-stations';
 
 /**
@@ -349,7 +350,7 @@ function aprsSavedStationRetentionText(retention: AprsMapHelpRetention): string 
     return 'Saved stations are never removed automatically.';
   }
 
-  return `Saved stations are removed after ${retention.expireDays} days unheard.`;
+  return `Saved stations are removed after ${expireDayLabel(retention.expireDays)} unheard.`;
 }
 
 /** Map-specific notes for the help icon beside the station count. */

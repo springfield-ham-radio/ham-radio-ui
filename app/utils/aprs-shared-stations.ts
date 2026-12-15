@@ -1,15 +1,19 @@
+import { shallowRef, triggerRef } from 'vue';
 import { createAprsFoldState, type AprsFoldState, type AprsStation } from '~/utils/aprs-stations';
 
-/** One station list for the whole app, keyed by callsign. */
+/** One ordered station list for the whole app (newest first). */
 export const aprsSharedStationList: AprsStation[] = [];
-export const aprsSharedStationIndex = new Map<string, number>();
+export const aprsSharedStationByCall = new Map<string, AprsStation>();
+
+/** Shallow ref over the shared list; call `notifyAprsSharedStationsChanged` after in-place edits. */
+export const aprsSharedStationsRef = shallowRef(aprsSharedStationList);
 
 const listeners = new Set<() => void>();
 
 export function createAprsSessionFoldState(): AprsFoldState {
   return createAprsFoldState({
     stations: aprsSharedStationList,
-    stationIndex: aprsSharedStationIndex,
+    stationByCall: aprsSharedStationByCall,
   });
 }
 
@@ -21,6 +25,8 @@ export function subscribeAprsSharedStations(listener: () => void): () => void {
 }
 
 export function notifyAprsSharedStationsChanged(): void {
+  triggerRef(aprsSharedStationsRef);
+
   for (const listener of listeners) {
     listener();
   }
@@ -28,38 +34,59 @@ export function notifyAprsSharedStationsChanged(): void {
 
 export function replaceAprsSharedStations(stations: readonly AprsStation[]): void {
   aprsSharedStationList.length = 0;
-  aprsSharedStationList.push(...stations.map((station) => ({ ...station })));
-  rebuildAprsSharedStationIndex();
+  aprsSharedStationByCall.clear();
+
+  for (const station of stations) {
+    const copy = { ...station };
+    aprsSharedStationList.push(copy);
+    aprsSharedStationByCall.set(copy.callsign, copy);
+  }
+
   notifyAprsSharedStationsChanged();
 }
 
-export function removeAprsSharedStations(callsigns: readonly string[]): void {
-  if (callsigns.length === 0) {
-    return;
-  }
-
-  const drop = new Set(callsigns);
+export function pruneAprsSharedStationsOlderThan(cutoffMs: number): void {
+  let changed = false;
 
   for (let index = aprsSharedStationList.length - 1; index >= 0; index -= 1) {
-    if (drop.has(aprsSharedStationList[index]!.callsign)) {
-      aprsSharedStationList.splice(index, 1);
+    const station = aprsSharedStationList[index]!;
+    const heard = Date.parse(station.lastHeardAt);
+
+    if (!Number.isFinite(heard) || heard >= cutoffMs) {
+      continue;
     }
+
+    aprsSharedStationList.splice(index, 1);
+
+    if (aprsSharedStationByCall.get(station.callsign) === station) {
+      aprsSharedStationByCall.delete(station.callsign);
+    }
+
+    changed = true;
   }
 
-  rebuildAprsSharedStationIndex();
-  notifyAprsSharedStationsChanged();
-}
-
-export function rebuildAprsSharedStationIndex(): void {
-  aprsSharedStationIndex.clear();
-
-  for (let index = 0; index < aprsSharedStationList.length; index += 1) {
-    aprsSharedStationIndex.set(aprsSharedStationList[index]!.callsign, index);
+  if (changed) {
+    notifyAprsSharedStationsChanged();
   }
 }
 
 export function clearAprsSharedStations(): void {
   aprsSharedStationList.length = 0;
-  aprsSharedStationIndex.clear();
+  aprsSharedStationByCall.clear();
   notifyAprsSharedStationsChanged();
+}
+
+const savedCountListeners = new Set<() => void>();
+
+export function subscribeAprsSavedStationCount(listener: () => void): () => void {
+  savedCountListeners.add(listener);
+  return () => {
+    savedCountListeners.delete(listener);
+  };
+}
+
+export function notifyAprsSavedStationCountChanged(): void {
+  for (const listener of savedCountListeners) {
+    listener();
+  }
 }

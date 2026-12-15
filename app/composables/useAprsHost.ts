@@ -12,6 +12,7 @@ import { aprsHoldPaths, nextAprsPortHolds } from '~/utils/aprs-session';
 import { openAprsHostPort } from '~/utils/aprs-serial';
 import type { AprsHostFlowControl, AprsHostSerialLines } from '~/utils/aprs-serial-options';
 import { isPortMissingError } from '~/utils/serial-port-reconnect';
+import { flushAprsStationWrites } from '~/utils/aprs-station-persist';
 
 const sessions = new Map<string, AprsHostSession>();
 
@@ -219,6 +220,7 @@ export function useAprsHost() {
 
   async function disconnect(cardId: string): Promise<void> {
     await sessions.get(cardId)?.disconnect();
+    await flushAprsStationWrites();
     releaseBeaconCatchUpForCard(cardId);
     syncHolds(nextAprsPortHolds(cardPorts.value, cardId, undefined));
     publish(cardId);

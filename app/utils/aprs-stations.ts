@@ -45,55 +45,42 @@ export interface AprsLogLine {
 
 export interface AprsFoldState {
   stations: AprsStation[];
-  stationIndex: Map<string, number>;
+  stationByCall: Map<string, AprsStation>;
   log: AprsLogLine[];
   nextLogId: number;
 }
 
 export function createAprsFoldState(options?: {
   stations?: AprsStation[];
-  stationIndex?: Map<string, number>;
+  stationByCall?: Map<string, AprsStation>;
 }): AprsFoldState {
-  const stations = options?.stations ?? [];
-
   return {
-    stations,
-    stationIndex: options?.stationIndex ?? new Map(),
+    stations: options?.stations ?? [],
+    stationByCall: options?.stationByCall ?? new Map(),
     log: [],
     nextLogId: 1,
   };
 }
 
-function rebuildStationIndex(state: AprsFoldState): void {
-  state.stationIndex.clear();
+function moveStationToFront(state: AprsFoldState, station: AprsStation): void {
+  const index = state.stations.indexOf(station);
 
-  for (let index = 0; index < state.stations.length; index += 1) {
-    state.stationIndex.set(state.stations[index]!.callsign, index);
-  }
-}
-
-function moveStationToFront(state: AprsFoldState, index: number): void {
   if (index <= 0) {
     return;
   }
 
-  const station = state.stations[index]!;
-
   state.stations.splice(index, 1);
   state.stations.unshift(station);
-
-  for (let position = 0; position <= index; position += 1) {
-    state.stationIndex.set(state.stations[position]!.callsign, position);
-  }
 }
 
 function trimStationCap(state: AprsFoldState): void {
-  if (state.stations.length <= APRS_STATION_LIMIT) {
-    return;
-  }
+  while (state.stations.length > APRS_STATION_LIMIT) {
+    const dropped = state.stations.pop()!;
 
-  state.stations.length = APRS_STATION_LIMIT;
-  rebuildStationIndex(state);
+    if (state.stationByCall.get(dropped.callsign) === dropped) {
+      state.stationByCall.delete(dropped.callsign);
+    }
+  }
 }
 
 export type AprsFoldOrigin = 'received' | 'transmitted';
@@ -133,14 +120,7 @@ export function foldAprsLine(
     return undefined;
   }
 
-  let existingIndex = state.stationIndex.get(packet.source);
-  let existing = existingIndex !== undefined ? state.stations[existingIndex] : undefined;
-
-  if (existing && existing.callsign !== packet.source) {
-    existing = undefined;
-    existingIndex = undefined;
-  }
-
+  const existing = state.stationByCall.get(packet.source);
   const station: AprsStation = existing ?? {
     callsign: packet.source,
     packetCount: 0,
@@ -198,14 +178,10 @@ export function foldAprsLine(
   }
 
   if (!existing) {
+    state.stationByCall.set(station.callsign, station);
     state.stations.unshift(station);
-    state.stationIndex.set(station.callsign, 0);
-
-    for (let index = 1; index < state.stations.length; index += 1) {
-      state.stationIndex.set(state.stations[index]!.callsign, index);
-    }
-  } else if (existingIndex !== undefined && existingIndex > 0) {
-    moveStationToFront(state, existingIndex);
+  } else {
+    moveStationToFront(state, station);
   }
 
   trimStationCap(state);

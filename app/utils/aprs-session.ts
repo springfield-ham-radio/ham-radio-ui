@@ -1,7 +1,7 @@
 import { parseAx25Ui } from '~/utils/aprs-ax25';
 import { decodeAprsMonitorLine, decodeAx25UiAprs, type AprsDecodedPacket } from '~/utils/aprs-decode';
 import { consumeAprsBytes, createAprsLineBuffer, takeAprsPartial, type AprsLineBuffer } from '~/utils/aprs-line-buffer';
-import { createAprsSessionFoldState } from '~/utils/aprs-shared-stations';
+import { createAprsSessionFoldState, notifyAprsSharedStationsChanged } from '~/utils/aprs-shared-stations';
 import {
   foldAprsLine,
   type AprsFoldOrigin,
@@ -65,6 +65,8 @@ export function createAprsReceiveSession(
   const listeners = new Set<() => void>();
 
   function publish(): void {
+    notifyAprsSharedStationsChanged();
+
     for (const listener of listeners) {
       listener();
     }

@@ -14,7 +14,7 @@ Heard APRS stations lived in memory on each radio card. They were lost on restar
 - One shared in-memory station list for the whole app, keyed by AX.25 callsign (SSID distinct). Every radio APRS tab and the main Map page read this list.
 - SQLite migration 17 adds table `aprs_stations`, capped at 2,000 rows by `last_heard_at`. Positions use nullable latitude and longitude reals (ADR 0001). Message text, objects, and items are not stored.
 - Heard rows are saved automatically in the background (write-behind upserts). Transmit-origin folds and the operator’s own callsign are not saved.
-- Expiry is configurable under Preferences → APRS: default on, 15 days, range 1–365, with optional “no expiry.” Sweep uses `last_heard_at` at app start, hourly, and when settings change.
+- Expiry is configurable under Preferences → APRS: default on, 15 days, range 1–365, with optional “no expiry.” Sweep uses `last_heard_at` at app start, hourly, and when settings change. When expiry is off, rows stay until the 2,000-station cap removes the oldest by `last_heard_at`.
 - Preferences → APRS also shows a saved count and **Clear saved stations** with confirmation.
 
 ## Consequences

@@ -3,9 +3,9 @@ import { aprsPortMissingMessage } from '~/utils/aprs-d710';
 import { openAprsReceivePort } from '~/utils/aprs-serial';
 import type { AprsHostFlowControl, AprsHostSerialLines } from '~/utils/aprs-serial-options';
 import { isPortMissingError } from '~/utils/serial-port-reconnect';
-import { aprsCallsignsMatch } from '~/utils/aprs-own-call';
+import { aprsMyCallField } from '~/utils/aprs-my-call';
 import { subscribeAprsSharedStations } from '~/utils/aprs-shared-stations';
-import { flushAprsStationWrites, markAprsStationDirty } from '~/utils/aprs-station-persist';
+import { flushAprsStationWrites, markHeardAprsStationForPersistence } from '~/utils/aprs-station-persist';
 import {
   aprsHoldPaths,
   createAprsReceiveSession,
@@ -14,28 +14,22 @@ import {
   type AprsSessionSnapshot,
 } from '~/utils/aprs-session';
 import type { AprsFoldOrigin, AprsStation } from '~/utils/aprs-stations';
-import { aprsMyCallField } from '~/utils/aprs-my-call';
 
 const sessions = new Map<string, AprsReceiveSession>();
 let resolveMyCall: (cardId: string) => string = () => '';
+let republishSnapshots: (() => void) | undefined;
+
+subscribeAprsSharedStations(() => {
+  republishSnapshots?.();
+});
 
 /** Fold a KISS UI payload into the station list. No port is opened and nothing is written. */
 export function ingestAprsAx25Ui(cardId: string, payload: Uint8Array, options?: { origin?: AprsFoldOrigin }): void {
   sessionFor(cardId).ingestAx25Ui(payload, options);
 }
 
-function myCallForCard(cardId: string): string {
-  return resolveMyCall(cardId);
-}
-
 function persistHeardStation(cardId: string, station: AprsStation): void {
-  const mine = myCallForCard(cardId);
-
-  if (mine && aprsCallsignsMatch(station.callsign, mine)) {
-    return;
-  }
-
-  markAprsStationDirty(station);
+  markHeardAprsStationForPersistence(resolveMyCall(cardId), station);
 }
 
 function sessionFor(cardId: string): AprsReceiveSession {
@@ -86,19 +80,11 @@ export function useAprs() {
     snapshots.value = { ...snapshots.value, [cardId]: session.snapshot() };
   }
 
-  function publishAll(): void {
+  republishSnapshots = () => {
     for (const cardId of sessions.keys()) {
       publish(cardId);
     }
-  }
-
-  onMounted(() => {
-    const unsubscribe = subscribeAprsSharedStations(() => {
-      publishAll();
-    });
-
-    onScopeDispose(unsubscribe);
-  });
+  };
 
   function syncHolds(next: Record<string, string>): void {
     cardPorts.value = next;

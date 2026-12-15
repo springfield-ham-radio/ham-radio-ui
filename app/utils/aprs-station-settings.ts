@@ -15,14 +15,22 @@ export interface AprsStationSettingsStorage {
   setItem(key: string, value: string): void;
 }
 
+const EXPIRE_DAYS_PATTERN = /^\d+$/;
+
 /** Whole days 1–365. Invalid input is rejected by callers. */
 export function normalizeAprsStationExpireDays(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 365) {
     return value;
   }
 
-  if (typeof value === 'string' && value.trim().length > 0) {
-    const parsed = Number(value);
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+
+    if (!EXPIRE_DAYS_PATTERN.test(trimmed)) {
+      return undefined;
+    }
+
+    const parsed = Number(trimmed);
 
     if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 365) {
       return parsed;

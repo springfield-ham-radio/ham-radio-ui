@@ -364,7 +364,7 @@ function decodeMicE(destination: string, info: string): Omit<AprsDecodedPacket, 
     position: {
       latitude: latitude.degrees,
       longitude,
-      label: formatCoordinatePair(latitude.degrees, longitude),
+      label: formatAprsCoordinatePair(latitude.degrees, longitude),
       symbolTable,
       symbolCode,
     },
@@ -548,7 +548,7 @@ function parseUncompressedPosition(body: string): ParsedPositionBody | undefined
     position: {
       latitude,
       longitude,
-      label: formatCoordinatePair(latitude, longitude),
+      label: formatAprsCoordinatePair(latitude, longitude),
       symbolTable,
       symbolCode,
     },
@@ -589,7 +589,7 @@ function parseCompressedPosition(body: string): ParsedPositionBody | undefined {
     position: {
       latitude,
       longitude,
-      label: formatCoordinatePair(latitude, longitude),
+      label: formatAprsCoordinatePair(latitude, longitude),
       symbolTable,
       symbolCode,
     },
@@ -798,10 +798,6 @@ function coordinate(degrees: number, minutes: number, hundredths: number, negati
 /** Degrees and decimal minutes with hemisphere, matching decoded position labels. */
 export function formatAprsCoordinatePair(latitude: number, longitude: number): string {
   return `${formatAxis(latitude, 'N', 'S')} ${formatAxis(longitude, 'E', 'W')}`;
-}
-
-function formatCoordinatePair(latitude: number, longitude: number): string {
-  return formatAprsCoordinatePair(latitude, longitude);
 }
 
 function formatAxis(value: number, positive: string, negative: string): string {

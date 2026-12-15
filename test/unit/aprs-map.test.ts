@@ -99,6 +99,7 @@ describe('APRS map caption', () => {
 
     expect(aprsMapHelpText(input, retention)).toContain('saved from earlier sessions');
     expect(aprsMapHelpText(input, retention)).toContain('15 days unheard');
+    expect(aprsMapHelpText({ ...input, plottedCount: 1 }, { expireEnabled: true, expireDays: 1 })).toContain('1 day unheard');
     expect(aprsMapHelpText(input, retention)).toContain('does not export its stored station list');
     expect(aprsMapHelpText(input, retention)).toContain('digipeater that repeats without marking the path');
 
