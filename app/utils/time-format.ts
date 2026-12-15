@@ -1,4 +1,4 @@
-import type { TimeDisplayClock, TimeDisplaySettings } from '~/utils/time-display';
+import type { TimeDisplaySettings } from '~/utils/time-display';
 
 export type TimeInput = string | number | Date;
 
@@ -14,20 +14,8 @@ function part(parts: Intl.DateTimeFormatPart[], type: Intl.DateTimeFormatPartTyp
   return parts.find((entry) => entry.type === type)?.value ?? '';
 }
 
-function resolveIntlTimeZone(settings: TimeDisplaySettings, timeZone?: string): string | undefined {
-  if (settings.zone === 'utc') {
-    return 'UTC';
-  }
-
-  return timeZone;
-}
-
 export function parseTimeInstant(input: TimeInput): Date | undefined {
-  if (input instanceof Date) {
-    return Number.isNaN(input.getTime()) ? undefined : input;
-  }
-
-  if (typeof input === 'number') {
+  if (input instanceof Date || typeof input === 'number') {
     const date = new Date(input);
 
     return Number.isNaN(date.getTime()) ? undefined : date;
@@ -40,15 +28,19 @@ export function parseTimeInstant(input: TimeInput): Date | undefined {
   }
 
   if (!/[zZ]|[+-]\d{2}:?\d{2}$/u.test(text)) {
+    const normalized = `${text.replace(' ', 'T')}Z`;
+    const date = new Date(normalized);
+
+    if (Number.isNaN(date.getTime())) {
+      return undefined;
+    }
+
     if (!loggedNaiveIso) {
       loggedNaiveIso = true;
       console.warn('Time value without a zone was treated as UTC:', text);
     }
 
-    const normalized = text.includes('T') ? `${text}Z` : text;
-    const date = new Date(normalized);
-
-    return Number.isNaN(date.getTime()) ? undefined : date;
+    return date;
   }
 
   const date = new Date(text);
@@ -57,67 +49,40 @@ export function parseTimeInstant(input: TimeInput): Date | undefined {
 }
 
 function rawInput(input: TimeInput): string {
-  if (input instanceof Date) {
-    return input.toISOString();
-  }
-
   return String(input);
 }
 
-function formatter(
-  settings: TimeDisplaySettings,
-  options: TimeFormatCallOptions,
-  fields: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
-  const hourCycle: TimeDisplayClock = settings.clock;
-
+function formatToParts(date: Date, settings: TimeDisplaySettings, options: TimeFormatCallOptions, withTime: boolean) {
   return new Intl.DateTimeFormat('en-US', {
-    ...fields,
-    timeZone: resolveIntlTimeZone(settings, options.timeZone),
-    hourCycle: hourCycle === '24h' ? 'h23' : 'h12',
-  });
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: withTime ? (settings.clock === '24h' ? '2-digit' : 'numeric') : undefined,
+    minute: withTime ? '2-digit' : undefined,
+    second: withTime && options.seconds ? '2-digit' : undefined,
+    timeZoneName: withTime ? 'short' : undefined,
+    timeZone: settings.zone === 'utc' ? 'UTC' : options.timeZone,
+    hourCycle: settings.clock === '24h' ? 'h23' : 'h12',
+  }).formatToParts(date);
 }
 
 function isoDate(parts: Intl.DateTimeFormatPart[]): string {
-  const year = part(parts, 'year');
-  const month = part(parts, 'month');
-  const day = part(parts, 'day');
-
-  return `${year}-${month}-${day}`;
+  return [part(parts, 'year'), part(parts, 'month'), part(parts, 'day')].join('-');
 }
 
-function twelveHour(parts: Intl.DateTimeFormatPart[]): string {
-  const hour = part(parts, 'hour').replace(/^0+/, '') || '0';
+function clockLabel(parts: Intl.DateTimeFormatPart[], settings: TimeDisplaySettings, seconds: boolean): string {
+  const hour = part(parts, 'hour');
   const minute = part(parts, 'minute');
   const second = part(parts, 'second');
+  const zone = part(parts, 'timeZoneName');
   const dayPeriod = part(parts, 'dayPeriod');
 
-  return { hour, minute, second, dayPeriod };
-}
-
-function clockBody(parts: Intl.DateTimeFormatPart[], settings: TimeDisplaySettings, seconds: boolean): string {
-  const minute = part(parts, 'minute');
-  const zone = part(parts, 'timeZoneName');
-
   if (settings.clock === '24h') {
-    const hour = part(parts, 'hour');
-
-    if (seconds) {
-      const second = part(parts, 'second');
-
-      return `${hour}:${minute}:${second} ${zone}`;
-    }
-
-    return `${hour}:${minute} ${zone}`;
+    return [seconds ? `${hour}:${minute}:${second}` : `${hour}:${minute}`, zone].join(' ');
   }
 
-  const { hour, second, dayPeriod } = twelveHour(parts);
-
-  if (seconds) {
-    return `${hour}:${minute}:${second} ${dayPeriod} ${zone}`;
-  }
-
-  return `${hour}:${minute} ${dayPeriod} ${zone}`;
+  const time = seconds ? `${hour}:${minute}:${second}` : `${hour}:${minute}`;
+  return [time, dayPeriod, zone].filter((segment) => segment.length > 0).join(' ');
 }
 
 function formatParts(
@@ -126,50 +91,28 @@ function formatParts(
   options: TimeFormatCallOptions,
   scope: 'date' | 'time' | 'datetime',
 ): string {
-  const base: Intl.DateTimeFormatOptions
-    = scope === 'date'
-      ? { year: 'numeric', month: '2-digit', day: '2-digit' }
-      : {
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: settings.clock === '24h' ? '2-digit' : 'numeric',
-          minute: '2-digit',
-          second: options.seconds ? '2-digit' : undefined,
-          timeZoneName: 'short',
-        };
-
-  const parts = formatter(settings, options, base).formatToParts(date);
+  const withTime = scope !== 'date';
+  const parts = formatToParts(date, settings, options, withTime);
 
   if (scope === 'date') {
     return isoDate(parts);
   }
 
-  if (scope === 'time') {
-    return clockBody(parts, settings, options.seconds === true);
-  }
+  const clock = clockLabel(parts, settings, options.seconds === true);
 
-  return `${isoDate(parts)} ${clockBody(parts, settings, options.seconds === true)}`;
+  return scope === 'time' ? clock : `${isoDate(parts)} ${clock}`;
 }
 
 export function formatDate(input: TimeInput, settings: TimeDisplaySettings, options: TimeFormatCallOptions = {}): string {
   const date = parseTimeInstant(input);
 
-  if (!date) {
-    return rawInput(input);
-  }
-
-  return formatParts(date, settings, options, 'date');
+  return date ? formatParts(date, settings, options, 'date') : rawInput(input);
 }
 
 export function formatTime(input: TimeInput, settings: TimeDisplaySettings, options: TimeFormatCallOptions = {}): string {
   const date = parseTimeInstant(input);
 
-  if (!date) {
-    return rawInput(input);
-  }
-
-  return formatParts(date, settings, { ...options, seconds: options.seconds ?? false }, 'time');
+  return date ? formatParts(date, settings, options, 'time') : rawInput(input);
 }
 
 export function formatDateTime(
@@ -179,11 +122,7 @@ export function formatDateTime(
 ): string {
   const date = parseTimeInstant(input);
 
-  if (!date) {
-    return rawInput(input);
-  }
-
-  return formatParts(date, settings, { ...options, seconds: options.seconds ?? false }, 'datetime');
+  return date ? formatParts(date, settings, options, 'datetime') : rawInput(input);
 }
 
 export function zoneLabel(settings: TimeDisplaySettings, options: TimeFormatCallOptions = {}, at: TimeInput = Date.now()): string {
@@ -193,11 +132,7 @@ export function zoneLabel(settings: TimeDisplaySettings, options: TimeFormatCall
     return settings.zone === 'utc' ? 'UTC' : '';
   }
 
-  const parts = formatter(settings, options, {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).formatToParts(date);
+  const parts = formatToParts(date, settings, options, true);
 
   return part(parts, 'timeZoneName') || (settings.zone === 'utc' ? 'UTC' : '');
 }

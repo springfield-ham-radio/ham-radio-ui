@@ -5,7 +5,6 @@
 
 import { formatAx25Call } from '~/utils/aprs-ax25';
 import type { TimeDisplaySettings } from '~/utils/time-display';
-import { DEFAULT_TIME_DISPLAY_SETTINGS } from '~/utils/time-display';
 import { formatTime } from '~/utils/time-format';
 import { encodeAx25Frame } from '~/utils/packet-ax25';
 import {
@@ -65,14 +64,6 @@ export interface PacketMonitor {
 
 export function createPacketMonitor(): PacketMonitor {
   return { rows: [], paused: false, held: [], nextId: 1 };
-}
-
-export function formatPacketTime(
-  at: number,
-  timeDisplay: TimeDisplaySettings = DEFAULT_TIME_DISPLAY_SETTINGS,
-  timeZone?: string,
-): string {
-  return formatTime(at, timeDisplay, { seconds: true, timeZone });
 }
 
 export function packetRowFromKiss(payload: Uint8Array, at: number, id: number, modulo: Ax25Modulo): PacketMonitorRow {
@@ -169,25 +160,17 @@ export function filterPacketRows(rows: readonly PacketMonitorRow[], callsign: st
   });
 }
 
-export function formatPacketRow(
-  row: PacketMonitorRow,
-  timeDisplay: TimeDisplaySettings = DEFAULT_TIME_DISPLAY_SETTINGS,
-  timeZone?: string,
-): string {
+export function formatPacketRow(row: PacketMonitorRow, timeDisplay: TimeDisplaySettings, timeZone?: string): string {
   const path = row.path ? `,${row.path}` : '';
   const ns = row.ns === '' ? '' : ` N(S)=${row.ns}`;
   const nr = row.nr === '' ? '' : ` N(R)=${row.nr}`;
   const pf = row.pf ? ` ${row.pf}` : '';
   const cr = row.cr ? ` ${row.cr}` : '';
   const pid = row.pid ? ` PID ${row.pid}` : '';
-  return `${formatPacketTime(row.at, timeDisplay, timeZone)} ${row.source}>${row.destination}${path} <${row.control}${pf}${cr}>${ns}${nr}${pid} | ${row.text} | ${row.hex}`;
+  return `${formatTime(row.at, timeDisplay, { seconds: true, timeZone })} ${row.source}>${row.destination}${path} <${row.control}${pf}${cr}>${ns}${nr}${pid} | ${row.text} | ${row.hex}`;
 }
 
-export function formatPacketCopy(
-  rows: readonly PacketMonitorRow[],
-  timeDisplay: TimeDisplaySettings = DEFAULT_TIME_DISPLAY_SETTINGS,
-  timeZone?: string,
-): string {
+export function formatPacketCopy(rows: readonly PacketMonitorRow[], timeDisplay: TimeDisplaySettings, timeZone?: string): string {
   return rows.map((row) => formatPacketRow(row, timeDisplay, timeZone)).join('\n');
 }
 

@@ -199,17 +199,13 @@ function watchHeardAprsCards(): void {
 watchHeardAprsCards();
 watch(aprsSnapshots, watchHeardAprsCards);
 
-watch(
-  timeDisplay,
-  () => {
-    if (!aprsPopupCallsign || !popup) {
-      return;
-    }
+watch(timeDisplay, () => {
+  if (!aprsPopupCallsign || !popup) {
+    return;
+  }
 
-    openAprsPopup(aprsPopupCallsign, popup.getLngLat());
-  },
-  { deep: true },
-);
+  openAprsPopup(aprsPopupCallsign, popup.getLngLat());
+});
 
 const heardAprsStations = computed(() => {
   if (fixture.value) {
@@ -1200,9 +1196,9 @@ function openAprsPopup(callsign: string, lngLat: LngLatLike): void {
       lastHeardAt: station.lastHeardAt,
       comment: station.comment?.value,
     },
+    timeDisplay.value,
     station,
     aprsNowMs.value,
-    timeDisplay.value,
   );
 
   for (const [index, line] of lines.entries()) {

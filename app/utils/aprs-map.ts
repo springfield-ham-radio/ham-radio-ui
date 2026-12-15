@@ -8,7 +8,6 @@ import {
 } from '~/utils/aprs-beacon-location';
 import type { StationAntennaStore } from '~/utils/antenna-station';
 import type { TimeDisplaySettings } from '~/utils/time-display';
-import { DEFAULT_TIME_DISPLAY_SETTINGS } from '~/utils/time-display';
 import { formatDateTime } from '~/utils/time-format';
 import {
   APRS_STATION_DIGI_MARKER_COLOR,
@@ -482,8 +481,8 @@ export function aprsMapDetailsCall(
  */
 export function aprsMapPopupLines(
   station: AprsStation,
+  timeDisplay: TimeDisplaySettings,
   nowMs: number = Date.now(),
-  timeDisplay: TimeDisplaySettings = DEFAULT_TIME_DISPLAY_SETTINGS,
   timeZone?: string,
 ): string[] {
   const lines = [station.callsign];

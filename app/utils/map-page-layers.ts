@@ -18,7 +18,6 @@ import { aprsHeardPopupLine } from '~/utils/aprs-heard';
 import { aprsMapFeatures, type AprsMapFeatureProperties } from '~/utils/aprs-map';
 import { mergeAprsStationHeardFields } from '~/utils/aprs-stations';
 import type { TimeDisplaySettings } from '~/utils/time-display';
-import { DEFAULT_TIME_DISPLAY_SETTINGS } from '~/utils/time-display';
 import { formatDateTime } from '~/utils/time-format';
 import type { AprsStation } from '~/utils/aprs-stations';
 import { MAP_PAGE_ALL_STORED_GROUPS, type MapPageGroupSelection } from '~/utils/map-page-settings';
@@ -819,9 +818,9 @@ export function mapAprsFeatures(stations: readonly AprsStation[], nowMs: number 
  */
 export function mapAprsPopupLines(
   input: { callsign: string; lastHeardAt: string; comment?: string },
+  timeDisplay: TimeDisplaySettings,
   station?: AprsStation,
   nowMs: number = Date.now(),
-  timeDisplay: TimeDisplaySettings = DEFAULT_TIME_DISPLAY_SETTINGS,
   timeZone?: string,
 ): string[] {
   const lines = [input.callsign];

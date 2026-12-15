@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { decodeAprsMonitorLine } from '../../app/utils/aprs-decode.ts';
-import { formatDateTime } from '../../app/utils/time-format.ts';
-
-const mapTimeDisplay = { zone: 'local' as const, clock: '24h' as const };
-const mapTimeZone = 'America/Chicago';
-
-function mapLastHeard(iso: string): string {
-  return formatDateTime(iso, mapTimeDisplay, { seconds: true, timeZone: mapTimeZone });
-}
 import { APRS_MAP_EXAMPLE_TEXT } from '../../app/utils/aprs-map-example.ts';
 import { aprsStationCirclePaint, aprsStationLabelLayout, aprsStationLabelPaint } from '../../app/utils/aprs-map.ts';
 import { createAprsFoldState, foldAprsLine, type AprsStation } from '../../app/utils/aprs-stations.ts';
@@ -49,6 +41,9 @@ import type { ChannelGroup, ChannelGroupMembership } from '../../app/utils/chann
 import { maidenheadToLatLon } from '../../app/utils/maidenhead.ts';
 import { createStationLogQso, type StationLogQso } from '../../app/utils/station-log-db.ts';
 import type { SavedChannel } from '../../app/utils/saved-channels-db.ts';
+
+const mapTimeDisplay = { zone: 'local' as const, clock: '24h' as const };
+const mapTimeZone = 'America/Chicago';
 
 function contact(overrides: Partial<StationLogQso> = {}): StationLogQso {
   return createStationLogQso({
@@ -626,9 +621,9 @@ describe('mapAprsFeatures', () => {
     expect(k5ktf?.properties.lastHeardAt).toBe('2026-11-07T18:00:00.000Z');
     expect(k5ktf?.geometry.coordinates[0]).toBeCloseTo(-(97 + 52.74 / 60), 5);
     expect(k5ktf?.geometry.coordinates[1]).toBeCloseTo(30 + 31.12 / 60, 5);
-    expect(mapAprsPopupLines(k5ktf!.properties, undefined, Date.now(), mapTimeDisplay, mapTimeZone)).toEqual([
+    expect(mapAprsPopupLines(k5ktf!.properties, mapTimeDisplay, undefined, Date.now(), mapTimeZone)).toEqual([
       'K5KTF-4',
-      `Last heard ${mapLastHeard('2026-11-07T18:00:00.000Z')}`,
+      'Last heard 2026-11-07 12:00:00 CST',
       'K5KTF TX/RX-iGate',
     ]);
   });
@@ -645,9 +640,9 @@ describe('mapAprsFeatures', () => {
     expect(feature?.properties.callsign).toBe('N0CALL');
     expect(feature?.properties.lastHeardAt).toBe('2026-11-07T18:05:00.000Z');
     expect(feature?.properties.comment).toBe('');
-    expect(mapAprsPopupLines(feature!.properties, undefined, Date.now(), mapTimeDisplay, mapTimeZone)).toEqual([
+    expect(mapAprsPopupLines(feature!.properties, mapTimeDisplay, undefined, Date.now(), mapTimeZone)).toEqual([
       'N0CALL',
-      `Last heard ${mapLastHeard('2026-11-07T18:05:00.000Z')}`,
+      'Last heard 2026-11-07 12:05:00 CST',
     ]);
   });
 

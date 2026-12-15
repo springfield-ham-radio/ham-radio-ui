@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import { parseTimeInstant, type TimeInput } from '~/utils/time-format';
 
 const props = withDefaults(
@@ -16,38 +15,41 @@ const props = withDefaults(
 
 const { formatDate, formatDateTime, formatTime } = useTimeFormat();
 
-const instant = computed(() => {
+const parsed = computed(() => {
   if (props.value === null) {
     return undefined;
   }
 
-  return parseTimeInstant(props.value);
+  const instant = parseTimeInstant(props.value);
+
+  if (!instant) {
+    return undefined;
+  }
+
+  return { iso: instant.toISOString(), value: props.value as TimeInput };
 });
 
-const iso = computed(() => instant.value?.toISOString());
+const label = computed(() => {
+  const row = parsed.value;
 
-const label = computed((): string => {
-  const value = props.value;
-
-  if (value === null || !instant.value) {
+  if (!row) {
     return '';
   }
 
-  const input = value as TimeInput;
   const options = props.seconds ? { seconds: true as const } : undefined;
 
   if (props.variant === 'time') {
-    return formatTime(input, options);
+    return formatTime(row.value, options);
   }
 
   if (props.variant === 'date') {
-    return formatDate(input, options);
+    return formatDate(row.value, options);
   }
 
-  return formatDateTime(input, options);
+  return formatDateTime(row.value, options);
 });
 </script>
 
 <template>
-  <time v-if="iso" :datetime="iso">{{ label }}</time>
+  <time v-if="parsed" :datetime="parsed.iso">{{ label }}</time>
 </template>

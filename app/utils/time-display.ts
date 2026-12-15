@@ -60,7 +60,7 @@ export function serializeTimeDisplaySettings(settings: TimeDisplaySettings): str
 }
 
 export function readTimeDisplaySettings(): TimeDisplaySettings {
-  if (!import.meta.client) {
+  if (typeof localStorage === 'undefined') {
     return { ...DEFAULT_TIME_DISPLAY_SETTINGS };
   }
 
@@ -72,7 +72,7 @@ export function readTimeDisplaySettings(): TimeDisplaySettings {
 }
 
 export function writeTimeDisplaySettings(settings: TimeDisplaySettings): void {
-  if (!import.meta.client) {
+  if (typeof localStorage === 'undefined') {
     return;
   }
 

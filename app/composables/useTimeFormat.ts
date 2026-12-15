@@ -12,38 +12,24 @@ import {
 export function useTimeFormat() {
   const { settings } = useTimeDisplay();
 
-  function withSettings(options?: TimeFormatCallOptions) {
-    return { settings: settings.value, options: options ?? {} };
-  }
-
   function formatDateTime(input: TimeInput, options?: TimeFormatCallOptions): string {
-    const { settings: current, options: call } = withSettings(options);
-
-    return formatDateTimeCore(input, current, call);
+    return formatDateTimeCore(input, settings.value, options);
   }
 
   function formatTime(input: TimeInput, options?: TimeFormatCallOptions): string {
-    const { settings: current, options: call } = withSettings(options);
-
-    return formatTimeCore(input, current, call);
+    return formatTimeCore(input, settings.value, options);
   }
 
   function formatDate(input: TimeInput, options?: TimeFormatCallOptions): string {
-    const { settings: current, options: call } = withSettings(options);
-
-    return formatDateCore(input, current, call);
+    return formatDateCore(input, settings.value, options);
   }
 
   function zoneLabel(at?: TimeInput, options?: TimeFormatCallOptions): string {
-    const { settings: current, options: call } = withSettings(options);
-
-    return zoneLabelCore(current, call, at);
+    return zoneLabelCore(settings.value, options, at);
   }
 
   function tooltip(input: TimeInput, options?: TimeFormatCallOptions): string {
-    const { settings: current, options: call } = withSettings(options);
-
-    return tooltipCore(input, current, call);
+    return tooltipCore(input, settings.value, options);
   }
 
   return {

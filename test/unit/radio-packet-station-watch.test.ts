@@ -8,6 +8,8 @@ import { PACKET_RADIO_IDENTITY_MIGRATED_KEY, PACKET_SETTINGS_KEY } from '../../a
 import { SAVED_RADIOS_STORAGE_KEY } from '../../app/utils/saved-radios.ts';
 import { usePacket, watchPacketStation } from '../../app/composables/usePacket.ts';
 import { useSavedRadios } from '../../app/composables/useSavedRadios.ts';
+import { useTimeDisplay } from '../../app/composables/useTimeDisplay.ts';
+import { useTimeFormat } from '../../app/composables/useTimeFormat.ts';
 
 const stateStore = new Map<string, ReturnType<typeof ref>>();
 
@@ -23,6 +25,8 @@ describe('Packet tab station watch', () => {
 
       return stateStore.get(key)!;
     });
+    vi.stubGlobal('useTimeDisplay', useTimeDisplay);
+    vi.stubGlobal('useTimeFormat', useTimeFormat);
     vi.stubGlobal('useAprsHost', () => ({
       addKissDataListener: () => () => undefined,
       addDisconnectHook: () => () => undefined,

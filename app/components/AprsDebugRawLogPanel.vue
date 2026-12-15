@@ -8,7 +8,6 @@ const props = defineProps<{
 
 const monitor = useAprs();
 const { settings: timeDisplay } = useTimeDisplay();
-const traceTime = computed(() => ({ timeDisplay: timeDisplay.value }));
 const host = useAprsHost();
 const route = useRoute();
 
@@ -16,8 +15,8 @@ const traceFixture = computed(() => import.meta.dev && route.query.fixture === '
 const snapshot = computed(() => (props.cardId ? monitor.snapshots.value[props.cardId] : undefined));
 const hostSnapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
 const traceLines = computed(() => (traceFixture.value ? APRS_HOST_TRACE_FIXTURE : (hostSnapshot.value?.trace ?? [])));
-const traceText = computed(() => formatTrace(traceLines.value, traceTime.value));
-const transcript = computed(() => serialTranscript(traceLines.value, traceTime.value));
+const traceText = computed(() => formatTrace(traceLines.value, { timeDisplay: timeDisplay.value }));
+const transcript = computed(() => serialTranscript(traceLines.value, { timeDisplay: timeDisplay.value }));
 const showTraceHex = ref(false);
 const isConnected = computed(() => snapshot.value?.connected === true);
 const kissListening = computed(() => hostSnapshot.value?.connected === true);
@@ -91,13 +90,13 @@ function onClear(): void {
         <p v-if="transcript.length === 0" class="text-muted">No serial bytes yet.</p>
         <div v-for="row in transcript" :key="row.key" class="py-0.5" :class="row.echo ? 'opacity-60' : ''">
           <div class="flex gap-2">
-            <span class="w-16 shrink-0 text-muted">{{ row.time }}</span>
+            <span class="min-w-[11rem] shrink-0 whitespace-nowrap text-muted tabular-nums">{{ row.time }}</span>
             <span class="w-4 shrink-0 text-muted" :title="row.who === 'radio' ? 'radio' : row.who === 'HamBench' ? 'HamBench' : 'note'">{{ row.arrow }}</span>
             <span class="min-w-0 whitespace-pre-wrap break-all" :class="row.echo ? 'text-muted' : 'text-highlighted'">{{ row.text }}</span>
             <span v-if="row.echo" class="shrink-0 text-muted">echo</span>
           </div>
-          <p v-if="showTraceHex && row.hex" class="ps-20 break-all text-muted">{{ row.hex }}</p>
-          <UCollapsible v-if="row.detail" :unmount-on-hide="false" class="ps-20">
+          <p v-if="showTraceHex && row.hex" class="ps-48 break-all text-muted">{{ row.hex }}</p>
+          <UCollapsible v-if="row.detail" :unmount-on-hide="false" class="ps-48">
             <UButton color="neutral" variant="link" size="xs" label="Details" trailing-icon="i-lucide-chevron-down" class="px-0" />
             <template #content>
               <p class="pb-1 whitespace-pre-wrap text-muted">{{ row.detail }}</p>

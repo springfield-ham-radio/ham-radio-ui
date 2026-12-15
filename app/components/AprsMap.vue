@@ -200,7 +200,7 @@ function buildPopupContent(station: AprsStation): HTMLDivElement {
   root.style.fontSize = '12px';
   root.style.lineHeight = '1.4';
 
-  for (const [index, line] of aprsMapPopupLines(station, heardNowMs.value, timeDisplay.value).entries()) {
+  for (const [index, line] of aprsMapPopupLines(station, timeDisplay.value, heardNowMs.value).entries()) {
     const row = document.createElement('div');
 
     if (index === 0) {

@@ -54,4 +54,3 @@ export function aprsHeardAudience(message: AprsHostMessage, mine: string): strin
 
   return 'Heard';
 }
-

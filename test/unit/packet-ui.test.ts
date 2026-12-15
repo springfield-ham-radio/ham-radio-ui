@@ -10,7 +10,6 @@ import {
   createPacketMonitor,
   filterPacketRows,
   formatPacketCopy,
-  formatPacketTime,
   packetFixturePayloads,
   pausePacketMonitor,
   pushPacketMonitor,
@@ -34,9 +33,11 @@ import {
   packetLinePayload,
   packetLinkStatus,
   packetToolbarStatusLine,
-  packetScrollText,
+  appendPacketScrollLines,
+  renderPacketScrollback,
   packetTerminalView,
 } from '~/utils/packet-terminal';
+import { formatTime } from '~/utils/time-format';
 import type { SavedRadio } from '~/utils/saved-radios';
 
 function fakePort(): { port: AprsHostBytePort; writes: Uint8Array[]; push: (chunk: Uint8Array) => void } {
@@ -106,8 +107,10 @@ describe('Packet monitor and terminal', () => {
     const copy = formatPacketCopy(filterPacketRows(monitor.rows, '', 'I'), packetTimeDisplay, packetTimeZone);
     expect(copy.startsWith('12:00:00 CST ')).toBe(true);
     expect(copy).not.toContain('18:00:00');
-    expect(formatPacketTime(at, packetTimeDisplay, packetTimeZone)).toBe('12:00:00 CST');
-    expect(formatPacketTime(Date.UTC(2026, 10, 11, 23, 42, 58), packetTimeDisplay, packetTimeZone)).toBe('17:42:58 CST');
+    expect(formatTime(at, packetTimeDisplay, { seconds: true, timeZone: packetTimeZone })).toBe('12:00:00 CST');
+    expect(formatTime(Date.UTC(2026, 10, 11, 23, 42, 58), packetTimeDisplay, { seconds: true, timeZone: packetTimeZone })).toBe('17:42:58 CST');
+    const copy12 = formatPacketCopy(filterPacketRows(monitor.rows, '', 'I'), { zone: 'local', clock: '12h' }, packetTimeZone);
+    expect(copy12.startsWith('12:00:00 PM CST ')).toBe(true);
     expect(copy).toContain('W1AW-1>KF5UFJ,WIDE1-1*');
     expect(copy).toContain('N(S)=1');
     expect(copy).toContain('N(R)=0');
@@ -142,8 +145,9 @@ describe('Packet monitor and terminal', () => {
     expect(packetLinePayload('Hello\n')?.[5]).toBe(0x0d);
     expect(packetLinePayload('bad\u0001')).toBeUndefined();
     const at = Date.UTC(2026, 10, 11, 23, 42, 58);
-    const clock = { at, timeDisplay: { zone: 'local' as const, clock: '24h' as const }, timeZone: 'America/Chicago' };
-    expect(packetScrollText('', [{ kind: 'rx', text: 'Hi\r' }, { kind: 'status', text: 'Connected to W1AW.' }], 'Bye', clock)).toBe('17:42:58 CST Bye\n17:42:58 CST Hi\n17:42:58 CST [Connected to W1AW.]\n');
+    const utcDisplay = { zone: 'utc' as const, clock: '24h' as const };
+    const lines = appendPacketScrollLines([], [{ kind: 'rx', text: 'Hi\r' }, { kind: 'status', text: 'Connected to W1AW.' }], 'Bye', at);
+    expect(renderPacketScrollback(lines, utcDisplay)).toBe('23:42:58 UTC Bye\n23:42:58 UTC Hi\n23:42:58 UTC [Connected to W1AW.]');
 
     expect(PACKET_DEFAULT_SETTINGS.acceptIncoming).toBe(false);
     expect(readPacketSettings({ getItem: () => null }).acceptIncoming).toBe(false);

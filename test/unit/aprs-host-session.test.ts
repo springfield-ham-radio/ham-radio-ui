@@ -962,8 +962,9 @@ describe('APRS host session', () => {
     expect(escaped).toContain('\\x00');
     expect(escaped).toContain('\\x11');
     expect(escaped).toContain('\\xc0');
-    expect(formatTrace(APRS_HOST_TRACE_FIXTURE)).toContain('FIXTURE, not from the radio');
-    expect(formatTrace(APRS_HOST_TRACE_FIXTURE)).not.toContain('<script>');
+    const utcTrace = { timeZone: 'UTC', timeDisplay: { zone: 'utc' as const, clock: '24h' as const } };
+    expect(formatTrace(APRS_HOST_TRACE_FIXTURE, utcTrace)).toContain('FIXTURE, not from the radio');
+    expect(formatTrace(APRS_HOST_TRACE_FIXTURE, utcTrace)).not.toContain('<script>');
 
     vi.useFakeTimers();
     let time = 0;
