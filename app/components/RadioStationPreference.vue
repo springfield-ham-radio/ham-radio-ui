@@ -1,40 +1,20 @@
 <script setup lang="ts">
 import { formatStationLocation, type RadioStation } from '~/utils/antenna-station';
-import { antennaIdsFromStationDelete, sweepCountForAntennas } from '~/utils/antenna-swr';
 
 const {
   stations,
-  antennas,
   canRemoveStation,
   addStation,
   saveStation,
   removeStation,
   syncRadioStationAntennas,
 } = useStationAntennas();
-const { store: swrStore, removeSweepsForAntennas } = useAntennaSwr();
 const { radios, unlinkRadiosFromStation } = useSavedRadios();
 
 const editorOpen = ref(false);
 const editing = ref<RadioStation | undefined>();
 const removeConfirmOpen = ref(false);
 const pendingRemove = ref<RadioStation | undefined>();
-
-const removeConfirmMessage = computed(() => {
-  const station = pendingRemove.value;
-
-  if (!station) {
-    return '';
-  }
-
-  const antennaIds = antennaIdsFromStationDelete(antennas.value, station.id);
-  const sweepCount = sweepCountForAntennas(swrStore.value, antennaIds);
-  const sweepSuffix =
-    sweepCount > 0
-      ? ` This also removes ${sweepCount} SWR sweep${sweepCount === 1 ? '' : 's'}.`
-      : '';
-
-  return `Remove ${station.nickname} and the antennas assigned to it? Radios linked to this site will no longer name it.${sweepSuffix}`;
-});
 
 function openCreate(): void {
   editing.value = undefined;
@@ -73,8 +53,6 @@ function confirmRemove(): void {
   const station = pendingRemove.value;
 
   if (station) {
-    const antennaIds = antennaIdsFromStationDelete(antennas.value, station.id);
-    removeSweepsForAntennas(antennaIds);
     const linkedRadioIds = radios.value
       .filter((radio) => radio.stationId === station.id)
       .map((radio) => radio.id);
@@ -157,7 +135,11 @@ function confirmRemove(): void {
         <div>
           <h2 class="text-lg font-semibold text-highlighted">Remove station?</h2>
           <p class="mt-2 text-sm text-muted">
-            {{ removeConfirmMessage }}
+            {{
+              pendingRemove
+                ? `Remove ${pendingRemove.nickname} and the antennas assigned to it? Radios linked to this site will no longer name it.`
+                : ''
+            }}
           </p>
         </div>
         <div class="flex justify-end gap-2">

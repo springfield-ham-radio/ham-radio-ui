@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { SwrChartSeries } from '~/components/SwrChart.vue';
-import type { StationAntenna } from '~/utils/antenna-station';
 import {
   parseSwrFrequencyMHz,
   parseSwrValue,
@@ -16,7 +15,9 @@ import { formatFrequencyMHz } from '~/utils/channel-edit';
 
 const props = defineProps<{
   open: boolean;
-  antenna?: StationAntenna;
+  antennaId?: string;
+  /** Shown in the slideover header when set. */
+  antennaLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -25,7 +26,7 @@ const emit = defineEmits<{
 
 const { listSweeps, createSweep, saveSweep, deleteSweep, todayIsoDate } = useAntennaSwr();
 
-const sweeps = computed(() => (props.antenna ? listSweeps(props.antenna.id) : []));
+const sweeps = computed(() => (props.antennaId ? listSweeps(props.antennaId) : []));
 const selectedId = ref<string | undefined>();
 const overlayIds = ref<string[]>([]);
 const deleteConfirmOpen = ref(false);
@@ -43,10 +44,10 @@ const OVERLAY_COLORS = ['#0ea5e9', '#22c55e', '#eab308', '#a855f7', '#f97316', '
 const PRIMARY_COLOR = '#2563eb';
 
 const title = computed(() => 'SWR log');
-const description = computed(() => props.antenna?.nickname || 'Antenna');
+const description = computed(() => props.antennaLabel?.trim() || props.antennaId || 'Antenna');
 
 watch(
-  () => [props.open, props.antenna?.id] as const,
+  () => [props.open, props.antennaId] as const,
   () => {
     if (!props.open) {
       return;
@@ -215,7 +216,7 @@ function validateEditor(): boolean {
 }
 
 function persistEditor(): void {
-  if (!props.antenna || !validateEditor()) {
+  if (!props.antennaId || !validateEditor()) {
     return;
   }
 
@@ -242,7 +243,7 @@ function persistEditor(): void {
   };
 
   if (editingNew.value) {
-    const created = createSweep(props.antenna.id, payload);
+    const created = createSweep(props.antennaId, payload);
     editingNew.value = false;
     selectedId.value = created.id;
     loadEditor(created.id);

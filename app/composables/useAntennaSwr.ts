@@ -63,6 +63,10 @@ export function useAntennaSwr() {
     return sweepCountForAntenna(store.value, antennaId);
   }
 
+  function removeSweepsForAntenna(antennaId: string): void {
+    removeSweepsForAntennas([antennaId]);
+  }
+
   function removeSweepsForAntennas(antennaIds: readonly string[]): void {
     if (antennaIds.length === 0) {
       return;
@@ -118,6 +122,7 @@ export function useAntennaSwr() {
     store,
     listSweeps,
     countSweeps,
+    removeSweepsForAntenna,
     removeSweepsForAntennas,
     createSweep,
     saveSweep,
