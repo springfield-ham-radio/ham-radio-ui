@@ -12,6 +12,7 @@ import {
   serializeSwrStore,
   swrChartXDomain,
   swrChartYDomain,
+  swrChartYMax,
   swrDuplicateFrequencyError,
   swrSweepDeletePhrase,
   todayIsoDate,
@@ -136,6 +137,20 @@ describe('swr chart math', () => {
   it('raises y to at least 3 and caps at 10', () => {
     expect(swrChartYDomain([1.2]).yMax).toBe(3);
     expect(swrChartYDomain([15]).yMax).toBe(10);
+  });
+
+  it('auto-scales the y max from plotted values', () => {
+    expect(swrChartYMax([1.3, 1.8, 2.1], false)).toEqual({
+      yMax: 3,
+      showTopClampLabel: false,
+      interval: 0.5,
+    });
+    expect(swrChartYMax([4.2], false).yMax).toBe(5);
+    expect(swrChartYMax([10], true)).toEqual({
+      yMax: 10,
+      showTopClampLabel: true,
+      interval: 2,
+    });
   });
 
   it('marks readings above 10 for plotting', () => {

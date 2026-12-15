@@ -233,14 +233,42 @@ export function swrChartXDomain(mhzValues: readonly number[]): { xMinMHz: number
   };
 }
 
-export function swrChartYDomain(swrValues: readonly number[]): { yMin: number; yMax: number } {
-  const values = swrValues.filter((value) => Number.isFinite(value));
-  const highest = values.length > 0 ? Math.max(...values) : 1;
+function niceRoundUpSwrPadded(value: number): number {
+  if (value <= 3) {
+    return Math.ceil(value * 2) / 2;
+  }
 
-  return {
-    yMin: 1,
-    yMax: Math.min(CHART_Y_MAX, Math.max(3, highest)),
-  };
+  if (value <= 6) {
+    return Math.ceil(value);
+  }
+
+  return Math.ceil(value / 2) * 2;
+}
+
+export function swrChartYMax(
+  plottedSwrValues: readonly number[],
+  hasReadingAboveTen: boolean,
+): { yMax: number; showTopClampLabel: boolean; interval: number } {
+  if (hasReadingAboveTen) {
+    return { yMax: CHART_Y_MAX, showTopClampLabel: true, interval: 2 };
+  }
+
+  const highest = plottedSwrValues
+    .filter((value) => Number.isFinite(value))
+    .reduce((max, value) => Math.max(max, value), 1);
+  const padded = highest * 1.1;
+  const yMax = Math.min(CHART_Y_MAX, Math.max(3, niceRoundUpSwrPadded(padded)));
+  const interval = yMax <= 3 ? 0.5 : yMax <= 6 ? 1 : 2;
+
+  return { yMax, showTopClampLabel: false, interval };
+}
+
+export function swrChartYDomain(swrValues: readonly number[]): { yMin: number; yMax: number } {
+  const hasReadingAboveTen = swrValues.some((value) => value > CHART_Y_MAX);
+  const plotted = swrValues.map((swr) => plotSwrForChart({ freqMHz: 0, swr }).plotSwr);
+  const { yMax } = swrChartYMax(plotted, hasReadingAboveTen);
+
+  return { yMin: 1, yMax };
 }
 
 export function plotSwrForChart(reading: SwrReading): { plotSwr: number; offScale: boolean } {

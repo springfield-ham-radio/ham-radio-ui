@@ -12,6 +12,7 @@ import {
   hamBandsOverlappingMHz,
   plotSwrForChart,
   swrChartXDomain,
+  swrChartYMax,
   type SwrReading,
 } from '~/utils/antenna-swr';
 
@@ -51,7 +52,7 @@ const FALLBACK_THEME: SwrChartThemeColors = {
   border: '#d4d4d4',
   warning: '#f59e0b',
   error: '#ef4444',
-  bandFill: 'rgba(37, 99, 235, 0.12)',
+  bandFill: 'rgba(115, 115, 115, 0.08)',
 };
 
 let cssColorProbe: HTMLElement | undefined;
@@ -119,14 +120,14 @@ export function readSwrChartThemeColors(): SwrChartThemeColors {
     return { ...FALLBACK_THEME };
   }
 
-  const primary = resolveCssColor('--ui-primary', '#2563eb');
+  const textMuted = resolveCssColor('--ui-text-muted', FALLBACK_THEME.textMuted);
 
   return {
-    textMuted: resolveCssColor('--ui-text-muted', FALLBACK_THEME.textMuted),
+    textMuted,
     border: resolveCssColor('--ui-border', FALLBACK_THEME.border),
     warning: resolveCssColor('--ui-warning', FALLBACK_THEME.warning),
     error: resolveCssColor('--ui-error', FALLBACK_THEME.error),
-    bandFill: withAlpha(primary, 0.14),
+    bandFill: withAlpha(textMuted, 0.08),
   };
 }
 
@@ -141,10 +142,17 @@ export function buildSwrChartOption(input: {
   const { xMinMHz, xMaxMHz } = swrChartXDomain(allReadings.map((reading) => reading.freqMHz));
   const bandOverlays = hamBandsOverlappingMHz(xMinMHz, xMaxMHz);
   const chartTitle = input.title?.trim() ? `SWR · ${input.title.trim()}` : 'SWR';
+  const plottedSwrValues: number[] = [];
+  let hasReadingAboveTen = false;
 
   const lineSeries: LineSeriesOption[] = input.series.map((entry, index) => {
     const data: SwrChartDataPoint[] = entry.readings.map((reading) => {
       const plotted = plotSwrForChart(reading);
+      plottedSwrValues.push(plotted.plotSwr);
+
+      if (reading.swr > 10) {
+        hasReadingAboveTen = true;
+      }
 
       return {
         value: [reading.freqMHz, plotted.plotSwr],
@@ -174,12 +182,14 @@ export function buildSwrChartOption(input: {
     };
 
     if (index === 0) {
-      series.markLine = buildReferenceMarkLines(theme);
+      series.markLine = buildMarkLines(theme, bandOverlays, xMinMHz, xMaxMHz);
       series.markArea = buildBandMarkArea(bandOverlays, theme);
     }
 
     return series;
   });
+
+  const { yMax, showTopClampLabel, interval } = swrChartYMax(plottedSwrValues, hasReadingAboveTen);
 
   return {
     backgroundColor: 'transparent',
@@ -194,17 +204,17 @@ export function buildSwrChartOption(input: {
       },
     },
     legend: {
-      bottom: 0,
+      bottom: 4,
       textStyle: {
         color: theme.textMuted,
         fontSize: 11,
       },
     },
     grid: {
-      left: 48,
-      right: 24,
-      top: 40,
-      bottom: 56,
+      left: 56,
+      right: 28,
+      top: 52,
+      bottom: 84,
       containLabel: true,
     },
     tooltip: {
@@ -246,6 +256,8 @@ export function buildSwrChartOption(input: {
       name: 'Frequency (MHz)',
       min: xMinMHz,
       max: xMaxMHz,
+      nameLocation: 'middle',
+      nameGap: 28,
       nameTextStyle: {
         color: theme.textMuted,
         fontSize: 12,
@@ -270,7 +282,11 @@ export function buildSwrChartOption(input: {
       type: 'value',
       name: 'SWR',
       min: 1,
-      max: 10,
+      max: yMax,
+      interval,
+      nameLocation: 'middle',
+      nameRotate: 90,
+      nameGap: 52,
       nameTextStyle: {
         color: theme.textMuted,
         fontSize: 12,
@@ -279,7 +295,15 @@ export function buildSwrChartOption(input: {
         color: theme.textMuted,
         fontSize: 11,
         formatter(value: number) {
-          return value >= 10 ? '>10' : value.toFixed(1);
+          if (showTopClampLabel && value >= yMax - 1e-9) {
+            return '>10';
+          }
+
+          if (Number.isInteger(value)) {
+            return String(value);
+          }
+
+          return value.toFixed(1).replace(/\.0$/, '');
         },
       },
       axisLine: {
@@ -298,7 +322,27 @@ export function buildSwrChartOption(input: {
   };
 }
 
-function buildReferenceMarkLines(theme: SwrChartThemeColors): MarkLineComponentOption {
+function buildMarkLines(
+  theme: SwrChartThemeColors,
+  bandOverlays: ReturnType<typeof hamBandsOverlappingMHz>,
+  xMinMHz: number,
+  xMaxMHz: number,
+): MarkLineComponentOption {
+  const edgeEpsilon = (xMaxMHz - xMinMHz) * 0.001 || 0.001;
+  const bandEdges = bandOverlays.flatMap((overlay) => {
+    const edges: Array<{ xAxis: number }> = [];
+
+    if (overlay.startMHz > xMinMHz + edgeEpsilon) {
+      edges.push({ xAxis: overlay.startMHz });
+    }
+
+    if (overlay.endMHz < xMaxMHz - edgeEpsilon) {
+      edges.push({ xAxis: overlay.endMHz });
+    }
+
+    return edges;
+  });
+
   return {
     symbol: 'none',
     silent: true,
@@ -314,14 +358,19 @@ function buildReferenceMarkLines(theme: SwrChartThemeColors): MarkLineComponentO
     data: [
       {
         yAxis: 1.5,
-        lineStyle: { color: theme.warning },
+        lineStyle: { color: theme.warning, type: 'dashed', width: 1.5 },
         label: { color: theme.warning, formatter: '1.5' },
       },
       {
         yAxis: 2,
-        lineStyle: { color: theme.error },
+        lineStyle: { color: theme.error, type: 'dashed', width: 1.5 },
         label: { color: theme.error, formatter: '2.0' },
       },
+      ...bandEdges.map((edge) => ({
+        xAxis: edge.xAxis,
+        lineStyle: { color: theme.border, type: 'solid' as const, width: 1 },
+        label: { show: false },
+      })),
     ],
   };
 }
