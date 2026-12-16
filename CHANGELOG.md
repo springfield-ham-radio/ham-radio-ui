@@ -1,5 +1,31 @@
 # Changelog
 
+## [3.35.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.34.0...v3.35.0) (2026-12-16)
+
+
+### Features
+
+* **aprs:** fade stations not heard in 24 hours ([#336](https://github.com/springfield-ham-radio/ham-radio-ui/issues/336)) ([#349](https://github.com/springfield-ham-radio/ham-radio-ui/issues/349)) ([2e82911](https://github.com/springfield-ham-radio/ham-radio-ui/commit/2e82911009ad144d73b878a08218e0d710dc31d2))
+* **aprs:** rotating position beacon messages ([#333](https://github.com/springfield-ham-radio/ham-radio-ui/issues/333)) ([#342](https://github.com/springfield-ham-radio/ham-radio-ui/issues/342)) ([1899698](https://github.com/springfield-ham-radio/ham-radio-ui/commit/189969852753430ff36ec2a86ba82d293f30d3af))
+* **aprs:** side-by-side My station and Beacon cards ([#347](https://github.com/springfield-ham-radio/ham-radio-ui/issues/347)) ([#348](https://github.com/springfield-ham-radio/ham-radio-ui/issues/348)) ([f2209a5](https://github.com/springfield-ham-radio/ham-radio-ui/commit/f2209a5dee35712f78bf6721711ac31fc9be5ad2))
+* list a radio's station antenna on its Radios card ([#360](https://github.com/springfield-ham-radio/ham-radio-ui/issues/360)) ([#363](https://github.com/springfield-ham-radio/ham-radio-ui/issues/363)) ([84b78e0](https://github.com/springfield-ham-radio/ham-radio-ui/commit/84b78e05825a2cde21781886e49ea4597272cf6c))
+* order Preferences panels by task and merge Sniffer into Developer ([#356](https://github.com/springfield-ham-radio/ham-radio-ui/issues/356)) ([#362](https://github.com/springfield-ham-radio/ham-radio-ui/issues/362)) ([edaa237](https://github.com/springfield-ham-radio/ham-radio-ui/commit/edaa237203eee2420c848a07c3ffd6a91a99c91e))
+* save APRS stations across restarts, with expiry ([#335](https://github.com/springfield-ham-radio/ham-radio-ui/issues/335)) ([#346](https://github.com/springfield-ham-radio/ham-radio-ui/issues/346)) ([d3df58f](https://github.com/springfield-ham-radio/ham-radio-ui/commit/d3df58f61baf7e07f694dfe275916c47da5e4122))
+* SWR log per antenna ([#353](https://github.com/springfield-ham-radio/ham-radio-ui/issues/353)) ([#354](https://github.com/springfield-ham-radio/ham-radio-ui/issues/354)) ([c1f94e5](https://github.com/springfield-ham-radio/ham-radio-ui/commit/c1f94e5dd9a787988ef339c158a01290d3d45123))
+* **ui:** finish time display on remaining surfaces ([#338](https://github.com/springfield-ham-radio/ham-radio-ui/issues/338)) ([#355](https://github.com/springfield-ham-radio/ham-radio-ui/issues/355)) ([14515ab](https://github.com/springfield-ham-radio/ham-radio-ui/commit/14515abe53fa0c1b43ec4184a6655d0fc62f970e))
+* **ui:** Times and Clock style preferences for time display ([#337](https://github.com/springfield-ham-radio/ham-radio-ui/issues/337)) ([#350](https://github.com/springfield-ham-radio/ham-radio-ui/issues/350)) ([c851a91](https://github.com/springfield-ham-radio/ham-radio-ui/commit/c851a915cad45a10fd85125458ceedf7b0733e24))
+
+
+### Bug Fixes
+
+* **deps:** bump semver from 6.3.1 to 6.3.2 ([#361](https://github.com/springfield-ham-radio/ham-radio-ui/issues/361)) ([2c4d662](https://github.com/springfield-ham-radio/ham-radio-ui/commit/2c4d662ba956752ba21c1b59adc02c835789d1fb))
+* **deps:** bump the production-npm group with 2 updates ([#331](https://github.com/springfield-ham-radio/ham-radio-ui/issues/331)) ([a362af8](https://github.com/springfield-ham-radio/ham-radio-ui/commit/a362af8f38a4ac4a14aee2945b9ea5b9387cf041))
+* **deps:** bump the production-npm group with 5 updates ([#340](https://github.com/springfield-ham-radio/ham-radio-ui/issues/340)) ([0582125](https://github.com/springfield-ham-radio/ham-radio-ui/commit/05821256e4a8f2fc49e0760cd424ed72b4d20ce2))
+* **deps:** bump the rust-crates group in /src-tauri with 2 updates ([#339](https://github.com/springfield-ham-radio/ham-radio-ui/issues/339)) ([d43ffeb](https://github.com/springfield-ham-radio/ham-radio-ui/commit/d43ffeb92cdd46e9826e4458a0a5989ed90bb0c7))
+* elevated surface for tooltips ([#357](https://github.com/springfield-ham-radio/ham-radio-ui/issues/357)) ([#358](https://github.com/springfield-ham-radio/ham-radio-ui/issues/358)) ([0188a97](https://github.com/springfield-ham-radio/ham-radio-ui/commit/0188a97ba489d35ba24b10a524e4464d333050c7))
+* preserve APRS beacon interval slot when minutes change while armed ([#344](https://github.com/springfield-ham-radio/ham-radio-ui/issues/344)) ([076aa4b](https://github.com/springfield-ham-radio/ham-radio-ui/commit/076aa4b58c97c71bb9470c134b3747751dd05216))
+* **ui:** clearer contrast on open select dropdowns ([#351](https://github.com/springfield-ham-radio/ham-radio-ui/issues/351)) ([#352](https://github.com/springfield-ham-radio/ham-radio-ui/issues/352)) ([cbeafd9](https://github.com/springfield-ham-radio/ham-radio-ui/commit/cbeafd909f410988872fa812b2fbe0aea875efb6))
+
 ## [3.34.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.33.0...v3.34.0) (2026-12-06)
 
 
