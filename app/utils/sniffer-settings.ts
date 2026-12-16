@@ -12,7 +12,7 @@ export const DEFAULT_SNIFFER_BASE_URL = `http://${DEFAULT_SNIFFER_HOST}:${DEFAUL
 
 export type SnifferCaptureMode = 'remote' | 'local';
 
-/** Where the sniffer program runs (Preferences → Sniffer). */
+/** Where the sniffer program runs (Preferences → Developer). */
 export type SnifferRunsOn = 'this-computer' | 'another-computer';
 
 export const SNIFFER_SETTINGS_CHANGED_EVENT = 'ham-radio-sniffer-settings-changed';
@@ -156,7 +156,7 @@ export function snifferRunsOnFromSettings(
 }
 
 /**
- * Local vs remote capture mode derived from Preferences → Sniffer location.
+ * Local vs remote capture mode derived from Preferences → Developer location.
  */
 export function captureModeFromSettings(settings: SnifferSettings): SnifferCaptureMode {
   return snifferRunsOnFromSettings(settings) === 'this-computer' ? 'local' : 'remote';

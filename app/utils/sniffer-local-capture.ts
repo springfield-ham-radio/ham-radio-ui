@@ -323,7 +323,7 @@ export function localCaptureStatusLine(input: {
   }
 
   if (input.localCaptureAttempted && !input.reachable) {
-    return 'The local sniffer did not become reachable. Check the process log or try Install under Preferences → Sniffer.';
+    return 'The local sniffer did not become reachable. Check the process log or try Install under Preferences → Developer.';
   }
 
   return input.radioPortSelected

@@ -435,7 +435,7 @@ function reloadSnifferSettingsFromStorage(): void {
 const snifferLocationLine = computed(() => snifferLocationSummary(snifferSettings.value, snifferVersion.value));
 
 const offlineDescription = computed(() => {
-  return `Start the sniffer under Preferences → Sniffer (${snifferHttpUrl(snifferSettings.value)}).`;
+  return `Start the sniffer under Preferences → Developer (${snifferHttpUrl(snifferSettings.value)}).`;
 });
 
 function applyDefaultLocalRadioPort(): void {
@@ -561,7 +561,7 @@ async function onStartCapture(): Promise<void> {
 
       if (snifferVersionTooOldForLocalCapture(snifferVersion.value, SNIFFER_MIN_CAPTURE_VERSION)) {
         throw new Error(
-          `Sniffer ${snifferVersion.value ?? 'unknown'} is older than ${SNIFFER_MIN_CAPTURE_VERSION}. Run Install under Preferences → Sniffer.`,
+          `Sniffer ${snifferVersion.value ?? 'unknown'} is older than ${SNIFFER_MIN_CAPTURE_VERSION}. Run Install under Preferences → Developer.`,
         );
       }
 
@@ -820,7 +820,7 @@ onBeforeUnmount(() => {
       title="Sniffer baud follow may be unavailable"
       :description="
         isSnifferBaudApiUnsupported()
-          ? `This sniffer build does not expose the baud API. Read/Write clone at a higher baud may fail until you run Install under Preferences → Sniffer (${SNIFFER_MIN_BAUD_FOLLOW_VERSION} or newer).`
+          ? `This sniffer build does not expose the baud API. Read/Write clone at a higher baud may fail until you run Install under Preferences → Developer (${SNIFFER_MIN_BAUD_FOLLOW_VERSION} or newer).`
           : `Installed sniffer ${snifferVersion ?? 'unknown'} may not support live baud changes (needs ${SNIFFER_MIN_BAUD_FOLLOW_VERSION}). Install a newer copy before relying on clone baud switches.`
       "
     />
@@ -831,7 +831,7 @@ onBeforeUnmount(() => {
       variant="subtle"
       icon="i-lucide-triangle-alert"
       title="Sniffer update required"
-      :description="`Local capture needs sniffer ${SNIFFER_MIN_CAPTURE_VERSION} or newer (installed: ${snifferVersion ?? 'unknown'}). Run Install under Preferences → Sniffer.`"
+      :description="`Local capture needs sniffer ${SNIFFER_MIN_CAPTURE_VERSION} or newer (installed: ${snifferVersion ?? 'unknown'}). Run Install under Preferences → Developer.`"
     />
 
     <div class="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden lg:grid-cols-[minmax(22rem,28rem)_minmax(0,1fr)]">
