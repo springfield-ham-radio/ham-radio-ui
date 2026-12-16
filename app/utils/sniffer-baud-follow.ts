@@ -75,7 +75,7 @@ function baudFollow404Message(state: SnifferBaudFollowState, requestedBaud: numb
   return (
     `The local sniffer (v${formatInstalledVersion(state.snifferVersion)}) can't change baud during capture: ` +
     `the radio side stays at ${state.lastKnownRadioBaudRate ?? state.startBaudRate} while HamBench switches to ${requestedBaud}. ` +
-    `Stop capture, quit any running sniffer, and run Install under Preferences → Sniffer (needs ${SNIFFER_MIN_BAUD_FOLLOW_VERSION}).`
+    `Stop capture, quit any running sniffer, and run Install under Preferences → Developer (needs ${SNIFFER_MIN_BAUD_FOLLOW_VERSION}).`
   );
 }
 

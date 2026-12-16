@@ -10,7 +10,7 @@ Turn on the header **Sniffer** tab under **Preferences → Developer**. You do n
 
 HamBench splits sniffer setup into two places:
 
-| | **Preferences → Sniffer** (where the program runs) | **Sniffer** tab (capture) |
+| | **Preferences → Developer** (where the program runs) | **Sniffer** tab (capture) |
 | --- | --- | --- |
 | Purpose | Install the sniffer binary and choose **this computer** or **another computer over SSH** | Start/stop the serial bridge and view traffic |
 | Local | HTTP port, **Install**, status, **Open process log** | **Radio port**, baud, RTS/DTR, **Start capture** / **Stop capture** |
@@ -20,7 +20,7 @@ HamBench splits sniffer setup into two places:
 
 Choose this when HamBench and the USB programming cable are on the **same Windows, macOS, or Linux machine**.
 
-1. **Preferences → Sniffer:** leave **Sniffer runs on** as **This computer**. Set the install directory and HTTP port if needed. Run **Install** once (or let **Start capture** copy a newer bundled binary automatically).
+1. **Preferences → Developer:** leave **Sniffer runs on** as **This computer**. Set the install directory and HTTP port if needed. Run **Install** once (or let **Start capture** copy a newer bundled binary automatically).
 2. **Sniffer** tab: pick **Radio port**, set **Baud / RTS / DTR**, then **Start capture**.
 3. In **Read** or **Write**, choose the **Sniffer virtual port** while capture runs (not the raw radio COM port).
 4. **Stop capture** saves the JSON log; **Open capture file** reveals it in Finder or Explorer.
@@ -39,7 +39,7 @@ Choose this when the programming cable is attached to a **different machine** (f
 
 **Physical wiring:** the USB programming cable stays on the **remote host** (**Radio port**). A second **debug serial cable** runs from the computer where you run HamBench to a serial port on the remote host — that remote port is **Computer port** in the UI (“Debug cable between the computer and the sniffer”). HamBench does not open serial ports on your laptop for remote capture; it talks to the sniffer over HTTP/SSH while the sniffer bridges **Computer port** and **Radio port** on the remote machine.
 
-1. **Preferences → Sniffer:** set **Sniffer runs on** to **Another computer over SSH**. Fill in **Host**, **Port** (sniffer HTTP, default `3010`), **SSH port** (default `22`, used for every `ssh`/`scp` call), install directory, and the remote start command. Run **Install** and use **Start on remote host** to control the sniffer process. Authentication is SSH key or agent only (no password prompts).
+1. **Preferences → Developer:** set **Sniffer runs on** to **Another computer over SSH**. Fill in **Host**, **Port** (sniffer HTTP, default `3010`), **SSH port** (default `22`, used for every `ssh`/`scp` call), install directory, and the remote start command. Run **Install** and use **Start on remote host** to control the sniffer process. Authentication is SSH key or agent only (no password prompts).
 2. **Sniffer** tab: pick **Computer port** (debug cable on the remote host), **Radio port** (programming cable on that host), and baud. Turn **Bridge ports** **on** to start the remote serial bridge (same role as **Start capture** in local mode); turn it **off** to stop and save the capture log. The JSON capture file is written on the **remote host** at the sniffer's default log path (not on the computer running HamBench). After the bridge stops, **Open capture file** copies that log over SSH into the app data folder and reveals the local copy.
 3. HTTP traffic for status, packets, and bridge control targets the host configured in Preferences.
 
@@ -92,7 +92,7 @@ When the sniffer supports live baud (**0.2.0** or newer), the file may also incl
 
 Some radios switch baud during clone (for example Kenwood TH-D74 at 9600 then 57600). With local capture, point Read/Write at the **Sniffer virtual port**. HamBench asks the sniffer to match the radio-side UART **before** the driver changes rate on the app port, and once after open so the first programming baud is correct.
 
-- Sniffer **0.2.0** or newer is required. Run **Install** under **Preferences → Sniffer** if HamBench warns that baud follow is unavailable.
+- Sniffer **0.2.0** or newer is required. Run **Install** under **Preferences → Developer** if HamBench warns that baud follow is unavailable.
 - If the installed sniffer is too old, the baud API returns **404**. HamBench shows an install prompt. If the rate already matches, opening at your chosen programming baud may still work.
 - The Sniffer tab **Traffic** list shows **BAUD** rows when the sniffer sends live baud events or when markers are present in the capture log.
 
