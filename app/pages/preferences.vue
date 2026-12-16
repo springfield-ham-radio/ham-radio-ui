@@ -333,7 +333,7 @@
             <div class="flex items-center justify-between gap-4 px-4 py-3">
               <div class="min-w-0">
                 <p class="text-sm font-medium text-highlighted">Sniffer tab</p>
-                <p class="text-xs text-muted">Show the top-level Sniffer tab for capture. Program settings stay under Preferences → Sniffer.</p>
+                <p class="text-xs text-muted">Show the top-level Sniffer tab for capture. Program settings are below.</p>
               </div>
               <ClientOnly>
                 <USwitch
@@ -348,10 +348,7 @@
             </div>
           </div>
 
-        </section>
-
-        <section v-else-if="currentSection === 'sniffer'" class="flex flex-col gap-4">
-          <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
+          <div ref="snifferProgramRef" class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
             <div class="flex flex-col gap-4 px-4 py-4">
               <div class="min-w-0">
                 <p class="text-sm font-medium text-highlighted">Sniffer program</p>
@@ -507,6 +504,7 @@
               </ul>
             </div>
           </div>
+
         </section>
         </div>
       </div>
@@ -547,6 +545,10 @@ import { APP_NAME } from '~/utils/app-name';
 import { onboardingHomeIsDone, showOnboardingPreferencesEntry } from '~/utils/onboarding';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
+import {
+  type PreferenceSectionId,
+  resolvePreferenceSection,
+} from '~/utils/preference-sections';
 const { customMapStyleUrl, setCustomMapStyleUrl, showMenuNumbers, setShowMenuNumbers } = useAppearanceSettings();
 const { panels: developerPanels, setPanel: setDeveloperPanel } = useDeveloperPanels();
 const { persisted, reopen: reopenOnboarding } = useOnboarding();
@@ -569,19 +571,7 @@ useHead({
   title: 'Preferences',
 });
 
-type PreferenceSection =
-  | 'appearance'
-  | 'updates'
-  | 'licenses'
-  | 'radios'
-  | 'backups'
-  | 'channels'
-  | 'drivers'
-  | 'stations'
-  | 'serial'
-  | 'aprs'
-  | 'developer'
-  | 'sniffer';
+type PreferenceSection = PreferenceSectionId;
 
 const sections = [
   {
@@ -609,18 +599,6 @@ const sections = [
     tileClass: 'bg-emerald-500',
   },
   {
-    id: 'backups' as const,
-    label: 'Backups',
-    icon: 'i-lucide-archive',
-    tileClass: 'bg-rose-500',
-  },
-  {
-    id: 'channels' as const,
-    label: 'Channels',
-    icon: 'i-lucide-library',
-    tileClass: 'bg-blue-600',
-  },
-  {
     id: 'drivers' as const,
     label: 'Drivers',
     icon: 'i-lucide-cpu',
@@ -631,6 +609,18 @@ const sections = [
     label: 'Stations',
     icon: 'i-lucide-map-pin',
     tileClass: 'bg-teal-500',
+  },
+  {
+    id: 'channels' as const,
+    label: 'Channels',
+    icon: 'i-lucide-library',
+    tileClass: 'bg-blue-600',
+  },
+  {
+    id: 'backups' as const,
+    label: 'Backups',
+    icon: 'i-lucide-archive',
+    tileClass: 'bg-rose-500',
   },
   {
     id: 'serial' as const,
@@ -649,12 +639,6 @@ const sections = [
     label: 'Developer',
     icon: 'i-lucide-wrench',
     tileClass: 'bg-zinc-600',
-  },
-  {
-    id: 'sniffer' as const,
-    label: 'Sniffer',
-    icon: 'i-lucide-audio-lines',
-    tileClass: 'bg-violet-500',
   },
 ];
 
@@ -1049,7 +1033,7 @@ function startSnifferStatusPoll(): void {
 }
 
 async function refreshRemoteSnifferStatus(): Promise<void> {
-  if (!canRunSnifferActions.value || currentSection.value !== 'sniffer') {
+  if (!canRunSnifferActions.value || currentSection.value !== 'developer') {
     remoteSnifferRunning.value = false;
     return;
   }
@@ -1067,7 +1051,7 @@ async function refreshRemoteSnifferStatus(): Promise<void> {
 }
 
 async function probeSnifferHost(): Promise<void> {
-  if (currentSection.value !== 'sniffer' || !isDesktopSnifferSsh.value) {
+  if (currentSection.value !== 'developer' || !isDesktopSnifferSsh.value) {
     return;
   }
 
@@ -1208,27 +1192,10 @@ const currentSection = computed<PreferenceSection>(() => {
   const value = route.query.section;
   const section = Array.isArray(value) ? value[0] : value;
 
-  if (section === 'stations' || section === 'antennas') {
-    return 'stations';
-  }
-
-  if (
-    section === 'licenses' ||
-    section === 'radios' ||
-    section === 'backups' ||
-    section === 'channels' ||
-    section === 'drivers' ||
-    section === 'serial' ||
-    section === 'aprs' ||
-    section === 'updates' ||
-    section === 'developer' ||
-    section === 'sniffer'
-  ) {
-    return section;
-  }
-
-  return 'appearance';
+  return resolvePreferenceSection(section);
 });
+
+const snifferProgramRef = ref<HTMLElement | null>(null);
 
 const activeSection = computed(() => {
   return sections.find((section) => section.id === currentSection.value) ?? sections[0];
@@ -1306,7 +1273,7 @@ const updaterStatusLabel = computed(() => {
 watch(
   currentSection,
   (section) => {
-    if (section === 'sniffer') {
+    if (section === 'developer') {
       scheduleSnifferProbe(0);
       startSnifferStatusPoll();
       return;
@@ -1316,4 +1283,19 @@ watch(
   },
   { immediate: true },
 );
+
+function scrollSnifferProgramIntoView(): void {
+  snifferProgramRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+onMounted(() => {
+  const value = route.query.section;
+  const section = Array.isArray(value) ? value[0] : value;
+
+  if (section === 'sniffer') {
+    nextTick(() => {
+      scrollSnifferProgramIntoView();
+    });
+  }
+});
 </script>
