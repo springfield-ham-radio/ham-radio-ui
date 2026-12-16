@@ -4,6 +4,8 @@ import {
   formatAntennaBands,
   formatAntennaGeometry,
   formatAntennaProduct,
+  preferencesStationsPath,
+  radioStationAntennaDisplayRows,
   type StationAntenna,
 } from '~/utils/antenna-station';
 import { sweepCountForAntennas, swrSweepDeletePhrase } from '~/utils/antenna-swr';
@@ -13,7 +15,7 @@ const props = defineProps<{
   radioId?: string;
 }>();
 
-const { antennas, addAntenna, saveAntenna, removeAntenna } = useStationAntennas();
+const { antennas, addAntenna, saveAntenna, removeAntenna, store: stationAntennaStore } = useStationAntennas();
 const { radios } = useSavedRadios();
 const { store: swrStore } = useAntennaSwr();
 
@@ -58,6 +60,14 @@ const mountedAntennas = computed(() =>
   props.radioId
     ? antennas.value.filter((antenna) => antenna.radioId === props.radioId)
     : antennas.value.filter((antenna) => antennaIsAtStation(antenna, props.stationId)),
+);
+
+const stationAntennaRows = computed(() =>
+  props.radioId ? radioStationAntennaDisplayRows(stationAntennaStore.value, props.radioId) : [],
+);
+
+const hasListedAntennas = computed(
+  () => stationAntennaRows.value.length > 0 || mountedAntennas.value.length > 0,
 );
 
 function openCreate(): void {
@@ -110,7 +120,26 @@ function confirmRemove(): void {
 
 <template>
   <div class="ml-12 flex flex-col gap-2">
-    <ul v-if="mountedAntennas.length > 0" class="divide-y divide-default overflow-hidden rounded-lg bg-default ring-1 ring-default">
+    <ul v-if="hasListedAntennas" class="divide-y divide-default overflow-hidden rounded-lg bg-default ring-1 ring-default">
+      <li
+        v-for="row in stationAntennaRows"
+        :key="`station-${row.antennaId}`"
+        class="flex items-center gap-3 px-3 py-2"
+      >
+        <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted ring-1 ring-default">
+          <UIcon name="i-lucide-antenna" class="size-3.5 text-highlighted" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-medium text-highlighted">{{ row.antennaNickname }}</p>
+          <p class="truncate text-xs text-muted">Station: {{ row.stationNickname }}</p>
+          <NuxtLink
+            :to="preferencesStationsPath(row.stationId)"
+            class="text-xs text-primary underline"
+          >
+            Manage in Stations
+          </NuxtLink>
+        </div>
+      </li>
       <li
         v-for="antenna in mountedAntennas"
         :key="antenna.id"
