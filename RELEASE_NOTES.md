@@ -2,6 +2,23 @@
 
 User-facing changes in each HamBench release. Newest first.
 
+
+## 3.35.0 (2026-12-16)
+
+- Preferences → Radios now lists station antennas assigned to each radio as read-only rows above mounted whips, with a link to open that station in Preferences → Stations. Edit, remove, and SWR for those antennas stay on the Stations panel. (#363)
+- Sniffer install and SSH settings moved from their own Preferences section into Developer, below the developer switches. The Preferences list is reordered so related panels sit together. Old bookmarks to Sniffer settings still open Developer with the sniffer program card in view. (#362)
+- Tooltips now use the same elevated background, border, and shadow as open dropdown menus, so help text stays readable over busy settings and tables in light and dark themes. (#358)
+- Each antenna in Preferences now has an SWR log: record dated sweeps of readings in MHz, plot SWR versus frequency with shaded ham bands and dashed 1.5 and 2.0 reference lines, and overlay older sweeps. The graph caps at SWR 10 and labels higher points. Sweeps are stored locally and are removed when you delete the antenna, its station, or its radio. (#354)
+- Station log, backups, menu capture, update checks, propagation, and channel pack dates follow Appearance time preferences. Clock times use TimeText with zone labels and hover tooltips for the other zone. Map Last heard popups include the same tooltip text. The log column is labeled Time. (#355)
+- You can choose Local or UTC and a 12- or 24-hour clock under Preferences, Appearance. APRS and Packet times, including copied packet lines, follow those choices and show a zone label on every clock. (#350)
+- Open select and menu dropdowns now use a slightly raised panel with a clearer border and shadow in light and dark themes, so option lists are easier to tell apart from the fields they cover on settings and other forms. (#352)
+- APRS stations not heard in the last 24 hours now appear faded in the Stations list and on map pins on the APRS tab and the main Map page, while keeping their direct or digipeated color. Direct only and the own-beacon marker are unchanged. (#349)
+- On the APRS host face, My callsign and auto-ack now sit in a My station card beside the Beacon badge row. The two bordered cards share one row when the pane is wide enough and stack with My station first on narrow panes, on Stations, Map, and Messages. (#348)
+- Heard APRS stations are saved on your computer and come back after you restart HamBench, up to two thousand callsigns. Preferences under APRS lets you remove stations not heard for a number of days, turn that off, see how many are saved, or clear them all. (#346)
+- Changing the beacon interval while it is on now keeps the current schedule instead of restarting the countdown; if the new interval is already due, one beacon goes out right away. (#344)
+- Position beacon can now save up to ten messages that take turns on each Beacon now or interval send, starting from message 1 after each Connect; position, symbol, path and altitude are shared. An existing comment becomes message 1, and older HamBench versions show no comment after you save here. (#342)
+- APRS shows a beacon badge that opens a Position beacon modal for interval timing and Station or Custom location. Interval beacons keep their schedule when HamBench is in the background. You can turn the interval on before KISS is confirmed; sends wait for confirmation. (#334)
+
 ## 3.34.0 (2026-12-06)
 
 - CAT connect on the same port right after an APRS KISS disconnect no longer fails the first time with Radio rejected ID on Kenwood radios such as the TH-D74. (#329)
