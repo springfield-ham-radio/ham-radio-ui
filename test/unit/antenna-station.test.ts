@@ -27,6 +27,7 @@ import {
   removeAntennaFromStore,
   removeAntennasForRadio,
   antennasUsedByRadio,
+  radioStationAntennaDisplayRows,
   savedRadioAntennaDetailNames,
   pruneUnknownUsedByRadioIds,
   setAntennaUsedByRadioIds,
@@ -761,6 +762,54 @@ describe('radio stations', () => {
     const pruned = pruneUnknownUsedByRadioIds(store, ['radio-a']);
 
     expect(pruned.antennas[0]?.usedByRadioIds).toEqual(['radio-a']);
+  });
+
+  it('should list station antennas for a radio preferences row when assigned and found', () => {
+    const antenna = createStationAntenna(
+      { ...sampleDraft(), nickname: 'Dipole' },
+      { id: 'ant-home', now: 1 },
+    );
+    let store = addAntennaToStore(defaultStationAntennaStore(), antenna);
+    store = setRadioStationAntennas(store, 'radio-a', HOME_STATION_ID, ['ant-home'], 2);
+
+    expect(radioStationAntennaDisplayRows(store, 'radio-a')).toEqual([
+      {
+        antennaId: 'ant-home',
+        antennaNickname: 'Dipole',
+        stationId: HOME_STATION_ID,
+        stationNickname: 'Home',
+      },
+    ]);
+  });
+
+  it('should omit station antenna rows when the station record is missing', () => {
+    const antenna = createStationAntenna(
+      { ...sampleDraft(), usedByRadioIds: ['radio-a'] },
+      { id: 'ant-orphan', now: 1 },
+    );
+    let store = addAntennaToStore(defaultStationAntennaStore(), antenna);
+    store = { ...store, stations: [] };
+
+    expect(radioStationAntennaDisplayRows(store, 'radio-a')).toEqual([]);
+  });
+
+  it('should omit station antenna rows when the antenna is not linked to the radio', () => {
+    const antenna = createStationAntenna(sampleDraft(), { id: 'ant-home', now: 1 });
+    const store = addAntennaToStore(defaultStationAntennaStore(), antenna);
+
+    expect(radioStationAntennaDisplayRows(store, 'radio-a')).toEqual([]);
+  });
+
+  it('should omit station antenna rows when the antenna record was removed', () => {
+    const antenna = createStationAntenna(
+      { ...sampleDraft(), nickname: 'Dipole' },
+      { id: 'ant-home', now: 1 },
+    );
+    let store = addAntennaToStore(defaultStationAntennaStore(), antenna);
+    store = setRadioStationAntennas(store, 'radio-a', HOME_STATION_ID, ['ant-home'], 2);
+    store = removeAntennaFromStore(store, 'ant-home');
+
+    expect(radioStationAntennaDisplayRows(store, 'radio-a')).toEqual([]);
   });
 
   it('should strip usedByRadioIds when a radio is removed', () => {

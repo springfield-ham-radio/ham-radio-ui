@@ -522,6 +522,47 @@ export function savedRadioAntennaDetailNames(store: StationAntennaStore, radioId
   return [...shared, ...whips];
 }
 
+export interface RadioStationAntennaDisplayRow {
+  antennaId: string;
+  antennaNickname: string;
+  stationId: string;
+  stationNickname: string;
+}
+
+/**
+ * Station antennas linked to a radio for the Preferences → Radios read-only rows.
+ * Omits entries when the antenna record or its station is missing.
+ */
+export function radioStationAntennaDisplayRows(
+  store: StationAntennaStore,
+  radioId: string,
+): RadioStationAntennaDisplayRow[] {
+  return antennasUsedByRadio(store, radioId).flatMap((antenna) => {
+    const station = store.stations.find((entry) => entry.id === antenna.stationId);
+
+    if (!station) {
+      return [];
+    }
+
+    return [
+      {
+        antennaId: antenna.id,
+        antennaNickname: antenna.nickname,
+        stationId: station.id,
+        stationNickname: station.nickname,
+      },
+    ];
+  });
+}
+
+export function preferencesStationsPath(stationId?: string): string {
+  if (!stationId) {
+    return '/preferences?section=stations';
+  }
+
+  return `/preferences?section=stations&station=${encodeURIComponent(stationId)}`;
+}
+
 /**
  * Sets which site antennas a radio uses. Drops the radio from every other station antenna list.
  */

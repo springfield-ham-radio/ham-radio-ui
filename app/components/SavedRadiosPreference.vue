@@ -174,7 +174,8 @@ function radioBandsLabel(radio: SavedRadio): string | undefined {
           <p class="text-xs text-muted">
             Name each radio, then choose its manufacturer, model, memory port, and usual transmit power.
             A radio with APRS receive also stores a separate COM port and baud. Antennas mounted on a radio,
-            such as a handheld whip, are listed under that radio. The Radio page opens these as cards.
+            such as a handheld whip, are listed under that radio. Station antennas it uses appear there read-only,
+            with a link to Stations. The Radio page opens these as cards.
           </p>
         </div>
         <UButton

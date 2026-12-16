@@ -13,6 +13,9 @@ const {
 } = useStationAntennas();
 const { store: swrStore } = useAntennaSwr();
 const { radios, unlinkRadiosFromStation } = useSavedRadios();
+const route = useRoute();
+
+const PREFERENCE_STATION_ID_PREFIX = 'preference-station-';
 
 const editorOpen = ref(false);
 const editing = ref<RadioStation | undefined>();
@@ -67,6 +70,25 @@ function cancelRemove(): void {
   pendingRemove.value = undefined;
 }
 
+function scrollToStationFromQuery(): void {
+  const value = route.query.station;
+  const stationId = Array.isArray(value) ? value[0] : value;
+
+  if (!stationId) {
+    return;
+  }
+
+  nextTick(() => {
+    document.getElementById(`${PREFERENCE_STATION_ID_PREFIX}${stationId}`)?.scrollIntoView({
+      block: 'nearest',
+      behavior: 'smooth',
+    });
+  });
+}
+
+onMounted(scrollToStationFromQuery);
+watch(() => route.query.station, scrollToStationFromQuery);
+
 function confirmRemove(): void {
   const station = pendingRemove.value;
 
@@ -108,6 +130,7 @@ function confirmRemove(): void {
       <ul class="divide-y divide-default rounded-lg bg-muted">
         <li
           v-for="station in stations"
+          :id="`${PREFERENCE_STATION_ID_PREFIX}${station.id}`"
           :key="station.id"
           class="flex flex-col gap-2 px-3 py-2.5"
         >
