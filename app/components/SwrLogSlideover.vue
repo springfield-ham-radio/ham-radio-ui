@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
 import type { SwrChartSeries } from '~/components/SwrChart.vue';
-import { ANTENNA_BANDS, type AntennaBandId } from '~/utils/antenna-types';
+import { ANTENNA_BANDS, sortAntennaBands, type AntennaBandId } from '~/utils/antenna-types';
 import {
   parseSwrFrequencyField,
   parseSwrPowerField,
@@ -45,13 +45,7 @@ const activeBandTab = ref<string>('');
 
 const sweeps = computed(() => {
   if (!showBandTabs.value) {
-    const soleBand = bandTabs.value.bandIds[0];
-
-    if (!soleBand) {
-      return allSweeps.value;
-    }
-
-    return allSweeps.value.filter((sweep) => !sweep.bandId || sweep.bandId === soleBand);
+    return allSweeps.value;
   }
 
   if (activeBandTab.value === UNASSIGNED_TAB) {
@@ -116,19 +110,33 @@ const chartTitle = computed(() => {
   return `SWR · ${antennaName} · ${bandLabel}`;
 });
 
-const bandSelectItems = computed(() =>
-  (antenna.value?.bands ?? []).map((bandId) => ({
+const bandSelectItems = computed(() => {
+  const bands = new Set(antenna.value?.bands ?? []);
+
+  if (!editingNew.value && editBandId.value && !bands.has(editBandId.value)) {
+    bands.add(editBandId.value);
+  }
+
+  return sortAntennaBands([...bands]).map((bandId) => ({
     label: ANTENNA_BANDS.find((band) => band.id === bandId)?.label ?? bandId,
     value: bandId,
-  })),
-);
+  }));
+});
 
 function defaultBandForTab(): AntennaBandId | undefined {
-  if (activeBandTab.value && activeBandTab.value !== UNASSIGNED_TAB) {
+  if (activeBandTab.value === UNASSIGNED_TAB) {
+    return undefined;
+  }
+
+  if (activeBandTab.value) {
     return activeBandTab.value as AntennaBandId;
   }
 
-  return bandTabs.value.bandIds[0];
+  if (!showBandTabs.value) {
+    return bandTabs.value.bandIds[0];
+  }
+
+  return undefined;
 }
 
 function healActiveBandTab(): void {
