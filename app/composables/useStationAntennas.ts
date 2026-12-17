@@ -112,14 +112,17 @@ export function useStationAntennas() {
 
   function syncSwrAfterAntennaRemoval(
     dropAntennaIds: readonly string[],
-    validAntennaIds: readonly string[],
+    remainingAntennas: readonly StationAntenna[],
   ): void {
     if (dropAntennaIds.length === 0) {
       return;
     }
 
     removeSwrSweepsForAntennas(dropAntennaIds);
-    syncAntennaSwrFromStorage(validAntennaIds);
+    syncAntennaSwrFromStorage(
+      remainingAntennas.map((antenna) => antenna.id),
+      new Map(remainingAntennas.map((antenna) => [antenna.id, antenna.bands])),
+    );
   }
 
   function addAntenna(draft: AntennaDraft): StationAntenna {
@@ -185,7 +188,7 @@ export function useStationAntennas() {
 
   function removeAntenna(id: string): void {
     const next = removeAntennaFromStore(store.value, id);
-    syncSwrAfterAntennaRemoval([id], next.antennas.map((antenna) => antenna.id));
+    syncSwrAfterAntennaRemoval([id], next.antennas);
     persist(next);
   }
 
@@ -194,7 +197,7 @@ export function useStationAntennas() {
       .filter((antenna) => antenna.radioId === radioId)
       .map((antenna) => antenna.id);
     const next = removeAntennasForRadio(store.value, radioId);
-    syncSwrAfterAntennaRemoval(dropIds, next.antennas.map((antenna) => antenna.id));
+    syncSwrAfterAntennaRemoval(dropIds, next.antennas);
     persist(next);
   }
 
@@ -238,7 +241,7 @@ export function useStationAntennas() {
       .filter((antenna) => !antenna.radioId && antenna.stationId === id)
       .map((antenna) => antenna.id);
     const next = removeStationFromStore(store.value, id);
-    syncSwrAfterAntennaRemoval(dropIds, next.antennas.map((antenna) => antenna.id));
+    syncSwrAfterAntennaRemoval(dropIds, next.antennas);
     persist(next);
   }
 

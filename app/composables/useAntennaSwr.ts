@@ -2,6 +2,7 @@ import {
   antennaSwrHydratedRef,
   antennaSwrStoreRef,
 } from '~/composables/antenna-swr-state';
+import type { AntennaBandId } from '~/utils/antenna-types';
 import {
   createSwrSweepId,
   readSwrStore,
@@ -21,13 +22,17 @@ export function useAntennaSwr() {
     return new Set(antennas.value.map((antenna) => antenna.id));
   }
 
+  function antennaBandsByAntennaId(): Map<string, AntennaBandId[]> {
+    return new Map(antennas.value.map((antenna) => [antenna.id, antenna.bands]));
+  }
+
   function persist(next: SwrStore): void {
     writeSwrStore(next);
     store.value = next;
   }
 
   if (import.meta.client && !hydrated.value) {
-    store.value = readSwrStore(validIds());
+    store.value = readSwrStore(validIds(), antennaBandsByAntennaId());
     hydrated.value = true;
   }
 
@@ -39,13 +44,21 @@ export function useAntennaSwr() {
 
   function createSweep(
     antennaId: string,
-    input: { date: string; note?: string; readings: SwrReading[] },
+    input: {
+      date: string;
+      bandId: AntennaBandId;
+      powerW?: number;
+      note?: string;
+      readings: SwrReading[];
+    },
   ): SwrSweep {
     const now = Date.now();
     const sweep: SwrSweep = {
       id: createSwrSweepId(now),
       antennaId,
       date: input.date,
+      bandId: input.bandId,
+      powerW: input.powerW,
       note: input.note,
       readings: sortSwrReadings(input.readings),
       createdAt: now,
@@ -57,7 +70,13 @@ export function useAntennaSwr() {
 
   function saveSweep(
     id: string,
-    input: { date: string; note?: string; readings: SwrReading[] },
+    input: {
+      date: string;
+      bandId: AntennaBandId;
+      powerW?: number;
+      note?: string;
+      readings: SwrReading[];
+    },
   ): SwrSweep | undefined {
     const current = store.value.sweeps.find((sweep) => sweep.id === id);
 
@@ -68,6 +87,8 @@ export function useAntennaSwr() {
     const updated: SwrSweep = {
       ...current,
       date: input.date,
+      bandId: input.bandId,
+      powerW: input.powerW,
       note: input.note,
       readings: sortSwrReadings(input.readings),
       updatedAt: Date.now(),

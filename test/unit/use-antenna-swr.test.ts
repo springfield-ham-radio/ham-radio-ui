@@ -19,7 +19,10 @@ function installTestState(): void {
   vi.stubGlobal('watch', vi.fn());
   vi.stubGlobal('import.meta', { client: true });
   vi.stubGlobal('useStationAntennas', () => ({
-    antennas: ref([{ id: 'ant-1' }, { id: 'ant-2' }]),
+    antennas: ref([
+      { id: 'ant-1', bands: ['2m'] },
+      { id: 'ant-2', bands: ['70cm'] },
+    ]),
   }));
 }
 
@@ -38,6 +41,7 @@ describe('useAntennaSwr', () => {
     const api = useAntennaSwr();
     const created = api.createSweep('ant-1', {
       date: '2026-12-10',
+      bandId: '2m',
       readings: [{ freqMHz: 144, swr: 1.8 }],
     });
 
@@ -46,6 +50,7 @@ describe('useAntennaSwr', () => {
 
     api.saveSweep(created.id, {
       date: '2026-12-11',
+      bandId: '2m',
       readings: [{ freqMHz: 146, swr: 1.3 }],
     });
 
