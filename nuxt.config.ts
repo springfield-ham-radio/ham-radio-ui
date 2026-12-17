@@ -1,8 +1,22 @@
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { moduleIconCollectionNames } from './app/utils/module-icons';
 
 const rootDirectory = fileURLToPath(new URL('.', import.meta.url));
+
+function readGitCommitShort(): string {
+  try {
+    return execSync('git rev-parse --short HEAD', {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
+const appCommitShort = readGitCommitShort();
 
 function stub(relativePath: string): string {
   return resolve(rootDirectory, relativePath);
@@ -67,6 +81,7 @@ export default defineNuxtConfig({
     define: {
       global: 'globalThis',
       'process.argv': JSON.stringify(['nuxt', 'ham-radio-ui']),
+      'import.meta.env.VITE_APP_COMMIT': JSON.stringify(appCommitShort),
     },
     optimizeDeps: {
       exclude: ['@springfield/ham-radio-driver', 'maplibre-gl'],

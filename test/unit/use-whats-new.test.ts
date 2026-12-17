@@ -31,9 +31,12 @@ vi.mock('../../app/utils/whats-new-settings.ts', async (importOriginal) => {
 
 vi.mock('../../RELEASE_NOTES.md?raw', () => ({ default: RELEASE_NOTES_FIXTURE }));
 
-vi.mock('../../app/utils/app-version.ts', () => ({
+const versionFixture = vi.hoisted(() => ({
   APP_VERSION: '3.34.0',
+  IS_RELEASE_BUILD: true,
 }));
+
+vi.mock('../../app/utils/app-version.ts', () => versionFixture);
 
 const toastAdd = vi.fn();
 const routerPush = vi.fn();
@@ -65,6 +68,7 @@ describe('useWhatsNew', () => {
     persisted.value = undefined;
     shellOpen.value = false;
     stateStore.clear();
+    versionFixture.IS_RELEASE_BUILD = true;
   });
 
   afterEach(() => {
@@ -94,6 +98,20 @@ describe('useWhatsNew', () => {
     expect(routerPush).toHaveBeenCalledWith('/whats-new');
 
     expect(settingsStore.raw).toBe(JSON.stringify({ lastSeenVersion: '3.34.0' }));
+  });
+
+  it('should not announce or record anything in local builds', async () => {
+    versionFixture.IS_RELEASE_BUILD = false;
+    settingsStore.raw = JSON.stringify({ lastSeenVersion: '3.33.0' });
+    persisted.value = { status: 'completed' };
+
+    const { useWhatsNew } = await import('../../app/composables/useWhatsNew.ts');
+    const { announceIfNeeded } = useWhatsNew();
+
+    announceIfNeeded();
+
+    expect(toastAdd).not.toHaveBeenCalled();
+    expect(settingsStore.raw).toBe(JSON.stringify({ lastSeenVersion: '3.33.0' }));
   });
 
   it('should record but not toast after a fresh install finishes onboarding', async () => {

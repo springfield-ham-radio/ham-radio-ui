@@ -24,7 +24,7 @@ export function menuCaptureExportFileName(
 
 export function buildMenuCaptureExportDocument(input: {
   exportedAt: string;
-  app: { name: string; version: string };
+  app: { name: string; version: string; build: 'local' | 'release'; commit: string };
   operator: { callsign?: string; notes?: string };
   radioId: RadioId;
   savedRadioName?: string;

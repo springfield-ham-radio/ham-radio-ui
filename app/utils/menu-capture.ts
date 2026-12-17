@@ -117,7 +117,7 @@ export interface MenuCaptureDocument {
   schemaVersion: typeof MENU_CAPTURE_SCHEMA_VERSION;
   kind: 'ham-radio-menu-capture';
   exportedAt: string;
-  app: { name: string; version: string };
+  app: { name: string; version: string; build: 'local' | 'release'; commit: string };
   operator: { callsign?: string; notes?: string };
   radio: {
     manufacturer: string;

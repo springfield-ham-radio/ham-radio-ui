@@ -37,7 +37,7 @@ describe('menu capture export document', () => {
   it('includes module id, firmware, and operator notes', () => {
     const document = buildMenuCaptureExportDocument({
       exportedAt: '2026-11-24T02:00:00.000Z',
-      app: { name: 'HamBench', version: '3.11.0' },
+      app: { name: 'HamBench', version: '3.11.0', build: 'release', commit: 'abc1234' },
       operator: { callsign: 'W5KA', notes: 'Please check LED Control menu.' },
       radioId: { manufacturer: 'Kenwood', model: 'TH-D74', name: 'TH-D74' },
       moduleId: 'radio-module-kenwood-th-d74',
@@ -90,7 +90,7 @@ describe('menu capture export document', () => {
   it('exports read-failed restore metadata without matchesBaseline', () => {
     const document = buildMenuCaptureExportDocument({
       exportedAt: '2026-11-27T00:00:00.000Z',
-      app: { name: 'HamBench', version: '3.20.1' },
+      app: { name: 'HamBench', version: '3.20.1', build: 'local', commit: 'def5678' },
       operator: {},
       radioId: { manufacturer: 'Kenwood', model: 'TH-D74', name: 'TH-D74' },
       ignore: [],
@@ -114,7 +114,7 @@ describe('menu capture export document', () => {
   it('exports mismatch restore metadata', () => {
     const document = buildMenuCaptureExportDocument({
       exportedAt: '2026-11-27T00:00:00.000Z',
-      app: { name: 'HamBench', version: '3.20.1' },
+      app: { name: 'HamBench', version: '3.20.1', build: 'local', commit: 'def5678' },
       operator: {},
       radioId: { manufacturer: 'Kenwood', model: 'TH-D74', name: 'TH-D74' },
       ignore: [],
@@ -144,7 +144,7 @@ describe('menu capture export document', () => {
     expect(wizard).not.toContain('Saved ${path}');
     expect(serializeMenuCaptureDocument(buildMenuCaptureExportDocument({
       exportedAt: '2026-11-24T02:00:00.000Z',
-      app: { name: 'HamBench', version: '3.11.0' },
+      app: { name: 'HamBench', version: '3.11.0', build: 'release', commit: 'abc1234' },
       operator: {},
       radioId: { manufacturer: 'Kenwood', model: 'TH-D74', name: 'TH-D74' },
       ignore: [],

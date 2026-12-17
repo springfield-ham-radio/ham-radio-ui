@@ -74,7 +74,7 @@ describe('readProgressSerialLog', () => {
       sessions,
       transferCard,
       'other-focus',
-      { context: { operation: 'backup', step: 'read' }, summary: 'fail', errors: { name: 'Error', message: 'fail' }, environment: { appVersion: '0', apiVersion: '0', driverVersion: '0', os: 'test' } },
+      { context: { operation: 'backup', step: 'read' }, summary: 'fail', errors: { name: 'Error', message: 'fail' }, environment: { appVersion: '0', build: 'local', commit: '', apiVersion: '0', driverVersion: '0', os: 'test' } },
       'backup',
     );
 
@@ -94,7 +94,7 @@ describe('write failure after backup read (#107)', () => {
       { card: { serialLog: afterWrite } },
       'card',
       'focused',
-      { context: { operation: 'write', step: 'write' }, summary: 'fail', errors: { name: 'Error', message: 'Port not found' }, environment: { appVersion: '0', apiVersion: '0', driverVersion: '0', os: 'test' } },
+      { context: { operation: 'write', step: 'write' }, summary: 'fail', errors: { name: 'Error', message: 'Port not found' }, environment: { appVersion: '0', build: 'local', commit: '', apiVersion: '0', driverVersion: '0', os: 'test' } },
       'write',
     );
 

@@ -1,13 +1,19 @@
 import { ConsoleTransport, LogLayer } from 'loglayer';
 import type { Update } from '@tauri-apps/plugin-updater';
 import { APP_NAME } from '~/utils/app-name';
+import { IS_RELEASE_BUILD } from '~/utils/app-version';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import {
   DEFAULT_UPDATE_CHECK_INTERVAL_MS,
   readAppUpdateSettings,
   writeAppUpdateSettings,
 } from '~/utils/app-update-settings';
-import { shouldCheckForAppUpdate, updateDownloadPercent, type UpdateCheckReason } from '~/utils/app-update-policy';
+import {
+  releaseUpdatesEnabled as canRunReleaseUpdates,
+  shouldCheckForAppUpdate,
+  updateDownloadPercent,
+  type UpdateCheckReason,
+} from '~/utils/app-update-policy';
 
 export type AppUpdaterStatus = 'idle' | 'checking' | 'downloading' | 'ready' | 'error';
 
@@ -31,6 +37,10 @@ let started = false;
 
 function isPackagedDesktopApp(): boolean {
   return isTauriRuntime() && !import.meta.dev;
+}
+
+function releaseUpdatesEnabled(): boolean {
+  return canRunReleaseUpdates(isPackagedDesktopApp(), IS_RELEASE_BUILD);
 }
 
 function errorMessage(cause: unknown): string {
@@ -101,11 +111,10 @@ export function useAppUpdater() {
   async function checkForUpdate(reason: UpdateCheckReason = 'manual'): Promise<void> {
     loadSettings();
 
-    if (!isPackagedDesktopApp()) {
+    if (!releaseUpdatesEnabled()) {
       if (reason === 'manual') {
         toast.add({
-          title: 'Updates are unavailable',
-          description: 'Automatic updates run in packaged desktop builds, not in development.',
+          title: 'Updates are off in local builds.',
           icon: 'i-lucide-info',
           color: 'neutral',
         });
@@ -206,7 +215,7 @@ export function useAppUpdater() {
   }
 
   async function applyUpdateAndRelaunch(): Promise<void> {
-    if (!pendingUpdate) {
+    if (!pendingUpdate || !releaseUpdatesEnabled()) {
       return;
     }
 
@@ -245,7 +254,7 @@ export function useAppUpdater() {
     loadSettings();
     void loadCurrentVersion();
 
-    if (!isPackagedDesktopApp()) {
+    if (!releaseUpdatesEnabled()) {
       return;
     }
 

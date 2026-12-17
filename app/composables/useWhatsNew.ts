@@ -1,5 +1,5 @@
 import { APP_NAME } from '~/utils/app-name';
-import { APP_VERSION } from '~/utils/app-version';
+import { APP_VERSION, IS_RELEASE_BUILD } from '~/utils/app-version';
 import { compareReleaseVersions } from '~/utils/release-notes';
 import {
   releaseNotesHaveUserFacingNotes,
@@ -40,6 +40,10 @@ export function useWhatsNew() {
   }
 
   function announceIfNeeded(): void {
+    if (!IS_RELEASE_BUILD) {
+      return;
+    }
+
     onboardingDoneAtLaunch.value ??= persisted.value?.status === 'completed';
 
     const current = APP_VERSION;

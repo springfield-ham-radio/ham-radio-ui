@@ -15,7 +15,7 @@ function sampleDocument(): MenuCaptureDocument {
     schemaVersion: MENU_CAPTURE_SCHEMA_VERSION,
     kind: 'ham-radio-menu-capture',
     exportedAt: '2026-11-24T18:04:11.000Z',
-    app: { name: 'HamBench', version: '3.11.0' },
+    app: { name: 'HamBench', version: '3.11.0', build: 'release', commit: 'abc1234' },
     operator: { callsign: 'W5KA' },
     radio: {
       manufacturer: 'Kenwood',

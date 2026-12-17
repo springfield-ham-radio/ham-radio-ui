@@ -1,5 +1,5 @@
 import type { LogLayer } from 'loglayer';
-import { APP_VERSION } from '~/utils/app-version';
+import { APP_COMMIT, APP_VERSION, IS_RELEASE_BUILD } from '~/utils/app-version';
 import { APP_HAM_RADIO_API_VERSION } from '~/utils/radio-module-install';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 
@@ -28,6 +28,8 @@ export interface SerializedError {
 
 export interface RadioErrorEnvironment {
   appVersion: string;
+  build: 'local' | 'release';
+  commit: string;
   apiVersion: string;
   driverVersion: string;
   os: string;
@@ -173,6 +175,8 @@ export async function readRadioErrorEnvironment(): Promise<RadioErrorEnvironment
 
   cachedEnvironment = {
     appVersion: APP_VERSION,
+    build: IS_RELEASE_BUILD ? 'release' : 'local',
+    commit: APP_COMMIT,
     apiVersion: APP_HAM_RADIO_API_VERSION,
     driverVersion: hamRadioDriverPackage.version,
     os: sanitizeErrorText(os),

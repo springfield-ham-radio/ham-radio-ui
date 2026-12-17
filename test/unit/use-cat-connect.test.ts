@@ -38,7 +38,7 @@ vi.mock('../../app/utils/radio-error-report.ts', async (importOriginal) => {
       summary: 'stub',
       errors: { name: 'Error', message: 'stub' },
       context: {},
-      environment: { appVersion: '0', apiVersion: '0', driverVersion: '0', os: 'vitest' },
+      environment: { appVersion: '0', build: 'local', commit: '', apiVersion: '0', driverVersion: '0', os: 'vitest' },
     })),
   };
 });
