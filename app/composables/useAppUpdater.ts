@@ -9,7 +9,7 @@ import {
   writeAppUpdateSettings,
 } from '~/utils/app-update-settings';
 import {
-  releaseUpdatesEnabled as canRunReleaseUpdates,
+  releaseUpdatesEnabled,
   shouldCheckForAppUpdate,
   updateDownloadPercent,
   type UpdateCheckReason,
@@ -39,8 +39,8 @@ function isPackagedDesktopApp(): boolean {
   return isTauriRuntime() && !import.meta.dev;
 }
 
-function releaseUpdatesEnabled(): boolean {
-  return canRunReleaseUpdates(isPackagedDesktopApp(), IS_RELEASE_BUILD);
+function updatesEnabledHere(): boolean {
+  return releaseUpdatesEnabled(isPackagedDesktopApp(), IS_RELEASE_BUILD);
 }
 
 function errorMessage(cause: unknown): string {
@@ -111,7 +111,7 @@ export function useAppUpdater() {
   async function checkForUpdate(reason: UpdateCheckReason = 'manual'): Promise<void> {
     loadSettings();
 
-    if (!releaseUpdatesEnabled()) {
+    if (!updatesEnabledHere()) {
       if (reason === 'manual') {
         toast.add({
           title: 'Updates are off in local builds.',
@@ -215,7 +215,7 @@ export function useAppUpdater() {
   }
 
   async function applyUpdateAndRelaunch(): Promise<void> {
-    if (!pendingUpdate || !releaseUpdatesEnabled()) {
+    if (!pendingUpdate || !updatesEnabledHere()) {
       return;
     }
 
@@ -254,7 +254,7 @@ export function useAppUpdater() {
     loadSettings();
     void loadCurrentVersion();
 
-    if (!releaseUpdatesEnabled()) {
+    if (!updatesEnabledHere()) {
       return;
     }
 

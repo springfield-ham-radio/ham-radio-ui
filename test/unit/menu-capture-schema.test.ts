@@ -56,6 +56,17 @@ describe('menu capture schema and zip', () => {
     expect(parsed.steps).toHaveLength(1);
   });
 
+  it('parses captures exported before build and commit were recorded', () => {
+    const legacy = {
+      ...sampleDocument(),
+      app: { name: 'HamBench', version: '3.11.0' },
+    };
+
+    const parsed = parseMenuCaptureDocument(JSON.stringify(legacy));
+
+    expect(parsed.app).toEqual({ name: 'HamBench', version: '3.11.0' });
+  });
+
   it('reads capture.ignore from raw module JSON for the matching model', () => {
     const kenwood = JSON.stringify({
       id: { model: 'TH-D74' },
