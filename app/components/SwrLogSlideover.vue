@@ -97,17 +97,17 @@ const chartTitle = computed(() => {
       ? (ANTENNA_BANDS.find((band) => band.id === sole)?.label ?? sole)
       : '';
 
-    return bandLabel ? `SWR · ${antennaName} · ${bandLabel}` : `SWR · ${antennaName}`;
+    return bandLabel ? `${antennaName} · ${bandLabel}` : antennaName;
   }
 
   if (activeBandTab.value === UNASSIGNED_TAB) {
-    return `SWR · ${antennaName} · Unassigned`;
+    return `${antennaName} · Unassigned`;
   }
 
   const bandLabel =
     ANTENNA_BANDS.find((band) => band.id === activeBandTab.value)?.label ?? activeBandTab.value;
 
-  return `SWR · ${antennaName} · ${bandLabel}`;
+  return `${antennaName} · ${bandLabel}`;
 });
 
 const bandSelectItems = computed(() => {
