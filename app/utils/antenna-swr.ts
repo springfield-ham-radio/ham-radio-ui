@@ -1,5 +1,6 @@
 import { AMATEUR_BANDS } from '~/utils/amateur-bands';
 import { createAntennaId } from '~/utils/antenna-station';
+import { isAntennaBandId, sortAntennaBands, type AntennaBandId } from '~/utils/antenna-types';
 import { frequencyMHzFieldError, parseFrequencyMHz } from '~/utils/channel-edit';
 
 export const ANTENNA_SWR_STORAGE_KEY = 'ham-radio-antenna-swr';
@@ -10,6 +11,10 @@ const SWR_MIN = 1;
 const SWR_MAX = 99.9;
 const CHART_Y_MAX = 10;
 const SWR_TEXT_RE = /^\d+(\.\d{1,2})?$/;
+const POWER_TEXT_RE = /^\d+(\.\d)?$/;
+const POWER_MIN_W = 0.1;
+const POWER_MAX_W = 1500;
+const POWER_FIELD_ERROR = 'Power must be 0.1–1500 W';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface SwrReading {
@@ -21,6 +26,8 @@ export interface SwrSweep {
   id: string;
   antennaId: string;
   date: string;
+  bandId?: AntennaBandId;
+  powerW?: number;
   note?: string;
   readings: SwrReading[];
   createdAt: number;
@@ -140,7 +147,11 @@ export function swrSweepDeletePhrase(count: number): string {
   return ` and its ${count} SWR sweep${count === 1 ? '' : 's'}`;
 }
 
-export function parseSwrStore(raw: string | null, validAntennaIds?: ReadonlySet<string>): SwrStore {
+export function parseSwrStore(
+  raw: string | null,
+  validAntennaIds?: ReadonlySet<string>,
+  antennaBandsByAntennaId?: ReadonlyMap<string, readonly AntennaBandId[]>,
+): SwrStore {
   const defaults = defaultSwrStore();
 
   if (!raw) {
@@ -160,7 +171,12 @@ export function parseSwrStore(raw: string | null, validAntennaIds?: ReadonlySet<
       return defaults;
     }
 
-    const sweeps = parseSweepList(record.sweeps);
+    let sweeps = parseSweepList(record.sweeps);
+
+    if (antennaBandsByAntennaId) {
+      sweeps = sweeps.map((sweep) => migrateSweepBandId(sweep, antennaBandsByAntennaId));
+    }
+
     const pruned =
       validAntennaIds === undefined
         ? sweeps
@@ -176,13 +192,20 @@ export function serializeSwrStore(store: SwrStore): string {
   return JSON.stringify(store);
 }
 
-export function readSwrStore(validAntennaIds?: ReadonlySet<string>): SwrStore {
+export function readSwrStore(
+  validAntennaIds?: ReadonlySet<string>,
+  antennaBandsByAntennaId?: ReadonlyMap<string, readonly AntennaBandId[]>,
+): SwrStore {
   if (typeof localStorage === 'undefined') {
     return defaultSwrStore();
   }
 
   try {
-    return parseSwrStore(localStorage.getItem(ANTENNA_SWR_STORAGE_KEY), validAntennaIds);
+    return parseSwrStore(
+      localStorage.getItem(ANTENNA_SWR_STORAGE_KEY),
+      validAntennaIds,
+      antennaBandsByAntennaId,
+    );
   } catch {
     return defaultSwrStore();
   }
@@ -245,10 +268,118 @@ function niceRoundUpSwrPadded(value: number): number {
   return Math.ceil(value / 2) * 2;
 }
 
+export function formatSweepPowerW(powerW: number): string {
+  const rounded = Math.round(powerW * 10) / 10;
+  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+
+  return `${text} W`;
+}
+
 export function sweepBaseLabel(sweep: SwrSweep): string {
+  const parts = [sweep.date];
+
+  if (sweep.powerW !== undefined) {
+    parts.push(formatSweepPowerW(sweep.powerW));
+  }
+
   const note = sweep.note?.trim();
 
-  return note ? `${sweep.date} · ${note}` : sweep.date;
+  if (note) {
+    parts.push(note);
+  }
+
+  return parts.join(' · ');
+}
+
+export function medianFrequencyMHz(readings: readonly SwrReading[]): number | undefined {
+  if (readings.length === 0) {
+    return undefined;
+  }
+
+  const sorted = sortSwrReadings(readings);
+  const mid = Math.floor(sorted.length / 2);
+
+  if (sorted.length % 2 === 1) {
+    return sorted[mid]!.freqMHz;
+  }
+
+  return (sorted[mid - 1]!.freqMHz + sorted[mid]!.freqMHz) / 2;
+}
+
+export function amateurBandContainsMHz(bandId: AntennaBandId, freqMHz: number): boolean {
+  const band = AMATEUR_BANDS.find((entry) => entry.id === bandId);
+
+  if (!band) {
+    return false;
+  }
+
+  const hz = freqMHz * 1_000_000;
+
+  if (hz < band.axisStartHz) {
+    return false;
+  }
+
+  return band.axisEndHz === null || hz <= band.axisEndHz;
+}
+
+export function inferSweepBandId(
+  readings: readonly SwrReading[],
+  antennaBands: readonly AntennaBandId[],
+): AntennaBandId | undefined {
+  const median = medianFrequencyMHz(readings);
+
+  if (median === undefined) {
+    return undefined;
+  }
+
+  for (const bandId of sortAntennaBands(antennaBands)) {
+    if (amateurBandContainsMHz(bandId, median)) {
+      return bandId;
+    }
+  }
+
+  return undefined;
+}
+
+export function swrBandTabIds(
+  antennaBands: readonly AntennaBandId[],
+  sweeps: readonly SwrSweep[],
+): { bandIds: AntennaBandId[]; showUnassigned: boolean } {
+  const merged = new Set<AntennaBandId>(antennaBands);
+  let showUnassigned = false;
+
+  for (const sweep of sweeps) {
+    if (sweep.bandId) {
+      merged.add(sweep.bandId);
+    } else {
+      showUnassigned = true;
+    }
+  }
+
+  return {
+    bandIds: sortAntennaBands([...merged]),
+    showUnassigned,
+  };
+}
+
+export function parseSwrPowerField(text: string): ParseResult | { blank: true } {
+  const trimmed = text.trim();
+
+  if (!trimmed) {
+    return { blank: true };
+  }
+
+  if (!POWER_TEXT_RE.test(trimmed)) {
+    return { error: POWER_FIELD_ERROR };
+  }
+
+  const value = Number(trimmed);
+
+  if (value < POWER_MIN_W || value > POWER_MAX_W) {
+    return { error: POWER_FIELD_ERROR };
+  }
+
+  return { value: Math.round(value * 10) / 10 };
 }
 
 export function sweepDisplayLabels(sweeps: readonly SwrSweep[]): Map<string, string> {
@@ -407,6 +538,8 @@ function normalizeSweep(value: unknown): SwrSweep | undefined {
 
   const note =
     typeof record.note === 'string' && record.note.trim().length > 0 ? record.note.trim() : undefined;
+  const bandId = isAntennaBandId(record.bandId) ? record.bandId : undefined;
+  const powerW = normalizeSweepPowerW(record.powerW);
   const createdAt = readTimestamp(record.createdAt) ?? Date.now();
   const updatedAt = readTimestamp(record.updatedAt) ?? createdAt;
 
@@ -414,11 +547,50 @@ function normalizeSweep(value: unknown): SwrSweep | undefined {
     id,
     antennaId,
     date,
+    bandId,
+    powerW,
     note,
     readings: normalizeReadings(record.readings),
     createdAt,
     updatedAt,
   };
+}
+
+function normalizeSweepPowerW(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return undefined;
+  }
+
+  const rounded = Math.round(value * 10) / 10;
+
+  if (rounded < POWER_MIN_W || rounded > POWER_MAX_W) {
+    return undefined;
+  }
+
+  return rounded;
+}
+
+function migrateSweepBandId(
+  sweep: SwrSweep,
+  antennaBandsByAntennaId: ReadonlyMap<string, readonly AntennaBandId[]>,
+): SwrSweep {
+  if (sweep.bandId) {
+    return sweep;
+  }
+
+  const antennaBands = antennaBandsByAntennaId.get(sweep.antennaId);
+
+  if (!antennaBands) {
+    return sweep;
+  }
+
+  const inferred = inferSweepBandId(sweep.readings, antennaBands);
+
+  if (!inferred) {
+    return sweep;
+  }
+
+  return { ...sweep, bandId: inferred };
 }
 
 function normalizeReadings(value: unknown): SwrReading[] {

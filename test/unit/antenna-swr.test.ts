@@ -3,13 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ANTENNA_SWR_STORAGE_KEY,
   defaultSwrStore,
+  formatSweepPowerW,
   hamBandsOverlappingMHz,
+  inferSweepBandId,
   parseSwrFrequencyField,
+  parseSwrPowerField,
   parseSwrStore,
   parseSwrValueField,
   plotSwrForChart,
   removeSwrSweepsForAntennas,
   serializeSwrStore,
+  sweepBaseLabel,
+  swrBandTabIds,
   swrChartXDomain,
   swrChartYDomain,
   swrChartYAxisTickValues,
@@ -46,8 +51,74 @@ describe('antenna-swr store', () => {
   });
 
   it('parses and serializes version 1 sweeps', () => {
-    const store: SwrStore = { version: 1, sweeps: [sampleSweep()] };
+    const store: SwrStore = {
+      version: 1,
+      sweeps: [sampleSweep({ bandId: '2m', powerW: 50 })],
+    };
     expect(parseSwrStore(serializeSwrStore(store))).toEqual(store);
+  });
+
+  it('drops invalid bandId and powerW on parse', () => {
+    const raw = JSON.stringify({
+      version: 1,
+      sweeps: [
+        {
+          ...sampleSweep(),
+          bandId: 'not-a-band',
+          powerW: 5000,
+        },
+      ],
+    });
+
+    const parsed = parseSwrStore(raw);
+
+    expect(parsed.sweeps[0]?.bandId).toBeUndefined();
+    expect(parsed.sweeps[0]?.powerW).toBeUndefined();
+  });
+
+  it('normalizes powerW to one decimal within range', () => {
+    const raw = JSON.stringify({
+      version: 1,
+      sweeps: [{ ...sampleSweep(), powerW: 50.04 }],
+    });
+
+    expect(parseSwrStore(raw).sweeps[0]?.powerW).toBe(50);
+    expect(parseSwrStore(JSON.stringify({ version: 1, sweeps: [{ ...sampleSweep(), powerW: 0.55 }] })).sweeps[0]?.powerW).toBe(0.6);
+  });
+
+  it('infers bandId from median frequency when antenna bands are provided', () => {
+    const store: SwrStore = {
+      version: 1,
+      sweeps: [
+        sampleSweep({
+          readings: [
+            { freqMHz: 14.1, swr: 1.5 },
+            { freqMHz: 14.2, swr: 1.4 },
+          ],
+        }),
+      ],
+    };
+    const bands = new Map<string, readonly ['40m', '20m', '10m']>([['ant-1', ['40m', '20m', '10m']]]);
+    const parsed = parseSwrStore(serializeSwrStore(store), undefined, bands);
+
+    expect(parsed.sweeps[0]?.bandId).toBe('20m');
+  });
+
+  it('leaves sweep unassigned when median fits no antenna band', () => {
+    const store: SwrStore = {
+      version: 1,
+      sweeps: [sampleSweep({ readings: [{ freqMHz: 28.5, swr: 1.5 }] })],
+    };
+    const bands = new Map([['ant-1', ['40m', '20m'] as const]]);
+
+    expect(parseSwrStore(serializeSwrStore(store), undefined, bands).sweeps[0]?.bandId).toBeUndefined();
+  });
+
+  it('leaves sweep unassigned when there are no readings', () => {
+    const store: SwrStore = { version: 1, sweeps: [sampleSweep({ readings: [] })] };
+    const bands = new Map([['ant-1', ['20m'] as const]]);
+
+    expect(parseSwrStore(serializeSwrStore(store), undefined, bands).sweeps[0]?.bandId).toBeUndefined();
   });
 
   it('drops corrupt JSON and wrong versions', () => {
@@ -76,6 +147,60 @@ describe('antenna-swr store', () => {
     removeSwrSweepsForAntennas(['ant-1']);
 
     expect(JSON.parse(localStorage.getItem(ANTENNA_SWR_STORAGE_KEY)!).sweeps).toHaveLength(1);
+  });
+});
+
+describe('antenna-swr band inference', () => {
+  it('uses median frequency and antenna band order', () => {
+    expect(
+      inferSweepBandId(
+        [
+          { freqMHz: 14.05, swr: 2 },
+          { freqMHz: 14.25, swr: 1.5 },
+        ],
+        ['10m', '20m'],
+      ),
+    ).toBe('20m');
+  });
+});
+
+describe('antenna-swr power field', () => {
+  it('rejects out-of-range and too many decimals', () => {
+    expect(parseSwrPowerField('0')).toEqual({ error: 'Power must be 0.1–1500 W' });
+    expect(parseSwrPowerField('2000')).toEqual({ error: 'Power must be 0.1–1500 W' });
+    expect(parseSwrPowerField('5.25')).toEqual({ error: 'Power must be 0.1–1500 W' });
+    expect(parseSwrPowerField('0.5')).toEqual({ value: 0.5 });
+  });
+
+  it('treats blank as not recorded', () => {
+    expect(parseSwrPowerField('')).toEqual({ blank: true });
+    expect(parseSwrPowerField('   ')).toEqual({ blank: true });
+  });
+});
+
+describe('sweep base label', () => {
+  it('joins date, power and note without blank parts', () => {
+    expect(sweepBaseLabel(sampleSweep())).toBe('2026-12-15');
+    expect(sweepBaseLabel(sampleSweep({ powerW: 50 }))).toBe('2026-12-15 · 50 W');
+    expect(sweepBaseLabel(sampleSweep({ powerW: 0.5, note: 'tune' }))).toBe('2026-12-15 · 0.5 W · tune');
+    expect(formatSweepPowerW(50)).toBe('50 W');
+    expect(formatSweepPowerW(0.5)).toBe('0.5 W');
+  });
+});
+
+describe('swr band tabs', () => {
+  it('keeps bands with sweeps after removal from antenna', () => {
+    const sweeps = [sampleSweep({ bandId: '10m' })];
+    const tabs = swrBandTabIds(['40m', '20m'], sweeps);
+
+    expect(tabs.bandIds).toEqual(['40m', '20m', '10m']);
+    expect(tabs.showUnassigned).toBe(false);
+  });
+
+  it('shows unassigned when a sweep has no band', () => {
+    const tabs = swrBandTabIds(['20m'], [sampleSweep(), sampleSweep({ id: 'two', bandId: '20m' })]);
+
+    expect(tabs.showUnassigned).toBe(true);
   });
 });
 

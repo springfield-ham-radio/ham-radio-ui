@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import type { TabsItem } from '@nuxt/ui';
 import type { SwrChartSeries } from '~/components/SwrChart.vue';
+import { ANTENNA_BANDS, sortAntennaBands, type AntennaBandId } from '~/utils/antenna-types';
 import {
   parseSwrFrequencyField,
+  parseSwrPowerField,
   parseSwrValueField,
   sortSwrReadings,
+  swrBandTabIds,
   swrDateFieldError,
   swrDuplicateFrequencyError,
   sweepDisplayLabels,
@@ -11,6 +15,8 @@ import {
   type SwrReading,
   type SwrSweep,
 } from '~/utils/antenna-swr';
+
+const UNASSIGNED_TAB = 'unassigned';
 
 const props = defineProps<{
   open: boolean;
@@ -22,9 +28,46 @@ const emit = defineEmits<{
   'update:open': [open: boolean];
 }>();
 
+const { antennas } = useStationAntennas();
 const { listSweeps, createSweep, saveSweep, deleteSweep } = useAntennaSwr();
 
-const sweeps = computed(() => (props.antennaId ? listSweeps(props.antennaId) : []));
+const antenna = computed(() => antennas.value.find((entry) => entry.id === props.antennaId));
+const allSweeps = computed(() => (props.antennaId ? listSweeps(props.antennaId) : []));
+
+const bandTabs = computed(() =>
+  swrBandTabIds(antenna.value?.bands ?? [], allSweeps.value),
+);
+const showBandTabs = computed(
+  () => bandTabs.value.bandIds.length > 1 || bandTabs.value.showUnassigned,
+);
+
+const activeBandTab = ref<string>('');
+
+const sweeps = computed(() => {
+  if (!showBandTabs.value) {
+    return allSweeps.value;
+  }
+
+  if (activeBandTab.value === UNASSIGNED_TAB) {
+    return allSweeps.value.filter((sweep) => !sweep.bandId);
+  }
+
+  return allSweeps.value.filter((sweep) => sweep.bandId === activeBandTab.value);
+});
+
+const tabItems = computed((): TabsItem[] => {
+  const items: TabsItem[] = bandTabs.value.bandIds.map((bandId) => ({
+    label: ANTENNA_BANDS.find((band) => band.id === bandId)?.label ?? bandId,
+    value: bandId,
+  }));
+
+  if (bandTabs.value.showUnassigned) {
+    items.push({ label: 'Unassigned', value: UNASSIGNED_TAB });
+  }
+
+  return items;
+});
+
 const selectedId = ref<string | undefined>();
 const overlayIds = ref<string[]>([]);
 const deleteConfirmOpen = ref(false);
@@ -32,7 +75,11 @@ const pendingDeleteId = ref<string | undefined>();
 const editingNew = ref(false);
 const editDate = ref('');
 const editNote = ref('');
+const editPower = ref('');
+const editBandId = ref<AntennaBandId | undefined>();
 const editDateError = ref<string | undefined>();
+const editPowerError = ref<string | undefined>();
+const editBandError = ref<string | undefined>();
 const rows = ref<Array<{ freq: string; swr: string; error?: { freq?: string; swr?: string } }>>([]);
 const readingsError = ref<string | undefined>();
 
@@ -41,6 +88,71 @@ const PRIMARY_COLOR = '#2563eb';
 
 const description = computed(() => props.antennaLabel?.trim() || props.antennaId || 'Antenna');
 
+const chartTitle = computed(() => {
+  const antennaName = description.value;
+
+  if (!showBandTabs.value) {
+    const sole = bandTabs.value.bandIds[0];
+    const bandLabel = sole
+      ? (ANTENNA_BANDS.find((band) => band.id === sole)?.label ?? sole)
+      : '';
+
+    return bandLabel ? `${antennaName} · ${bandLabel}` : antennaName;
+  }
+
+  if (activeBandTab.value === UNASSIGNED_TAB) {
+    return `${antennaName} · Unassigned`;
+  }
+
+  const bandLabel =
+    ANTENNA_BANDS.find((band) => band.id === activeBandTab.value)?.label ?? activeBandTab.value;
+
+  return `${antennaName} · ${bandLabel}`;
+});
+
+const bandSelectItems = computed(() => {
+  const bands = new Set(antenna.value?.bands ?? []);
+
+  if (!editingNew.value && editBandId.value && !bands.has(editBandId.value)) {
+    bands.add(editBandId.value);
+  }
+
+  return sortAntennaBands([...bands]).map((bandId) => ({
+    label: ANTENNA_BANDS.find((band) => band.id === bandId)?.label ?? bandId,
+    value: bandId,
+  }));
+});
+
+function defaultBandForTab(): AntennaBandId | undefined {
+  if (activeBandTab.value === UNASSIGNED_TAB) {
+    return undefined;
+  }
+
+  if (activeBandTab.value) {
+    return activeBandTab.value as AntennaBandId;
+  }
+
+  if (!showBandTabs.value) {
+    return bandTabs.value.bandIds[0];
+  }
+
+  return undefined;
+}
+
+function healActiveBandTab(): void {
+  if (!showBandTabs.value) {
+    return;
+  }
+
+  const values = tabItems.value.map((item) => String(item.value));
+
+  if (!values.includes(activeBandTab.value)) {
+    activeBandTab.value = values[0] ?? '';
+  }
+}
+
+watch(tabItems, healActiveBandTab, { immediate: true, deep: true });
+
 watch(
   () => [props.open, props.antennaId] as const,
   () => {
@@ -48,6 +160,7 @@ watch(
       return;
     }
 
+    healActiveBandTab();
     selectedId.value = sweeps.value[0]?.id;
     overlayIds.value = [];
     editingNew.value = false;
@@ -55,7 +168,7 @@ watch(
   },
 );
 
-watch(sweeps, () => {
+watch([sweeps, activeBandTab], () => {
   if (!props.open || editingNew.value) {
     return;
   }
@@ -121,7 +234,11 @@ function startAddSweep(): void {
   selectedId.value = undefined;
   editDate.value = todayIsoDate();
   editNote.value = '';
+  editPower.value = '';
+  editBandId.value = defaultBandForTab();
   editDateError.value = undefined;
+  editPowerError.value = undefined;
+  editBandError.value = undefined;
   readingsError.value = undefined;
   rows.value = [{ freq: '', swr: '', error: {} }];
 }
@@ -132,6 +249,8 @@ function loadEditor(id: string | undefined): void {
   if (!sweep) {
     editDate.value = todayIsoDate();
     editNote.value = '';
+    editPower.value = '';
+    editBandId.value = defaultBandForTab();
     rows.value = [];
     readingsError.value = undefined;
     return;
@@ -139,7 +258,11 @@ function loadEditor(id: string | undefined): void {
 
   editDate.value = sweep.date;
   editNote.value = sweep.note ?? '';
+  editPower.value = sweep.powerW !== undefined ? String(sweep.powerW) : '';
+  editBandId.value = sweep.bandId ?? defaultBandForTab();
   editDateError.value = undefined;
+  editPowerError.value = undefined;
+  editBandError.value = undefined;
   readingsError.value = undefined;
   rows.value = sweep.readings.map((reading) => ({
     freq: String(reading.freqMHz),
@@ -156,12 +279,20 @@ function removeReadingRow(index: number): void {
   rows.value.splice(index, 1);
 }
 
-function validateEditor(): SwrReading[] | undefined {
+function validateEditor(): { readings: SwrReading[]; powerW?: number; bandId: AntennaBandId } | undefined {
   editDateError.value = swrDateFieldError(editDate.value);
+  editBandError.value = editBandId.value ? undefined : 'Select a band';
   readingsError.value = rows.value.length === 0 ? 'Add at least one reading.' : undefined;
 
+  const powerResult = parseSwrPowerField(editPower.value);
+  editPowerError.value = 'error' in powerResult ? powerResult.error : undefined;
+
   const parsed: SwrReading[] = [];
-  let valid = editDateError.value === undefined && readingsError.value === undefined;
+  let valid =
+    editDateError.value === undefined
+    && editBandError.value === undefined
+    && readingsError.value === undefined
+    && editPowerError.value === undefined;
 
   for (const row of rows.value) {
     const freqResult = parseSwrFrequencyField(row.freq);
@@ -192,21 +323,29 @@ function validateEditor(): SwrReading[] | undefined {
     row.error = error;
   }
 
-  return valid ? parsed : undefined;
+  if (!valid || !editBandId.value) {
+    return undefined;
+  }
+
+  const powerW = 'value' in powerResult ? powerResult.value : undefined;
+
+  return { readings: parsed, powerW, bandId: editBandId.value };
 }
 
 function persistEditor(): void {
-  const readings = validateEditor();
+  const validated = validateEditor();
 
-  if (!props.antennaId || !readings) {
+  if (!props.antennaId || !validated) {
     return;
   }
 
   const note = editNote.value.trim();
   const payload = {
     date: editDate.value.trim(),
+    bandId: validated.bandId,
+    powerW: validated.powerW,
     note: note.length > 0 ? note : undefined,
-    readings: sortSwrReadings(readings),
+    readings: sortSwrReadings(validated.readings),
   };
 
   if (editingNew.value) {
@@ -267,6 +406,14 @@ function toggleOverlay(id: string, checked: boolean): void {
   >
     <template #body>
       <div class="flex flex-col gap-5">
+        <UTabs
+          v-if="showBandTabs"
+          v-model="activeBandTab"
+          :items="tabItems"
+          :content="false"
+          class="w-full"
+        />
+
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="text-sm font-medium text-highlighted">Sweeps</p>
           <UButton size="xs" color="primary" icon="i-lucide-plus" label="Add sweep" @click="startAddSweep" />
@@ -280,8 +427,7 @@ function toggleOverlay(id: string, checked: boolean): void {
             :class="sweep.id === selectedId && !editingNew ? 'bg-muted/50' : ''"
           >
             <button type="button" class="min-w-0 flex-1 text-left text-sm" @click="selectSweep(sweep.id)">
-              <span class="font-medium text-highlighted">{{ sweep.date }}</span>
-              <span v-if="sweep.note" class="text-muted"> — {{ sweep.note }}</span>
+              <span class="font-medium text-highlighted">{{ sweepLabels.get(sweep.id) ?? sweep.date }}</span>
               <span class="text-xs text-muted"> · {{ sweep.readings.length }} reading{{ sweep.readings.length === 1 ? '' : 's' }}</span>
             </button>
             <UButton
@@ -299,12 +445,30 @@ function toggleOverlay(id: string, checked: boolean): void {
         <div v-if="editingNew || selectedSweep" class="flex flex-col gap-4 rounded-lg border border-default p-4">
           <p class="text-sm font-medium text-highlighted">{{ editingNew ? 'New sweep' : 'Edit sweep' }}</p>
 
-          <div class="grid gap-3 sm:grid-cols-2">
+          <UFormField label="Band" :error="editBandError" required>
+            <USelect
+              v-model="editBandId"
+              :items="bandSelectItems"
+              value-key="value"
+              class="w-full"
+              placeholder="Select band"
+            />
+          </UFormField>
+
+          <div class="grid gap-3 sm:grid-cols-3">
             <UFormField label="Date" :error="editDateError" required>
               <UInput
                 v-model="editDate"
                 class="w-full tabular-nums"
                 placeholder="YYYY-MM-DD"
+              />
+            </UFormField>
+            <UFormField label="Power (W)" :error="editPowerError">
+              <UInput
+                v-model="editPower"
+                inputmode="decimal"
+                class="w-full tabular-nums"
+                placeholder="50"
               />
             </UFormField>
             <UFormField label="Note">
@@ -368,7 +532,7 @@ function toggleOverlay(id: string, checked: boolean): void {
         </div>
 
         <div v-if="chartSeries.length > 0" class="flex flex-col gap-3">
-          <SwrChart :series="chartSeries" :title="description" />
+          <SwrChart :series="chartSeries" :title="chartTitle" />
 
           <div v-if="overlayChoices.length > 0" class="flex flex-col gap-2">
             <p class="text-xs font-medium text-highlighted">Overlay other sweeps</p>
