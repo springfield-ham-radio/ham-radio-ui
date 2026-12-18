@@ -62,10 +62,16 @@ export function writeToRadioTooltip(options: {
   hasLoadedMemory: boolean;
   writeSupported: boolean;
   readOnly?: boolean;
+  firmwareWarnReadOnly?: boolean;
+  firmwareReadOnlyMessage?: string;
   radioName?: string;
 }): string {
   if (!options.hasLoadedMemory) {
     return 'Open a memory file or read from a radio first';
+  }
+
+  if (options.firmwareWarnReadOnly) {
+    return options.firmwareReadOnlyMessage ?? 'Writing is disabled for this firmware.';
   }
 
   if (!options.writeSupported) {

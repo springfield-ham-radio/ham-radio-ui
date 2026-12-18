@@ -107,6 +107,8 @@ const {
   comparisonBaseline,
   comparisonSource,
   menuCaptureActive,
+  firmwareWarnReadOnly,
+  firmwareWarnReadOnlyMessage,
 } = useRadio();
 const { cards } = useRadioBoard();
 const { radioById } = useSavedRadios();
@@ -837,13 +839,15 @@ const driverWrite = computed(() => {
 const writeSupported = computed(() => driverWrite.value.supported);
 const writeMemoryReadOnly = computed(() => driverWrite.value.reason === 'read-only');
 const canWriteMemory = computed(() => {
-  return hasLoadedMemory.value && writeSupported.value;
+  return hasLoadedMemory.value && writeSupported.value && !firmwareWarnReadOnly.value;
 });
 const writeMemoryTooltip = computed(() => {
   return writeToRadioTooltip({
     hasLoadedMemory: hasLoadedMemory.value,
     writeSupported: writeSupported.value,
     readOnly: writeMemoryReadOnly.value,
+    firmwareWarnReadOnly: firmwareWarnReadOnly.value,
+    firmwareReadOnlyMessage: firmwareWarnReadOnlyMessage.value,
     radioName: activeRadioId.value?.name,
   });
 });
@@ -1424,6 +1428,14 @@ async function onSaveSerialLog(): Promise<void> {
       <template #channels>
         <RadioMemoryEmpty v-if="!activeRadioId" />
         <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
+          <UAlert
+            v-if="firmwareWarnReadOnlyMessage"
+            class="mb-2 shrink-0"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            :title="firmwareWarnReadOnlyMessage"
+          />
           <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
               <USelectMenu

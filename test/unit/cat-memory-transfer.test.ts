@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { firmwareWarnReadOnlyBannerText } from '../../app/utils/radio-firmware-gate-ui.ts';
 import {
   CAT_MEMORY_TRANSFER_BLOCKED_DESCRIPTION,
   aprsConnectBlocked,
@@ -90,6 +91,23 @@ describe('CAT memory transfer guard', () => {
         readOnly: true,
       }),
     ).toBe('This driver is read-only.');
+
+    const firmwareMessage = firmwareWarnReadOnlyBannerText({
+      variable: 'firmwareVersion',
+      label: 'stock firmware 2.01.x',
+      value: 'EGZUMER v0.22',
+      matched: false,
+      action: 'warn',
+    });
+
+    expect(
+      writeToRadioTooltip({
+        hasLoadedMemory: true,
+        writeSupported: true,
+        firmwareWarnReadOnly: true,
+        firmwareReadOnlyMessage: firmwareMessage,
+      }),
+    ).toBe(firmwareMessage);
   });
 
   it('should keep the CAT busy-port copy specific to that adapter', () => {

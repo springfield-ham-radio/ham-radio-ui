@@ -128,7 +128,9 @@ import {
   type DriverLastFirmware,
   driverFirmwareLineText,
   firmwareOutcomeFromSession,
+  firmwareWarnReadOnlyBannerText,
 } from '~/utils/radio-firmware-gate-ui';
+import { readWriteVerifyEnabled } from '~/utils/radio-write-verify';
 import { showRadioErrorToast } from '~/composables/useRadioErrorToast';
 import { radioErrorContextFromRadio } from '~/utils/radio-error-context';
 import {
@@ -201,6 +203,8 @@ interface RadioCardSession {
   memoryHistory?: RadioMemoryHistory;
   /** Last firmware gate outcome from a successful read, for the card Driver tab. */
   driverLastFirmware?: DriverLastFirmware;
+  /** Session-only: warn firmware read blocks writing back to the radio. */
+  firmwareWarnReadOnly?: boolean;
 }
 
 function emptyRadioCardSession(): RadioCardSession {
@@ -479,6 +483,14 @@ export function useRadio() {
     const firmware = readSession(cardId.value)?.driverLastFirmware;
 
     return firmware ? driverFirmwareLineText(firmware) : undefined;
+  });
+  const firmwareWarnReadOnly = computed(() => Boolean(readSession(cardId.value)?.firmwareWarnReadOnly));
+  const firmwareWarnReadOnlyMessage = computed(() => {
+    if (!firmwareWarnReadOnly.value) {
+      return undefined;
+    }
+
+    return firmwareWarnReadOnlyBannerText(readSession(cardId.value)?.driverLastFirmware);
   });
   const memoryUnsaved = computed(() => isRadioMemoryHistoryUnsaved(memoryHistory.value));
   const memoryUndoLabel = computed(() => undoLabelForHistory(memoryHistory.value));
@@ -849,7 +861,33 @@ export function useRadio() {
   }
 
   function clearDriverFirmwareBeforeRead(sessionId: string): void {
-    patchSession(sessionId, { driverLastFirmware: undefined });
+    patchSession(sessionId, { driverLastFirmware: undefined, firmwareWarnReadOnly: undefined });
+  }
+
+  function firmwareWriteBlockedMessage(sessionId: string): string | undefined {
+    const session = readSession(sessionId);
+
+    if (!session?.firmwareWarnReadOnly) {
+      return undefined;
+    }
+
+    return firmwareWarnReadOnlyBannerText(session.driverLastFirmware);
+  }
+
+  function toastFirmwareWriteBlocked(sessionId: string): boolean {
+    const message = firmwareWriteBlockedMessage(sessionId);
+
+    if (!message) {
+      return false;
+    }
+
+    toast.add({
+      title: 'Write not allowed',
+      description: message,
+      color: 'warning',
+      icon: 'i-lucide-triangle-alert',
+    });
+    return true;
   }
 
   function applyDriverFirmwareAfterRead(
@@ -858,9 +896,20 @@ export function useRadio() {
     driver: SerialLoggedDriver,
   ): void {
     const outcome = firmwareOutcomeFromSession(config, driver.getLastSessionInfo());
+    const patch: Partial<RadioCardSession> = {};
 
     if (outcome.store) {
-      patchSession(sessionId, { driverLastFirmware: outcome.store });
+      patch.driverLastFirmware = outcome.store;
+
+      if (outcome.store.action === 'warn') {
+        patch.firmwareWarnReadOnly = true;
+      } else if (outcome.store.action === 'pass' || outcome.store.action === 'allow') {
+        patch.firmwareWarnReadOnly = undefined;
+      }
+    }
+
+    if (Object.keys(patch).length > 0) {
+      patchSession(sessionId, patch);
     }
 
     if (outcome.warnDescription) {
@@ -1160,6 +1209,10 @@ export function useRadio() {
       return;
     }
 
+    if (toastFirmwareWriteBlocked(id)) {
+      return;
+    }
+
     transferCardId.value = id;
     writeOpen.value = true;
   }
@@ -1199,6 +1252,10 @@ export function useRadio() {
         color: 'warning',
         icon: 'i-lucide-triangle-alert',
       });
+      return;
+    }
+
+    if (toastFirmwareWriteBlocked(sessionId)) {
       return;
     }
 
@@ -1353,7 +1410,9 @@ export function useRadio() {
         serialLoggedDriver = driver;
 
         try {
-          await driver.writeRadio(serialPortPath, imageToWrite, progressIndicator);
+          await driver.writeRadio(serialPortPath, imageToWrite, progressIndicator, {
+            verify: readWriteVerifyEnabled(),
+          });
           outcome = isTransferCanceled(sessionId) ? 'canceled' : 'success';
         } catch (cause) {
           if (isCancelledTransfer(sessionId, cause)) {
@@ -1825,6 +1884,10 @@ export function useRadio() {
       return false;
     }
 
+    if (toastFirmwareWriteBlocked(sessionId)) {
+      return false;
+    }
+
     if (!beginTransferOperation(sessionId, serialPortPath)) {
       return false;
     }
@@ -1883,7 +1946,9 @@ export function useRadio() {
     const driver = new RadioDriver(loadedRadioToRadio(config, baudRate), logger, undefined, true);
 
     try {
-      await driver.writeRadio(serialPortPath, image, progressIndicator);
+      await driver.writeRadio(serialPortPath, image, progressIndicator, {
+        verify: readWriteVerifyEnabled(),
+      });
       closeProgress(sessionId);
       captureSerialLog(sessionId, driver, 'write', radioId, serialPortPath);
       return !isTransferCanceled(sessionId);
@@ -2876,6 +2941,7 @@ export function useRadio() {
       settingsMemoryMap: memoryMapFromConfig(config),
       channels: rowsFromProgram(decoded),
       memoryHistory,
+      firmwareWarnReadOnly: undefined,
     });
 
     return undoWarning;
@@ -3482,6 +3548,8 @@ export function useRadio() {
     memoryFilePath,
     serialLog,
     driverFirmwareLine,
+    firmwareWarnReadOnly,
+    firmwareWarnReadOnlyMessage,
     transferSerialLog,
     progressSerialLog,
     savedRadio,

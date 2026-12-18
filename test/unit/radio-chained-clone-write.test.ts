@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Radio } from '@springfield/ham-radio-api';
 import {
@@ -49,6 +50,12 @@ describe('radio chained clone write helpers', () => {
     expect(supportsChainedPrewriteBackupWrite(thD74Like)).toBe(true);
     expect(readMemoryStepsWithoutProgrammingExit(thD74Like.readMemory)).toHaveLength(2);
     expect(writeMemoryStepsFromCloneBody(thD74Like.writeMemory)).toHaveLength(2);
+  });
+
+  it('wires write-verify preference into the interpreter context', () => {
+    const source = readFileSync(new URL('../../app/utils/radio-chained-clone-write.ts', import.meta.url), 'utf8');
+
+    expect(source).toContain('verifyEnabled: readWriteVerifyEnabled()');
   });
 
   it('marks post-backup write failures distinctly', () => {

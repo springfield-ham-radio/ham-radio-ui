@@ -12,6 +12,7 @@ import {
   type RadioImageBackupListing,
   type RadioImageBackupSettings,
 } from '~/utils/radio-image-backup';
+import { readWriteVerifyEnabled, writeWriteVerifyEnabled } from '~/utils/radio-write-verify';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { useImportExportRunner } from '~/importExport/runner';
 import { listRadioImageBackups, showRadioImageBackups } from '~/utils/radio-image-backup-io';
@@ -30,6 +31,7 @@ const restoreRadioImage = entry(IMPORT_EXPORT_IDS.restoreRadioImage);
 
 const desktop = isTauriRuntime();
 const settings = ref<RadioImageBackupSettings>(readRadioImageBackupSettings());
+const writeVerifyEnabled = ref(readWriteVerifyEnabled());
 const backups = ref<RadioImageBackupListing[]>([]);
 const listError = ref('');
 const loading = ref(false);
@@ -65,6 +67,16 @@ function persist(next: RadioImageBackupSettings): void {
 
 function setEnabled(enabled: boolean): void {
   persist({ ...settings.value, enabled });
+}
+
+function setWriteVerifyEnabled(enabled: boolean): void {
+  if (landingFixture.value) {
+    writeVerifyEnabled.value = enabled;
+    return;
+  }
+
+  writeVerifyEnabled.value = enabled;
+  writeWriteVerifyEnabled(enabled);
 }
 
 function setMaxAgeDays(value: string | number | undefined): void {
@@ -179,6 +191,20 @@ const defaults = defaultRadioImageBackupSettings();
           :model-value="settings.enabled"
           aria-label="Automatically back up radio images"
           @update:model-value="setEnabled"
+        />
+      </div>
+      <div class="border-t border-default" />
+      <div class="flex items-center justify-between gap-4 px-4 py-3">
+        <div class="min-w-0">
+          <p class="text-sm font-medium text-highlighted">Verify writes (read back each block)</p>
+          <p class="text-xs text-muted">
+            When on, the driver reads back each block after writing. Turn off for faster writes on slow links.
+          </p>
+        </div>
+        <USwitch
+          :model-value="writeVerifyEnabled"
+          aria-label="Verify writes (read back each block)"
+          @update:model-value="setWriteVerifyEnabled"
         />
       </div>
     </div>
