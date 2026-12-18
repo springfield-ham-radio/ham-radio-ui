@@ -3,6 +3,13 @@
 User-facing changes in each HamBench release. Newest first.
 
 
+
+## 3.36.0 (2026-12-18)
+
+- When an update is ready to install, you can read its release notes from the notification or Preferences before you restart. (#370)
+- Local and development builds now show "Local" with the commit instead of the last release number, and don't check for updates. (#367)
+- The SWR log now groups sweeps by band for multi-band antennas, and each sweep can record the power level used. (#365)
+
 ## 3.35.0 (2026-12-16)
 
 - Preferences → Radios now lists station antennas assigned to each radio as read-only rows above mounted whips, with a link to open that station in Preferences → Stations. Edit, remove, and SWR for those antennas stay on the Stations panel. (#363)
