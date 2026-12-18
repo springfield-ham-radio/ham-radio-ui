@@ -2186,9 +2186,76 @@ describe('host Connect detection', () => {
     await settle();
     await advanceHostRetryClock(session, clock, APRS_HOST_BOOT_QUIET_MS + 1);
     expect(fake.writes).toHaveLength(1);
+    expect(new TextDecoder().decode(fake.writes[0] ?? new Uint8Array())).toBe(APRS_KISS_ON_COMMAND);
     fake.push(new TextEncoder().encode('cmd:'));
+    await settle();
+    expect(fake.writes).toHaveLength(1);
+    fake.push(new TextEncoder().encode('KISS     was OFF\r\ncmd:'));
+    await settle();
+    expect(fake.writes).toHaveLength(1);
     releaseWrite?.();
     await settle();
+    expect(fake.writes).toHaveLength(2);
+    expect(new TextDecoder().decode(fake.writes[1] ?? new Uint8Array())).toBe(APRS_RESTART_COMMAND);
+  });
+
+  it('sends RESTART after KISS ON write returns when the full KISS reply arrived during the write', async () => {
+    const clock = { t: 0 };
+    const session = createD710HostSession({ useRetryClock: true, now: () => clock.t, allowHardwareTransmit: true });
+    const fake = fakePort();
+    let releaseWrite: (() => void) | undefined;
+    fake.port.write = (bytes) =>
+      new Promise<number>((resolve) => {
+        fake.writes.push(bytes);
+        releaseWrite = () => resolve(bytes.length);
+      });
+    await session.connect('/dev/x', async () => fake.port);
+    fake.push(new TextEncoder().encode('DA 110101\r\ncmd:'));
+    await settle();
+    await advanceHostRetryClock(session, clock, APRS_HOST_BOOT_QUIET_MS + 1);
+    expect(fake.writes).toHaveLength(1);
+    fake.push(new TextEncoder().encode('KISS     was OFF\r\ncmd:'));
+    await settle();
+    expect(fake.writes).toHaveLength(1);
+    releaseWrite?.();
+    await settle();
+    expect(fake.writes).toHaveLength(2);
+    expect(new TextDecoder().decode(fake.writes[1] ?? new Uint8Array())).toBe(APRS_RESTART_COMMAND);
+  });
+
+  it('sends RESTART after a trimmed session buffer still has a fresh cmd: past the watermark', async () => {
+    const clock = { t: 0 };
+    const session = createD710HostSession({ useRetryClock: true, now: () => clock.t, allowHardwareTransmit: true });
+    const fake = fakePort();
+    await session.connect('/dev/x', async () => fake.port);
+    fake.push(new TextEncoder().encode('DA 110101\r\ncmd:'));
+    await settle();
+    const line = 'MONITOR segment without a prompt marker.\r\n';
+    const chunks = Math.ceil(5000 / line.length) + 1;
+    for (let index = 0; index < chunks; index += 1) {
+      fake.push(new TextEncoder().encode(line));
+      await settle();
+    }
+    fake.push(new TextEncoder().encode('\r\ncmd:'));
+    await settle();
+    await advanceHostRetryClock(session, clock, APRS_HOST_BOOT_QUIET_MS + 1);
+    expect(new TextDecoder().decode(fake.writes[0] ?? new Uint8Array())).toBe(APRS_KISS_ON_COMMAND);
+    fake.push(new TextEncoder().encode('KISS     was OFF\r\ncmd:'));
+    await settle();
+    expect(new TextDecoder().decode(fake.writes[1] ?? new Uint8Array())).toBe(APRS_RESTART_COMMAND);
+  });
+
+  it('does not send RESTART for a cmd: that was already in the buffer before KISS ON', async () => {
+    const clock = { t: 0 };
+    const session = createD710HostSession({ useRetryClock: true, now: () => clock.t, allowHardwareTransmit: true });
+    const fake = fakePort();
+    await session.connect('/dev/x', async () => fake.port);
+    fake.push(new TextEncoder().encode('DA 110101\r\ncmd:HBAUD    was 1200\r\ncmd:'));
+    await settle();
+    await advanceHostRetryClock(session, clock, APRS_HOST_BOOT_QUIET_MS + 1);
+    expect(fake.writes).toHaveLength(1);
+    expect(new TextDecoder().decode(fake.writes[0] ?? new Uint8Array())).toBe(APRS_KISS_ON_COMMAND);
+    await advanceHostRetryClock(session, clock, 2_000);
     expect(fake.writes).toHaveLength(1);
     fake.push(new TextEncoder().encode('KISS     was OFF\r\ncmd:'));
     await settle();

@@ -1720,6 +1720,39 @@ export function createAprsHostSession(options?: {
     record('note', new Uint8Array(), commandDetail);
   }
 
+  function rejectOrReenterFromWaitingAcceptReply(): boolean {
+    if (commandPhase !== 'waiting-accept' || detectPhase !== 'entering') {
+      return false;
+    }
+
+    const reply = new TextDecoder().decode(commandBytes);
+
+    if (bareQuestionRejection(reply)) {
+      beginReentry('reject');
+      return true;
+    }
+
+    if (textShowsTncBoot(reply)) {
+      beginReentry('reboot');
+      return true;
+    }
+
+    return false;
+  }
+
+  function advanceWaitingAcceptOnFreshPrompt(): void {
+    if (enterInFlight || commandPhase !== 'waiting-accept') {
+      return;
+    }
+
+    if (!freshCommandPrompt()) {
+      return;
+    }
+
+    commandActive = false;
+    void writeEnterStep();
+  }
+
   function considerCommandReply(kissFrames: number): void {
     if (!commandActive) {
       return;
@@ -1748,18 +1781,8 @@ export function createAprsHostSession(options?: {
       return;
     }
 
-    if (commandPhase === 'waiting-accept' && detectPhase === 'entering') {
-      const reply = new TextDecoder().decode(commandBytes);
-
-      if (bareQuestionRejection(reply)) {
-        beginReentry('reject');
-        return;
-      }
-
-      if (textShowsTncBoot(reply)) {
-        beginReentry('reboot');
-        return;
-      }
+    if (rejectOrReenterFromWaitingAcceptReply()) {
+      return;
     }
 
     if (!freshCommandPrompt()) {
@@ -1774,14 +1797,7 @@ export function createAprsHostSession(options?: {
       return;
     }
 
-    if (commandPhase === 'waiting-accept') {
-      if (enterInFlight) {
-        return;
-      }
-
-      commandActive = false;
-      void writeEnterStep();
-    }
+    advanceWaitingAcceptOnFreshPrompt();
   }
 
   async function writeEnterStep(): Promise<string | undefined> {
@@ -1805,14 +1821,11 @@ export function createAprsHostSession(options?: {
       commandActive = true;
       commandDeadline = now() + hostLink.waitMs;
       commandPhase = 'waiting-accept';
+      enterPromptWatermark = sessionBytes.length;
     }
 
     const wrote = await writeBytes(bytes);
     enterInFlight = false;
-
-    if (wrote.ok) {
-      enterPromptWatermark = sessionBytes.length;
-    }
 
     if (automatic && detectPhase !== 'entering') {
       return undefined;
@@ -1868,13 +1881,23 @@ export function createAprsHostSession(options?: {
         clearDetectClock();
       }
       record('note', new Uint8Array(), commandDetail);
-    } else if (freshCommandPrompt()) {
-      commandActive = false;
-      void writeEnterStep();
+    } else if (!rejectOrReenterFromWaitingAcceptReply()) {
+      advanceWaitingAcceptOnFreshPrompt();
     }
 
     publish();
     return undefined;
+  }
+
+  function appendSessionChunk(chunk: Uint8Array): void {
+    const cap = 4096;
+    const combinedLength = sessionBytes.length + chunk.length;
+
+    if (combinedLength > cap) {
+      enterPromptWatermark = Math.max(0, enterPromptWatermark - (combinedLength - cap));
+    }
+
+    sessionBytes = appendCommandBytes(sessionBytes, chunk);
   }
 
   function loseKissConfirmation(reason: string): void {
@@ -2194,7 +2217,7 @@ export function createAprsHostSession(options?: {
       noteMonitorBytes(decoded.ignoredBytes);
     }
 
-    sessionBytes = appendCommandBytes(sessionBytes, chunk);
+    appendSessionChunk(chunk);
     noteBootChunk(chunk);
     if (stripped.echoed) {
       noteCommandEcho();
