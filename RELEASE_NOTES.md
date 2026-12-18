@@ -4,6 +4,12 @@ User-facing changes in each HamBench release. Newest first.
 
 
 
+
+## 3.37.0 (2026-12-18)
+
+- Untested firmware you can still read now shows a read-only banner and disables Write to the radio. Firmware refusals say Unsupported firmware in the progress dialog. Preferences → Backups has a Verify writes toggle (on by default) to read back each block after writing. (#374)
+- Fixed an intermittent "No cmd: after KISS ON. RESTART was not sent." error when connecting APRS to a Kenwood TM-D710A. (#372)
+
 ## 3.36.0 (2026-12-18)
 
 - When an update is ready to install, you can read its release notes from the notification or Preferences before you restart. (#370)

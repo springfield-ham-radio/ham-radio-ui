@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.37.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.36.0...v3.37.0) (2026-12-18)
+
+
+### Features
+
+* ADR 0014 firmware gate step 2b (read-only warn, verify writes) ([#374](https://github.com/springfield-ham-radio/ham-radio-ui/issues/374)) ([84b3684](https://github.com/springfield-ham-radio/ham-radio-ui/commit/84b36846175c3ce04c08143d947d098c3ff6460e))
+
+
+### Bug Fixes
+
+* **aprs:** record KISS-entry watermark before write and shift on buffer trim ([#371](https://github.com/springfield-ham-radio/ham-radio-ui/issues/371)) ([#372](https://github.com/springfield-ham-radio/ham-radio-ui/issues/372)) ([feb18a3](https://github.com/springfield-ham-radio/ham-radio-ui/commit/feb18a3b0c54caefd57a3059298a7a9e86dbe405))
+
 ## [3.36.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.35.0...v3.36.0) (2026-12-18)
 
 
