@@ -6,6 +6,7 @@ import { SerialPort } from 'serialport';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { PostPrewriteBackupWriteError } from '~/utils/radio-prewrite-backup-write';
+import { readWriteVerifyEnabled } from '~/utils/radio-write-verify';
 import { serialLogEntryCount } from '~/utils/serial-log-file';
 
 function totalMemoryBytes(radio: Radio): number {
@@ -141,6 +142,7 @@ export async function chainedPrewriteBackupAndWrite(
       port,
       variables: new Map<string, unknown>(),
       progressIndicator,
+      verifyEnabled: readWriteVerifyEnabled(),
     };
 
     const interpreter = new ProtocolInterpreter(context);

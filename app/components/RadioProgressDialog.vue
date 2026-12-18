@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { radioReportIsFirmwareMismatch } from '~/utils/radio-firmware-gate-ui';
 import { portIsReconnectWaiting } from '~/utils/serial-port-reconnect';
 import {
   requestMenuCaptureStopSession,
@@ -68,8 +69,18 @@ const postBackupWriteFailure = computed(
   () => Boolean(progressError.value?.context.backupSavedBeforeWriteFailure),
 );
 
+const firmwareMismatchError = computed(() => radioReportIsFirmwareMismatch(progressError.value));
+
 const progressCopy = computed(() => {
   if (progressKind.value === 'write') {
+    if (progressError.value && firmwareMismatchError.value) {
+      return {
+        title: 'Unsupported firmware',
+        description: 'This firmware is not supported for writing memory to the radio.',
+        errorTitle: 'Unsupported firmware',
+      };
+    }
+
     if (progressError.value && postBackupWriteFailure.value) {
       return {
         title: 'Write failed after backup',
@@ -104,6 +115,14 @@ const progressCopy = computed(() => {
         ? 'The radio could not be read for a backup. Check the cable connection and try again.'
         : 'Reading the image currently stored in the radio before writing.',
       errorTitle: 'Could not back up radio',
+    };
+  }
+
+  if (progressError.value && firmwareMismatchError.value) {
+    return {
+      title: 'Unsupported firmware',
+      description: 'This firmware is not supported for reading memory from the radio.',
+      errorTitle: 'Unsupported firmware',
     };
   }
 

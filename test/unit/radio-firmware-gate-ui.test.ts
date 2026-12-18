@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   driverFirmwareLineText,
   firmwareOutcomeFromSession,
+  firmwareWarnReadOnlyBannerText,
   firmwareWarnToastDescription,
+  radioReportIsFirmwareMismatch,
 } from '../../app/utils/radio-firmware-gate-ui.ts';
 import type { LoadedRadioConfig } from '../../app/utils/radio-catalog-db.ts';
 
@@ -76,6 +78,29 @@ describe('radio firmware gate UI helpers', () => {
     expect(
       firmwareWarnToastDescription('label', 'x', 'Custom {label} saw {value}'),
     ).toContain('Custom label saw x');
+  });
+
+  it('builds the read-only banner and detects firmware mismatch reports', () => {
+    expect(
+      firmwareWarnReadOnlyBannerText({
+        variable: 'firmwareVersion',
+        label: 'stock firmware 2.01.x',
+        value: 'EGZUMER v0.22',
+        matched: false,
+        action: 'warn',
+      }),
+    ).toBe(
+      'Read-only: firmware EGZUMER v0.22 has not been tested with stock firmware 2.01.x. Writing is disabled.',
+    );
+
+    expect(
+      radioReportIsFirmwareMismatch({
+        context: { operation: 'write', step: 'write radio' },
+        summary: 'Unsupported firmware',
+        errors: { name: 'FirmwareMismatchError', message: 'bad' },
+        environment: {} as never,
+      }),
+    ).toBe(true);
   });
 
   it('maps session outcomes for pass, warn, and refuse', () => {
