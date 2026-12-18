@@ -7,7 +7,9 @@ import {
   formatReleaseBody,
   formatReleaseNotes,
   NO_USER_VISIBLE_CHANGES,
+  parsePendingUpdateReleaseNotes,
   parseReleaseNotes,
+  PRE_ADR_STATIC_RELEASE_BODY,
   ReleaseNotesFormatError,
   removeVersionEntry,
   upsertVersionEntry,
@@ -450,5 +452,47 @@ describe('pull request template', () => {
     );
     expect(template).toContain('## Release note');
     expect(collectNoteFromPullRequestBody(template)).toBeUndefined();
+  });
+});
+
+describe('parsePendingUpdateReleaseNotes', () => {
+  const entry = {
+    version: '3.36.0',
+    date: '2026-12-18',
+    items: ['Faster channel search. (#305)', 'Bug fix for SWR logs.'],
+  };
+
+  it('parses formatReleaseBody bullets-only output', () => {
+    expect(parsePendingUpdateReleaseNotes(formatReleaseBody(entry))).toEqual(entry.items);
+  });
+
+  it('parses a full version section', () => {
+    const markdown = `${SEED}
+## ${entry.version} (${entry.date})
+
+- ${entry.items[0]}
+- ${entry.items[1]}
+`;
+    expect(parsePendingUpdateReleaseNotes(markdown)).toEqual(entry.items);
+  });
+
+  it('returns undefined for the pre-ADR static string', () => {
+    expect(parsePendingUpdateReleaseNotes(PRE_ADR_STATIC_RELEASE_BODY)).toBeUndefined();
+  });
+
+  it('returns undefined for a single NO_USER_VISIBLE_CHANGES bullet', () => {
+    expect(parsePendingUpdateReleaseNotes(`- ${NO_USER_VISIBLE_CHANGES}`)).toBeUndefined();
+  });
+
+  it('returns undefined for empty, missing, and whitespace', () => {
+    expect(parsePendingUpdateReleaseNotes(undefined)).toBeUndefined();
+    expect(parsePendingUpdateReleaseNotes(null)).toBeUndefined();
+    expect(parsePendingUpdateReleaseNotes('')).toBeUndefined();
+    expect(parsePendingUpdateReleaseNotes('   \n  ')).toBeUndefined();
+  });
+
+  it('returns undefined for non-bullet text and parse failures', () => {
+    expect(parsePendingUpdateReleaseNotes('Not a release note.')).toBeUndefined();
+    expect(parsePendingUpdateReleaseNotes('## bad heading\n\n- still invalid')).toBeUndefined();
   });
 });

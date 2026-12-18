@@ -13,6 +13,13 @@ export class ReleaseNotesFormatError extends Error {
 
 export const NO_USER_VISIBLE_CHANGES = 'No user-visible changes in this release.';
 
+/** Matches the pre-ADR static `releaseBody` in `release-tauri.yml`. */
+export const PRE_ADR_STATIC_RELEASE_BODY =
+  'See the assets to download this version and install.';
+
+const SYNTHETIC_PENDING_VERSION = '0.0.0';
+const SYNTHETIC_PENDING_DATE = '1970-01-01';
+
 const SEED_HEADER = '# Release notes\n\nUser-facing changes in each HamBench release. Newest first.';
 
 const VERSION_HEADING = /^## (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)$/;
@@ -297,6 +304,63 @@ export function removeVersionEntry(markdown: string, version: string): string {
 
 export function formatReleaseBody(entry: ReleaseNotesEntry): string {
   return entry.items.map((item) => `- ${item}`).join('\n');
+}
+
+function synthesizeReleaseNotesEntry(body: string): string {
+  return `## ${SYNTHETIC_PENDING_VERSION} (${SYNTHETIC_PENDING_DATE})\n\n${body}`;
+}
+
+function isBulletsOnlyBody(text: string): boolean {
+  const lines = normalizeNewlines(text)
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim() !== '');
+
+  return lines.length > 0 && lines.every((line) => BULLET_LINE.test(line));
+}
+
+function pendingUpdateBulletsFromMarkdown(markdown: string): string[] | undefined {
+  try {
+    const entries = parseReleaseNotes(markdown);
+    if (entries.length === 0) {
+      return undefined;
+    }
+
+    const items = entries[0].items;
+    if (items.length === 1 && items[0] === NO_USER_VISIBLE_CHANGES) {
+      return undefined;
+    }
+
+    return items;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Map updater `notes` / `update.body` text to display bullets, or `undefined` when
+ * there is nothing user-visible to show.
+ */
+export function parsePendingUpdateReleaseNotes(body: string | null | undefined): string[] | undefined {
+  if (body == null) {
+    return undefined;
+  }
+
+  const trimmed = body.trim();
+  if (trimmed === '' || trimmed === PRE_ADR_STATIC_RELEASE_BODY) {
+    return undefined;
+  }
+
+  const direct = pendingUpdateBulletsFromMarkdown(trimmed);
+  if (direct !== undefined) {
+    return direct;
+  }
+
+  if (isBulletsOnlyBody(trimmed)) {
+    return pendingUpdateBulletsFromMarkdown(synthesizeReleaseNotesEntry(trimmed));
+  }
+
+  return undefined;
 }
 
 function releaseNoteLines(body: string): string[] | undefined {

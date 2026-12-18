@@ -14,8 +14,14 @@ import {
   updateDownloadPercent,
   type UpdateCheckReason,
 } from '~/utils/app-update-policy';
+import { parsePendingUpdateReleaseNotes } from '~/utils/release-notes';
 
 export type AppUpdaterStatus = 'idle' | 'checking' | 'downloading' | 'ready' | 'error';
+
+export interface PendingUpdateNotes {
+  version: string;
+  bullets: string[];
+}
 
 const logger = new LogLayer({
   transport: [
@@ -61,6 +67,8 @@ export function useAppUpdater() {
   const downloadPercent = useState('app-updater-download-percent', () => 0);
   const lastError = useState<string | undefined>('app-updater-last-error', () => undefined);
   const lastCheckAt = useState<string | undefined>('app-updater-last-check', () => undefined);
+  const pendingUpdateNotes = useState<PendingUpdateNotes | null>('app-updater-pending-notes', () => null);
+  const pendingUpdateNotesOpen = useState('app-updater-pending-notes-dialog-open', () => false);
 
   function persist(): void {
     writeAppUpdateSettings({
@@ -75,7 +83,55 @@ export function useAppUpdater() {
     lastCheckAt.value = settings.lastCheckAt;
   }
 
+  function closePendingUpdateNotesDialog(): void {
+    pendingUpdateNotesOpen.value = false;
+  }
+
+  function openPendingUpdateNotesDialog(): void {
+    if (pendingUpdateNotes.value) {
+      pendingUpdateNotesOpen.value = true;
+    }
+  }
+
+  function clearPendingUpdateNotes(): void {
+    pendingUpdateNotes.value = null;
+    closePendingUpdateNotesDialog();
+  }
+
+  function storePendingUpdateNotes(version: string, body: string | null | undefined): void {
+    if (!updatesEnabledHere()) {
+      return;
+    }
+
+    const bullets = parsePendingUpdateReleaseNotes(body);
+    pendingUpdateNotes.value = bullets ? { version, bullets } : null;
+  }
+
   function showReadyToast(version: string): void {
+    const actions: Array<{
+      label: string;
+      color?: 'primary' | 'neutral';
+      onClick: () => void;
+    }> = [];
+
+    if (pendingUpdateNotes.value) {
+      actions.push({
+        label: 'Release notes',
+        color: 'neutral',
+        onClick: () => {
+          openPendingUpdateNotesDialog();
+        },
+      });
+    }
+
+    actions.push({
+      label: 'Restart',
+      color: 'primary',
+      onClick: () => {
+        void applyUpdateAndRelaunch();
+      },
+    });
+
     toast.add({
       id: UPDATE_TOAST_ID,
       title: `${APP_NAME} ${version} is ready`,
@@ -83,15 +139,7 @@ export function useAppUpdater() {
       icon: 'i-lucide-download',
       color: 'primary',
       duration: 0,
-      actions: [
-        {
-          label: 'Restart',
-          color: 'primary',
-          onClick: () => {
-            void applyUpdateAndRelaunch();
-          },
-        },
-      ],
+      actions,
     });
   }
 
@@ -154,6 +202,7 @@ export function useAppUpdater() {
       if (!update) {
         availableVersion.value = undefined;
         status.value = 'idle';
+        clearPendingUpdateNotes();
 
         if (reason === 'manual') {
           toast.add({
@@ -170,6 +219,7 @@ export function useAppUpdater() {
 
       if (pendingUpdate && pendingUpdate.version !== update.version) {
         await pendingUpdate.close().catch(() => undefined);
+        clearPendingUpdateNotes();
       }
 
       pendingUpdate = update;
@@ -195,6 +245,7 @@ export function useAppUpdater() {
 
       status.value = 'ready';
       downloadPercent.value = 100;
+      storePendingUpdateNotes(update.version, update.body);
       showReadyToast(update.version);
     } catch (cause) {
       status.value = 'error';
@@ -290,6 +341,9 @@ export function useAppUpdater() {
     lastError,
     lastCheckAt,
     isPackagedDesktopApp,
+    pendingUpdateNotes,
+    pendingUpdateNotesOpen,
+    openPendingUpdateNotesDialog,
     start,
     stop,
     checkForUpdate,

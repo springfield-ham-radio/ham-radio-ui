@@ -4,11 +4,10 @@ import { fileURLToPath } from 'node:url';
 import {
   formatReleaseBody,
   parseReleaseNotes,
+  PRE_ADR_STATIC_RELEASE_BODY,
 } from '../app/utils/release-notes.ts';
 
-/** Matches the pre-ADR static `releaseBody` in `release-tauri.yml`. */
-export const PRE_ADR_STATIC_RELEASE_BODY =
-  'See the assets to download this version and install.';
+export { PRE_ADR_STATIC_RELEASE_BODY };
 
 const filePath = resolve('RELEASE_NOTES.md');
 
