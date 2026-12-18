@@ -26,7 +26,7 @@ export function radioReportIsFirmwareMismatch(report: RadioErrorReport | null | 
   let current: SerializedError | undefined = report?.errors;
 
   while (current) {
-    if (current.name === 'FirmwareMismatchError') {
+    if (isFirmwareMismatchCause(current)) {
       return true;
     }
 
