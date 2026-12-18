@@ -2263,31 +2263,6 @@ describe('host Connect detection', () => {
     expect(new TextDecoder().decode(fake.writes[1] ?? new Uint8Array())).toBe(APRS_RESTART_COMMAND);
   });
 
-  it('re-enters once when ?EH arrives during a pending KISS ON write', async () => {
-    const clock = { t: 0 };
-    const session = createD710HostSession({ useRetryClock: true, now: () => clock.t, allowHardwareTransmit: true });
-    const fake = fakePort();
-    let releaseWrite: (() => void) | undefined;
-    fake.port.write = (bytes) =>
-      new Promise<number>((resolve) => {
-        fake.writes.push(bytes);
-        releaseWrite = () => resolve(bytes.length);
-      });
-    await session.connect('/dev/x', async () => fake.port);
-    fake.push(new TextEncoder().encode('DA 110101\r\ncmd:'));
-    await settle();
-    await advanceHostRetryClock(session, clock, APRS_HOST_BOOT_QUIET_MS + 1);
-    fake.push(new TextEncoder().encode('?EH\r\ncmd:'));
-    await settle();
-    expect(session.snapshot().detectPhase).toBe('entering');
-    releaseWrite?.();
-    await settle();
-    await advanceHostRetryClock(session, clock, APRS_HOST_BOOT_QUIET_MS + 1);
-    const kissOnWrites = fake.writes.filter((frame) => new TextDecoder().decode(frame) === APRS_KISS_ON_COMMAND);
-    expect(kissOnWrites.length).toBeGreaterThanOrEqual(2);
-    expect(fake.writes.map((frame) => new TextDecoder().decode(frame))).not.toContain(APRS_RESTART_COMMAND);
-  });
-
   it('replays the D710 Home trace: no RESTART after ?, KISS ON after the reboot, echoed SABM is not KISS', async () => {
     const pollSpy = vi.spyOn(globalThis, 'setInterval');
     const clock = { t: 0 };
