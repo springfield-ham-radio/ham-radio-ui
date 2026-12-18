@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.36.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.35.0...v3.36.0) (2026-12-18)
+
+
+### Features
+
+* show "Local" instead of the release version in local builds ([#367](https://github.com/springfield-ham-radio/ham-radio-ui/issues/367)) ([a30c0b0](https://github.com/springfield-ham-radio/ham-radio-ui/commit/a30c0b00a697dd4e9f7b284dbe8510f2d3cf5658))
+* show pending update release notes before restarting ([#305](https://github.com/springfield-ham-radio/ham-radio-ui/issues/305)) ([#370](https://github.com/springfield-ham-radio/ham-radio-ui/issues/370)) ([8543848](https://github.com/springfield-ham-radio/ham-radio-ui/commit/8543848447802b19ef2db96ee4939bdca2b3948a))
+* SWR log per band, with a power level on each sweep ([#365](https://github.com/springfield-ham-radio/ham-radio-ui/issues/365)) ([2ddb808](https://github.com/springfield-ham-radio/ham-radio-ui/commit/2ddb808f119de0783189510186b78c87c01ab283))
+
+
+### Bug Fixes
+
+* **deps:** bump vite to ^8.4.4 for security fix ([#369](https://github.com/springfield-ham-radio/ham-radio-ui/issues/369)) ([9741652](https://github.com/springfield-ham-radio/ham-radio-ui/commit/97416524f66223b57138b17f6663c0270b424361))
+
 ## [3.35.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.34.0...v3.35.0) (2026-12-16)
 
 
