@@ -37,9 +37,12 @@ vi.mock('../../app/utils/whats-new-settings.ts', async (importOriginal) => {
   };
 });
 
-vi.mock('../../app/utils/app-version.ts', () => ({
+const versionFixture = vi.hoisted(() => ({
   APP_VERSION: '3.34.0',
+  IS_RELEASE_BUILD: true,
 }));
+
+vi.mock('../../app/utils/app-version.ts', () => versionFixture);
 
 vi.mock('../../app/utils/release-notes-history.ts', () => ({
   releaseNotesHistory: () => historyFixture.entries,
@@ -70,6 +73,7 @@ vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
 describe("What's new page", () => {
   beforeEach(() => {
     stateStore.clear();
+    versionFixture.IS_RELEASE_BUILD = true;
     settingsStore.raw = JSON.stringify({ lastSeenVersion: '3.33.0' });
     historyFixture.entries = [
       {
@@ -141,6 +145,40 @@ describe("What's new page", () => {
     const indicatorValue = indicator.value;
     expect(typeof indicatorValue).toBe('object');
     expect(indicatorValue && typeof indicatorValue === 'object' && 'container' in indicatorValue).toBe(true);
+  });
+
+  it('should show Local for the running version in local builds and skip markSeen', async () => {
+    versionFixture.IS_RELEASE_BUILD = false;
+    settingsStore.raw = JSON.stringify({ lastSeenVersion: '3.33.0' });
+
+    const { useWhatsNew } = await import('../../app/composables/useWhatsNew.ts');
+    vi.stubGlobal('useWhatsNew', useWhatsNew);
+
+    const { default: WhatsNewPage } = await import('../../app/pages/whats-new.vue');
+
+    const ChangelogVersionsStub = {
+      props: ['indicator'],
+      setup(_props: unknown, { slots }: { slots: { default?: () => unknown } }) {
+        return () => slots.default?.();
+      },
+    };
+
+    const wrapper = mount(WhatsNewPage, {
+      global: {
+        stubs: {
+          UChangelogVersions: ChangelogVersionsStub,
+          UChangelogVersion: {
+            props: ['badge'],
+            template: '<div data-test="version" :data-badge="badge?.label" />',
+          },
+        },
+      },
+    });
+
+    await nextTick();
+
+    expect(wrapper.findAll('[data-test="version"]')[0]?.attributes('data-badge')).toBe('Local');
+    expect(settingsStore.raw).toBe(JSON.stringify({ lastSeenVersion: '3.33.0' }));
   });
 
   it('should show the empty-state copy when no entries exist', async () => {

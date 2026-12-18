@@ -15,7 +15,7 @@ function sampleDocument(): MenuCaptureDocument {
     schemaVersion: MENU_CAPTURE_SCHEMA_VERSION,
     kind: 'ham-radio-menu-capture',
     exportedAt: '2026-11-24T18:04:11.000Z',
-    app: { name: 'HamBench', version: '3.11.0' },
+    app: { name: 'HamBench', version: '3.11.0', build: 'release', commit: 'abc1234' },
     operator: { callsign: 'W5KA' },
     radio: {
       manufacturer: 'Kenwood',
@@ -54,6 +54,17 @@ describe('menu capture schema and zip', () => {
 
     expect(parsed).not.toHaveProperty('extra');
     expect(parsed.steps).toHaveLength(1);
+  });
+
+  it('parses captures exported before build and commit were recorded', () => {
+    const legacy = {
+      ...sampleDocument(),
+      app: { name: 'HamBench', version: '3.11.0' },
+    };
+
+    const parsed = parseMenuCaptureDocument(JSON.stringify(legacy));
+
+    expect(parsed.app).toEqual({ name: 'HamBench', version: '3.11.0' });
   });
 
   it('reads capture.ignore from raw module JSON for the matching model', () => {

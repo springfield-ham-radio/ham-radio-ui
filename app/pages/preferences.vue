@@ -542,6 +542,8 @@ import {
   remoteSnifferInstallLabel,
 } from '~/utils/sniffer-ssh';
 import { APP_NAME } from '~/utils/app-name';
+import { preferencesLocalVersionLabel } from '~/utils/app-version-label';
+import { APP_COMMIT, APP_VERSION, IS_RELEASE_BUILD } from '~/utils/app-version';
 import { onboardingHomeIsDone, showOnboardingPreferencesEntry } from '~/utils/onboarding';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
@@ -1235,6 +1237,10 @@ function selectSection(section: PreferenceSection): void {
 }
 
 const versionLabel = computed(() => {
+  if (!IS_RELEASE_BUILD) {
+    return preferencesLocalVersionLabel(APP_NAME, APP_VERSION, APP_COMMIT);
+  }
+
   if (currentVersion.value) {
     return `${APP_NAME} ${currentVersion.value}`;
   }
@@ -1257,6 +1263,10 @@ const updaterStatusLabel = computed(() => {
 
   if (status.value === 'error') {
     return lastError.value ?? 'Update check failed.';
+  }
+
+  if (!IS_RELEASE_BUILD) {
+    return 'Updates are off in local builds.';
   }
 
   if (!isPackagedDesktopApp()) {

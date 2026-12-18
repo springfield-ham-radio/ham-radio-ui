@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_UPDATE_CHECK_INTERVAL_MS } from '../../app/utils/app-update-settings.ts';
-import { shouldCheckForAppUpdate, updateDownloadPercent } from '../../app/utils/app-update-policy.ts';
+import {
+  releaseUpdatesEnabled,
+  shouldCheckForAppUpdate,
+  updateDownloadPercent,
+} from '../../app/utils/app-update-policy.ts';
 
 describe('app update policy', () => {
   const now = new Date('2026-08-28T12:00:00.000Z');
+
+  it('should allow release updates only in packaged release builds', () => {
+    expect(releaseUpdatesEnabled(false, false)).toBe(false);
+    expect(releaseUpdatesEnabled(true, false)).toBe(false);
+    expect(releaseUpdatesEnabled(false, true)).toBe(false);
+    expect(releaseUpdatesEnabled(true, true)).toBe(true);
+  });
 
   it('should always allow a manual check when idle', () => {
     expect(

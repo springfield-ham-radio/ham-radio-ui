@@ -18,7 +18,7 @@ Installers for macOS (Apple Silicon and Intel), Windows, and Linux are on [GitHu
 | Linux x64 | `HamBench-X.Y.Z-Linux-x64.AppImage`, `HamBench-X.Y.Z-Linux-x64.deb`, and `HamBench-X.Y.Z-Linux-x64.rpm` |
 | Linux ARM64 | `HamBench-X.Y.Z-Linux-arm64.AppImage`, `HamBench-X.Y.Z-Linux-arm64.deb`, and `HamBench-X.Y.Z-Linux-arm64.rpm` |
 
-Packaged builds check that release for updates on launch. See [Installing](#installing) before the first open. macOS and Windows warn because these builds are unsigned.
+Packaged release builds check that page for updates on launch. Local and development builds show **Local** in the header (with the package version and git commit in Preferences → Updates) and do not check for updates. See [Installing](#installing) before the first open. macOS and Windows warn because these builds are unsigned.
 
 ## Installing
 

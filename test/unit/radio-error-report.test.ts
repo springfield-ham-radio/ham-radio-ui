@@ -40,6 +40,8 @@ describe('createRadioErrorReport', () => {
     expect(report.errors.cause?.message).toBe('inner failure');
     expect(report.context.port).toBe('cu.usbserial-1420');
     expect(report.environment.appVersion).toMatch(/^\d+\.\d+\.\d+/);
+    expect(report.environment.build).toBe('local');
+    expect(typeof report.environment.commit).toBe('string');
     expect(report.environment.apiVersion).toMatch(/^\d+\.\d+\.\d+/);
     expect(report.environment.driverVersion).toMatch(/^\d+\.\d+\.\d+/);
 
@@ -114,6 +116,8 @@ describe('radio error UI wiring', () => {
       errors: { name: 'Error', message: 'fail' },
       environment: {
         appVersion: '1.0.0',
+        build: 'release',
+        commit: 'abc1234',
         apiVersion: '18.2.0',
         driverVersion: '3.5.4',
         os: 'test',

@@ -14,7 +14,7 @@ describe('app-version', () => {
 
   it('should render the header version badge at size sm', () => {
     const header = readFileSync(new URL('../../app/components/AppHeader.vue', import.meta.url), 'utf8');
-    const match = header.match(/:label="`v\$\{APP_VERSION\}`"[^>]*?size="(\w+)"/);
+    const match = header.match(/:label="versionBadgeLabel"[^>]*?size="(\w+)"/);
 
     expect(match?.[1]).toBe('sm');
   });

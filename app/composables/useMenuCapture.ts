@@ -1,4 +1,4 @@
-import { APP_VERSION } from '~/utils/app-version';
+import { APP_COMMIT, APP_VERSION, IS_RELEASE_BUILD } from '~/utils/app-version';
 import {
   analyzeMenuCaptureStep,
   buildMenuCaptureZip,
@@ -619,7 +619,12 @@ export function useMenuCapture() {
     const moduleIdentity = await resolveMenuCaptureModuleIdentity(config);
     const document = buildMenuCaptureExportDocument({
       exportedAt: new Date().toISOString(),
-      app: { name: 'HamBench', version: APP_VERSION },
+      app: {
+        name: 'HamBench',
+        version: APP_VERSION,
+        build: IS_RELEASE_BUILD ? 'release' : 'local',
+        commit: APP_COMMIT,
+      },
       operator: {
         ...(input.callsign?.trim() ? { callsign: input.callsign.trim().toUpperCase() } : {}),
         ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),

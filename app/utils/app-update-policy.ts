@@ -1,5 +1,9 @@
 export type UpdateCheckReason = 'startup' | 'interval' | 'manual';
 
+export function releaseUpdatesEnabled(isPackagedDesktop: boolean, isReleaseBuild: boolean): boolean {
+  return isPackagedDesktop && isReleaseBuild;
+}
+
 export interface UpdateCheckDecisionInput {
   reason: UpdateCheckReason;
   autoUpdateEnabled: boolean;

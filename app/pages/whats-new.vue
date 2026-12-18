@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { APP_NAME } from '~/utils/app-name';
-import { APP_VERSION } from '~/utils/app-version';
+import { APP_VERSION, IS_RELEASE_BUILD } from '~/utils/app-version';
 
 useHead({ title: "What's new" });
 
@@ -9,12 +9,14 @@ const { entries, isNew, markSeen } = useWhatsNew();
 const scrollContainer = useTemplateRef<HTMLElement>('scrollContainer');
 
 onMounted(() => {
-  markSeen();
+  if (IS_RELEASE_BUILD) {
+    markSeen();
+  }
 });
 
 function versionBadge(version: string): { label: string; color: 'primary' | 'neutral' } | undefined {
   if (version === APP_VERSION) {
-    return { label: 'Installed', color: 'neutral' };
+    return { label: IS_RELEASE_BUILD ? 'Installed' : 'Local', color: 'neutral' };
   }
 
   if (isNew(version)) {

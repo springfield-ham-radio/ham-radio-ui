@@ -3,7 +3,8 @@ import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { importExportShortcut, runImportExport } from '~/importExport/registry';
 import { appSectionNavItems, sectionDefinition, sectionForPath, type AppSectionId } from '~/utils/app-sections';
 import { APP_NAME } from '~/utils/app-name';
-import { APP_VERSION } from '~/utils/app-version';
+import { headerVersionBadgeLabel, headerVersionBadgeTooltip } from '~/utils/app-version-label';
+import { APP_COMMIT, APP_VERSION, IS_RELEASE_BUILD } from '~/utils/app-version';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { memoryFileDisplayName } from '~/utils/radio-memory-file';
 
@@ -101,6 +102,11 @@ const memoryShortcuts = computed(() => {
 });
 
 defineShortcuts(memoryShortcuts);
+
+const versionBadgeLabel = computed(() => headerVersionBadgeLabel(IS_RELEASE_BUILD, APP_VERSION));
+const versionBadgeTooltip = computed(() =>
+  IS_RELEASE_BUILD ? "What's new" : headerVersionBadgeTooltip(APP_VERSION, APP_COMMIT),
+);
 </script>
 
 <template>
@@ -117,13 +123,13 @@ defineShortcuts(memoryShortcuts);
       <h1 class="truncate px-1 text-sm font-semibold text-highlighted">
         {{ standaloneTitle }}
       </h1>
-      <UTooltip v-if="!standalonePage" text="What's new">
+      <UTooltip v-if="!standalonePage" :text="versionBadgeTooltip">
         <NuxtLink
           to="/whats-new"
           class="inline-flex shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <UBadge
-            :label="`v${APP_VERSION}`"
+            :label="versionBadgeLabel"
             color="neutral"
             variant="subtle"
             size="sm"
