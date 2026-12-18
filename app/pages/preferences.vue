@@ -178,7 +178,15 @@
                 size="sm"
               />
 
-              <div v-if="status === 'ready'" class="flex justify-end">
+              <div v-if="status === 'ready'" class="flex flex-wrap justify-end gap-2">
+                <UButton
+                  v-if="pendingUpdateNotes"
+                  label="Release notes"
+                  color="neutral"
+                  variant="outline"
+                  icon="i-lucide-scroll-text"
+                  @click="openPendingUpdateNotesDialog"
+                />
                 <UButton
                   label="Restart to update"
                   color="primary"
@@ -669,6 +677,8 @@ const {
   lastError,
   lastCheckAt,
   isPackagedDesktopApp,
+  pendingUpdateNotes,
+  openPendingUpdateNotesDialog,
   checkForUpdate,
   applyUpdateAndRelaunch,
   setAutoUpdateEnabled,
