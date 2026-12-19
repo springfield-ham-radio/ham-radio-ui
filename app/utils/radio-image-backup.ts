@@ -59,10 +59,53 @@ export interface RadioImageBackupPlan {
   pruneFileNames: string[];
 }
 
+export interface RadioImageBackupRadioTag {
+  savedRadioId?: string;
+  radioName: string;
+  guest?: true;
+}
+
+export interface RadioImageBackupIndexEntry {
+  savedRadioId?: string;
+  radioName: string;
+  guest?: true;
+}
+
+export interface RadioImageBackupIndex {
+  version: 1;
+  backups: Record<string, RadioImageBackupIndexEntry>;
+}
+
+export const ALL_BACKUP_FILTER_VALUE = 'all';
+
+export type RadioImageBackupGroupKind = 'saved' | 'removed' | 'guest' | 'earlier' | 'other';
+
+export interface RadioImageBackupFilterOption {
+  value: string;
+  label: string;
+  kind: RadioImageBackupGroupKind;
+}
+
+export interface RadioImageBackupDisplayRow {
+  fileName: string;
+  filterValue: string;
+  title: string;
+  detail: string;
+  at?: Date;
+  suffix?: string;
+}
+
+export interface RadioImageBackupListContext {
+  id: string;
+  name: string;
+}
+
 export interface RadioImageBackupStore {
   list(): Promise<RadioImageBackupListing[]>;
   save(fileName: string, image: Uint8Array): Promise<void>;
   remove(fileNames: string[]): Promise<void>;
+  readBackupIndex(): Promise<string | null>;
+  writeBackupIndex(contents: string): Promise<void>;
 }
 
 export type RadioImageBackupCapture =
@@ -299,6 +342,125 @@ export function planRadioImageBackup(options: {
  * When backups are disabled this returns before touching the store, so no
  * directory listing or file is created.
  */
+export function emptyRadioImageBackupIndex(): RadioImageBackupIndex {
+  return { version: 1, backups: {} };
+}
+
+export function parseRadioImageBackupIndex(raw: string | null | undefined): RadioImageBackupIndex {
+  if (!raw) {
+    return emptyRadioImageBackupIndex();
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return emptyRadioImageBackupIndex();
+    }
+
+    const record = parsed as Record<string, unknown>;
+
+    if (record.version !== 1) {
+      return emptyRadioImageBackupIndex();
+    }
+
+    const backupsRaw = record.backups;
+
+    if (backupsRaw === null || typeof backupsRaw !== 'object' || Array.isArray(backupsRaw)) {
+      return emptyRadioImageBackupIndex();
+    }
+
+    const backups: Record<string, RadioImageBackupIndexEntry> = {};
+
+    for (const [fileName, entryValue] of Object.entries(backupsRaw)) {
+      const entry = parseRadioImageBackupIndexEntry(entryValue);
+
+      if (entry) {
+        backups[fileName] = entry;
+      }
+    }
+
+    return { version: 1, backups };
+  } catch {
+    return emptyRadioImageBackupIndex();
+  }
+}
+
+export function serializeRadioImageBackupIndex(index: RadioImageBackupIndex): string {
+  return JSON.stringify({
+    version: 1,
+    backups: index.backups,
+  });
+}
+
+/** Card identity stamped into the backup index when an image is saved. */
+export function radioImageBackupTagFromSession(
+  sessionId: string,
+  bound: { name: string } | undefined,
+  savedRadios: readonly Pick<RadioImageBackupListContext, 'id'>[],
+): RadioImageBackupRadioTag | undefined {
+  if (!bound) {
+    return undefined;
+  }
+
+  if (savedRadios.some((radio) => radio.id === sessionId)) {
+    return { savedRadioId: sessionId, radioName: bound.name };
+  }
+
+  return { guest: true, radioName: bound.name };
+}
+
+export function buildRadioImageBackupDisplay(
+  listings: readonly RadioImageBackupListing[],
+  index: RadioImageBackupIndex,
+  savedRadios: readonly RadioImageBackupListContext[],
+): {
+  rows: RadioImageBackupDisplayRow[];
+  filterOptions: RadioImageBackupFilterOption[];
+} {
+  const savedById = new Map(savedRadios.map((radio) => [radio.id, radio]));
+  const groupByValue = new Map<string, RadioImageBackupFilterOption>();
+  const rows: RadioImageBackupDisplayRow[] = [];
+
+  for (const listing of sortBackupsNewestFirst(listings)) {
+    const parsed = parseBackupFileName(listing.fileName);
+    const indexEntry = index.backups[listing.fileName];
+    const resolved = resolveBackupGroup(indexEntry, parsed, savedById);
+    groupByValue.set(resolved.filterValue, resolved.option);
+    rows.push(buildDisplayRow(listing, parsed, resolved));
+  }
+
+  const filterOptions = [...groupByValue.values()].sort(compareBackupFilterOptions);
+
+  return { rows, filterOptions };
+}
+
+export function filterRadioImageBackupRows(
+  rows: readonly RadioImageBackupDisplayRow[],
+  filterValue: string,
+): RadioImageBackupDisplayRow[] {
+  if (filterValue === ALL_BACKUP_FILTER_VALUE) {
+    return [...rows];
+  }
+
+  return rows.filter((row) => row.filterValue === filterValue);
+}
+
+export function normalizeBackupFilterSelection(
+  selected: string,
+  options: readonly RadioImageBackupFilterOption[],
+): string {
+  if (selected === ALL_BACKUP_FILTER_VALUE) {
+    return ALL_BACKUP_FILTER_VALUE;
+  }
+
+  if (options.some((option) => option.value === selected)) {
+    return selected;
+  }
+
+  return ALL_BACKUP_FILTER_VALUE;
+}
+
 export async function captureRadioImageBackup(options: {
   settings: RadioImageBackupSettings;
   identity: RadioImageBackupIdentity;
@@ -306,6 +468,7 @@ export async function captureRadioImageBackup(options: {
   image: Uint8Array;
   now?: Date;
   store: RadioImageBackupStore;
+  radioTag?: RadioImageBackupRadioTag;
 }): Promise<RadioImageBackupCapture> {
   if (!options.settings.enabled) {
     return { status: 'skipped' };
@@ -345,6 +508,21 @@ export async function captureRadioImageBackup(options: {
       // The new backup is already on disk. Pruning can happen on the next save.
     }
   }
+
+  const presentFiles = new Set(existing.map((entry) => entry.fileName));
+
+  for (const pruned of plan.pruneFileNames) {
+    presentFiles.delete(pruned);
+  }
+
+  presentFiles.add(plan.fileName);
+
+  await persistRadioImageBackupIndex({
+    store: options.store,
+    presentFiles,
+    fileName: plan.fileName,
+    radioTag: options.radioTag,
+  });
 
   return {
     status: 'saved',
@@ -414,4 +592,220 @@ function errorMessage(cause: unknown, fallback: string): string {
   }
 
   return fallback;
+}
+
+function parseRadioImageBackupIndexEntry(value: unknown): RadioImageBackupIndexEntry | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+
+  const record = value as Record<string, unknown>;
+  const radioName = record.radioName;
+
+  if (typeof radioName !== 'string' || radioName.trim().length === 0) {
+    return undefined;
+  }
+
+  const entry: RadioImageBackupIndexEntry = { radioName };
+
+  if (record.savedRadioId !== undefined) {
+    if (typeof record.savedRadioId !== 'string' || record.savedRadioId.trim().length === 0) {
+      return undefined;
+    }
+
+    entry.savedRadioId = record.savedRadioId;
+  }
+
+  if (record.guest !== undefined) {
+    if (record.guest !== true) {
+      return undefined;
+    }
+
+    entry.guest = true;
+  }
+
+  return entry;
+}
+
+interface ResolvedBackupGroup {
+  filterValue: string;
+  option: RadioImageBackupFilterOption;
+  title: string;
+  modelLabel?: string;
+}
+
+function resolveBackupGroup(
+  indexEntry: RadioImageBackupIndexEntry | undefined,
+  parsed: ParsedRadioImageBackupName | undefined,
+  savedById: ReadonlyMap<string, RadioImageBackupListContext>,
+): ResolvedBackupGroup {
+  const modelLabel = parsed ? `${parsed.manufacturer} ${parsed.model}` : undefined;
+
+  if (indexEntry?.savedRadioId) {
+    const live = savedById.get(indexEntry.savedRadioId);
+
+    if (live) {
+      return {
+        filterValue: savedFilterValue(indexEntry.savedRadioId),
+        option: {
+          value: savedFilterValue(indexEntry.savedRadioId),
+          label: live.name,
+          kind: 'saved',
+        },
+        title: live.name,
+        modelLabel,
+      };
+    }
+
+    const removedLabel = `${indexEntry.radioName} (removed)`;
+
+    return {
+      filterValue: removedFilterValue(indexEntry.savedRadioId),
+      option: {
+        value: removedFilterValue(indexEntry.savedRadioId),
+        label: removedLabel,
+        kind: 'removed',
+      },
+      title: removedLabel,
+      modelLabel,
+    };
+  }
+
+  if (indexEntry?.guest) {
+    return {
+      filterValue: guestFilterValue(indexEntry.radioName),
+      option: {
+        value: guestFilterValue(indexEntry.radioName),
+        label: indexEntry.radioName,
+        kind: 'guest',
+      },
+      title: modelLabel ?? indexEntry.radioName,
+    };
+  }
+
+  if (parsed) {
+    const earlierLabel = earlierBackupGroupLabel(parsed.manufacturer, parsed.model);
+
+    return {
+      filterValue: earlierFilterValue(parsed.manufacturer, parsed.model),
+      option: {
+        value: earlierFilterValue(parsed.manufacturer, parsed.model),
+        label: earlierLabel,
+        kind: 'earlier',
+      },
+      title: modelLabel!,
+    };
+  }
+
+  return {
+    filterValue: otherFilterValue(),
+    option: {
+      value: otherFilterValue(),
+      label: 'Other files',
+      kind: 'other',
+    },
+    title: indexEntry?.radioName ?? 'Radio image backup',
+  };
+}
+
+function buildDisplayRow(
+  listing: RadioImageBackupListing,
+  parsed: ParsedRadioImageBackupName | undefined,
+  resolved: ResolvedBackupGroup,
+): RadioImageBackupDisplayRow {
+  const stamp = parsed ? backupTimestampInstant(parsed.timestamp) : undefined;
+  const suffix = stamp?.duplicate ? ` (${stamp.duplicate})` : undefined;
+  const kindLabel = parsed ? backupKindLabel(parsed.kind) : undefined;
+  const kind = resolved.option.kind;
+
+  let title = listing.fileName;
+
+  if (kind === 'saved' || kind === 'removed') {
+    title = resolved.title;
+  } else if (parsed) {
+    title = `${parsed.manufacturer} ${parsed.model}`;
+  }
+
+  let detail = 'Radio image backup';
+
+  if ((kind === 'saved' || kind === 'removed') && kindLabel && resolved.modelLabel) {
+    detail = `${kindLabel} · ${resolved.modelLabel}`;
+  } else if (kindLabel) {
+    detail = kindLabel;
+  }
+
+  return {
+    fileName: listing.fileName,
+    filterValue: resolved.filterValue,
+    title,
+    detail,
+    at: stamp?.at,
+    suffix,
+  };
+}
+
+function compareBackupFilterOptions(left: RadioImageBackupFilterOption, right: RadioImageBackupFilterOption): number {
+  const order: Record<RadioImageBackupGroupKind, number> = {
+    saved: 0,
+    removed: 1,
+    guest: 2,
+    earlier: 3,
+    other: 4,
+  };
+
+  if (order[left.kind] !== order[right.kind]) {
+    return order[left.kind] - order[right.kind];
+  }
+
+  return left.label.localeCompare(right.label);
+}
+
+function savedFilterValue(savedRadioId: string): string {
+  return `saved:${savedRadioId}`;
+}
+
+function removedFilterValue(savedRadioId: string): string {
+  return `removed:${savedRadioId}`;
+}
+
+function guestFilterValue(radioName: string): string {
+  return `guest:${radioName}`;
+}
+
+function earlierFilterValue(manufacturer: string, model: string): string {
+  return `earlier:${manufacturer}\u0000${model}`;
+}
+
+function otherFilterValue(): string {
+  return 'other';
+}
+
+function earlierBackupGroupLabel(manufacturer: string, model: string): string {
+  return `Earlier backups · ${manufacturer} ${model}`;
+}
+
+async function persistRadioImageBackupIndex(options: {
+  store: RadioImageBackupStore;
+  presentFiles: ReadonlySet<string>;
+  fileName: string;
+  radioTag?: RadioImageBackupRadioTag;
+}): Promise<void> {
+  try {
+    const raw = await options.store.readBackupIndex();
+    const index = parseRadioImageBackupIndex(raw);
+
+    for (const fileName of Object.keys(index.backups)) {
+      if (!options.presentFiles.has(fileName)) {
+        delete index.backups[fileName];
+      }
+    }
+
+    if (options.radioTag) {
+      index.backups[options.fileName] = { ...options.radioTag };
+    }
+
+    await options.store.writeBackupIndex(serializeRadioImageBackupIndex(index));
+  } catch (cause) {
+    console.warn('Failed to update the radio image backup index.', cause);
+  }
 }

@@ -85,6 +85,7 @@ import {
   captureRadioImageBackup,
   matchBackupConfiguration,
   parseBackupFileName,
+  radioImageBackupTagFromSession,
   readRadioImageBackupSettings,
   shouldCaptureRadioImageBackup,
   type RadioImageBackupCapture,
@@ -1349,6 +1350,7 @@ export function useRadio() {
                 kind: 'prewrite',
                 image: backupImage,
                 store: createTauriRadioImageBackupStore(),
+                radioTag: radioImageBackupTagFromSession(sessionId, boundRadio(sessionId), radios.value),
               });
 
               if (captured.status === 'failed') {
@@ -2035,6 +2037,7 @@ export function useRadio() {
       kind: 'prewrite',
       image,
       store: createTauriRadioImageBackupStore(),
+      radioTag: radioImageBackupTagFromSession(sessionId, boundRadio(sessionId), radios.value),
     });
 
     if (captured.status !== 'failed') {
@@ -2220,12 +2223,16 @@ export function useRadio() {
       return { status: 'skipped' };
     }
 
+    const sessionId = actingCardId();
     const captured = await captureRadioImageBackup({
       settings,
       identity: { manufacturer: String(radioId.manufacturer), model: String(radioId.model) },
       kind,
       image,
       store: createTauriRadioImageBackupStore(),
+      radioTag: sessionId
+        ? radioImageBackupTagFromSession(sessionId, boundRadio(sessionId), radios.value)
+        : undefined,
     });
 
     if (captured.status === 'saved' && kind === 'read') {

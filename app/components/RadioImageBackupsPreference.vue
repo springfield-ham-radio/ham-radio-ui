@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import {
-  backupKindLabel,
-  backupTimestampInstant,
+  ALL_BACKUP_FILTER_VALUE,
+  buildRadioImageBackupDisplay,
   defaultRadioImageBackupSettings,
-  parseBackupFileName,
+  emptyRadioImageBackupIndex,
+  filterRadioImageBackupRows,
+  normalizeBackupFilterSelection,
+  parseRadioImageBackupIndex,
   parseRadioImageBackupSettings,
   readRadioImageBackupSettings,
   serializeRadioImageBackupSettings,
-  sortBackupsNewestFirst,
   writeRadioImageBackupSettings,
   type RadioImageBackupListing,
   type RadioImageBackupSettings,
@@ -15,11 +17,16 @@ import {
 import { readWriteVerifyEnabled, writeWriteVerifyEnabled } from '~/utils/radio-write-verify';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { useImportExportRunner } from '~/importExport/runner';
-import { listRadioImageBackups, showRadioImageBackups } from '~/utils/radio-image-backup-io';
+import {
+  listRadioImageBackups,
+  readRadioImageBackupIndex,
+  showRadioImageBackups,
+} from '~/utils/radio-image-backup-io';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { landingDevFixture } from '~/utils/landing-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
+import { useSavedRadios } from '~/composables/useSavedRadios';
 
 const route = useRoute();
 const landingFixture = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
@@ -28,30 +35,49 @@ const router = useRouter();
 const toast = useToast();
 const { entry, run } = useImportExportRunner();
 const restoreRadioImage = entry(IMPORT_EXPORT_IDS.restoreRadioImage);
+const { radios } = useSavedRadios();
 
 const desktop = isTauriRuntime();
 const settings = ref<RadioImageBackupSettings>(readRadioImageBackupSettings());
 const writeVerifyEnabled = ref(readWriteVerifyEnabled());
 const backups = ref<RadioImageBackupListing[]>([]);
+const backupIndex = ref(emptyRadioImageBackupIndex());
 const listError = ref('');
 const loading = ref(false);
 const restoring = ref<string>();
 const openingFolder = ref(false);
+const selectedRadioFilter = ref(ALL_BACKUP_FILTER_VALUE);
 
-const rows = computed(() =>
-  sortBackupsNewestFirst(backups.value).map((backup) => {
-    const parsed = parseBackupFileName(backup.fileName);
+const display = computed(() =>
+  buildRadioImageBackupDisplay(backups.value, backupIndex.value, radios.value),
+);
 
-    const stamp = parsed ? backupTimestampInstant(parsed.timestamp) : undefined;
+const filterItems = computed(() => [
+  { value: ALL_BACKUP_FILTER_VALUE, label: 'All radios' },
+  ...display.value.filterOptions.map((option) => ({ value: option.value, label: option.label })),
+]);
 
-    return {
-      fileName: backup.fileName,
-      title: parsed ? `${parsed.manufacturer} ${parsed.model}` : backup.fileName,
-      at: stamp?.at,
-      suffix: stamp?.duplicate ? ` (${stamp.duplicate})` : '',
-      kind: parsed ? backupKindLabel(parsed.kind) : undefined,
-    };
-  }),
+const showRadioFilter = computed(() => display.value.filterOptions.length >= 2);
+
+const rows = computed(() => {
+  const selected = normalizeBackupFilterSelection(selectedRadioFilter.value, display.value.filterOptions);
+  return filterRadioImageBackupRows(display.value.rows, selected);
+});
+
+const filteredEmpty = computed(
+  () =>
+    !loading.value &&
+    !listError.value &&
+    backups.value.length > 0 &&
+    rows.value.length === 0 &&
+    selectedRadioFilter.value !== ALL_BACKUP_FILTER_VALUE,
+);
+
+watch(
+  () => display.value.filterOptions,
+  (options) => {
+    selectedRadioFilter.value = normalizeBackupFilterSelection(selectedRadioFilter.value, options);
+  },
 );
 
 function persist(next: RadioImageBackupSettings): void {
@@ -101,9 +127,16 @@ function retentionInput(value: string | number | undefined, current: number): nu
   return Math.trunc(parsed);
 }
 
+function clearRadioFilter(): void {
+  selectedRadioFilter.value = ALL_BACKUP_FILTER_VALUE;
+}
+
 async function refreshBackups(): Promise<void> {
+  selectedRadioFilter.value = ALL_BACKUP_FILTER_VALUE;
+
   if (landingFixture.value) {
     backups.value = landingDevFixture().backupListings;
+    backupIndex.value = emptyRadioImageBackupIndex();
     loading.value = false;
     listError.value = '';
     return;
@@ -111,6 +144,7 @@ async function refreshBackups(): Promise<void> {
 
   if (!desktop) {
     backups.value = [];
+    backupIndex.value = emptyRadioImageBackupIndex();
     return;
   }
 
@@ -118,10 +152,13 @@ async function refreshBackups(): Promise<void> {
   listError.value = '';
 
   try {
-    backups.value = await listRadioImageBackups();
+    const [entries, indexRaw] = await Promise.all([listRadioImageBackups(), readRadioImageBackupIndex()]);
+    backups.value = entries;
+    backupIndex.value = parseRadioImageBackupIndex(indexRaw);
   } catch (cause) {
     listError.value = cause instanceof Error ? cause.message : 'Could not list radio image backups';
     backups.value = [];
+    backupIndex.value = emptyRadioImageBackupIndex();
   } finally {
     loading.value = false;
   }
@@ -262,22 +299,36 @@ const defaults = defaultRadioImageBackupSettings();
           />
         </div>
 
+        <UFormField v-if="showRadioFilter && backups.length > 0" label="Radio" class="w-full">
+          <USelect
+            :model-value="selectedRadioFilter"
+            :items="filterItems"
+            value-key="value"
+            class="w-full"
+            @update:model-value="(value) => (selectedRadioFilter = String(value ?? ALL_BACKUP_FILTER_VALUE))"
+          />
+        </UFormField>
+
         <p v-if="!desktop && !landingFixture" class="text-sm text-muted">
           Backup files are stored in the HamBench desktop app. The switch above still applies the next time you use it.
         </p>
         <p v-else-if="listError" class="text-sm text-error">{{ listError }}</p>
         <p v-else-if="loading" class="text-sm text-muted">Loading backups…</p>
-        <p v-else-if="rows.length === 0" class="text-sm text-muted">
+        <p v-else-if="backups.length === 0" class="text-sm text-muted">
           No backups yet. With automatic backups on, one is saved after each read and before each write.
         </p>
+        <div v-else-if="filteredEmpty" class="flex flex-wrap items-center gap-2 text-sm text-muted">
+          <span>No backups for this radio.</span>
+          <UButton label="Show all radios" color="neutral" variant="link" size="sm" @click="clearRadioFilter" />
+        </div>
         <ul v-else class="flex flex-col divide-y divide-default">
           <li v-for="row in rows" :key="row.fileName" class="flex items-center justify-between gap-3 py-2">
             <div class="min-w-0">
               <p class="truncate text-sm font-medium text-highlighted">{{ row.title }}</p>
               <p v-if="row.at" class="truncate text-xs text-muted">
-                <TimeText :value="row.at" :seconds="true" />{{ row.suffix }} · {{ row.kind }}
+                <TimeText :value="row.at" :seconds="true" />{{ row.suffix }} · {{ row.detail }}
               </p>
-              <p v-else class="truncate text-xs text-muted">Radio image backup</p>
+              <p v-else class="truncate text-xs text-muted">{{ row.detail }}</p>
             </div>
             <UButton
               :label="restoreRadioImage.label"

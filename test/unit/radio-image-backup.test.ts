@@ -1,16 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatDateTime } from '../../app/utils/time-format.ts';
 import {
+  ALL_BACKUP_FILTER_VALUE,
   backupFileSegment,
   backupKindLabel,
   backupTimestampInstant,
+  buildRadioImageBackupDisplay,
   captureRadioImageBackup,
   defaultRadioImageBackupSettings,
+  emptyRadioImageBackupIndex,
   matchBackupConfiguration,
+  normalizeBackupFilterSelection,
   parseBackupFileName,
+  parseRadioImageBackupIndex,
   parseRadioImageBackupSettings,
   planRadioImageBackup,
   radioImageBackupFileName,
+  radioImageBackupTagFromSession,
+  serializeRadioImageBackupIndex,
   serializeRadioImageBackupSettings,
   shouldCaptureRadioImageBackup,
   sortBackupsNewestFirst,
@@ -24,18 +31,22 @@ const identity = { manufacturer: 'Baofeng', model: 'UV-5R' };
 const now = new Date(2026, 9, 3, 17, 14, 55);
 const dayMs = 86_400_000;
 
-function memoryStore(initial: RadioImageBackupListing[] = []): {
+function memoryStore(initial: RadioImageBackupListing[] = [], indexRaw: string | null = null): {
   saved: Map<string, Uint8Array>;
   removed: string[][];
+  indexWrites: string[];
   store: RadioImageBackupStore;
 } {
   const files = new Map<string, RadioImageBackupListing>(initial.map((entry) => [entry.fileName, entry]));
   const saved = new Map<string, Uint8Array>();
   const removed: string[][] = [];
+  const indexWrites: string[] = [];
+  let indexContents = indexRaw;
 
   return {
     saved,
     removed,
+    indexWrites,
     store: {
       async list() {
         return [...files.values()];
@@ -50,6 +61,13 @@ function memoryStore(initial: RadioImageBackupListing[] = []): {
         for (const fileName of fileNames) {
           files.delete(fileName);
         }
+      },
+      async readBackupIndex() {
+        return indexContents;
+      },
+      async writeBackupIndex(contents) {
+        indexWrites.push(contents);
+        indexContents = contents;
       },
     },
   };
@@ -204,13 +222,15 @@ describe('radio image backup capture', () => {
     const list = vi.fn();
     const save = vi.fn();
     const remove = vi.fn();
+    const readBackupIndex = vi.fn();
+    const writeBackupIndex = vi.fn();
     const captured = await captureRadioImageBackup({
       settings: settings({ enabled: false }),
       identity,
       kind: 'prewrite',
       image: new Uint8Array([9]),
       now,
-      store: { list, save, remove },
+      store: { list, save, remove, readBackupIndex, writeBackupIndex },
     });
 
     expect(captured).toEqual({ status: 'skipped' });
@@ -282,5 +302,148 @@ describe('radio image backup capture', () => {
     expect(captured).toEqual({ status: 'failed', message: 'disk full' });
     expect(disk.removed).toEqual([]);
     expect(writeWithoutBackupWarning('disk full')).toContain('Write to the radio anyway?');
+  });
+});
+
+describe('radio image backup index', () => {
+  it('falls back to an empty index for missing or invalid JSON', () => {
+    expect(parseRadioImageBackupIndex(null)).toEqual(emptyRadioImageBackupIndex());
+    expect(parseRadioImageBackupIndex('not-json')).toEqual(emptyRadioImageBackupIndex());
+    expect(parseRadioImageBackupIndex(JSON.stringify({ version: 2 }))).toEqual(emptyRadioImageBackupIndex());
+    expect(parseRadioImageBackupIndex(JSON.stringify({ version: 1, backups: [] }))).toEqual(emptyRadioImageBackupIndex());
+  });
+
+  it('round-trips valid entries and prunes stale files on save', async () => {
+    const stale = 'Baofeng_UV-5R_20250101-000000_read.img';
+    const disk = memoryStore(
+      [{ fileName: stale, modifiedAtMs: now.getTime() - 500 * dayMs }],
+      serializeRadioImageBackupIndex({
+        version: 1,
+        backups: {
+          [stale]: { savedRadioId: 'radio-1', radioName: 'HT' },
+          'missing.img': { guest: true, radioName: 'Guest' },
+        },
+      }),
+    );
+
+    const captured = await captureRadioImageBackup({
+      settings: settings({ maxAgeDays: 30, maxCount: 0 }),
+      identity,
+      kind: 'read',
+      image: new Uint8Array([5]),
+      now,
+      store: disk.store,
+      radioTag: { savedRadioId: 'radio-1', radioName: 'HT' },
+    });
+
+    expect(captured.status).toBe('saved');
+    expect(disk.indexWrites.length).toBeGreaterThan(0);
+
+    const index = parseRadioImageBackupIndex(disk.indexWrites.at(-1));
+    expect(index.backups['missing.img']).toBeUndefined();
+
+    if (captured.status !== 'saved') {
+      return;
+    }
+
+    expect(index.backups[captured.fileName]).toEqual({ savedRadioId: 'radio-1', radioName: 'HT' });
+    expect(index.backups[stale]).toBeUndefined();
+  });
+
+  it('does not fail the backup when the index write fails', async () => {
+    const disk = memoryStore();
+
+    disk.store.writeBackupIndex = async () => {
+      throw new Error('index locked');
+    };
+
+    const captured = await captureRadioImageBackup({
+      settings: settings(),
+      identity,
+      kind: 'read',
+      image: new Uint8Array([3]),
+      now,
+      store: disk.store,
+      radioTag: { guest: true, radioName: 'Field HT' },
+    });
+
+    expect(captured.status).toBe('saved');
+  });
+});
+
+describe('radio image backup grouping', () => {
+  const savedRadios = [
+    { id: 'saved-a', name: 'Zulu HT' },
+    { id: 'saved-b', name: 'Alpha mobile' },
+  ];
+
+  const readFile = radioImageBackupFileName(identity, 'read', now);
+
+  it('builds filter options in the required order and resolves renamed saved radios', () => {
+    const untaggedEarlier = radioImageBackupFileName({ manufacturer: 'Yaesu', model: 'FT-60' }, 'prewrite', now);
+    const guestFile = radioImageBackupFileName({ manufacturer: 'Icom', model: 'IC-T70' }, 'read', now);
+    const savedBFile = radioImageBackupFileName({ manufacturer: 'Yaesu', model: 'FT-70' }, 'read', now);
+    const listings: RadioImageBackupListing[] = [
+      { fileName: readFile, modifiedAtMs: now.getTime() },
+      { fileName: savedBFile, modifiedAtMs: now.getTime() - 1 },
+      { fileName: guestFile, modifiedAtMs: now.getTime() - 2 },
+      { fileName: untaggedEarlier, modifiedAtMs: now.getTime() - 3 },
+      { fileName: 'mystery.img', modifiedAtMs: now.getTime() - 4 },
+    ];
+    const index = parseRadioImageBackupIndex(
+      JSON.stringify({
+        version: 1,
+        backups: {
+          [readFile]: { savedRadioId: 'saved-a', radioName: 'Old Zulu name' },
+          [savedBFile]: { savedRadioId: 'saved-b', radioName: 'Alpha mobile' },
+          [guestFile]: { guest: true, radioName: 'Guest rig' },
+        },
+      }),
+    );
+
+    const { rows, filterOptions } = buildRadioImageBackupDisplay(listings, index, savedRadios);
+    const savedRow = rows.find((row) => row.fileName === readFile);
+
+    expect(savedRow?.title).toBe('Zulu HT');
+    expect(filterOptions.map((option) => option.label)).toEqual([
+      'Alpha mobile',
+      'Zulu HT',
+      'Guest rig',
+      'Earlier backups · Yaesu FT-60',
+      'Other files',
+    ]);
+
+    const removedIndex = parseRadioImageBackupIndex(
+      JSON.stringify({
+        version: 1,
+        backups: {
+          [readFile]: { savedRadioId: 'deleted-id', radioName: 'Gone HT' },
+        },
+      }),
+    );
+    const removedDisplay = buildRadioImageBackupDisplay(listings.slice(0, 1), removedIndex, savedRadios);
+
+    expect(removedDisplay.rows[0]?.title).toBe('Gone HT (removed)');
+  });
+
+  it('derives session tags for saved and guest cards', () => {
+    expect(radioImageBackupTagFromSession('saved-a', { name: 'Zulu HT' }, savedRadios)).toEqual({
+      savedRadioId: 'saved-a',
+      radioName: 'Zulu HT',
+    });
+    expect(radioImageBackupTagFromSession('guest-card', { name: 'Field HT' }, savedRadios)).toEqual({
+      guest: true,
+      radioName: 'Field HT',
+    });
+  });
+
+  it('resets a missing filter selection to all radios', () => {
+    const options = buildRadioImageBackupDisplay(
+      [{ fileName: readFile, modifiedAtMs: now.getTime() }],
+      emptyRadioImageBackupIndex(),
+      savedRadios,
+    ).filterOptions;
+
+    expect(normalizeBackupFilterSelection('saved:missing', options)).toBe(ALL_BACKUP_FILTER_VALUE);
   });
 });
