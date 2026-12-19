@@ -224,6 +224,8 @@ describe('saved-channels-db', () => {
   describe('radioToneFromDb', () => {
     it('builds a RadioTone from stored columns', () => {
       expect(radioToneFromDb(1000, 'CTCSS')).toEqual({ tone: 1000, type: RadioToneType.CTCSS });
+      expect(radioToneFromDb(23, 'DCS', 'R')).toEqual({ tone: 23, type: RadioToneType.DCS, polarity: 'R' });
+      expect(radioToneFromDb(23, 'DCS', null)).toEqual({ tone: 23, type: RadioToneType.DCS });
     });
   });
 

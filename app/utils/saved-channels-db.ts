@@ -10,6 +10,7 @@ import {
 import Database from '@tauri-apps/plugin-sql';
 import { linkedNodeSearchText, linkedNodesForKind, type LinkedNodes } from '~/utils/linked-nodes';
 import { locatedPoint } from '~/utils/location-format';
+import { formatRadioToneDisplay } from '~/utils/tone-display';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import type { SqlExecutor } from '~/utils/sql-transaction';
 
@@ -75,6 +76,8 @@ export interface SavedChannelRow {
   modes: string | null;
   last_update: string | null;
   pack_channel_id: string | null;
+  transmit_dcs_polarity: string | null;
+  receive_dcs_polarity: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -239,11 +242,23 @@ export function toneTypeFromDb(value: string): RadioToneType {
   return value === 'DCS' ? RadioToneType.DCS : RadioToneType.CTCSS;
 }
 
-export function radioToneFromDb(tone: number, type: string): RadioTone {
-  return {
-    tone,
-    type: toneTypeFromDb(type),
-  };
+export function dcsPolarityToDb(tone: RadioTone): string | null {
+  if (tone.type !== RadioToneType.DCS || tone.polarity !== 'R') {
+    return null;
+  }
+
+  return 'R';
+}
+
+export function radioToneFromDb(tone: number, type: string, dcsPolarity: string | null | undefined = undefined): RadioTone {
+  const radioType = toneTypeFromDb(type);
+  const result: RadioTone = { tone, type: radioType };
+
+  if (radioType === RadioToneType.DCS && dcsPolarity === 'R') {
+    return { ...result, polarity: 'R' };
+  }
+
+  return result;
 }
 
 export function savedChannelRowToModel(row: SavedChannelRow): SavedChannel {
@@ -255,8 +270,8 @@ export function savedChannelRowToModel(row: SavedChannelRow): SavedChannel {
     kind,
     transmitFrequency: Frequency(row.transmit_frequency),
     receiveFrequency: Frequency(row.receive_frequency),
-    transmitTone: radioToneFromDb(row.transmit_tone, row.transmit_tone_type),
-    receiveTone: radioToneFromDb(row.receive_tone, row.receive_tone_type),
+    transmitTone: radioToneFromDb(row.transmit_tone, row.transmit_tone_type, row.transmit_dcs_polarity),
+    receiveTone: radioToneFromDb(row.receive_tone, row.receive_tone_type, row.receive_dcs_polarity),
     notes: row.notes ?? undefined,
     ...repeaterStatusForKind(kind, repeaterUseFromDb(row.use_type), onAirFromDb(row.on_air)),
     callsign: kind === 'repeater' ? row.callsign?.trim() || undefined : undefined,
@@ -397,7 +412,7 @@ export async function listSavedChannels(): Promise<SavedChannel[]> {
             allstar_node, echolink_node, irlp_node, wires_node,
             allstar_linked, echolink_linked, irlp_linked, wires_linked,
             source_key, source_format, city, county, state, country, landmark, modes, last_update,
-            pack_channel_id, created_at, updated_at
+            pack_channel_id, transmit_dcs_polarity, receive_dcs_polarity, created_at, updated_at
      FROM saved_channels
      ORDER BY name COLLATE NOCASE ASC, receive_frequency ASC`,
   );
@@ -426,8 +441,8 @@ export async function insertSavedChannelModels(
          allstar_node, echolink_node, irlp_node, wires_node,
          allstar_linked, echolink_linked, irlp_linked, wires_linked,
          source_key, source_format, city, county, state, country, landmark, modes, last_update,
-         pack_channel_id, created_at, updated_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35)`,
+         pack_channel_id, transmit_dcs_polarity, receive_dcs_polarity, created_at, updated_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37)`,
       [
         channel.id,
         channel.name ?? null,
@@ -462,6 +477,8 @@ export async function insertSavedChannelModels(
         channel.modes ?? null,
         channel.lastUpdate ?? null,
         channel.packChannelId ?? null,
+        dcsPolarityToDb(channel.transmitTone),
+        dcsPolarityToDb(channel.receiveTone),
         channel.createdAt,
         channel.updatedAt,
       ],
@@ -542,8 +559,10 @@ export async function updateSavedChannel(channel: SavedChannel, executor?: SqlEx
        modes = $30,
        last_update = $31,
        pack_channel_id = $32,
-       updated_at = $33
-     WHERE id = $34`,
+       transmit_dcs_polarity = $33,
+       receive_dcs_polarity = $34,
+       updated_at = $35
+     WHERE id = $36`,
     [
       updated.name ?? null,
       updated.kind,
@@ -577,6 +596,8 @@ export async function updateSavedChannel(channel: SavedChannel, executor?: SqlEx
       updated.modes ?? null,
       updated.lastUpdate ?? null,
       updated.packChannelId ?? null,
+      dcsPolarityToDb(updated.transmitTone),
+      dcsPolarityToDb(updated.receiveTone),
       updated.updatedAt,
       updated.id,
     ],
@@ -614,15 +635,7 @@ export function createBlankRadioChannel(): RadioChannel {
 }
 
 export function formatSavedTone(tone: RadioTone | undefined): string {
-  if (!tone || !tone.tone) {
-    return '';
-  }
-
-  if (tone.type === RadioToneType.DCS) {
-    return `DCS ${tone.tone}`;
-  }
-
-  return `${(tone.tone / 10).toFixed(1)} CTCSS`;
+  return formatRadioToneDisplay(tone, 'saved');
 }
 
 export function matchesSavedChannelSearch(channel: SavedChannel, query: string): boolean {

@@ -168,6 +168,52 @@ export function keyToTone(key: string): RadioTone {
   return { tone: 0, type: RadioToneType.CTCSS };
 }
 
+export function isActiveDcsTone(tone: RadioTone | undefined): boolean {
+  return Boolean(tone?.tone && tone.type === RadioToneType.DCS);
+}
+
+export function dcsPolarityKey(tone: RadioTone | undefined): 'N' | 'R' {
+  return tone?.polarity === 'R' ? 'R' : 'N';
+}
+
+export function withDcsPolarity(tone: RadioTone, inverted: boolean): RadioTone {
+  if (!isActiveDcsTone(tone)) {
+    return tone;
+  }
+
+  if (inverted) {
+    return { tone: tone.tone, type: RadioToneType.DCS, polarity: 'R' };
+  }
+
+  return { tone: tone.tone, type: RadioToneType.DCS };
+}
+
+/** True when the memory map can store inverted (reverse) DCS on at least one side. */
+export function memoryMapSupportsInvertedDcs(memoryMap: RadioMemoryMap | undefined): boolean {
+  if (!memoryMap) {
+    return false;
+  }
+
+  if (memoryMap.channelBindings?.splitTones) {
+    return true;
+  }
+
+  for (const struct of memoryMap.structs) {
+    for (const field of struct.fields) {
+      if (field.value?.kind === 'tone' && field.value.reverseOffset !== undefined) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+export const dcsPolaritySelectItems: ChannelFieldSelectItem[] = [
+  { label: 'Normal', value: 'N' },
+  { label: 'Inverted', value: 'R' },
+];
+
 export function toneSelectItems(): ChannelFieldSelectItem[] {
   const ctcss = Object.values(CTCSS)
     .filter((value): value is number => typeof value === 'number')

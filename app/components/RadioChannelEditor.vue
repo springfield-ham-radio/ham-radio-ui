@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { RadioMemoryMap, RadioProgrammedChannel, RadioSettingValue } from '@springfield/ham-radio-api';
+import { RadioToneType } from '@springfield/ham-radio-api';
 import {
   collectChannelMemoryMapUiFields,
   type RadioMemoryMapUiField,
@@ -11,9 +12,13 @@ import {
   channelPatchFromLibrary,
   channelRecordCapacity,
   createProgrammedChannel,
+  dcsPolarityKey,
+  dcsPolaritySelectItems,
   duplexFromFrequencies,
   formatFrequencyMHz,
+  isActiveDcsTone,
   keyToTone,
+  memoryMapSupportsInvertedDcs,
   nextAvailableChannelNumber,
   parseChannelFieldValue,
   parseFrequencyMHz,
@@ -21,8 +26,14 @@ import {
   serializeChannelFieldValue,
   toneSelectItems,
   toneToKey,
+  withDcsPolarity,
   type ChannelPatch,
 } from '~/utils/channel-edit';
+import {
+  describeChannelTones,
+  rxToneMuteWarning,
+  rxToneMuteWarningMessage,
+} from '~/utils/channel-tone-summary';
 import { settingsFieldHelp } from '~/utils/settings-field-help';
 import type { PrivilegeAssessment, RadioPrivilegeChoice } from '~/utils/license-people';
 import type { SavedChannel } from '~/utils/saved-channels-db';
@@ -90,6 +101,57 @@ const radioChannel = computed(() => {
 
 const nameMaxLength = computed(() => channelNameMaxLength(props.memoryMap));
 const toneItems = toneSelectItems();
+const dcsPolarityItems = computed(() => {
+  const items = dcsPolaritySelectItems;
+
+  if (memoryMapSupportsInvertedDcs(props.memoryMap)) {
+    return items;
+  }
+
+  return items.map((item) => ({ ...item, disabled: item.value === 'R' }));
+});
+
+const invertedDcsSupported = computed(() => memoryMapSupportsInvertedDcs(props.memoryMap));
+
+const tonePreview = computed(() => {
+  const channel = radioChannel.value;
+
+  if (!channel) {
+    return undefined;
+  }
+
+  const receiveHz = parseFrequencyMHz(receiveMHz.value);
+  const transmitHz = parseFrequencyMHz(transmitMHz.value);
+
+  return describeChannelTones({
+    receiveFrequency: receiveHz,
+    transmitFrequency: transmitHz,
+    receiveTone: channel.receiveTone,
+    transmitTone: channel.transmitTone,
+  });
+});
+
+const rxToneWarning = computed(() => {
+  const channel = radioChannel.value;
+
+  if (!channel) {
+    return undefined;
+  }
+
+  const receiveHz = parseFrequencyMHz(receiveMHz.value);
+  const transmitHz = parseFrequencyMHz(transmitMHz.value);
+
+  if (receiveHz === undefined || transmitHz === undefined) {
+    return undefined;
+  }
+
+  return rxToneMuteWarning({
+    receiveFrequency: receiveHz,
+    transmitFrequency: transmitHz,
+    receiveTone: channel.receiveTone,
+    transmitTone: channel.transmitTone,
+  });
+});
 const extraFields = computed(() => (props.memoryMap ? collectChannelMemoryMapUiFields(props.memoryMap) : []));
 
 const isUv5r = computed(() => props.memoryMap?.description?.includes('UV-5R') ?? false);
@@ -349,7 +411,39 @@ function commitFrequency(kind: 'receive' | 'transmit'): void {
 }
 
 function updateTone(kind: 'receive' | 'transmit', key: string): void {
-  const tone = keyToTone(key);
+  const current =
+    kind === 'receive' ? radioChannel.value?.receiveTone : radioChannel.value?.transmitTone;
+  let tone = keyToTone(key);
+
+  if (
+    tone.type === RadioToneType.DCS &&
+    current?.type === RadioToneType.DCS &&
+    current.polarity === 'R' &&
+    invertedDcsSupported.value
+  ) {
+    tone = { ...tone, polarity: 'R' };
+  }
+
+  if (kind === 'receive') {
+    patchCurrent({ receiveTone: tone });
+    return;
+  }
+
+  patchCurrent({ transmitTone: tone });
+}
+
+function updateDcsPolarity(kind: 'receive' | 'transmit', polarity: string): void {
+  const channel = radioChannel.value;
+
+  if (!channel || polarity !== 'R' && polarity !== 'N') {
+    return;
+  }
+
+  const inverted = polarity === 'R' && invertedDcsSupported.value;
+  const tone =
+    kind === 'receive'
+      ? withDcsPolarity(channel.receiveTone, inverted)
+      : withDcsPolarity(channel.transmitTone, inverted);
 
   if (kind === 'receive') {
     patchCurrent({ receiveTone: tone });
@@ -612,30 +706,70 @@ function submitCreate(): void {
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
-          <UFormField label="RX Tone" :ui="receiveToneHelp ? { labelWrapper: 'justify-start' } : undefined">
-            <template v-if="receiveToneHelp" #hint>
-              <HelpTooltip :menu="receiveToneHelp.menu" :text="receiveToneHelp.text" />
-            </template>
-            <USelect
-              :model-value="toneToKey(radioChannel.receiveTone)"
-              :items="toneItems"
+          <div class="space-y-2">
+            <UFormField label="RX Tone" :ui="receiveToneHelp ? { labelWrapper: 'justify-start' } : undefined">
+              <template v-if="receiveToneHelp" #hint>
+                <HelpTooltip :menu="receiveToneHelp.menu" :text="receiveToneHelp.text" />
+              </template>
+              <USelect
+                :model-value="toneToKey(radioChannel.receiveTone)"
+                :items="toneItems"
+                class="w-full"
+                @update:model-value="updateTone('receive', String($event))"
+              />
+            </UFormField>
+            <UToggleGroup
+              v-if="isActiveDcsTone(radioChannel.receiveTone)"
+              :model-value="dcsPolarityKey(radioChannel.receiveTone)"
+              attached
+              color="neutral"
+              variant="outline"
+              active-variant="subtle"
+              :items="dcsPolarityItems"
+              size="xs"
               class="w-full"
-              @update:model-value="updateTone('receive', String($event))"
+              @update:model-value="updateDcsPolarity('receive', String($event))"
             />
-          </UFormField>
+          </div>
 
-          <UFormField label="TX Tone" :ui="transmitToneHelp ? { labelWrapper: 'justify-start' } : undefined">
-            <template v-if="transmitToneHelp" #hint>
-              <HelpTooltip :menu="transmitToneHelp.menu" :text="transmitToneHelp.text" />
-            </template>
-            <USelect
-              :model-value="toneToKey(radioChannel.transmitTone)"
-              :items="toneItems"
+          <div class="space-y-2">
+            <UFormField label="TX Tone" :ui="transmitToneHelp ? { labelWrapper: 'justify-start' } : undefined">
+              <template v-if="transmitToneHelp" #hint>
+                <HelpTooltip :menu="transmitToneHelp.menu" :text="transmitToneHelp.text" />
+              </template>
+              <USelect
+                :model-value="toneToKey(radioChannel.transmitTone)"
+                :items="toneItems"
+                class="w-full"
+                @update:model-value="updateTone('transmit', String($event))"
+              />
+            </UFormField>
+            <UToggleGroup
+              v-if="isActiveDcsTone(radioChannel.transmitTone)"
+              :model-value="dcsPolarityKey(radioChannel.transmitTone)"
+              attached
+              color="neutral"
+              variant="outline"
+              active-variant="subtle"
+              :items="dcsPolarityItems"
+              size="xs"
               class="w-full"
-              @update:model-value="updateTone('transmit', String($event))"
+              @update:model-value="updateDcsPolarity('transmit', String($event))"
             />
-          </UFormField>
+          </div>
         </div>
+
+        <p v-if="tonePreview" class="text-xs text-muted">
+          {{ tonePreview }}
+        </p>
+
+        <UAlert
+          v-if="rxToneWarning"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-triangle-alert"
+          :description="rxToneMuteWarningMessage(rxToneWarning)"
+        />
 
         <div v-if="extraFields.length > 0" class="settings-fields-grid" :style="settingsFieldsGridStyle">
           <UFormField

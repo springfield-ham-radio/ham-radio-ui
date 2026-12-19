@@ -6,7 +6,9 @@ import type {
   RadioMemoryMapStruct,
   RadioSettingValue,
 } from '@springfield/ham-radio-api';
+import { RadioToneType } from '@springfield/ham-radio-api';
 import { parseSeekAddress, radioAddressToBufferOffset } from '@springfield/ham-radio-utils';
+import { formatRadioToneDisplay } from '~/utils/tone-display';
 
 export type CodecFieldRole = 'records' | 'names' | 'extras';
 
@@ -640,7 +642,14 @@ export function formatCodecSettingValue(value: RadioSettingValue | undefined, sl
     }
 
     if (tone.mode === 'dcs' && typeof tone.code === 'number') {
-      return `DCS ${String(tone.code).padStart(3, '0')}${tone.polarity === 'R' ? 'R' : 'N'}`;
+      return formatRadioToneDisplay(
+        {
+          tone: tone.code,
+          type: RadioToneType.DCS,
+          polarity: tone.polarity === 'R' ? 'R' : undefined,
+        },
+        'saved',
+      );
     }
   }
 

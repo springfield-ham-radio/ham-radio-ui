@@ -1,12 +1,21 @@
 <script setup lang="ts">
 import type { RadioChannel } from '@springfield/ham-radio-api';
 import {
+  dcsPolarityKey,
+  dcsPolaritySelectItems,
   formatFrequencyMHz,
+  isActiveDcsTone,
   keyToTone,
   parseFrequencyMHz,
   toneSelectItems,
   toneToKey,
+  withDcsPolarity,
 } from '~/utils/channel-edit';
+import {
+  describeChannelTones,
+  rxToneMuteWarning,
+  rxToneMuteWarningMessage,
+} from '~/utils/channel-tone-summary';
 import { parseLinkedNode } from '~/utils/linked-nodes';
 import { createBlankRadioChannel, type RepeaterUse, type SavedChannel } from '~/utils/saved-channels-db';
 
@@ -52,6 +61,8 @@ const receiveMHz = ref('');
 const transmitMHz = ref('');
 const receiveToneKey = ref('none');
 const transmitToneKey = ref('none');
+const receiveDcsPolarity = ref<'N' | 'R'>('N');
+const transmitDcsPolarity = ref<'N' | 'R'>('N');
 const notes = ref('');
 const isRepeater = ref(false);
 const repeaterUse = shallowRef<RepeaterUse>('open');
@@ -75,6 +86,35 @@ const transmitError = ref<string | undefined>();
 const isSaving = ref(false);
 
 const toneItems = toneSelectItems();
+const dcsPolarityItems = dcsPolaritySelectItems;
+
+const tonePreview = computed(() => {
+  const receiveHz = parseFrequencyMHz(receiveMHz.value);
+  const transmitHz = parseFrequencyMHz(transmitMHz.value);
+
+  return describeChannelTones({
+    receiveFrequency: receiveHz,
+    transmitFrequency: transmitHz,
+    receiveTone: withDcsPolarity(keyToTone(receiveToneKey.value), receiveDcsPolarity.value === 'R'),
+    transmitTone: withDcsPolarity(keyToTone(transmitToneKey.value), transmitDcsPolarity.value === 'R'),
+  });
+});
+
+const rxToneWarning = computed(() => {
+  const receiveHz = parseFrequencyMHz(receiveMHz.value);
+  const transmitHz = parseFrequencyMHz(transmitMHz.value);
+
+  if (receiveHz === undefined || transmitHz === undefined) {
+    return undefined;
+  }
+
+  return rxToneMuteWarning({
+    receiveFrequency: receiveHz,
+    transmitFrequency: transmitHz,
+    receiveTone: withDcsPolarity(keyToTone(receiveToneKey.value), receiveDcsPolarity.value === 'R'),
+    transmitTone: withDcsPolarity(keyToTone(transmitToneKey.value), transmitDcsPolarity.value === 'R'),
+  });
+});
 const useItems = [
   { label: 'Open', value: 'open' },
   { label: 'Closed', value: 'closed' },
@@ -105,6 +145,8 @@ watch(
     transmitMHz.value = formatFrequencyMHz(source.transmitFrequency);
     receiveToneKey.value = toneToKey(source.receiveTone);
     transmitToneKey.value = toneToKey(source.transmitTone);
+    receiveDcsPolarity.value = dcsPolarityKey(source.receiveTone);
+    transmitDcsPolarity.value = dcsPolarityKey(source.transmitTone);
     notes.value = props.channel?.notes ?? '';
     isRepeater.value = props.channel?.kind === 'repeater';
     repeaterUse.value = props.channel?.use ?? 'open';
@@ -128,6 +170,18 @@ watch(
     isSaving.value = false;
   },
 );
+
+watch(receiveToneKey, (key) => {
+  if (!isActiveDcsTone(keyToTone(key))) {
+    receiveDcsPolarity.value = 'N';
+  }
+});
+
+watch(transmitToneKey, (key) => {
+  if (!isActiveDcsTone(keyToTone(key))) {
+    transmitDcsPolarity.value = 'N';
+  }
+});
 
 function close(): void {
   emit('update:open', false);
@@ -215,8 +269,8 @@ async function save(): Promise<void> {
     name: name.value.trim() || undefined,
     receiveFrequency: receiveHz,
     transmitFrequency: transmitHz,
-    receiveTone: keyToTone(receiveToneKey.value),
-    transmitTone: keyToTone(transmitToneKey.value),
+    receiveTone: withDcsPolarity(keyToTone(receiveToneKey.value), receiveDcsPolarity.value === 'R'),
+    transmitTone: withDcsPolarity(keyToTone(transmitToneKey.value), transmitDcsPolarity.value === 'R'),
   };
 
   const trimmedNotes = notes.value.trim();
@@ -284,14 +338,52 @@ async function save(): Promise<void> {
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
-          <UFormField label="RX Tone">
-            <USelect v-model="receiveToneKey" :items="toneItems" class="w-full" />
-          </UFormField>
+          <div class="space-y-2">
+            <UFormField label="RX Tone">
+              <USelect v-model="receiveToneKey" :items="toneItems" class="w-full" />
+            </UFormField>
+            <UToggleGroup
+              v-if="isActiveDcsTone(keyToTone(receiveToneKey))"
+              v-model="receiveDcsPolarity"
+              attached
+              color="neutral"
+              variant="outline"
+              active-variant="subtle"
+              :items="dcsPolarityItems"
+              size="xs"
+              class="w-full"
+            />
+          </div>
 
-          <UFormField label="TX Tone">
-            <USelect v-model="transmitToneKey" :items="toneItems" class="w-full" />
-          </UFormField>
+          <div class="space-y-2">
+            <UFormField label="TX Tone">
+              <USelect v-model="transmitToneKey" :items="toneItems" class="w-full" />
+            </UFormField>
+            <UToggleGroup
+              v-if="isActiveDcsTone(keyToTone(transmitToneKey))"
+              v-model="transmitDcsPolarity"
+              attached
+              color="neutral"
+              variant="outline"
+              active-variant="subtle"
+              :items="dcsPolarityItems"
+              size="xs"
+              class="w-full"
+            />
+          </div>
         </div>
+
+        <p v-if="tonePreview" class="text-xs text-muted">
+          {{ tonePreview }}
+        </p>
+
+        <UAlert
+          v-if="rxToneWarning"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-triangle-alert"
+          :description="rxToneMuteWarningMessage(rxToneWarning)"
+        />
 
         <UFormField label="Notes" description="Not written to radios.">
           <UTextarea v-model="notes" :rows="3" class="w-full" autoresize />

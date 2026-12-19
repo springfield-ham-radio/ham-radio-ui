@@ -53,6 +53,18 @@ function dtcsCode(tone: RadioTone | undefined): string | undefined {
   return String(Math.trunc(tone.tone)).padStart(3, '0');
 }
 
+function dcsPolarityChar(tone: RadioTone | undefined): 'N' | 'R' {
+  if (!tone || tone.tone <= 0 || tone.type !== RadioToneType.DCS || tone.polarity !== 'R') {
+    return 'N';
+  }
+
+  return 'R';
+}
+
+function chirpDtcsPolarity(transmitTone: RadioTone | undefined, receiveTone: RadioTone | undefined): string {
+  return `${dcsPolarityChar(transmitTone)}${dcsPolarityChar(receiveTone)}`;
+}
+
 function preferredLocation(channel: SavedChannel): number | undefined {
   const key = channel.sourceKey;
 
@@ -195,11 +207,36 @@ function chirpToneColumns(
   }
 
   if (txDcs && !txCtcss && !rxOn) {
-    return { tone: 'DTCS', ...defaults, dtcsCode: txDcs, rxDtcsCode: txDcs };
+    const polarity = chirpDtcsPolarity(transmitTone, receiveTone);
+
+    if (polarity === 'RN') {
+      return {
+        tone: 'Cross',
+        ...defaults,
+        dtcsCode: txDcs,
+        rxDtcsCode: DEFAULT_DTCS,
+        dtcsPolarity: 'RN',
+        crossMode: 'DTCS->',
+      };
+    }
+
+    return {
+      tone: 'DTCS',
+      ...defaults,
+      dtcsCode: txDcs,
+      rxDtcsCode: txDcs,
+      dtcsPolarity: polarity,
+    };
   }
 
   if (txDcs && rxDcs && txDcs === rxDcs && !txCtcss && !rxCtcss) {
-    return { tone: 'DTCS', ...defaults, dtcsCode: txDcs, rxDtcsCode: txDcs };
+    return {
+      tone: 'DTCS',
+      ...defaults,
+      dtcsCode: txDcs,
+      rxDtcsCode: txDcs,
+      dtcsPolarity: chirpDtcsPolarity(transmitTone, receiveTone),
+    };
   }
 
   let crossMode = DEFAULT_CROSS;
@@ -228,7 +265,7 @@ function chirpToneColumns(
     cToneFreq: rxCtcss ?? DEFAULT_CTCSS_HZ,
     dtcsCode: txDcs ?? DEFAULT_DTCS,
     rxDtcsCode: rxDcs ?? DEFAULT_DTCS,
-    dtcsPolarity: DEFAULT_POLARITY,
+    dtcsPolarity: chirpDtcsPolarity(transmitTone, receiveTone),
     crossMode,
   };
 }
