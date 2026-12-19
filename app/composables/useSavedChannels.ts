@@ -46,9 +46,10 @@ import { fillRepeaterBookUseAndOnAir } from '~/utils/repeaterbook-listings';
 import {
   importedRepeaterNotes,
   importedRepeaterToRadioChannel,
-  parseRepeaterImportCsv,
   type ParsedRepeater,
 } from '~/utils/repeater-import';
+import { decodeUtf8DelimitedText } from '~/utils/delimited-text';
+import { useImportReport } from '~/composables/useImportReport';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import {
@@ -72,6 +73,7 @@ import {
 
 export function useSavedChannels() {
   const toast = useToast();
+  const { showImportReport } = useImportReport();
   const channels = useState<SavedChannel[]>('saved-channels', () => []);
   const storedGroups = useState<ChannelGroup[]>('channel-groups', () => []);
   const { visibleGroups: predefinedGroups } = usePredefinedChannelGroups();
@@ -360,6 +362,87 @@ export function useSavedChannels() {
     }
   }
 
+  async function removeChannelsWithUndo(ids: readonly RadioChannelId[]): Promise<number> {
+    const unique = [...new Set(ids)].filter((id) => !isPredefinedChannelId(id));
+
+    if (unique.length === 0) {
+      return 0;
+    }
+
+    const channelSnapshots = channels.value.filter((channel) => unique.includes(channel.id));
+    const membershipSnapshots = memberships.value.filter((membership) => unique.includes(membership.channelId));
+
+    try {
+      const statements: SqlStatement[] = [];
+      const executor = recordingSqlExecutor(statements);
+      await deleteSavedChannels(unique, executor);
+      await commitSqlTransaction(statements);
+
+      const removed = new Set(unique);
+      channels.value = channels.value.filter((channel) => !removed.has(channel.id));
+      memberships.value = memberships.value.filter((membership) => !removed.has(membership.channelId));
+
+      toast.add({
+        title: unique.length === 1 ? 'Channel removed' : 'Channels removed',
+        description:
+          unique.length === 1
+            ? 'The channel was deleted from the library.'
+            : `${unique.length} channels were deleted from the library.`,
+        color: 'success',
+        icon: 'i-lucide-trash-2',
+        actions: [
+          {
+            label: 'Undo',
+            onClick: () => {
+              void (async () => {
+                try {
+                  const restoreStatements: SqlStatement[] = [];
+                  const restoreExecutor = recordingSqlExecutor(restoreStatements);
+                  await insertSavedChannelModels(channelSnapshots, restoreExecutor);
+
+                  for (const membership of membershipSnapshots) {
+                    await addChannelsToGroup(membership.groupId, [membership.channelId], restoreExecutor);
+                  }
+
+                  await commitSqlTransaction(restoreStatements);
+                  await reloadLibrary();
+
+                  toast.add({
+                    title: 'Removal undone',
+                    description:
+                      unique.length === 1
+                        ? 'The channel was restored with its group memberships.'
+                        : `${unique.length} channels were restored with their group memberships.`,
+                    color: 'success',
+                    icon: 'i-lucide-undo-2',
+                  });
+                } catch (cause) {
+                  const message = cause instanceof Error ? cause.message : 'Failed to undo channel removal';
+                  toast.add({
+                    title: 'Could not undo removal',
+                    description: message,
+                    color: 'error',
+                    icon: 'i-lucide-circle-alert',
+                  });
+                }
+              })();
+            },
+          },
+        ],
+      });
+      return unique.length;
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Failed to delete channels';
+      toast.add({
+        title: 'Could not delete channels',
+        description: message,
+        color: 'error',
+        icon: 'i-lucide-circle-alert',
+      });
+      throw cause;
+    }
+  }
+
   function refuseEmptyChannelExport(fromCurrentView: boolean, count: number): boolean {
     if (count > 0) {
       return false;
@@ -480,14 +563,22 @@ export function useSavedChannels() {
     }
 
     try {
-      const text = input.file?.text ?? (await readChannelLibraryCsvWithPicker());
+      const picked =
+        input.file?.text !== undefined || input.file?.bytes !== undefined
+          ? {
+              text:
+                input.file.text ??
+                decodeUtf8DelimitedText(input.file.bytes ?? new Uint8Array()),
+              name: input.file.name,
+            }
+          : await readChannelLibraryCsvWithPicker();
 
-      if (text === undefined) {
+      if (!picked) {
         return 0;
       }
 
       const rendered = await importExportEntry(IMPORT_EXPORT_IDS.importChannelsCsv).handler({
-        file: { text, name: input.file?.name },
+        file: { text: picked.text, name: picked.name, bytes: input.file?.bytes },
       });
       const parsed = rendered.document;
 
@@ -495,12 +586,21 @@ export function useSavedChannels() {
         return 0;
       }
 
-      if (parsed.channels.length === 0) {
+      if (parsed.channels.length === 0 && parsed.issues.length === 0) {
         toast.add({
           title: 'Nothing to import',
-          description: 'The CSV file did not contain any channels.',
+          description: 'The file did not contain any channels.',
           color: 'warning',
           icon: 'i-lucide-file-up',
+        });
+        return 0;
+      }
+
+      if (parsed.channels.length === 0 && parsed.issues.length > 0) {
+        showImportReport({
+          imported: 0,
+          skipped: parsed.issues.length,
+          issues: parsed.issues,
         });
         return 0;
       }
@@ -528,7 +628,7 @@ export function useSavedChannels() {
       );
 
       if (parsed.source === 'repeaterbook' && isTauriRuntime()) {
-        const repeaters = await fillRepeaterBookUseAndOnAir(parseRepeaterImportCsv(text).repeaters, (url) =>
+        const repeaters = await fillRepeaterBookUseAndOnAir(parsed.repeaters ?? [], (url) =>
           invoke<string>('fetch_repeaterbook_search', { url }),
         );
         models = repeaters.map((repeater) => savedChannelFromParsedRepeater(repeater));
@@ -561,12 +661,20 @@ export function useSavedChannels() {
       const destination = activeGroup.value ? activeGroup.value.name : 'the library';
       const description = `${formatLibraryImportSummary(plan.added, plan.updated, plan.unchanged)} from ${sourceLabel} in ${destination}.`;
 
-      toast.add({
-        title: parsed.source === 'library' ? 'Library imported' : 'Repeaters imported',
-        description,
-        color: 'success',
-        icon: 'i-lucide-file-up',
-      });
+      if (parsed.issues.length > 0) {
+        showImportReport({
+          imported: parsed.channels.length,
+          skipped: parsed.issues.length,
+          issues: parsed.issues,
+        });
+      } else {
+        toast.add({
+          title: parsed.source === 'library' ? 'Library imported' : 'Repeaters imported',
+          description,
+          color: 'success',
+          icon: 'i-lucide-file-up',
+        });
+      }
       return plan.added;
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Failed to import channel library';
@@ -910,6 +1018,7 @@ export function useSavedChannels() {
     updateChannel,
     removeChannel,
     removeChannels,
+    removeChannelsWithUndo,
     exportLibraryCsv,
     exportChirpLibraryCsv,
     importLibraryCsv,
