@@ -5,6 +5,8 @@ import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { runImportExport } from '~/importExport/registry';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { openRadioPopoutWindow } from '~/utils/radio-popout-window';
+import { parseBackupFileName } from '~/utils/radio-image-backup';
+import { saveRadioImageBackup } from '~/utils/radio-image-backup-io';
 
 function extensionFromPath(path: string): string {
   const base = path.replaceAll('\\', '/').split('/').pop() ?? path;
@@ -43,13 +45,9 @@ export default defineNuxtPlugin(() => {
     }
 
     if (ext === 'adi') {
+      const text = await invoke<string>('load_text_file', { path });
       await router.push('/log');
-      toast.add({
-        title: 'ADIF file dropped',
-        description: 'Choose Import on the Log page to finish bringing in contacts from ADIF.',
-        color: 'info',
-        icon: 'i-lucide-file-up',
-      });
+      await useStationLog().importAdifFromText(text);
       return;
     }
 
@@ -64,9 +62,18 @@ export default defineNuxtPlugin(() => {
         return;
       }
 
-      const bytes = await invoke<number[]>('load_binary_file', { path });
+      const bytes = Uint8Array.from(await invoke<number[]>('load_binary_file', { path }));
+
+      if (parseBackupFileName(name)) {
+        await saveRadioImageBackup(name, bytes);
+        await runImportExport(IMPORT_EXPORT_IDS.restoreRadioImage, {
+          file: { name },
+        });
+        return;
+      }
+
       await runImportExport(IMPORT_EXPORT_IDS.openMemory, {
-        file: { name, bytes: Uint8Array.from(bytes) },
+        file: { name, bytes },
       });
     }
   }

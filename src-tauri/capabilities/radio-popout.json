@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "radio-popout",
+  "description": "Radio pop-out windows share the main app's radio state. They use the same commands as the main window except creating further windows.",
+  "windows": ["radio-popout-*"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-close",
+    "core:window:allow-set-focus",
+    "core:event:allow-emit",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "serialplugin:default",
+    "dialog:default",
+    "opener:default",
+    "sql:default",
+    "sql:allow-execute",
+    "process:default",
+    "os:default"
+  ]
+}

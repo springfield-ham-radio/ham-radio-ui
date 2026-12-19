@@ -8,14 +8,6 @@ export interface SplitPaneAssignment {
   focus: SplitPaneSide;
 }
 
-export function migrateRadioBoardLayout(raw: unknown): RadioBoardLayout {
-  if (raw === 'split' || raw === 'tile') {
-    return 'split';
-  }
-
-  return 'single';
-}
-
 export function layoutUsesSplit(layout: RadioBoardLayout): boolean {
   return layout === 'split';
 }
@@ -37,23 +29,6 @@ export function cardIdInSplitPane(
   }
 
   return undefined;
-}
-
-/**
- * Cards visible in split layout (left then right, skipping empty slots).
- */
-export function splitVisibleCardIds(assignment: SplitPaneAssignment): string[] {
-  const ids: string[] = [];
-
-  if (assignment.leftId) {
-    ids.push(assignment.leftId);
-  }
-
-  if (assignment.rightId && assignment.rightId !== assignment.leftId) {
-    ids.push(assignment.rightId);
-  }
-
-  return ids;
 }
 
 export function reconcileSplitAssignment(

@@ -141,6 +141,43 @@ export function useStationLog() {
     }
   }
 
+  async function importAdifFromText(text: string): Promise<number> {
+    const parsed = parseStationLogAdif(text);
+
+    if (parsed.qsos.length === 0) {
+      toast.add({
+        title: 'Nothing to import',
+        description:
+          parsed.skipped > 0
+            ? 'The ADIF file had records, but none included CALL and QSO_DATE.'
+            : 'The ADIF file did not contain any contacts.',
+        color: 'warning',
+        icon: 'i-lucide-file-up',
+      });
+      return 0;
+    }
+
+    const models = adifInputsToStationLogQsos(parsed.qsos);
+    await insertStationLogQsos(models);
+    qsos.value = await listStationLogQsos();
+
+    const skippedNote =
+      parsed.skipped > 0
+        ? ` ${parsed.skipped} incomplete record${parsed.skipped === 1 ? ' was' : 's were'} skipped.`
+        : '';
+
+    toast.add({
+      title: 'Log imported',
+      description:
+        models.length === 1
+          ? `1 contact was imported from ADIF.${skippedNote}`
+          : `${models.length} contacts were imported from ADIF.${skippedNote}`,
+      color: 'success',
+      icon: 'i-lucide-file-up',
+    });
+    return models.length;
+  }
+
   async function importAdif(): Promise<number> {
     try {
       const text = await readStationLogAdifWithPicker();
@@ -149,40 +186,7 @@ export function useStationLog() {
         return 0;
       }
 
-      const parsed = parseStationLogAdif(text);
-
-      if (parsed.qsos.length === 0) {
-        toast.add({
-          title: 'Nothing to import',
-          description:
-            parsed.skipped > 0
-              ? 'The ADIF file had records, but none included CALL and QSO_DATE.'
-              : 'The ADIF file did not contain any contacts.',
-          color: 'warning',
-          icon: 'i-lucide-file-up',
-        });
-        return 0;
-      }
-
-      const models = adifInputsToStationLogQsos(parsed.qsos);
-      await insertStationLogQsos(models);
-      qsos.value = await listStationLogQsos();
-
-      const skippedNote =
-        parsed.skipped > 0
-          ? ` ${parsed.skipped} incomplete record${parsed.skipped === 1 ? ' was' : 's were'} skipped.`
-          : '';
-
-      toast.add({
-        title: 'Log imported',
-        description:
-          models.length === 1
-            ? `1 contact was imported from ADIF.${skippedNote}`
-            : `${models.length} contacts were imported from ADIF.${skippedNote}`,
-        color: 'success',
-        icon: 'i-lucide-file-up',
-      });
-      return models.length;
+      return await importAdifFromText(text);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Failed to import station log';
       toast.add({
@@ -207,5 +211,6 @@ export function useStationLog() {
     removeQso,
     exportAdif,
     importAdif,
+    importAdifFromText,
   };
 }

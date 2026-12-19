@@ -25,18 +25,6 @@ export function shortcutDigitKey(index: number, mac: boolean): string {
   return `${prefix}${index}`;
 }
 
-export function shortcutKeysForSections(mac: boolean): Record<string, AppSectionId> {
-  const keys: Record<string, AppSectionId> = {};
-
-  SECTION_SHORTCUT_INDEX.forEach((sectionId, index) => {
-    if (sectionId) {
-      keys[shortcutDigitKey(index + 1, mac)] = sectionId;
-    }
-  });
-
-  return keys;
-}
-
 export function isEditableShortcutTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;

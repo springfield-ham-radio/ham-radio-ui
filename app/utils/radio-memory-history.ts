@@ -160,6 +160,15 @@ export function isRadioMemoryHistoryUnsaved(history: RadioMemoryHistory | undefi
   return history !== undefined && history.index !== history.cleanIndex;
 }
 
+/** Edits since the last clean mark on this card (for unsaved badges). */
+export function radioMemoryUnsavedStepCount(history: RadioMemoryHistory | undefined): number {
+  if (!history) {
+    return 0;
+  }
+
+  return Math.abs(history.index - history.cleanIndex);
+}
+
 export function undoLabelForHistory(history: RadioMemoryHistory | undefined): string | undefined {
   if (!history || history.index <= 0) {
     return undefined;

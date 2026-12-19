@@ -76,7 +76,3 @@ export function filterPaletteItems(items: readonly CommandPaletteItem[], query: 
     return haystack.includes(needle);
   });
 }
-
-export function palettePathForSection(sectionId: AppSectionId): string {
-  return sectionDefinition(sectionId).path;
-}

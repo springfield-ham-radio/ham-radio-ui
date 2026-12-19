@@ -167,7 +167,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
         app,
         "View",
         true,
-        &[&toggle_sidebar, &pop_out_radio, &PredefinedMenuItem::separator(app)?, &zoom_in, &zoom_out, &zoom_reset],
+        &[&toggle_sidebar, &PredefinedMenuItem::separator(app)?, &zoom_in, &zoom_out, &zoom_reset],
     )?;
     let app_quit = MenuItem::with_id(app, "app-quit", "Quit HamBench", true, Some("CmdOrCtrl+Q"))?;
 
@@ -224,6 +224,8 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
             &[
                 &PredefinedMenuItem::minimize(app, None)?,
                 &PredefinedMenuItem::maximize(app, None)?,
+                &PredefinedMenuItem::separator(app)?,
+                &pop_out_radio,
                 &PredefinedMenuItem::separator(app)?,
                 &PredefinedMenuItem::close_window(app, None)?,
             ],
@@ -320,6 +322,17 @@ fn save_binary_file(path: String, contents: Vec<u8>) -> Result<(), String> {
 #[tauri::command]
 fn load_text_file(path: String) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn load_binary_file(path: String) -> Result<Vec<u8>, String> {
+    let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
+
+    if bytes.is_empty() {
+        return Err("The file is empty".into());
+    }
+
+    Ok(bytes)
 }
 
 /// RepeaterBook requires an identifying User-Agent.
@@ -691,6 +704,7 @@ CREATE INDEX idx_aprs_stations_last_heard ON aprs_stations(last_heard_at DESC);
             save_text_file,
             save_binary_file,
             load_text_file,
+            load_binary_file,
             sqlite_transaction::execute_sqlite_transaction,
             radio_image_backup::radio_image_backups_directory,
             radio_image_backup::open_radio_image_backups_directory,

@@ -16,14 +16,8 @@ export function useShellSidebar() {
     persist();
   }
 
-  function setCollapsed(value: boolean): void {
-    collapsed.value = value;
-    persist();
-  }
-
   return {
     collapsed,
     toggle,
-    setCollapsed,
   };
 }

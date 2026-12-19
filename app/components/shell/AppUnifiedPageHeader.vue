@@ -26,8 +26,9 @@ const compactSecondaryAction = computed(
 <template>
   <header
     ref="root"
-    class="v4-unified-header v4-no-drag flex shrink-0 items-center justify-between gap-3 border-b border-default px-4"
+    class="v4-unified-header flex shrink-0 items-center justify-between gap-3 border-b border-default px-4"
     data-test="unified-page-header"
+    data-tauri-drag-region
   >
     <div class="flex min-w-0 flex-1 items-center gap-2">
       <h1 class="truncate text-base font-semibold tracking-tight text-highlighted">
@@ -54,7 +55,7 @@ const compactSecondaryAction = computed(
         />
       </slot>
     </div>
-    <div class="flex shrink-0 items-center gap-2">
+    <div class="v4-no-drag flex shrink-0 items-center gap-2">
       <slot name="secondary" :compact="compactSecondaryAction" />
       <slot name="primary" :compact="compactPrimaryAction" />
     </div>

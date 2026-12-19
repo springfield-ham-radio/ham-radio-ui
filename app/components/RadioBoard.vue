@@ -56,6 +56,7 @@ const { disconnect } = useCat();
 const { confirmCloseDiscard } = useUnsavedMemoryConfirm();
 const pageBody = useTemplateRef<HTMLElement>('pageBody');
 const { scrolled, onScroll } = useScrolledShadow(pageBody);
+const cardConnectionLookup = useCardConnectionLookup();
 const route = useRoute();
 const isPopout = computed(() => typeof route.query.popout === 'string' && route.query.popout.length > 0);
 const { close: closeOnboarding, settled: onboardingSettled } = useOnboarding();
@@ -353,8 +354,6 @@ const addRadioItems = computed<DropdownMenuItem[][]>(() =>
 
 const splitMode = computed(() => layoutUsesSplit(layout.value) && openRadios.value.length > 0 && !isPopout.value);
 
-const cardConnectionLookup = useCardConnectionLookup();
-
 const contextRadioId = computed(() => {
   if (isPopout.value) {
     return String(route.query.popout);
@@ -565,9 +564,12 @@ async function closeRadio(id: string): Promise<void> {
               :guest="cardById(pane.id!)?.guest !== undefined"
               :focused="splitFocus === pane.side"
               embedded
+              show-popout
               fill
+              :connection="buildCardConnectionStatus(pane.id!, cardConnectionLookup)"
               @focus="focusSplitPane(pane.side)"
               @close="closeSplitPane(pane.side)"
+              @popout="void openRadioPopoutWindow(pane.id!, radioForCardId(pane.id)!.name)"
               @save-radio="savingGuestCardId = pane.id"
             />
             <div v-else class="flex flex-1 items-center justify-center text-sm text-muted">

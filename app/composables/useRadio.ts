@@ -91,6 +91,7 @@ import {
   type RadioImageBackupCapture,
 } from '~/utils/radio-image-backup';
 import { createTauriRadioImageBackupStore, loadRadioImageBackup } from '~/utils/radio-image-backup-io';
+import { publishRadioPopoutSession } from '~/utils/radio-popout-sync';
 import { radioCardIdKey } from '~/composables/radio-card-context';
 import type { GuestRadio } from '~/utils/radio-board';
 import { writeRememberedRadio } from '~/utils/remembered-radio';
@@ -115,6 +116,7 @@ import {
   cloneRadioProgram,
   createRadioMemoryHistory,
   isRadioMemoryHistoryUnsaved,
+  radioMemoryUnsavedStepCount,
   markRadioMemoryHistoryClean,
   redoLabelForHistory,
   redoRadioMemoryHistory,
@@ -366,10 +368,15 @@ export function useRadio() {
     }
 
     const current = sessions.value[id] ?? emptyRadioCardSession();
+    const next = { ...current, ...patch };
     sessions.value = {
       ...sessions.value,
-      [id]: { ...current, ...patch },
+      [id]: next,
     };
+
+    if (import.meta.client) {
+      publishRadioPopoutSession(id, next);
+    }
   }
 
   /**
@@ -762,6 +769,24 @@ export function useRadio() {
 
   function cardMemoryUnsaved(id: string): boolean {
     return isRadioMemoryHistoryUnsaved(sessions.value[id]?.memoryHistory);
+  }
+
+  function cardMemoryUnsavedCount(id: string): number {
+    return radioMemoryUnsavedStepCount(sessions.value[id]?.memoryHistory);
+  }
+
+  /** Push the latest in-memory session for this card to shared pop-out storage. */
+  function primePopoutSync(id: string): void {
+    const session = readSession(id);
+
+    if (session && import.meta.client) {
+      publishRadioPopoutSession(id, session);
+    }
+  }
+
+  /** Replace a card session from shared pop-out storage (remote sync). */
+  function applyPopoutSessionSnapshot(id: string, snapshot: RadioCardSession): void {
+    patchSession(id, snapshot);
   }
 
   const anyMemoryUnsaved = computed(() =>
@@ -2787,10 +2812,33 @@ export function useRadio() {
       if (file?.text) {
         picked = { text: file.text, path: file.name ?? 'memory.json' };
       } else if (file?.bytes) {
+        const saved = boundRadio(sessionId);
+        const backup = file.name ? parseBackupFileName(file.name) : undefined;
+        let radioId: RadioId | undefined;
+
+        if (backup) {
+          radioId = matchBackupConfiguration(configurations.value, backup)?.id;
+        } else if (saved) {
+          radioId = configurations.value.find((config) => String(config.id.model) === saved.model)?.id;
+        }
+
+        if (!radioId) {
+          toast.add({
+            title: 'Open memory image',
+            description:
+              'Open a radio card whose model matches this image, or drop a HamBench image backup with a recognized file name.',
+            color: 'warning',
+            icon: 'i-lucide-triangle-alert',
+          });
+          return;
+        }
+
+        await applyLoadedMemory(file.bytes, radioId, sessionId);
+        patchSession(sessionId, { memoryFilePath: file.name });
         toast.add({
-          title: 'Open memory image',
-          description: 'Use Open Memory on the Radio page to choose a .img file with the file picker.',
-          color: 'info',
+          title: 'Memory opened',
+          description: `${file.name ?? 'image'} · ${radioId.name} (${file.bytes.length} bytes)`,
+          color: 'success',
           icon: 'i-lucide-folder-open',
         });
         return;
@@ -3562,6 +3610,9 @@ export function useRadio() {
     seedWriteFailedDevFixture,
     memoryUnsaved,
     cardMemoryUnsaved,
+    cardMemoryUnsavedCount,
+    primePopoutSync,
+    applyPopoutSessionSnapshot,
     anyMemoryUnsaved,
     memoryUndoLabel,
     memoryRedoLabel,

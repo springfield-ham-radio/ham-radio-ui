@@ -9,13 +9,12 @@ import {
   type AppSectionId,
 } from '~/utils/app-sections';
 import { APP_NAME } from '~/utils/app-name';
-import { headerVersionBadgeTooltip, preferencesLocalVersionLabel } from '~/utils/app-version-label';
+import { headerVersionBadgeLabel, headerVersionBadgeTooltip } from '~/utils/app-version-label';
 import { APP_COMMIT, APP_VERSION, IS_RELEASE_BUILD } from '~/utils/app-version';
 import { runtimePlatform } from '~/utils/runtime-platform';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import {
   buildCardConnectionStatus,
-  buildCardOpenPillStatus,
   useCardConnectionLookup,
 } from '~/composables/useCardConnectionLookup';
 import { cardIdInSplitPane, layoutUsesSplit, splitPaneLabel } from '~/utils/radio-board-split';
@@ -39,7 +38,7 @@ const {
   focusedCardId,
 } = useRadioBoard();
 const { radios } = useSavedRadios();
-const { configurations, cardMemoryUnsaved } = useRadio();
+const { configurations, cardMemoryUnsavedCount } = useRadio();
 const cardConnectionLookup = useCardConnectionLookup();
 
 const macUi = computed(() => runtimePlatform() === 'macos' || (!isTauriRuntime() && navigator.platform.includes('Mac')));
@@ -48,7 +47,7 @@ const shortcutPrefs = computed(() => (macUi.value ? '⌘,' : 'Ctrl+,'));
 const activeSection = computed(() => sectionForPath(route.path));
 
 const versionBadgeLabel = computed(() =>
-  preferencesLocalVersionLabel(APP_NAME, APP_VERSION, APP_COMMIT),
+  IS_RELEASE_BUILD ? `v${APP_VERSION}` : `Local · ${APP_VERSION}`,
 );
 const versionBadgeTooltip = computed(() =>
   IS_RELEASE_BUILD ? "What's new" : headerVersionBadgeTooltip(APP_VERSION, APP_COMMIT),
@@ -92,9 +91,8 @@ const openRadiosForSidebar = computed(() => {
     }
 
     const connection = buildCardConnectionStatus(card.id, cardConnectionLookup.value);
-    const pill = buildCardOpenPillStatus(card.id, name, cardConnectionLookup.value);
     const pane = layoutUsesSplit(layout.value) ? cardIdInSplitPane(card.id, splitAssignment.value) : undefined;
-    const unsaved = cardMemoryUnsaved(card.id);
+    const unsavedCount = cardMemoryUnsavedCount(card.id);
     const paneLabel = pane ? splitPaneLabel(pane) : undefined;
 
     return [
@@ -104,7 +102,7 @@ const openRadiosForSidebar = computed(() => {
         model,
         live: connection.state === 'connected',
         paneLabel,
-        unsaved,
+        unsavedCount,
         shown:
           route.path === '/' &&
           (layoutUsesSplit(layout.value) ? pane !== undefined : focusedCardId.value === card.id),
@@ -164,15 +162,11 @@ function showSection(sectionId: AppSectionId): boolean {
     data-test="app-shell-sidebar"
   >
     <div
-      class="v4-no-drag flex h-[52px] shrink-0 items-center justify-between px-3"
+      class="flex h-[52px] shrink-0 items-center justify-between px-3"
+      :class="macUi && isTauriRuntime() ? 'ps-[4.25rem]' : ''"
       data-tauri-drag-region
     >
-      <div v-if="isTauriRuntime() && macUi" class="flex gap-2 ps-1" aria-hidden="true">
-        <span class="size-3 rounded-full bg-[#ff5f57] ring-1 ring-black/10" />
-        <span class="size-3 rounded-full bg-[#febc2e] ring-1 ring-black/10" />
-        <span class="size-3 rounded-full bg-[#28c840] ring-1 ring-black/10" />
-      </div>
-      <div v-else class="min-w-0 flex-1" data-tauri-drag-region />
+      <div class="min-w-0 flex-1" data-tauri-drag-region />
       <UButton
         class="v4-focus-ring v4-no-drag"
         icon="i-lucide-panel-left"
@@ -254,25 +248,28 @@ function showSection(sectionId: AppSectionId): boolean {
                             <UIcon name="i-lucide-check-circle" class="size-3" />
                             Live
                           </span>
-                          <span v-else class="text-muted">Offline</span>
+                          <span v-else class="inline-flex items-center gap-1 text-muted">
+                            <UIcon name="i-lucide-circle-off" class="size-3" />
+                            Offline
+                          </span>
                           <span v-if="radio.paneLabel" class="text-muted">· {{ radio.paneLabel }}</span>
                         </span>
                       </span>
                       <span
-                        v-if="radio.unsaved"
-                        class="v4-status-warning inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold"
-                        title="Unsaved changes"
+                        v-if="radio.unsavedCount > 0"
+                        class="v4-status-warning inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
+                        :title="`${radio.unsavedCount} unsaved changes`"
                       >
                         <span class="size-1.5 rounded-full bg-current" />
-                        Unsaved
+                        {{ radio.unsavedCount }}
                       </span>
                     </button>
                     <UButton
-                      class="v4-focus-ring shrink-0"
+                      class="v4-focus-ring v4-touch-target shrink-0"
                       icon="i-lucide-external-link"
                       color="neutral"
                       variant="ghost"
-                      size="xs"
+                      size="sm"
                       aria-label="Pop out radio"
                       @click.stop="void popoutRadio(radio.id, radio.name)"
                     />

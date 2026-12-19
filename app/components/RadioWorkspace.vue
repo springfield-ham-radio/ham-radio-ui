@@ -72,6 +72,7 @@ import {
   summarizePendingChanges,
   type PendingChannelDiff,
 } from '~/utils/radio-pending-diff';
+import { memoryFileDisplayName } from '~/utils/radio-memory-file';
 
 const UCheckbox = resolveComponent('UCheckbox');
 
@@ -90,6 +91,7 @@ const {
   channels,
   configurations,
   memory,
+  memoryFilePath,
   program,
   settingsMemoryMap,
   activeRadioId,
@@ -423,9 +425,20 @@ const pendingChangeSummary = computed(() => {
  * The shared indicator measures the active tab once and can stay under APRS
  * after Packet becomes active. The active trigger draws the underline instead.
  */
+const memoryFileLabel = computed(() => {
+  const path = memoryFilePath.value;
+
+  if (!path) {
+    return undefined;
+  }
+
+  return memoryFileDisplayName(path);
+});
+
 const workspaceTabUi = {
-  list: 'w-full shrink-0 items-center gap-0.5 border-b border-default px-4',
-  trigger: "grow-0 px-3 data-[state=inactive]:text-muted data-[state=active]:text-primary data-[state=active]:after:pointer-events-none data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-primary data-[state=active]:after:content-['']",
+  list: 'v4-workspace-bar w-full shrink-0 items-center gap-0.5 border-b border-default px-2',
+  trigger:
+    "v4-workspace-tab grow-0 px-3 data-[state=inactive]:text-[var(--v4-muted)] data-[state=active]:v4-workspace-tab-active data-[state=active]:after:pointer-events-none data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-[var(--v4-accent-tab)] data-[state=active]:after:content-['']",
   leadingIcon: 'text-current',
   indicator: 'hidden',
   content: 'flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none px-4',
@@ -1464,7 +1477,23 @@ async function onSaveSerialLog(): Promise<void> {
       :ui="workspaceTabUi"
     >
       <template #list-trailing>
-        <div class="ml-auto flex shrink-0 items-center gap-1.5 ps-2">
+        <div class="ml-auto flex shrink-0 items-center gap-2 ps-2">
+          <span
+            v-if="memoryFileLabel"
+            class="v4-workspace-filename hidden max-w-[12rem] truncate rounded-lg border px-2 py-1 text-xs font-semibold sm:inline-flex"
+            style="border-color: var(--v4-control-border); background: var(--v4-card-bg); color: var(--v4-muted)"
+            :title="memoryFileLabel"
+          >
+            {{ memoryFileLabel }}
+          </span>
+          <span
+            v-if="pendingChangeTotal > 0"
+            class="v4-status-warning inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold tabular-nums"
+            :title="pendingChangeSummary"
+          >
+            <UIcon name="i-lucide-triangle-alert" class="size-3.5" />
+            {{ pendingChangeTotal }} unsaved
+          </span>
           <UTooltip :text="openMemory.label">
             <UButton
               :icon="openMemory.icon"
@@ -1500,16 +1529,6 @@ async function onSaveSerialLog(): Promise<void> {
             :title="menuCaptureBlocksCard ? 'Menu capture is using this radio' : readFromRadio.label"
             @click="run(readFromRadio.id)"
           />
-          <UTooltip v-if="pendingChangeTotal > 0" :text="pendingChangeSummary">
-            <UBadge
-              :label="String(pendingChangeTotal)"
-              color="warning"
-              variant="subtle"
-              size="sm"
-              class="tabular-nums"
-              :aria-label="pendingChangeSummary"
-            />
-          </UTooltip>
           <UButton
             :icon="writeToRadio.icon"
             color="neutral"

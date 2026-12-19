@@ -1,5 +1,8 @@
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+import {
+  publishRadioPopoutCard,
+} from '~/utils/radio-popout-sync';
 
 export const RADIO_POPOUT_WINDOW_LABEL_PREFIX = 'radio-popout-';
 
@@ -22,6 +25,16 @@ export async function openRadioPopoutWindow(cardId: string, title: string): Prom
   opening = true;
 
   try {
+    const { cardById } = useRadioBoard();
+    const { primePopoutSync } = useRadio();
+    const card = cardById(cardId);
+
+    if (card) {
+      publishRadioPopoutCard(card);
+    }
+
+    primePopoutSync(cardId);
+
     const label = radioPopoutWindowLabel(cardId);
     const url = radioPopoutUrl(cardId);
 

@@ -16,6 +16,7 @@ import { savedRadioAntennaDetailNames } from '~/utils/antenna-station';
 import { savedRadioModelLabel, type SavedRadio } from '~/utils/saved-radios';
 import { isDevFixtureSerialPort } from '~/utils/add-to-radio-dev-fixture';
 import { cardHeaderBetaBadges } from '~/utils/driver-trust-badge';
+import type { ConnectionStatus } from '~/utils/connection-status';
 import { RADIO_MODULE_CATALOG_RECORDS_KEY } from '~/composables/useRadioModuleCatalog';
 import type { RadioCatalogRecord } from '~/utils/radio-catalog-db';
 
@@ -24,14 +25,19 @@ const props = defineProps<{
   focused: boolean;
   fill: boolean;
   guest?: boolean;
-  /** Flat pane chrome for v4 split layout (no card header ring). */
+  /** Flat pane chrome for v4 split layout. */
   embedded?: boolean;
+  /** Pane header ↗ pop-out control (split layout). */
+  showPopout?: boolean;
+  /** Live/offline badge for split pane headers. */
+  connection?: ConnectionStatus;
 }>();
 
 const emit = defineEmits<{
   focus: [];
   close: [];
   saveRadio: [];
+  popout: [];
 }>();
 
 const canSaveRadio = computed(
@@ -48,7 +54,9 @@ const aprsCardConnection = reactive(useAprsCardConnection(
 ));
 provide(aprsCardConnectionKey, aprsCardConnection);
 
-const { configurations, memoryUnsaved } = useRadio();
+const { configurations, memoryUnsaved, cardMemoryUnsavedCount } = useRadio();
+const unsavedCount = computed(() => cardMemoryUnsavedCount(cardId.value));
+const paneConnection = computed(() => props.connection ?? { state: 'disconnected' as const });
 const catalogRecords = useState<RadioCatalogRecord[]>(RADIO_MODULE_CATALOG_RECORDS_KEY, () => []);
 
 const cardDriverBadges = computed(() => {
@@ -122,20 +130,52 @@ const compactCardAction = computed(
     @pointerdown="emit('focus')"
   >
     <header
-      v-if="!props.embedded"
       ref="cardHeaderEl"
       class="flex shrink-0 items-center gap-3 border-b border-default px-3 py-2"
+      :class="props.embedded ? 'v4-pane-header' : ''"
     >
-      <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-elevated">
+      <div
+        v-if="!props.embedded"
+        class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-elevated"
+        style="background: var(--v4-card-bg, var(--ui-bg-elevated))"
+      >
         <UIcon name="i-lucide-radio" class="size-4 text-highlighted" />
       </div>
-      <div class="flex min-w-0 flex-1 items-center gap-3">
+      <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
         <div class="min-w-0">
-          <p class="truncate text-sm font-medium text-highlighted">
+          <p class="truncate text-sm font-semibold text-highlighted">
             {{ radio.name }}
-            <span v-if="memoryUnsaved" class="font-normal text-warning">· Unsaved changes</span>
+            <span v-if="memoryUnsaved && !props.embedded" class="font-normal text-warning">· Unsaved changes</span>
           </p>
-          <p class="truncate text-xs text-muted">{{ detail }}</p>
+          <p v-if="!props.embedded" class="truncate text-xs" style="color: var(--v4-muted, var(--ui-text-muted))">
+            {{ detail }}
+          </p>
+          <p
+            v-else
+            class="mt-0.5 flex flex-wrap items-center gap-2 text-[11px]"
+            style="color: var(--v4-muted, var(--ui-text-muted))"
+          >
+            <span
+              v-if="paneConnection.state === 'connected'"
+              class="v4-status-live inline-flex items-center gap-1 rounded-full px-1.5 py-px font-bold"
+            >
+              <UIcon name="i-lucide-check-circle" class="size-3" />
+              Live
+            </span>
+            <span v-else class="inline-flex items-center gap-1 font-semibold">
+              <UIcon name="i-lucide-circle-off" class="size-3" />
+              Offline
+            </span>
+            <span
+              v-if="unsavedCount > 0"
+              class="v4-status-warning inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold"
+            >
+              <UIcon name="i-lucide-triangle-alert" class="size-3" />
+              {{ unsavedCount }} unsaved
+            </span>
+            <span v-else-if="memoryUnsaved" class="v4-status-warning text-[10px] font-bold">Unsaved</span>
+            <span class="truncate font-mono">{{ modelLabel }}</span>
+          </p>
         </div>
         <UButton
           v-if="canSaveRadio"
@@ -149,18 +189,30 @@ const compactCardAction = computed(
         />
       </div>
       <RadioCardSessionControl
+        v-if="!props.embedded"
         :radio-id="radio.id"
         :radio-model="radio.model"
         :guest="guest"
         :compact-badge="compactCardBadge"
         :compact-action="compactCardAction"
       />
-      <DriverTrustBadges v-if="cardDriverBadges.length > 0" :badges="cardDriverBadges" />
+      <DriverTrustBadges v-if="!props.embedded && cardDriverBadges.length > 0" :badges="cardDriverBadges" />
       <UButton
+        v-if="showPopout"
+        class="v4-focus-ring v4-touch-target"
+        icon="i-lucide-external-link"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        aria-label="Pop out radio"
+        @click="emit('popout')"
+      />
+      <UButton
+        class="v4-focus-ring v4-touch-target"
         icon="i-lucide-x"
         color="neutral"
         variant="ghost"
-        size="xs"
+        size="sm"
         aria-label="Close radio"
         @click="emit('close')"
       />

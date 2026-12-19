@@ -194,6 +194,18 @@ export function useRadioBoard() {
    * Open a card for a clone that is not saved under Preferences.
    * The card lasts until it is closed or the app reloads.
    */
+  /** Restore a board card from pop-out shared storage (preserves card id). */
+  function ensureCard(card: RadioBoardCard): void {
+    if (cardById(card.id)) {
+      return;
+    }
+
+    cards.value = [...cards.value, card];
+    focusedCardId.value = card.id;
+    syncSplitAfterOpenChange();
+    persist();
+  }
+
   function openGuestCard(guest: GuestRadio): string {
     const id = crypto.randomUUID();
     cards.value = [...cards.value, { id, guest }];
@@ -324,6 +336,7 @@ export function useRadioBoard() {
     selectCardFromSidebar,
     openCard,
     openGuestCard,
+    ensureCard,
     promoteGuestCard,
     closeCard,
     closeSplitPane,

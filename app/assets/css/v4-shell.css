@@ -4,6 +4,16 @@
   color: var(--v4-text, #111113);
 }
 
+.v4-shell .text-muted,
+.v4-shell [class*='text-muted'] {
+  color: var(--v4-muted, inherit);
+}
+
+.v4-shell .v4-touch-target {
+  min-height: 32px;
+  min-width: 32px;
+}
+
 .v4-shell .v4-sidebar {
   width: var(--v4-sidebar-width);
   background: var(--v4-sidebar-bg, #ececef);
@@ -27,8 +37,12 @@
   color: var(--v4-accent-cta-text);
 }
 
+.v4-shell .v4-workspace-bar {
+  height: 44px;
+}
+
 .v4-shell .v4-workspace-tab-active {
-  color: var(--v4-accent-tab);
+  color: var(--v4-accent-tab) !important;
   border-bottom-color: var(--v4-accent-tab);
 }
 

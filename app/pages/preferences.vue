@@ -56,24 +56,20 @@
 
         <section v-if="currentSection === 'appearance'" class="flex flex-col gap-4">
           <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
-            <div class="flex items-center justify-between gap-4 px-4 py-3">
-              <div class="min-w-0">
-                <p class="text-sm font-medium text-highlighted">Theme</p>
-                <p class="text-xs text-muted">Light, dark, or match the system appearance.</p>
-              </div>
-              <ThemeSelect />
-            </div>
-          </div>
-
-          <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
             <div class="flex flex-col gap-3 px-4 py-3">
-              <div>
-                <p class="text-sm font-medium text-highlighted">Accent</p>
-                <p class="text-xs text-muted">
-                  Curated palettes with independent status colors. Signal Blue is the HamBench default.
-                </p>
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-highlighted">Theme</p>
+                  <p class="text-xs text-muted">Light, dark, or match the system appearance.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                  <ThemeSelect />
+                  <V4AccentSelect />
+                </div>
               </div>
-              <V4AccentSelect />
+              <p class="text-xs text-muted">
+                Accent presets keep status colors readable. Signal Blue is the HamBench default.
+              </p>
             </div>
           </div>
 
