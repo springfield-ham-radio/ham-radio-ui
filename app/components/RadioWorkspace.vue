@@ -1411,7 +1411,13 @@ const selectedMoveNumbers = computed(() =>
   [...selectedChannelNumbers.value].sort((left, right) => left - right),
 );
 const moveTargetSlot = computed(() => {
-  const parsed = Number(moveTargetSlotText.value);
+  const text = String(moveTargetSlotText.value ?? '').trim();
+
+  if (!text) {
+    return undefined;
+  }
+
+  const parsed = Number(text);
   return Number.isInteger(parsed) ? parsed : undefined;
 });
 const movePreview = computed(() => {
@@ -1432,7 +1438,7 @@ const movePreviewText = computed(() => {
   const target = moveTargetSlot.value;
   const count = selectedMoveNumbers.value.length;
 
-  if (target === undefined || target < 0 || target >= radioChannelCapacity.value) {
+  if (target === undefined || target < 0) {
     return `Enter a slot from 0 to ${Math.max(radioChannelCapacity.value - 1, 0)}.`;
   }
 
@@ -1442,6 +1448,10 @@ const movePreviewText = computed(() => {
 
   if (preview.refused) {
     return preview.refused;
+  }
+
+  if (target >= radioChannelCapacity.value) {
+    return `Enter a slot from 0 to ${Math.max(radioChannelCapacity.value - 1, 0)}.`;
   }
 
   const destinations = selectedMoveNumbers.value
@@ -1463,14 +1473,8 @@ const movePreviewText = computed(() => {
   return `${packed} Shifted: ${shifted.join(', ')}.`;
 });
 const canConfirmMove = computed(() => {
-  const preview = movePreview.value;
   const target = moveTargetSlot.value;
-
-  if (target === undefined || target < 0 || target >= radioChannelCapacity.value) {
-    return false;
-  }
-
-  return Boolean(preview && !preview.refused && preview.previousToNext.size > 0);
+  return target !== undefined && target >= 0 && selectedMoveNumbers.value.length > 0;
 });
 
 function requestMoveSelected(): void {

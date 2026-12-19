@@ -844,6 +844,14 @@ export function moveProgrammedChannels(
     return { channels, previousToNext: new Map() };
   }
 
+  if (toNumber >= capacity) {
+    return {
+      channels,
+      previousToNext: new Map(),
+      refused: channelMoveRefusal(toNumber, capacityRefusal),
+    };
+  }
+
   if (selectedNumbers.length === 1) {
     return moveProgrammedChannel(channels, selectedNumbers[0]!, toNumber, capacity, capacityRefusal);
   }

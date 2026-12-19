@@ -568,6 +568,14 @@ describe('moveProgrammedChannels', () => {
     });
   });
 
+  it('refuses a single-channel move past capacity', () => {
+    const channels = [namedChannel(0, 'A')];
+    const result = moveProgrammedChannels(channels, [0], 8, 8);
+
+    expect(result.refused).toBe('No free memory slot after 8. Clear a slot or choose another destination.');
+    expect(result.channels).toBe(channels);
+  });
+
   it('refuses when packed destinations would exceed capacity', () => {
     const channels = [namedChannel(0, 'A'), namedChannel(1, 'B')];
     const result = moveProgrammedChannels(channels, [0, 1], 7, 8);
