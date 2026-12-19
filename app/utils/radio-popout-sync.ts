@@ -84,6 +84,28 @@ function decodeSession(raw: unknown): SyncableSession | undefined {
 let localVersion = 0;
 let applyingRemote = false;
 
+function readStoredPayload(cardId: string): StoredSessionPayload | undefined {
+  if (typeof localStorage === 'undefined') {
+    return undefined;
+  }
+
+  const raw = localStorage.getItem(sessionStorageKey(cardId));
+
+  if (!raw) {
+    return undefined;
+  }
+
+  try {
+    return JSON.parse(raw) as StoredSessionPayload;
+  } catch {
+    return undefined;
+  }
+}
+
+function readStoredVersion(cardId: string): number {
+  return readStoredPayload(cardId)?.version ?? 0;
+}
+
 function sessionStorageKey(cardId: string): string {
   return `${SESSION_KEY_PREFIX}${cardId}`;
 }
@@ -97,9 +119,10 @@ export function publishRadioPopoutSession(cardId: string, session: SyncableSessi
     return;
   }
 
-  localVersion += 1;
+  const nextVersion = Math.max(localVersion, readStoredVersion(cardId)) + 1;
+  localVersion = nextVersion;
   const payload: StoredSessionPayload = {
-    version: localVersion,
+    version: nextVersion,
     session: encodeSession(session),
   };
 
@@ -129,19 +152,13 @@ export function readRadioPopoutSession(cardId: string): SyncableSession | undefi
     return undefined;
   }
 
-  const raw = localStorage.getItem(sessionStorageKey(cardId));
+  const payload = readStoredPayload(cardId);
 
-  if (!raw) {
+  if (!payload) {
     return undefined;
   }
 
-  try {
-    const payload = JSON.parse(raw) as StoredSessionPayload;
-
-    return decodeSession(payload.session);
-  } catch {
-    return undefined;
-  }
+  return decodeSession(payload.session);
 }
 
 export function readRadioPopoutCard(cardId: string): RadioBoardCard | undefined {
@@ -173,9 +190,11 @@ export function hydrateRadioPopoutFromStorage(
     ensureCard(card);
   }
 
-  const session = readRadioPopoutSession(cardId);
+  const payload = readStoredPayload(cardId);
+  const session = payload ? decodeSession(payload.session) : undefined;
 
-  if (session) {
+  if (session && payload) {
+    localVersion = Math.max(localVersion, payload.version);
     applyingRemote = true;
 
     try {
@@ -233,34 +252,42 @@ export function applyRemoteRadioPopoutSession(
   cardId: string,
   applySession: (session: SyncableSession) => void,
 ): void {
-  const raw = localStorage.getItem(sessionStorageKey(cardId));
+  const payload = readStoredPayload(cardId);
 
-  if (!raw) {
+  if (!payload) {
     return;
   }
 
-  try {
-    const payload = JSON.parse(raw) as StoredSessionPayload;
-
-    if (payload.version <= localVersion) {
-      return;
-    }
-
-    const session = decodeSession(payload.session);
-
-    if (!session) {
-      return;
-    }
-
-    localVersion = payload.version;
-    applyingRemote = true;
-
-    try {
-      applySession(session);
-    } finally {
-      applyingRemote = false;
-    }
-  } catch {
-    // Ignore corrupt payloads.
+  if (payload.version <= localVersion) {
+    return;
   }
+
+  const session = decodeSession(payload.session);
+
+  if (!session) {
+    return;
+  }
+
+  localVersion = payload.version;
+  applyingRemote = true;
+
+  try {
+    applySession(session);
+  } finally {
+    applyingRemote = false;
+  }
+}
+
+/** Vitest: each simulated webview starts with its own module state. */
+export function resetRadioPopoutSyncForTests(): void {
+  localVersion = 0;
+  applyingRemote = false;
+}
+
+export function radioPopoutSyncVersionForTests(): number {
+  return localVersion;
+}
+
+export function setRadioPopoutSyncVersionForTests(version: number): void {
+  localVersion = version;
 }

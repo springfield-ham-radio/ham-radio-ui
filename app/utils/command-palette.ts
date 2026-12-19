@@ -1,8 +1,4 @@
-import {
-  APP_SECTIONS,
-  sectionDefinition,
-  type AppSectionId,
-} from '~/utils/app-sections';
+import { APP_SECTIONS, type AppSectionId } from '~/utils/app-sections';
 
 export interface CommandPaletteItem {
   id: string;

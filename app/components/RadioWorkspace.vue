@@ -438,7 +438,7 @@ const memoryFileLabel = computed(() => {
 const workspaceTabUi = {
   list: 'v4-workspace-bar w-full shrink-0 items-center gap-0.5 border-b border-default px-2',
   trigger:
-    "v4-workspace-tab grow-0 px-3 data-[state=inactive]:text-[var(--v4-muted)] data-[state=active]:v4-workspace-tab-active data-[state=active]:after:pointer-events-none data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-[var(--v4-accent-tab)] data-[state=active]:after:content-['']",
+    "v4-workspace-tab grow-0 px-3 data-[state=inactive]:text-[var(--v4-muted)] data-[state=active]:text-[var(--v4-accent-tab)] data-[state=active]:after:pointer-events-none data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-[var(--v4-accent-tab)] data-[state=active]:after:content-['']",
   leadingIcon: 'text-current',
   indicator: 'hidden',
   content: 'flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none px-4',

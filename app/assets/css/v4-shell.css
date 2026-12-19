@@ -89,7 +89,3 @@
   border-width: 0;
   box-shadow: none;
 }
-
-.v4-shell .v4-radio-card-pane .v4-hide-in-pane {
-  display: none !important;
-}

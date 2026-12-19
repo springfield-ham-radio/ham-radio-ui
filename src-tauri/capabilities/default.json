@@ -11,6 +11,7 @@
     "core:window:allow-set-focus",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    "core:event:allow-emit",
     "serialplugin:default",
     "mcp-bridge:default",
     "dialog:default",

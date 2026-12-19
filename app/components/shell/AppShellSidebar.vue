@@ -9,7 +9,7 @@ import {
   type AppSectionId,
 } from '~/utils/app-sections';
 import { APP_NAME } from '~/utils/app-name';
-import { headerVersionBadgeLabel, headerVersionBadgeTooltip } from '~/utils/app-version-label';
+import { headerVersionBadgeTooltip } from '~/utils/app-version-label';
 import { APP_COMMIT, APP_VERSION, IS_RELEASE_BUILD } from '~/utils/app-version';
 import { runtimePlatform } from '~/utils/runtime-platform';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
