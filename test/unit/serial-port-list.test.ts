@@ -128,7 +128,7 @@ describe('serial port list', () => {
     ).toEqual({
       label: 'Kenwood cable',
       value: '/dev/cu.usbserial-A50285BI',
-      description: 'Kenwood cable · Prolific PL2303',
+      description: 'usbserial-A50285BI · Prolific PL2303',
     });
 
     expect(

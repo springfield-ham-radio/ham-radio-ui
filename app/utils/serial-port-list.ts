@@ -170,11 +170,7 @@ function serialPortOptionDescription(
   const chipsetLabel = usbSerialChipset(hardware)?.label;
 
   if (displayLabel !== systemLabel) {
-    if (chipsetLabel) {
-      return `${displayLabel} · ${chipsetLabel}`;
-    }
-
-    return systemLabel;
+    return chipsetLabel ? `${systemLabel} · ${chipsetLabel}` : systemLabel;
   }
 
   return chipsetLabel;

@@ -83,7 +83,7 @@ async function refreshPorts(): Promise<void> {
     });
 
     connectedPorts.value = listed;
-    detectedNames.value = listed.map((port) => port.label);
+    detectedNames.value = listed.map((port) => serialPortLabel(port.value));
   } catch (cause) {
     console.error('Failed to list serial ports', cause);
     detectedNames.value = [];
