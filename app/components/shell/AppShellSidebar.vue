@@ -162,8 +162,7 @@ function showSection(sectionId: AppSectionId): boolean {
     data-test="app-shell-sidebar"
   >
     <div
-      class="flex h-[52px] shrink-0 items-center justify-between px-3"
-      :class="macUi && isTauriRuntime() ? 'ps-[4.25rem]' : ''"
+      class="v4-sidebar-titlebar-row flex h-[52px] shrink-0 items-center justify-between px-3"
       data-tauri-drag-region
     >
       <div class="min-w-0 flex-1" data-tauri-drag-region />

@@ -1,7 +1,28 @@
 .v4-shell {
   --v4-sidebar-width: 232px;
+  --v4-macos-traffic-inset: 5.25rem;
+  --v4-macos-sidebar-header-inset: 4.25rem;
   background: var(--v4-main-bg, #ffffff);
   color: var(--v4-text, #111113);
+}
+
+/* macOS overlay titlebar: collapsed sidebar — clear traffic lights on expand control and page header. */
+.v4-macos-overlay-titlebar.v4-sidebar-collapsed .v4-collapsed-sidebar-expand {
+  left: var(--v4-macos-traffic-inset);
+  top: 0.625rem;
+}
+
+.v4-macos-overlay-titlebar.v4-sidebar-collapsed .v4-unified-header {
+  padding-inline-start: calc(var(--v4-macos-traffic-inset) + 2.25rem);
+}
+
+/* Pop-out and other views without the sidebar band. */
+.v4-radio-popout.v4-macos-overlay-titlebar .v4-unified-header {
+  padding-inline-start: var(--v4-macos-traffic-inset);
+}
+
+.v4-macos-overlay-titlebar .v4-sidebar-titlebar-row {
+  padding-inline-start: var(--v4-macos-sidebar-header-inset);
 }
 
 .v4-shell .text-muted,

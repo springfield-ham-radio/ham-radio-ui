@@ -2,7 +2,8 @@
   <UApp>
     <div
       v-if="isRadioPopout"
-      class="flex h-dvh min-h-0 flex-col overflow-hidden bg-muted text-highlighted"
+      class="v4-radio-popout flex h-dvh min-h-0 flex-col overflow-hidden bg-muted text-highlighted"
+      :class="{ [V4_MACOS_OVERLAY_TITLEBAR_CLASS]: macOverlayTitlebar }"
     >
       <main class="min-h-0 flex-1 overflow-hidden">
         <NuxtPage />
@@ -11,13 +12,16 @@
     <div
       v-else
       class="v4-shell flex h-dvh min-h-0 overflow-hidden text-highlighted"
-      :class="{ 'v4-sidebar-collapsed': sidebarCollapsed }"
+      :class="{
+        'v4-sidebar-collapsed': sidebarCollapsed,
+        [V4_MACOS_OVERLAY_TITLEBAR_CLASS]: macOverlayTitlebar,
+      }"
     >
       <AppShellSidebar />
       <div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-tauri-drag-region>
         <UButton
           v-if="sidebarCollapsed"
-          class="v4-focus-ring v4-no-drag absolute left-2 top-2 z-20"
+          class="v4-collapsed-sidebar-expand v4-focus-ring v4-no-drag absolute left-2 top-2 z-20"
           icon="i-lucide-panel-left-open"
           color="neutral"
           variant="outline"
@@ -54,6 +58,9 @@
 <script setup lang="ts">
 import { APP_NAME } from '~/utils/app-name';
 import { memoryFileDisplayName } from '~/utils/radio-memory-file';
+import { isMacOverlayTitlebarUi, V4_MACOS_OVERLAY_TITLEBAR_CLASS } from '~/utils/v4-macos-titlebar';
+import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+import { runtimePlatform } from '~/utils/runtime-platform';
 
 const {
   initialize,
@@ -74,6 +81,14 @@ const { collapsed: sidebarCollapsed, toggle: toggleSidebar } = useShellSidebar()
 useV4Accent();
 const isRadioPopout = computed(
   () => route.path === '/' && typeof route.query.popout === 'string' && route.query.popout.length > 0,
+);
+
+const macOverlayTitlebar = computed(() =>
+  isMacOverlayTitlebarUi({
+    platform: runtimePlatform(),
+    tauri: isTauriRuntime(),
+    navigatorPlatform: import.meta.client ? navigator.platform : undefined,
+  }),
 );
 
 const modulesDialogOpen = computed({
