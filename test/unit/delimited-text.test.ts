@@ -5,6 +5,7 @@ import {
   detectDelimiter,
   formatImportReportText,
   parseDelimitedRows,
+  prepareDelimitedText,
   UTF16_BOM_ERROR,
 } from '../../app/utils/delimited-text.ts';
 
@@ -38,6 +39,21 @@ describe('delimited-text', () => {
       { line: 1, cells: ['a', 'b"c'] },
       { line: 2, cells: ['d', 'e'] },
     ]);
+  });
+
+  it('increments line numbers once for CRLF inside quoted multiline cells', () => {
+    const rows = parseDelimitedRows('h,v\r\n"a\r\nb",next\r\nlast,y\r\n', ',');
+
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toEqual({ line: 1, cells: ['h', 'v'] });
+    expect(rows[1]?.line).toBe(2);
+    expect(rows[1]?.cells[0]).toBe('a\r\nb');
+    expect(rows[2]?.line).toBe(4);
+  });
+
+  it('rejects UTF-16 text markers after load_text_file decoding', () => {
+    expect(() => prepareDelimitedText('\uFFFEfoo')).toThrow(UTF16_BOM_ERROR);
+    expect(() => prepareDelimitedText('a\u0000b')).toThrow(UTF16_BOM_ERROR);
   });
 
   it('rejects UTF-16 BOM files', () => {

@@ -252,6 +252,15 @@ Also-good,146.625,146.625,CTCSS,88.5,CTCSS,88.5,,channel,,,,,,,,,,,,,,,,,,,,,`;
     expect(parsed.issues).toEqual([{ line: 3, column: 'tx_mhz', reason: 'Invalid transmit frequency' }]);
   });
 
+  it('reports rx_tone_type column for unknown receive tone types', () => {
+    const csv = `${SAVED_CHANNELS_CSV_HEADER}
+Bad,146.520,146.520,CTCSS,88.5,BOGUS,88.5,,channel,,,,,,,,,,,,,,,,,,,,,`;
+    const parsed = parseSavedChannelsCsv(csv);
+
+    expect(parsed.channels).toHaveLength(0);
+    expect(parsed.issues[0]?.column).toBe('rx_tone_type');
+  });
+
   it('accepts semicolon delimiters with comma decimals', () => {
     const csv = `name;tx_mhz;rx_mhz;tx_tone_type;tx_tone;rx_tone_type;rx_tone
 RPT;146,520;146,520;CTCSS;88,5;CTCSS;88,5`;

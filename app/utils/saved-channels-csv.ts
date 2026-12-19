@@ -330,7 +330,7 @@ export function parseSavedChannelsCsv(text: string): ParsedSavedChannelsCsv {
     const receiveTone = parseTone(cell('rx_tone_type'), cell('rx_tone'), decimalComma, 'rx');
 
     if ('error' in receiveTone) {
-      issues.push({ line, column: 'rx_tone', reason: receiveTone.error });
+      issues.push({ line, column: receiveTone.column, reason: receiveTone.error });
       continue;
     }
 

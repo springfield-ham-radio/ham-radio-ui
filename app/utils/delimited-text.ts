@@ -48,11 +48,17 @@ export function decodeUtf8DelimitedText(bytes: Uint8Array): string {
 
 /** Strip a UTF-8 BOM when text was already decoded. */
 export function prepareDelimitedText(text: string): string {
-  if (text.charCodeAt(0) === 0xfeff) {
-    return text.slice(1);
+  let normalized = text;
+
+  if (normalized.charCodeAt(0) === 0xfeff) {
+    normalized = normalized.slice(1);
   }
 
-  return text;
+  if (normalized.startsWith('\uFFFE') || normalized.includes('\u0000')) {
+    throw new Error(UTF16_BOM_ERROR);
+  }
+
+  return normalized;
 }
 
 export function detectDelimiter(text: string): DelimitedSeparator {
@@ -189,7 +195,7 @@ export function parseDelimitedRows(text: string, delimiter: DelimitedSeparator):
 
       if (char === '\n') {
         line += 1;
-      } else if (char === '\r' && text[index + 1] === '\n') {
+      } else if (char === '\r' && text[index + 1] !== '\n') {
         line += 1;
       }
 

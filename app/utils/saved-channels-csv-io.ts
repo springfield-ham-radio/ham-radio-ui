@@ -1,11 +1,20 @@
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { invoke } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import {
   decodeUtf8DelimitedText,
   DELIMITED_LIBRARY_FILE_FILTER,
+  prepareDelimitedText,
+  UTF16_BOM_ERROR,
   type DelimitedImportIssue,
 } from '~/utils/delimited-text';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+
+const CSV_FILTER = { name: 'CSV', extensions: ['csv'] as string[] };
+
+const CSV_SAVE_ACCEPT = {
+  description: 'CSV',
+  accept: { 'text/csv': ['.csv'] },
+} as const;
 
 const DELIMITED_ACCEPT = {
   description: DELIMITED_LIBRARY_FILE_FILTER.name,
@@ -29,7 +38,7 @@ export async function saveChannelLibraryCsvWithPicker(contents: string): Promise
   const path = await save({
     title: 'Export Channel Library',
     defaultPath,
-    filters: [{ name: DELIMITED_LIBRARY_FILE_FILTER.name, extensions: [...DELIMITED_LIBRARY_FILE_FILTER.extensions] }],
+    filters: [CSV_FILTER],
   });
 
   if (path == null) {
@@ -73,9 +82,7 @@ export async function readDelimitedFileWithPicker(title: string): Promise<Delimi
     return undefined;
   }
 
-  const bytes = await readLocalFileBytes(path);
-  const text = decodeUtf8DelimitedText(bytes);
-  return { text, bytes, name: path };
+  return readDelimitedTextFromPath(path);
 }
 
 /** @deprecated Use {@link readDelimitedFileWithPicker}. */
@@ -84,14 +91,28 @@ export async function readCsvWithPicker(title: string): Promise<string | undefin
   return picked?.text;
 }
 
-async function readLocalFileBytes(path: string): Promise<Uint8Array> {
-  const response = await fetch(convertFileSrc(path));
+function isInvalidUtf8LoadError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /valid utf-8|invalid utf-8/i.test(message);
+}
 
-  if (!response.ok) {
-    throw new Error(`Could not read ${path}`);
+async function readDelimitedTextFromPath(path: string): Promise<DelimitedFilePayload> {
+  try {
+    const text = await invoke<string>('load_text_file', { path });
+    const prepared = prepareDelimitedText(text);
+
+    return {
+      text: prepared,
+      bytes: new Uint8Array(new TextEncoder().encode(prepared)),
+      name: path,
+    };
+  } catch (error) {
+    if (isInvalidUtf8LoadError(error)) {
+      throw new Error(UTF16_BOM_ERROR);
+    }
+
+    throw error;
   }
-
-  return new Uint8Array(await response.arrayBuffer());
 }
 
 async function saveCsvInBrowser(contents: string, defaultPath: string): Promise<string | undefined> {
@@ -103,7 +124,7 @@ async function saveCsvInBrowser(contents: string, defaultPath: string): Promise<
     try {
       const handle = await picker.showSaveFilePicker({
         suggestedName: defaultPath,
-        types: [DELIMITED_ACCEPT],
+        types: [CSV_SAVE_ACCEPT],
       });
 
       const writable = await handle.createWritable();
