@@ -196,7 +196,13 @@ fn write_backup_index_in_dir(dir: &Path, contents: &str) -> Result<(), String> {
     let temp_path = dir.join(temp_name);
 
     fs::write(&temp_path, contents.as_bytes()).map_err(|error| error.to_string())?;
-    fs::rename(&temp_path, &path).map_err(|error| error.to_string())
+
+    if let Err(error) = fs::rename(&temp_path, &path) {
+        let _ = fs::remove_file(&temp_path);
+        return Err(error.to_string());
+    }
+
+    Ok(())
 }
 
 #[tauri::command]
@@ -258,6 +264,10 @@ mod tests {
 
         write_backup_index_in_dir(&dir, contents).expect("write index");
         assert_eq!(read_backup_index_in_dir(&dir).expect("read index"), Some(contents.to_string()));
+
+        let updated = r#"{"version":1,"backups":{"b.img":{"radioName":"Mobile","savedRadioId":"radio-2"}}}"#;
+        write_backup_index_in_dir(&dir, updated).expect("overwrite index");
+        assert_eq!(read_backup_index_in_dir(&dir).expect("read overwritten index"), Some(updated.to_string()));
 
         let _ = fs::remove_dir_all(dir);
     }

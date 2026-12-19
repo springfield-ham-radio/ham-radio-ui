@@ -132,8 +132,6 @@ function clearRadioFilter(): void {
 }
 
 async function refreshBackups(): Promise<void> {
-  selectedRadioFilter.value = ALL_BACKUP_FILTER_VALUE;
-
   if (landingFixture.value) {
     backups.value = landingDevFixture().backupListings;
     backupIndex.value = emptyRadioImageBackupIndex();
@@ -152,7 +150,10 @@ async function refreshBackups(): Promise<void> {
   listError.value = '';
 
   try {
-    const [entries, indexRaw] = await Promise.all([listRadioImageBackups(), readRadioImageBackupIndex()]);
+    const [entries, indexRaw] = await Promise.all([
+      listRadioImageBackups(),
+      readRadioImageBackupIndex().catch(() => null),
+    ]);
     backups.value = entries;
     backupIndex.value = parseRadioImageBackupIndex(indexRaw);
   } catch (cause) {
