@@ -171,9 +171,70 @@ pub fn delete_radio_image_backups(app: AppHandle, file_names: Vec<String>) -> Re
     Ok(())
 }
 
+pub(crate) const BACKUP_INDEX_FILE_NAME: &str = "index.json";
+
+fn read_backup_index_in_dir(dir: &Path) -> Result<Option<String>, String> {
+    let path = dir.join(BACKUP_INDEX_FILE_NAME);
+
+    if !path.is_file() {
+        return Ok(None);
+    }
+
+    fs::read_to_string(path).map(Some).map_err(|error| error.to_string())
+}
+
+fn write_backup_index_in_dir(dir: &Path, contents: &str) -> Result<(), String> {
+    let path = dir.join(BACKUP_INDEX_FILE_NAME);
+    let temp_name = format!(
+        ".index-{}-{}.tmp",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|error| error.to_string())?
+            .as_nanos()
+    );
+    let temp_path = dir.join(temp_name);
+
+    fs::write(&temp_path, contents.as_bytes()).map_err(|error| error.to_string())?;
+
+    if let Err(error) = fs::rename(&temp_path, &path) {
+        let _ = fs::remove_file(&temp_path);
+        return Err(error.to_string());
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn read_radio_image_backup_index(app: AppHandle) -> Result<Option<String>, String> {
+    read_backup_index_in_dir(&backups_dir(&app)?)
+}
+
+#[tauri::command]
+pub fn write_radio_image_backup_index(app: AppHandle, contents: String) -> Result<(), String> {
+    write_backup_index_in_dir(&backups_dir(&app)?, &contents)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::validate_backup_file_name;
+    use super::{
+        read_backup_index_in_dir, validate_backup_file_name, write_backup_index_in_dir, BACKUP_INDEX_FILE_NAME,
+    };
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_backups_dir(label: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "hambench-backup-{label}-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("temp backups dir");
+        dir
+    }
 
     #[test]
     fn accepts_timestamped_backup_names() {
@@ -186,5 +247,53 @@ mod tests {
         assert!(validate_backup_file_name("../secrets.img").is_err());
         assert!(validate_backup_file_name("nested/file.img").is_err());
         assert!(validate_backup_file_name("notes.txt").is_err());
+        assert!(validate_backup_file_name(BACKUP_INDEX_FILE_NAME).is_err());
+    }
+
+    #[test]
+    fn read_backup_index_returns_none_when_missing() {
+        let dir = temp_backups_dir("missing-index");
+        assert_eq!(read_backup_index_in_dir(&dir), Ok(None));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn write_backup_index_round_trips_atomically() {
+        let dir = temp_backups_dir("index-round-trip");
+        let contents = r#"{"version":1,"backups":{"a.img":{"radioName":"Handheld","guest":true}}}"#;
+
+        write_backup_index_in_dir(&dir, contents).expect("write index");
+        assert_eq!(read_backup_index_in_dir(&dir).expect("read index"), Some(contents.to_string()));
+
+        let updated = r#"{"version":1,"backups":{"b.img":{"radioName":"Mobile","savedRadioId":"radio-2"}}}"#;
+        write_backup_index_in_dir(&dir, updated).expect("overwrite index");
+        assert_eq!(read_backup_index_in_dir(&dir).expect("read overwritten index"), Some(updated.to_string()));
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn listing_logic_skips_index_json() {
+        let dir = temp_backups_dir("list-skip-index");
+        fs::write(dir.join("Baofeng_UV-5R_20261003-171455_read.img"), b"image").unwrap();
+        fs::write(dir.join(BACKUP_INDEX_FILE_NAME), r#"{"version":1}"#).unwrap();
+
+        let mut entries = Vec::new();
+        for item in fs::read_dir(&dir).unwrap() {
+            let item = item.unwrap();
+            let path = item.path();
+            if !path.is_file() {
+                continue;
+            }
+            let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            if validate_backup_file_name(file_name).is_ok() {
+                entries.push(file_name.to_string());
+            }
+        }
+
+        assert_eq!(entries, vec!["Baofeng_UV-5R_20261003-171455_read.img".to_string()]);
+        let _ = fs::remove_dir_all(dir);
     }
 }

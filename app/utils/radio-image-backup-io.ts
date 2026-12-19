@@ -18,7 +18,18 @@ export function createTauriRadioImageBackupStore(): RadioImageBackupStore {
     list: listRadioImageBackups,
     save: saveRadioImageBackup,
     remove: deleteRadioImageBackups,
+    readBackupIndex: readRadioImageBackupIndex,
+    writeBackupIndex: writeRadioImageBackupIndex,
   };
+}
+
+export async function readRadioImageBackupIndex(): Promise<string | null> {
+  const contents = await invokeBackupCommand<string | null>('read_radio_image_backup_index');
+  return contents ?? null;
+}
+
+export async function writeRadioImageBackupIndex(contents: string): Promise<void> {
+  await invokeBackupCommand('write_radio_image_backup_index', { contents });
 }
 
 export async function listRadioImageBackups(): Promise<RadioImageBackupListing[]> {

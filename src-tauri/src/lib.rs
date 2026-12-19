@@ -685,6 +685,8 @@ CREATE INDEX idx_aprs_stations_last_heard ON aprs_stations(last_heard_at DESC);
             radio_image_backup::save_radio_image_backup,
             radio_image_backup::load_radio_image_backup,
             radio_image_backup::delete_radio_image_backups,
+            radio_image_backup::read_radio_image_backup_index,
+            radio_image_backup::write_radio_image_backup_index,
             menu_capture::menu_capture_load_session,
             menu_capture::menu_capture_save_session,
             menu_capture::menu_capture_save_baseline,
