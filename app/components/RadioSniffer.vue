@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SerialPort } from 'tauri-plugin-serialplugin-api';
+import { listSerialPorts, type SerialPortHardware } from '~/utils/serial-port-info';
 import { serialPortLabel, serialPortSelectItems, type SerialPortOption } from '~/utils/serial-port-list';
 import {
   captureModeFromSettings,
@@ -224,6 +224,7 @@ const radioPortItems = computed((): SerialPortOption[] => {
 });
 
 const localRadioPortItems = ref<SerialPortOption[]>([]);
+const portHardwareByPath = ref<Record<string, SerialPortHardware>>({});
 const localRadioPortsPending = ref(false);
 
 const portItems = computed(() => (isLocalCapture.value ? localRadioPortItems.value : radioPortItems.value));
@@ -464,8 +465,12 @@ async function refreshLocalRadioPorts(): Promise<void> {
   localRadioPortsError.value = '';
 
   try {
-    const available = await SerialPort.available_ports();
-    localRadioPortItems.value = serialPortSelectItems(Object.keys(available), readSerialPortSettings());
+    const { paths, info } = await listSerialPorts();
+    portHardwareByPath.value = info;
+    localRadioPortItems.value = serialPortSelectItems(paths, {
+      ...readSerialPortSettings(),
+      hardwareByPath: info,
+    });
     applyDefaultLocalRadioPort();
   } catch (error) {
     localRadioPortItems.value = [];

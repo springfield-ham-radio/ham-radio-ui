@@ -22,7 +22,7 @@ import {
 } from '~/utils/serial-log-file';
 import { showRadioErrorToast } from '~/composables/useRadioErrorToast';
 import { radioErrorContextFromRadio } from '~/utils/radio-error-context';
-import { createRadioErrorReport } from '~/utils/radio-error-report';
+import { createRadioErrorReport, type RadioErrorReport } from '~/utils/radio-error-report';
 
 const logger = new LogLayer({
   transport: [
@@ -63,6 +63,7 @@ export function useCat() {
   const failedConnectLog = useState<CatSerialLogSnapshot | undefined>('cat-failed-log', () => undefined);
   const failedConnectRadio = useState<RadioId | undefined>('cat-failed-radio', () => undefined);
   const failedConnectPort = useState<string | undefined>('cat-failed-port', () => undefined);
+  const failedConnectReport = useState<RadioErrorReport | undefined>('cat-failed-report', () => undefined);
   const debugLogging = useState('cat-debug-logging', () => false);
 
   const connected = computed(() => liveRadios.value.length > 0);
@@ -173,6 +174,7 @@ export function useCat() {
       failedConnectLog.value = undefined;
       failedConnectRadio.value = undefined;
       failedConnectPort.value = undefined;
+      failedConnectReport.value = undefined;
       traffic.setEnabled(debugLogging.value);
       startPolling(path);
       toast.add({
@@ -201,6 +203,8 @@ export function useCat() {
       if (supplement) {
         report = { ...report, summary: `${report.summary} ${supplement}` };
       }
+
+      failedConnectReport.value = report;
 
       showRadioErrorToast(toast, logger, {
         title: 'Could not connect CAT',
@@ -416,6 +420,7 @@ export function useCat() {
     failedConnectLog,
     failedConnectRadio,
     failedConnectPort,
+    failedConnectReport,
     debugLogging,
     connect,
     disconnect,

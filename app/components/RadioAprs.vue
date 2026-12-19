@@ -34,6 +34,7 @@ import { aprsWeatherLines } from '~/utils/aprs-display';
 import { callsignError } from '~/utils/aprs-message';
 import type { AprsConnectionMode } from '~/utils/aprs-connection';
 import { serialEventHeadline } from '~/utils/aprs-serial-trace';
+import { radioErrorReportFromMessage } from '~/utils/serial-connection-diagnosis';
 import { aprsMyCallField } from '~/utils/aprs-my-call';
 import { landingDevFixture } from '~/utils/landing-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
@@ -301,6 +302,38 @@ const detectFailure = computed(() => {
   return [detail, ...setup, ...recovery].filter((line) => line.length > 0).join(' ');
 });
 const failureHeadline = computed(() => serialEventHeadline(hostSnapshot.value?.detectDetail ?? 'The TNC is not answering'));
+
+const aprsComErrorReport = computed(() => {
+  const message = hostSnapshot.value?.error ?? snapshot.value?.error;
+
+  if (!message) {
+    return undefined;
+  }
+
+  return radioErrorReportFromMessage(message, {
+    operation: 'aprs',
+    step: 'connect',
+    port: hostSnapshot.value?.path,
+  });
+});
+
+const detectFailureReport = computed(() => {
+  if (hostSnapshot.value?.detectPhase !== 'failed') {
+    return undefined;
+  }
+
+  const detail = hostSnapshot.value.detectDetail ?? '';
+
+  if (detail.trim().length === 0) {
+    return undefined;
+  }
+
+  return radioErrorReportFromMessage(detail, {
+    operation: 'aprs',
+    step: 'detect',
+    port: hostSnapshot.value.path,
+  });
+});
 const weather = computed(() => (selected.value?.weather ? aprsWeatherLines(selected.value.weather.value) : []));
 
 watch(
@@ -464,6 +497,7 @@ function dismissMapDetails(): void {
             <p class="mt-2 text-sm whitespace-pre-wrap">{{ detectFailure }}</p>
           </template>
         </UCollapsible>
+        <SerialConnectionDiagnosisBlock v-if="detectFailureReport" :report="detectFailureReport" />
       </template>
       </UAlert>
 
@@ -473,9 +507,13 @@ function dismissMapDetails(): void {
       variant="subtle"
       icon="i-lucide-circle-alert"
       title="APRS COM"
-      :description="hostSnapshot?.error ?? snapshot?.error"
       class="mb-2 shrink-0"
-      />
+      >
+      <template #description>
+        <p class="text-sm">{{ hostSnapshot?.error ?? snapshot?.error }}</p>
+        <SerialConnectionDiagnosisBlock v-if="aprsComErrorReport" :report="aprsComErrorReport" />
+      </template>
+      </UAlert>
 
       <div v-show="activeTab === 'stations'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div class="@container flex min-h-0 flex-1 flex-col overflow-hidden pb-2">

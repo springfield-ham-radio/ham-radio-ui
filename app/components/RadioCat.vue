@@ -87,7 +87,9 @@ const visibleLiveRadios = computed(() => {
 
 const cardConnected = computed(() => visibleLiveRadios.value.length > 0);
 
-const { connectFailedForCard, connectError } = useCardCatConnectScope(() => props.savedRadioId ?? '');
+const { connectFailedForCard, connectError, connectErrorReport } = useCardCatConnectScope(
+  () => props.savedRadioId ?? '',
+);
 
 async function connectSavedRadio(serialPortPath: string): Promise<void> {
   rememberSavedRadioPort(props.savedRadioId, serialPortPath);
@@ -205,8 +207,12 @@ onBeforeUnmount(() => {
           variant="subtle"
           icon="i-lucide-circle-x"
           title="Connect failed"
-          :description="connectError"
-        />
+        >
+          <template #description>
+            <p class="text-sm">{{ connectError }}</p>
+            <SerialConnectionDiagnosisBlock v-if="connectErrorReport" :report="connectErrorReport" />
+          </template>
+        </UAlert>
 
         <div
           v-if="savedRadioId && !boundConfig"

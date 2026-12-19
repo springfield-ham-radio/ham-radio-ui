@@ -3,10 +3,13 @@ import { computed } from 'vue';
 import type { RadioErrorReport } from '~/utils/radio-error-report';
 import { copyRadioErrorReport, formatRadioErrorReportText } from '~/utils/radio-error-report';
 
+import type { SerialPortHardware } from '~/utils/serial-port-info';
+
 const props = defineProps<{
   report: RadioErrorReport;
   /** UAlert title; defaults to the step label. */
   alertTitle?: string;
+  portHardware?: SerialPortHardware;
 }>();
 
 const toast = useToast();
@@ -38,6 +41,7 @@ async function onCopy(): Promise<void> {
   <UAlert color="error" variant="subtle" icon="i-lucide-circle-alert" :title="title" class="mb-4">
     <template #description>
       <p class="text-sm">{{ report.summary }}</p>
+      <SerialConnectionDiagnosisBlock :report="report" :port-hardware="portHardware" />
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <UButton
           color="neutral"

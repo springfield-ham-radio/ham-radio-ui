@@ -1,5 +1,5 @@
 import type { RadioId } from '@springfield/ham-radio-api';
-import { SerialPort } from 'tauri-plugin-serialplugin-api';
+import { listSerialPorts, type SerialPortHardware } from '~/utils/serial-port-info';
 import {
   programmingBaudRateSelectItems,
   readRememberedBaudRate,
@@ -52,6 +52,7 @@ export function useRadioConnectionForm(options: {
   const selectedPort = ref<string | undefined>();
   const selectedBaudRate = ref<number | undefined>();
   const hardwarePorts = ref<Array<{ label: string; value: string }>>([]);
+  const portHardwareByPath = ref<Record<string, SerialPortHardware>>({});
   const { vendorPort: snifferVendorPort } = useSnifferLocalCaptureState();
   const ports = computed(() => mergeSnifferVirtualPortItems(hardwarePorts.value, snifferVendorPort.value));
   const loadingPorts = ref(false);
@@ -170,8 +171,12 @@ export function useRadioConnectionForm(options: {
 
     try {
       await releaseSerialPortHold();
-      const availablePorts = await SerialPort.available_ports();
-      hardwarePorts.value = serialPortSelectItems(Object.keys(availablePorts), readSerialPortSettings());
+      const { paths, info } = await listSerialPorts();
+      portHardwareByPath.value = info;
+      hardwarePorts.value = serialPortSelectItems(paths, {
+        ...readSerialPortSettings(),
+        hardwareByPath: info,
+      });
       selectedPort.value = resolveRememberedSerialPort(
         readRememberedSerialPort(),
         ports.value.map((port) => port.value),
@@ -264,6 +269,7 @@ export function useRadioConnectionForm(options: {
     selectedBaudRate,
     ports: portItems,
     loadingPorts,
+    portHardwareByPath,
     availableManufacturers,
     models,
     baudRateItems,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SerialPort } from 'tauri-plugin-serialplugin-api';
+import { listSerialPorts, type SerialPortHardware } from '~/utils/serial-port-info';
 import { defaultProgrammingBaudRate, programmingBaudRateSelectItems } from '~/utils/radio-baud-rate';
 import { installOfficialModule } from '~/utils/radio-module-install';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
@@ -39,6 +39,7 @@ const { cardById, closeCard } = useRadioBoard();
 const { disconnect } = useCat();
 
 const ports = ref<SerialPortOption[]>([]);
+const portHardwareByPath = ref<Record<string, SerialPortHardware>>({});
 const loadingPorts = ref(false);
 const installing = ref(false);
 const rowStatus = ref<Record<string, DriverRowState>>({});
@@ -210,8 +211,12 @@ async function loadPorts(): Promise<void> {
   loadingPorts.value = true;
 
   try {
-    const available = await SerialPort.available_ports();
-    ports.value = serialPortSelectItems(Object.keys(available), readSerialPortSettings());
+    const { paths, info } = await listSerialPorts();
+    portHardwareByPath.value = info;
+    ports.value = serialPortSelectItems(paths, {
+      ...readSerialPortSettings(),
+      hardwareByPath: info,
+    });
   } catch {
     ports.value = [];
   } finally {
