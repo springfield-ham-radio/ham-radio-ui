@@ -289,7 +289,7 @@ function isLastUpdateNewer(incoming: string | undefined, stored: string | undefi
 }
 
 function tonesEqual(left: RadioTone, right: RadioTone): boolean {
-  return left.tone === right.tone && left.type === right.type;
+  return left.tone === right.tone && left.type === right.type && (left.polarity ?? 'N') === (right.polarity ?? 'N');
 }
 
 function importedChannelsEqual(left: SavedChannel, right: SavedChannel): boolean {

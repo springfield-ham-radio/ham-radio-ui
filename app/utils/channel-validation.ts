@@ -8,7 +8,7 @@ import {
 } from '@springfield/ham-radio-api';
 import type { SpectrumBand } from '@springfield/ham-radio-api';
 import bandsData from '../../node_modules/@springfield/ham-radio-utils/dist/db/bands.json' with { type: 'json' };
-import { defaultRepeaterOffsetHz, formatFrequencyMHz } from '~/utils/channel-edit';
+import { defaultRepeaterOffsetHz, formatFrequencyMHz, memoryMapSupportsInvertedDcs } from '~/utils/channel-edit';
 import { radioBandsFromConfig } from '~/utils/radio-bands';
 import { bandNameForFrequency, transmitPrivilegeWarning } from '~/utils/transmit-privileges';
 
@@ -538,6 +538,20 @@ export function validateChannelForRadio(
             !kind && !usesSeparateDcs
               ? 'This radio has no tone field for this side.'
               : 'This tone cannot be stored on the radio and may be cleared when programmed.',
+        });
+      }
+
+      if (
+        tone.type === RadioToneType.DCS &&
+        tone.polarity === 'R' &&
+        !memoryMapSupportsInvertedDcs(radio.memoryMap)
+      ) {
+        const sideLabel = side === 'receiveTone' ? 'Receive' : 'Transmit';
+        findings.push({
+          level: 'warning',
+          field: side,
+          code: 'dcs-polarity-not-stored',
+          message: `${sideLabel} inverted DCS cannot be stored on this radio; polarity will be lost when programmed.`,
         });
       }
     }

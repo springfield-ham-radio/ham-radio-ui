@@ -4,6 +4,7 @@ import type { ChannelPackDocument, SavedChannelWithPackId } from '~/utils/channe
 import { packChannelsToSavedChannels } from '~/utils/channel-pack';
 import { linkedNodesEqual } from '~/utils/linked-nodes';
 import type { SavedChannel } from '~/utils/saved-channels-db';
+import { formatRadioToneDisplay } from '~/utils/tone-display';
 
 export const CHANNEL_PACK_DIFF_PREVIEW_LIMIT = 8;
 
@@ -296,11 +297,7 @@ function formatTone(tone: RadioTone): string {
     return 'none';
   }
 
-  if (tone.type === RadioToneType.DCS) {
-    return `DCS ${tone.tone}`;
-  }
-
-  return `${(tone.tone / 10).toFixed(1)} Hz`;
+  return formatRadioToneDisplay(tone, 'pack');
 }
 
 function quote(value: string | undefined): string {
@@ -309,7 +306,7 @@ function quote(value: string | undefined): string {
 }
 
 function tonesEqual(left: RadioTone, right: RadioTone): boolean {
-  return left.tone === right.tone && left.type === right.type;
+  return left.tone === right.tone && left.type === right.type && (left.polarity ?? 'N') === (right.polarity ?? 'N');
 }
 
 function packChannelsEqual(left: SavedChannelWithPackId, right: SavedChannelWithPackId): boolean {

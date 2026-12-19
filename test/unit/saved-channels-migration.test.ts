@@ -50,9 +50,9 @@ describe('saved channel migrations', () => {
   const source = readFileSync(new URL('../../src-tauri/src/lib.rs', import.meta.url), 'utf8');
   const migrations = readSqlMigrations(source);
 
-  it('numbers migrations 1 through 17 and stores repeater records without new coordinate columns', () => {
+  it('numbers migrations 1 through 18 and stores repeater records without new coordinate columns', () => {
     expect(migrations.map((migration) => migration.version)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
     ]);
 
     const record = migrations.find((migration) => migration.version === 14);
@@ -159,6 +159,24 @@ describe('saved channel migrations', () => {
       expect.arrayContaining(['pack_id', 'description', 'author', 'pack_version', 'pack_updated', 'pack_source_url']),
     );
     expect(columnNames(database, 'saved_channels')).toContain('pack_channel_id');
+  });
+
+  it('adds saved_channels DCS polarity columns in migration 18', () => {
+    const migration = migrations.find((entry) => entry.version === 18);
+
+    expect(migration?.description).toBe('add_saved_channels_dcs_polarity');
+    expect(migration?.sql).toContain('transmit_dcs_polarity TEXT');
+    expect(migration?.sql).toContain('receive_dcs_polarity TEXT');
+
+    const database = new DatabaseSync(':memory:');
+
+    for (const entry of migrations) {
+      database.exec(entry.sql);
+    }
+
+    expect(columnNames(database, 'saved_channels')).toEqual(
+      expect.arrayContaining(['transmit_dcs_polarity', 'receive_dcs_polarity']),
+    );
   });
 
   it('creates aprs_stations in migration 17', () => {

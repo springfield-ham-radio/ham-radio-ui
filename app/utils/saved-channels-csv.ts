@@ -93,7 +93,8 @@ function formatToneValue(tone: RadioTone | undefined): string {
   }
 
   if (tone.type === RadioToneType.DCS) {
-    return String(tone.tone);
+    const code = String(Math.trunc(tone.tone)).padStart(3, '0');
+    return tone.polarity === 'R' ? `${code}R` : code;
   }
 
   return (tone.tone / 10).toFixed(1);
@@ -186,10 +187,22 @@ function parseTone(
   }
 
   if (type === 'DCS') {
-    const code = Number(value);
+    const match = value.trim().match(/^(\d{2,3})([nr])?$/i);
+
+    if (!match) {
+      return { error: `Invalid DCS tone "${valueRaw}"`, column: toneColumn };
+    }
+
+    const code = Number(match[1]);
 
     if (!Number.isFinite(code) || code <= 0) {
       return { error: `Invalid DCS tone "${valueRaw}"`, column: toneColumn };
+    }
+
+    const suffix = match[2]?.toUpperCase();
+
+    if (suffix === 'R') {
+      return { tone: Math.trunc(code), type: RadioToneType.DCS, polarity: 'R' };
     }
 
     return { tone: Math.trunc(code), type: RadioToneType.DCS };

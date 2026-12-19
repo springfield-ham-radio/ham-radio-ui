@@ -26,6 +26,23 @@ const repeaterBookCsv = `State ID,Rptr ID,Frequency,Input Freq,PL,TSQ,Nearest Ci
 `;
 
 describe('saved-channels-csv', () => {
+  it('round-trips inverted DCS in tx_tone while plain 023 stays normal', () => {
+    const inverted: SavedChannel = {
+      ...sample,
+      transmitTone: { tone: 23, type: RadioToneType.DCS, polarity: 'R' },
+      receiveTone: { tone: 23, type: RadioToneType.DCS },
+    };
+    const csv = serializeSavedChannelsCsv([inverted]);
+    expect(csv).toContain(',DCS,023R,');
+    const parsed = parseSavedChannelsCsv(csv);
+    expect(parsed.channels[0]?.transmitTone).toEqual({ tone: 23, type: RadioToneType.DCS, polarity: 'R' });
+    expect(parsed.channels[0]?.receiveTone).toEqual({ tone: 23, type: RadioToneType.DCS });
+
+    const legacyCsv = csv.replace('023R', '023');
+    const legacy = parseSavedChannelsCsv(legacyCsv);
+    expect(legacy.channels[0]?.transmitTone).toEqual({ tone: 23, type: RadioToneType.DCS });
+  });
+
   it('round-trips portable channel fields through CSV', () => {
     const csv = serializeSavedChannelsCsv([sample]);
     const parsed = parseSavedChannelsCsv(csv);

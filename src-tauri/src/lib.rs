@@ -642,6 +642,15 @@ CREATE INDEX idx_aprs_stations_last_heard ON aprs_stations(last_heard_at DESC);
 "#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 18,
+            description: "add_saved_channels_dcs_polarity",
+            sql: r#"
+ALTER TABLE saved_channels ADD COLUMN transmit_dcs_polarity TEXT;
+ALTER TABLE saved_channels ADD COLUMN receive_dcs_polarity TEXT;
+"#,
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()

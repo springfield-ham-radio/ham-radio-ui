@@ -298,6 +298,17 @@ describe('validateChannelForRadio', () => {
     expect(findings.some((finding) => finding.code === 'transmit-tone-not-encodable')).toBe(true);
   });
 
+  it('warns when inverted DCS is loaded onto a Kenwood without reverse DCS storage', () => {
+    const findings = validateChannelForRadio(
+      channel({
+        transmitTone: { tone: 23, type: RadioToneType.DCS, polarity: 'R' },
+      }),
+      radio({ bands: ['2m', '1.25m', '70cm'], memoryMap: thF6NameMap, channelSchema: kenwoodSchema }),
+    );
+
+    expect(findings.some((finding) => finding.code === 'dcs-polarity-not-stored')).toBe(true);
+  });
+
   it('accepts a DCS code stored in the Kenwood dtcs_code table', () => {
     const findings = validateChannelForRadio(
       channel({

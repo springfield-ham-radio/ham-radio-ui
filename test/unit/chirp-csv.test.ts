@@ -163,6 +163,41 @@ describe('chirp-csv', () => {
     expect(parsed.repeaters[0]?.modes).toBe('FM');
   });
 
+  it('round-trips DtcsPolarity NN, NR, RN, RR and TX-only inverted DCS', () => {
+    const polarityCsv = `Location,Name,Frequency,Duplex,Offset,Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPolarity,RxDtcsCode,CrossMode,Mode,TStep,Skip,Comment
+1,NN,146.520000,,0.000000,DTCS,88.5,88.5,023,NN,023,,FM,5.00,,
+2,NR,146.520000,,0.000000,DTCS,88.5,88.5,023,NR,023,,FM,5.00,,
+3,RN,146.520000,,0.000000,DTCS,88.5,88.5,023,RN,023,,FM,5.00,,
+4,RR,146.520000,,0.000000,DTCS,88.5,88.5,023,RR,023,,FM,5.00,,
+5,TxOnlyR,146.520000,,0.000000,DTCS,88.5,88.5,023,RN,023,,FM,5.00,,
+`;
+
+    const imported = parseRepeaterImportCsv(polarityCsv);
+    expect(imported.repeaters[1]?.receiveTone).toEqual({ tone: 23, type: RadioToneType.DCS, polarity: 'R' });
+    expect(imported.repeaters[2]?.transmitTone).toEqual({ tone: 23, type: RadioToneType.DCS, polarity: 'R' });
+    expect(imported.repeaters[3]?.transmitTone).toEqual({ tone: 23, type: RadioToneType.DCS, polarity: 'R' });
+    expect(imported.repeaters[3]?.receiveTone).toEqual({ tone: 23, type: RadioToneType.DCS, polarity: 'R' });
+    expect(imported.repeaters[4]?.transmitTone).toEqual({ tone: 23, type: RadioToneType.DCS, polarity: 'R' });
+    expect(imported.repeaters[4]?.receiveTone?.polarity).toBeUndefined();
+
+    const channels = savedChannelsFromChirpCsv(polarityCsv);
+    const txOnlyExport = serializeSavedChannelsChirpCsv([
+      channel({
+        name: 'TxOnlyR',
+        transmitTone: { tone: 23, type: RadioToneType.DCS, polarity: 'R' },
+        receiveTone: { tone: 0, type: RadioToneType.CTCSS },
+      }),
+    ]);
+
+    expect(csvLine(txOnlyExport, 1)).toContain(',Cross,88.5,88.5,023,RN,023,DTCS->,FM,5.00,,');
+
+    const roundTrip = parseRepeaterImportCsv(serializeSavedChannelsChirpCsv(channels));
+    expect(roundTrip.repeaters[4]?.transmitTone).toEqual({ tone: 23, type: RadioToneType.DCS, polarity: 'R' });
+    expect(csvLine(serializeSavedChannelsChirpCsv(channels), 2)).toContain(',023,NR,');
+    expect(csvLine(serializeSavedChannelsChirpCsv(channels), 4)).toContain(',023,RR,');
+    expect(csvLine(serializeSavedChannelsChirpCsv(channels), 5)).toContain(',023,RN,');
+  });
+
   it('round-trips CHIRP sample rows through export and import', () => {
     const original = parseRepeaterImportCsv(chirpCsv);
     const channels = savedChannelsFromChirpCsv(chirpCsv);

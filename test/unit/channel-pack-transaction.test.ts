@@ -81,6 +81,8 @@ describe('channel pack apply transaction', () => {
         modes TEXT,
         last_update TEXT,
         pack_channel_id TEXT,
+        transmit_dcs_polarity TEXT,
+        receive_dcs_polarity TEXT,
         created_at INTEGER,
         updated_at INTEGER
       )`,

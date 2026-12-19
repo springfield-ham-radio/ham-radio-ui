@@ -14,6 +14,7 @@ import {
   type RadioMemoryMapUiField,
 } from '@springfield/ham-radio-utils';
 import { duplexFromFrequencies, formatFrequencyMHz } from '~/utils/channel-edit';
+import { formatRadioToneDisplay } from '~/utils/tone-display';
 import {
   validateChannelForRadio,
   type ChannelValidationFinding,
@@ -520,15 +521,7 @@ function formatOffset(channel: RadioChannel, settings?: RadioSettings): string {
 }
 
 function formatReviewTone(tone: RadioTone | undefined): string {
-  if (!tone?.tone) {
-    return 'None';
-  }
-
-  if (tone.type === RadioToneType.CTCSS) {
-    return `CTCSS ${(tone.tone / 10).toFixed(1)}`;
-  }
-
-  return `DCS ${String(tone.tone).padStart(3, '0')}`;
+  return formatRadioToneDisplay(tone, 'review');
 }
 
 function isBlankReviewValue(id: string, value: string): boolean {

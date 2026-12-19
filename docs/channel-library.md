@@ -40,6 +40,8 @@ City, state, landmark, and modes are no longer copied into notes. A RepeaterBook
 
 Importing a file again matches an existing row by source key. When a row has no source key yet, it still matches on kind, call sign, and both frequencies. A match updates tones, offset, status, modes, location, linked-system flags and nodes, and coordinates when the new row has coordinates. It does not add a second row, and it does not replace the name or notes you edited. The toast reports how many rows were added, updated, and unchanged.
 
+Library CSV and CHIRP import/export preserve inverted DCS polarity. In library CSV, inverted codes export as `023R` in the tone column; plain `023` or `023N` import as normal polarity. Channel editors show a plain-English TX/RX tone summary and let you set DCS to inverted on radios that store reverse polarity on the wire.
+
 The **Location** column shows city and state (`Austin, Texas`) when those are known, then formatted coordinates, then —. Sort it either way. Rows with no location stay last. Hide it from **Columns**. The search box matches city, county, state, country, and landmark. The repeater editor shows the same location fields and modes.
 
 ## Map
