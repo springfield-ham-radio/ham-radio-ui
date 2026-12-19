@@ -659,3 +659,45 @@ export function addToRadioRowsWithoutErrors<TChannel extends Partial<RadioChanne
 export function rowHasValidationErrors(row: AddToRadioValidationRow): boolean {
   return partitionChannelFindings(row.findings).errors.length > 0;
 }
+
+export type ChannelFitBadgeState = 'fits' | 'warnings' | 'does-not-fit';
+
+/** Fits / Warnings / Doesn't fit from existing radio validation findings. */
+export function channelFitBadgeState(findings: readonly ChannelValidationFinding[]): ChannelFitBadgeState {
+  const { errors, warnings } = partitionChannelFindings(findings);
+
+  if (errors.length > 0) {
+    return 'does-not-fit';
+  }
+
+  if (warnings.length > 0) {
+    return 'warnings';
+  }
+
+  return 'fits';
+}
+
+/** Warnings still count as fitting, matching Add to radio "Skip invalid". */
+export function channelFitsRadio(findings: readonly ChannelValidationFinding[]): boolean {
+  return partitionChannelFindings(findings).errors.length === 0;
+}
+
+export function channelFitBadgeLabel(state: ChannelFitBadgeState): string {
+  if (state === 'fits') {
+    return 'Fits';
+  }
+
+  if (state === 'warnings') {
+    return 'Warnings';
+  }
+
+  return "Doesn't fit";
+}
+
+export function channelFitTooltip(findings: readonly ChannelValidationFinding[]): string {
+  if (findings.length === 0) {
+    return 'Fits this radio.';
+  }
+
+  return findings.map((finding) => finding.message).join(' ');
+}

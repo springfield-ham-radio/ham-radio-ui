@@ -73,10 +73,14 @@ Trip groups use the same **Band**, **On-air**, and **Distance from** controls. F
 3. Choose **Add to radio**, then pick the radio. HamBench fills unused slots after the last programmed channel, then wraps to earlier free slots when the end of memory is full.
 4. Use **Write** on that radio's card to program the device.
 
-On the Radio page, **Add from library** copies saved channels into unused slots on that card in the same order. Select them in the order they should be programmed.
+On the Radio page, **Add from library** copies saved channels into unused slots on that card in the same order. Select them in the order they should be programmed. The picker shows a **Fit** badge for this radio and turns **Fits this radio** on by default, hiding rows with errors. Warnings still count as fitting. Turn the filter off to inspect hidden rows.
+
+**Check fit for:** on the Channels page lists open radios with memory loaded. Pick one to show a **Fit** badge (**Fits**, **Warnings**, or **Doesn't fit**) and use **Fits this radio** to hide rows that radio cannot store. **None** hides the badges.
+
+On a radio card, search the memory table by slot, name, frequency, band, tone, or radio settings. Select rows and use **Move to slot…** to pack them together at a target slot, or **Copy to another radio** to copy name, frequencies, and tones into unused slots on another open card.
 
 ## Replace a memory slot
 
-On the Radio page, open a memory channel and choose **Replace from library**. The picker shows the same group tabs as the Channels page. That copies the saved channel’s name, frequencies, and tones into the open slot. The slot number stays the same, and radio-specific settings such as power and mode stay as they are.
+On the Radio page, open a memory channel and choose **Replace from library**. The picker shows the same group tabs as the Channels page, with the same **Fit** badge and **Fits this radio** filter. That copies the saved channel’s name, frequencies, and tones into the open slot. The slot number stays the same, and radio-specific settings such as power and mode stay as they are.
 
 **Add from library** on the same page fills unused slots after the last programmed channel instead. Those new slots take this radio’s default power, mode, and scan settings.
