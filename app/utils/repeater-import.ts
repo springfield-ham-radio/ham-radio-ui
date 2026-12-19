@@ -322,6 +322,7 @@ function parseChirpRow(
     cell('ctonefreq'),
     cell('dtcscode'),
     cell('rxdtcscode'),
+    cell('dtcspolarity'),
     cell('crossmode'),
     options.decimalComma,
   );
@@ -367,12 +368,41 @@ function chirpTransmitFrequency(
   return receiveHz;
 }
 
+function parseChirpDtcsPolarity(raw: string): { tx: 'N' | 'R'; rx: 'N' | 'R' } {
+  const normalized = raw.trim().toUpperCase();
+
+  if (!/^[NR]{2}$/.test(normalized)) {
+    return { tx: 'N', rx: 'N' };
+  }
+
+  return { tx: normalized[0] === 'R' ? 'R' : 'N', rx: normalized[1] === 'R' ? 'R' : 'N' };
+}
+
+function withChirpDcsPolarity(tone: RadioTone, polarity: 'N' | 'R'): RadioTone {
+  if (!tone.tone || tone.type !== RadioToneType.DCS || polarity !== 'R') {
+    return tone;
+  }
+
+  return { tone: tone.tone, type: RadioToneType.DCS, polarity: 'R' };
+}
+
+function applyChirpDcsPolarities(
+  tones: { transmitTone: RadioTone; receiveTone: RadioTone },
+  polarity: { tx: 'N' | 'R'; rx: 'N' | 'R' },
+): { transmitTone: RadioTone; receiveTone: RadioTone } {
+  return {
+    transmitTone: withChirpDcsPolarity(tones.transmitTone, polarity.tx),
+    receiveTone: withChirpDcsPolarity(tones.receiveTone, polarity.rx),
+  };
+}
+
 function chirpTones(
   toneModeRaw: string,
   txCtcssRaw: string,
   rxCtcssRaw: string,
   dtcsRaw: string,
   rxDtcsRaw = '',
+  polarityRaw = '',
   crossModeRaw = '',
   decimalComma = false,
 ): {
@@ -380,6 +410,7 @@ function chirpTones(
   receiveTone: RadioTone;
 } {
   const toneMode = toneModeRaw.trim().toLowerCase();
+  const polarity = parseChirpDtcsPolarity(polarityRaw);
 
   if (!toneMode || toneMode === 'none') {
     return { transmitTone: NONE_TONE, receiveTone: NONE_TONE };
@@ -401,11 +432,16 @@ function chirpTones(
 
   if (toneMode === 'dtcs' || toneMode === 'dcs' || toneMode === 'dtcs-r') {
     const code = parseDcsCode(dtcsRaw, decimalComma);
-    return { transmitTone: code, receiveTone: code };
+
+    if (toneMode === 'dtcs-r') {
+      return { transmitTone: code, receiveTone: code };
+    }
+
+    return applyChirpDcsPolarities({ transmitTone: code, receiveTone: { ...code } }, polarity);
   }
 
   if (toneMode === 'cross') {
-    return chirpCrossTones(crossModeRaw, txCtcssRaw, rxCtcssRaw, dtcsRaw, rxDtcsRaw, decimalComma);
+    return chirpCrossTones(crossModeRaw, txCtcssRaw, rxCtcssRaw, dtcsRaw, rxDtcsRaw, polarity, decimalComma);
   }
 
   return { transmitTone: NONE_TONE, receiveTone: NONE_TONE };
@@ -417,6 +453,7 @@ function chirpCrossTones(
   rxCtcssRaw: string,
   dtcsRaw: string,
   rxDtcsRaw: string,
+  polarity: { tx: 'N' | 'R'; rx: 'N' | 'R' },
   decimalComma = false,
 ): { transmitTone: RadioTone; receiveTone: RadioTone } {
   const cross = crossModeRaw.trim().toLowerCase();
@@ -433,15 +470,15 @@ function chirpCrossTones(
     case '->tone':
       return { transmitTone: NONE_TONE, receiveTone: rxCtcss };
     case 'dtcs->':
-      return { transmitTone: txDcs, receiveTone: NONE_TONE };
+      return applyChirpDcsPolarities({ transmitTone: txDcs, receiveTone: NONE_TONE }, polarity);
     case '->dtcs':
-      return { transmitTone: NONE_TONE, receiveTone: rxDcs };
+      return applyChirpDcsPolarities({ transmitTone: NONE_TONE, receiveTone: rxDcs }, polarity);
     case 'tone->dtcs':
-      return { transmitTone: txCtcss, receiveTone: rxDcs };
+      return applyChirpDcsPolarities({ transmitTone: txCtcss, receiveTone: rxDcs }, polarity);
     case 'dtcs->tone':
-      return { transmitTone: txDcs, receiveTone: rxCtcss };
+      return applyChirpDcsPolarities({ transmitTone: txDcs, receiveTone: rxCtcss }, polarity);
     case 'dtcs->dtcs':
-      return { transmitTone: txDcs, receiveTone: rxDcs };
+      return applyChirpDcsPolarities({ transmitTone: txDcs, receiveTone: rxDcs }, polarity);
     default:
       return { transmitTone: NONE_TONE, receiveTone: NONE_TONE };
   }

@@ -1,6 +1,7 @@
 import type { RadioProgrammedChannel } from '@springfield/ham-radio-api';
-import { RadioToneType } from '@springfield/ham-radio-api';
+import { RadioToneType, type RadioTone } from '@springfield/ham-radio-api';
 import type { ChannelRow } from '~/composables/useRadio';
+import { formatRadioToneDisplay } from '~/utils/tone-display';
 
 function formatFrequency(frequency: number | undefined): string {
   if (frequency === undefined) {
@@ -10,20 +11,16 @@ function formatFrequency(frequency: number | undefined): string {
   return (frequency / 1_000_000).toFixed(4);
 }
 
-function formatToneValue(tone: number | undefined, type: RadioToneType | undefined): string {
-  if (!tone) {
+function formatToneType(tone: RadioTone | undefined): string {
+  if (!tone?.tone) {
     return '';
   }
 
-  return type === RadioToneType.CTCSS ? (tone / 10).toFixed(1) : tone.toString();
-}
-
-function formatToneType(tone: number | undefined, type: RadioToneType | undefined): string {
-  if (!tone) {
-    return '';
+  if (tone.type === RadioToneType.CTCSS) {
+    return 'CTCSS';
   }
 
-  return type === RadioToneType.CTCSS ? 'CTCSS' : 'DCS';
+  return tone.polarity === 'R' ? '' : 'DCS';
 }
 
 export function toChannelRowFromProgrammed(programmed: RadioProgrammedChannel): ChannelRow {
@@ -46,9 +43,9 @@ export function toChannelRowFromProgrammed(programmed: RadioProgrammedChannel): 
     name: radioChannel.name ?? '',
     transmit: formatFrequency(radioChannel.transmitFrequency),
     receive: formatFrequency(radioChannel.receiveFrequency),
-    txTone: formatToneValue(radioChannel.transmitTone?.tone, radioChannel.transmitTone?.type),
-    rxTone: formatToneValue(radioChannel.receiveTone?.tone, radioChannel.receiveTone?.type),
-    toneType: formatToneType(radioChannel.transmitTone?.tone, radioChannel.transmitTone?.type),
+    txTone: formatRadioToneDisplay(radioChannel.transmitTone, 'saved'),
+    rxTone: formatRadioToneDisplay(radioChannel.receiveTone, 'saved'),
+    toneType: formatToneType(radioChannel.transmitTone),
     transmitFrequencyHz: radioChannel.transmitFrequency,
     receiveFrequencyHz: radioChannel.receiveFrequency,
     settings: programmed.settings,
