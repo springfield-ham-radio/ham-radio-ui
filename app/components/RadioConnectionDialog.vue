@@ -37,6 +37,7 @@ const {
   selectedBaudRate,
   ports,
   loadingPorts,
+  portHardwareByPath,
   availableManufacturers,
   models,
   baudRateItems,
@@ -150,6 +151,7 @@ async function confirm(): Promise<void> {
               />
             </UTooltip>
           </div>
+          <SerialPortProlificHint :path="selectedPort" :hardware-by-path="portHardwareByPath" />
         </UFormField>
       </div>
     </template>

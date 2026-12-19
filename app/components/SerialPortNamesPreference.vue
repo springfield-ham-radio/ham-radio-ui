@@ -1,12 +1,36 @@
 <script setup lang="ts">
-import { SerialPort } from 'tauri-plugin-serialplugin-api';
-import { serialPortMatchKey, serialPortSelectItems, type SerialPortAlias } from '~/utils/serial-port-list';
+import { listSerialPorts, type SerialPortHardware } from '~/utils/serial-port-info';
+import {
+  findSerialPortAlias,
+  serialPortLabel,
+  serialPortMatchKey,
+  serialPortSelectItems,
+  type SerialPortAlias,
+  type SerialPortOption,
+} from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
+import { usbSerialChipset } from '~/utils/usb-serial-chipset';
 
 const aliases = defineModel<SerialPortAlias[]>({ required: true });
 
 const detectedNames = shallowRef<string[]>([]);
+const connectedPorts = shallowRef<SerialPortOption[]>([]);
+const portHardwareByPath = shallowRef<Record<string, SerialPortHardware>>({});
 const loadingPorts = shallowRef(false);
+
+const connectedPortRows = computed(() =>
+  connectedPorts.value.map((port) => {
+    const alias = findSerialPortAlias(port.value, aliases.value);
+    const chipset = usbSerialChipset(portHardwareByPath.value[port.value])?.label;
+
+    return {
+      path: port.value,
+      systemName: serialPortLabel(port.value),
+      chipset,
+      customName: alias?.name?.trim() || undefined,
+    };
+  }),
+);
 
 const suggestionsByRow = computed(() =>
   aliases.value.map((_, index) => {
@@ -47,16 +71,23 @@ async function refreshPorts(): Promise<void> {
   loadingPorts.value = true;
 
   try {
-    const available = await SerialPort.available_ports();
     const settings = readSerialPortSettings();
+    const { paths, info } = await listSerialPorts();
+    portHardwareByPath.value = info;
 
-    detectedNames.value = serialPortSelectItems(Object.keys(available), {
+    const listed = serialPortSelectItems(paths, {
       filterCommonPorts: settings.filterCommonPorts,
       excludedPortNames: settings.excludedPortNames,
-    }).map((port) => port.label);
+      portAliases: settings.portAliases,
+      hardwareByPath: info,
+    });
+
+    connectedPorts.value = listed;
+    detectedNames.value = listed.map((port) => port.label);
   } catch (cause) {
     console.error('Failed to list serial ports', cause);
     detectedNames.value = [];
+    connectedPorts.value = [];
   } finally {
     loadingPorts.value = false;
   }
@@ -91,6 +122,21 @@ onMounted(() => {
       </div>
 
       <p class="text-xs text-muted">{{ portStatus }}</p>
+
+      <div v-if="connectedPortRows.length > 0" class="rounded-lg ring-1 ring-default">
+        <p class="border-b border-default px-3 py-2 text-xs font-medium text-highlighted">Connected ports</p>
+        <ul class="divide-y divide-default">
+          <li
+            v-for="row in connectedPortRows"
+            :key="row.path"
+            class="grid gap-1 px-3 py-2 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]"
+          >
+            <span class="font-mono text-highlighted">{{ row.systemName }}</span>
+            <span class="text-muted">{{ row.chipset ?? '—' }}</span>
+            <span class="text-muted">{{ row.customName ?? '—' }}</span>
+          </li>
+        </ul>
+      </div>
 
       <div
         v-if="aliases.length > 0"

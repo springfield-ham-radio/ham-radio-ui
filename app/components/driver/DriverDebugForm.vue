@@ -2,6 +2,7 @@
 import type { Radio, RadioModelId, RadioProgressIndicator } from '@springfield/ham-radio-api';
 import { ConsoleTransport, LogLayer } from 'loglayer';
 import { summarizeMemoryImages } from '~/utils/driver-debug';
+import { listSerialPorts, type SerialPortHardware } from '~/utils/serial-port-info';
 import { serialPortMatchKey, serialPortSelectItems } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import { releaseSerialPortHold } from '~/utils/serial-idle-hold';
@@ -26,6 +27,7 @@ const originalValue = shallowRef('');
 const nextValue = shallowRef('');
 const port = shallowRef<string | undefined>();
 const ports = ref<Array<{ label: string; value: string; description?: string }>>([]);
+const portHardwareByPath = ref<Record<string, SerialPortHardware>>({});
 const portError = shallowRef('');
 const loadingPorts = shallowRef(false);
 const reading = shallowRef<'first' | 'second' | undefined>();
@@ -77,13 +79,14 @@ async function loadPorts(): Promise<void> {
   portError.value = '';
 
   try {
-    const { SerialPort } = await import('tauri-plugin-serialplugin-api');
-    const available = await SerialPort.available_ports();
+    const { paths, info } = await listSerialPorts();
     const settings = readSerialPortSettings();
-    const listed = serialPortSelectItems(Object.keys(available), {
+    portHardwareByPath.value = info;
+    const listed = serialPortSelectItems(paths, {
       filterCommonPorts: settings.filterCommonPorts,
       excludedPortNames: settings.excludedPortNames,
       portAliases: settings.portAliases,
+      hardwareByPath: info,
     });
 
     ports.value = listed;
@@ -260,6 +263,7 @@ onMounted(() => {
         </UFormField>
         <UButton label="Refresh ports" color="neutral" variant="outline" size="sm" :loading="loadingPorts" @click="loadPorts" />
       </div>
+      <SerialPortProlificHint :path="port" :hardware-by-path="portHardwareByPath" />
       <p v-if="portError" class="text-sm text-error">{{ portError }}</p>
       <p v-if="portBlockedByMenuCapture" class="text-sm text-warning">Menu capture is using this port.</p>
       <p v-if="compiled.errorCount > 0" class="text-sm text-error">Fix the protocol errors before reading the radio.</p>

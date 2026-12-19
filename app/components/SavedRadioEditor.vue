@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SerialPort } from 'tauri-plugin-serialplugin-api';
+import { listSerialPorts, type SerialPortHardware } from '~/utils/serial-port-info';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import { isKissOnlyAprsProfile } from '~/utils/aprs-connection';
 import { aprsSerialPortMenuItems } from '~/utils/aprs-port-select';
@@ -65,6 +65,7 @@ const txPower = shallowRef('');
 const stationId = shallowRef(NO_STATION_VALUE);
 const stationAntennaIds = ref<string[]>([]);
 const ports = ref<Array<{ label: string; value: string }>>([]);
+const portHardwareByPath = ref<Record<string, SerialPortHardware>>({});
 const loadingPorts = shallowRef(false);
 const nameError = shallowRef<string | undefined>();
 const manufacturerError = shallowRef<string | undefined>();
@@ -166,7 +167,12 @@ function portItemsFor(current: string | undefined, missingSuffix: string): Array
   const items = ports.value.slice();
 
   if (current && !items.some((port) => port.value === current)) {
-    items.unshift(serialPortOption(current, readSerialPortSettings().portAliases, { suffix: missingSuffix }));
+    items.unshift(
+      serialPortOption(current, readSerialPortSettings().portAliases, {
+        suffix: missingSuffix,
+        hardware: portHardwareByPath.value[current],
+      }),
+    );
   }
 
   return items;
@@ -303,8 +309,12 @@ async function loadPorts(): Promise<void> {
   loadingPorts.value = true;
 
   try {
-    const available = await SerialPort.available_ports();
-    ports.value = serialPortSelectItems(Object.keys(available), readSerialPortSettings());
+    const { paths, info } = await listSerialPorts();
+    portHardwareByPath.value = info;
+    ports.value = serialPortSelectItems(paths, {
+      ...readSerialPortSettings(),
+      hardwareByPath: info,
+    });
   } catch (cause) {
     console.error('Failed to list serial ports', cause);
     ports.value = [];
@@ -482,6 +492,7 @@ function save(): void {
               />
             </UTooltip>
           </div>
+          <SerialPortProlificHint :path="serialPort" :hardware-by-path="portHardwareByPath" />
         </UFormField>
 
         <template v-if="aprsProfile">

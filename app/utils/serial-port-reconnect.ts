@@ -1,4 +1,4 @@
-import { SerialPort } from 'tauri-plugin-serialplugin-api';
+import { listSerialPorts } from '~/utils/serial-port-info';
 import { serialPortMatchKey } from '~/utils/serial-port-list';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 
@@ -66,8 +66,9 @@ export function formatSerialPortOpenError(path: string, cause: unknown): Error {
 }
 
 async function listAvailablePortPaths(): Promise<string[]> {
-  const available = await SerialPort.available_ports();
-  return Object.keys(available);
+  const { paths } = await listSerialPorts();
+
+  return paths;
 }
 
 export async function isSerialPortPathAvailable(path: string): Promise<boolean> {

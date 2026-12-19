@@ -1,3 +1,6 @@
+import type { SerialPortHardware } from '~/utils/serial-port-info';
+import { usbSerialChipset } from '~/utils/usb-serial-chipset';
+
 /** A system serial port shown under a name the operator chose. */
 export interface SerialPortAlias {
   /** System path or device name, for example `usbserial-A50285BI` or `COM3`. */
@@ -159,24 +162,43 @@ export function serialPortLabel(path: string, aliases: readonly SerialPortAlias[
  * name as the description. `suffix` is appended to the label, for example
  * ` (saved)`.
  */
+function serialPortOptionDescription(
+  displayLabel: string,
+  systemLabel: string,
+  hardware?: SerialPortHardware,
+): string | undefined {
+  const chipsetLabel = usbSerialChipset(hardware)?.label;
+
+  if (displayLabel !== systemLabel) {
+    if (chipsetLabel) {
+      return `${displayLabel} · ${chipsetLabel}`;
+    }
+
+    return systemLabel;
+  }
+
+  return chipsetLabel;
+}
+
 export function serialPortOption(
   path: string,
   aliases: readonly SerialPortAlias[] = [],
-  options?: { suffix?: string },
+  options?: { suffix?: string; hardware?: SerialPortHardware },
 ): SerialPortOption {
   const systemLabel = serialPortLabel(path);
   const displayLabel = serialPortLabel(path, aliases);
   const suffix = options?.suffix ?? '';
   const label = `${displayLabel}${suffix}`;
+  const description = serialPortOptionDescription(displayLabel, systemLabel, options?.hardware);
 
-  if (displayLabel === systemLabel) {
+  if (!description) {
     return { label, value: path };
   }
 
   return {
     label,
     value: path,
-    description: systemLabel,
+    description,
   };
 }
 
@@ -184,6 +206,7 @@ export interface SerialPortSelectOptions {
   filterCommonPorts: boolean;
   excludedPortNames?: string[];
   portAliases?: readonly SerialPortAlias[];
+  hardwareByPath?: Readonly<Record<string, SerialPortHardware>>;
 }
 
 /**
@@ -197,10 +220,15 @@ export interface SerialPortSelectOptions {
 export function serialPortSelectItems(paths: string[], options: SerialPortSelectOptions): SerialPortOption[] {
   const excludedPortNames = options.excludedPortNames ?? [];
   const portAliases = options.portAliases ?? [];
+  const hardwareByPath = options.hardwareByPath ?? {};
 
   return paths
     .filter((path) => !isMacDialInSerialPort(path))
     .filter((path) => !options.filterCommonPorts || !isCommonSystemSerialPort(path))
     .filter((path) => !isExcludedCustomSerialPort(path, excludedPortNames))
-    .map((path) => serialPortOption(path, portAliases));
+    .map((path) =>
+      serialPortOption(path, portAliases, {
+        hardware: hardwareByPath[path],
+      }),
+    );
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SerialPort } from 'tauri-plugin-serialplugin-api';
+import { listSerialPorts, type SerialPortHardware } from '~/utils/serial-port-info';
 import { markCatBusySerialPorts } from '~/utils/cat-memory-transfer';
 import { holdSerialPortInactive, releaseSerialPortHold } from '~/utils/serial-idle-hold';
 import { resolveRadioPortChoices, type RadioPortChoice } from '~/utils/radio-port-selection';
@@ -50,6 +50,7 @@ const selectedPort = shallowRef<string | undefined>();
 const listedHardwarePorts = ref<RadioPortChoice[]>([]);
 const ports = ref<RadioPortChoice[]>([]);
 const loadingPorts = shallowRef(false);
+const portHardwareByPath = ref<Record<string, SerialPortHardware>>({});
 const { vendorPort: snifferVendorPort } = useSnifferLocalCaptureState();
 const { holdersByPath } = useCatPortLock();
 const unavailable = computed(() => props.unavailablePorts ?? []);
@@ -122,9 +123,10 @@ async function loadPorts(): Promise<void> {
 
   try {
     await releaseSerialPortHold();
-    const available = await SerialPort.available_ports();
+    const { paths, info } = await listSerialPorts();
     const settings = readSerialPortSettings();
-    listedHardwarePorts.value = serialPortSelectItems(Object.keys(available), settings);
+    portHardwareByPath.value = info;
+    listedHardwarePorts.value = serialPortSelectItems(paths, { ...settings, hardwareByPath: info });
     applyListedPorts(previous);
   } catch (cause) {
     console.error('Failed to list serial ports', cause);
@@ -238,6 +240,7 @@ watch(
             />
           </UTooltip>
         </div>
+        <SerialPortProlificHint :path="selectedPort" :hardware-by-path="portHardwareByPath" />
       </UFormField>
     </template>
 
@@ -277,6 +280,7 @@ watch(
           />
         </UTooltip>
       </div>
+      <SerialPortProlificHint :path="selectedPort" :hardware-by-path="portHardwareByPath" />
     </UFormField>
   </div>
 </template>

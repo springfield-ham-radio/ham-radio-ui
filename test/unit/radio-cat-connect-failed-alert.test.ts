@@ -63,6 +63,7 @@ describe('RadioCat connect failure alert', () => {
       liveRadios: ref([]),
       connecting: ref(false),
       error: ref('Port busy'),
+      failedConnectReport: ref(undefined),
       connected: ref(false),
       lockedPorts: ref([]),
       failedConnectLog: ref([]),
@@ -105,8 +106,10 @@ describe('RadioCat connect failure alert', () => {
           UIcon: true,
           UAlert: {
             props: ['title', 'description'],
-            template: '<div data-test="connect-failed-alert">{{ title }}: {{ description }}</div>',
+            template:
+              '<div data-test="connect-failed-alert">{{ title }}: <slot name="description" /><span v-if="description">{{ description }}</span></div>',
           },
+          SerialConnectionDiagnosisBlock: true,
         },
       },
     });

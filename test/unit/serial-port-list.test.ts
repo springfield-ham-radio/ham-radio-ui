@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { serialPortSelectItems } from '../../app/utils/serial-port-list.ts';
+import { serialPortOption, serialPortSelectItems } from '../../app/utils/serial-port-list.ts';
 
 describe('serial port list', () => {
   const macPorts = [
@@ -118,6 +118,28 @@ describe('serial port list', () => {
         portAliases: [{ systemName: 'usb', name: 'Too broad' }],
       }),
     ).toEqual([{ label: 'usbserial-A50285BI', value: '/dev/cu.usbserial-A50285BI' }]);
+  });
+
+  it('should append chipset labels to descriptions and keep custom port names', () => {
+    expect(
+      serialPortOption('/dev/cu.usbserial-A50285BI', [{ systemName: 'usbserial-A50285BI', name: 'Kenwood cable' }], {
+        hardware: { path: '/dev/cu.usbserial-A50285BI', kind: 'usb', vid: 0x067b },
+      }),
+    ).toEqual({
+      label: 'Kenwood cable',
+      value: '/dev/cu.usbserial-A50285BI',
+      description: 'Kenwood cable · Prolific PL2303',
+    });
+
+    expect(
+      serialPortOption('COM3', [], {
+        hardware: { path: 'COM3', kind: 'usb', vid: 0x0403 },
+      }),
+    ).toEqual({
+      label: 'COM3',
+      value: 'COM3',
+      description: 'FTDI',
+    });
   });
 
   it('should match custom names case-insensitively and against a pasted callout path', () => {

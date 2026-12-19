@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DirectReadRequest } from '~/composables/useRadio';
-import { SerialPort } from 'tauri-plugin-serialplugin-api';
+import { listSerialPorts, type SerialPortHardware } from '~/utils/serial-port-info';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { importExportEntry } from '~/importExport/registry';
 import {
@@ -31,6 +31,7 @@ const model = shallowRef<string | undefined>();
 const baudRate = shallowRef<number | undefined>();
 const serialPort = shallowRef<string | undefined>();
 const hardwarePorts = ref<Array<{ label: string; value: string }>>([]);
+const portHardwareByPath = ref<Record<string, SerialPortHardware>>({});
 const { vendorPort: snifferVendorPort } = useSnifferLocalCaptureState();
 const ports = computed(() => mergeSnifferVirtualPortItems(hardwarePorts.value, snifferVendorPort.value));
 const loadingPorts = shallowRef(false);
@@ -141,8 +142,12 @@ async function loadPorts(): Promise<void> {
   loadingPorts.value = true;
 
   try {
-    const available = await SerialPort.available_ports();
-    hardwarePorts.value = serialPortSelectItems(Object.keys(available), readSerialPortSettings());
+    const { paths, info } = await listSerialPorts();
+    portHardwareByPath.value = info;
+    hardwarePorts.value = serialPortSelectItems(paths, {
+      ...readSerialPortSettings(),
+      hardwareByPath: info,
+    });
   } catch (cause) {
     console.error('Failed to list serial ports', cause);
     hardwarePorts.value = [];
@@ -274,6 +279,7 @@ async function confirm(): Promise<void> {
               />
             </UTooltip>
           </div>
+          <SerialPortProlificHint :path="serialPort" :hardware-by-path="portHardwareByPath" />
         </UFormField>
       </div>
     </template>
