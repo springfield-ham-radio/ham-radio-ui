@@ -282,6 +282,26 @@ describe('repeater-import', () => {
     it('rejects CSV files that are not RepeaterBook or CHIRP exports', () => {
       expect(() => parseRepeaterImportCsv('name,tx_mhz\nA,146.52\n')).toThrow(/RepeaterBook or CHIRP/);
     });
+
+    it('collects row issues for invalid RepeaterBook rows while importing valid ones', () => {
+      const csv = `State ID,Rptr ID,Frequency,Input Freq,PL,TSQ,Nearest City,County,State,Country,Callsign,Use,Operational Status
+23,1,146.92500,146.32500,103.5,,Lyman,,Maine,United States,WJ1L,OPEN,On-air
+23,2,bad,146.32500,103.5,,Lyman,,Maine,United States,WJ2L,OPEN,On-air`;
+      const parsed = parseRepeaterImportCsv(csv);
+
+      expect(parsed.repeaters).toHaveLength(1);
+      expect(parsed.issues).toEqual([{ line: 3, column: 'frequency', reason: 'Invalid receive frequency' }]);
+    });
+
+    it('accepts semicolon RepeaterBook CSV with comma decimals', () => {
+      const csv = `State ID;Rptr ID;Frequency;Input Freq;PL;TSQ;Callsign;Use;Operational Status
+23;1;146,92500;146,32500;103,5;;WJ1L;OPEN;On-air`;
+      const parsed = parseRepeaterImportCsv(csv);
+
+      expect(parsed.repeaters).toHaveLength(1);
+      expect(parsed.repeaters[0]?.receiveFrequency).toBe(Frequency(146_925_000));
+      expect(parsed.issues).toEqual([]);
+    });
   });
 
   describe('importedRepeaterToRadioChannel', () => {

@@ -9,12 +9,13 @@ import {
 } from '~/utils/channel-pack';
 import { fetchChannelPack } from '~/utils/channel-pack-fetch';
 import { serializeSavedChannelsChirpCsv } from '~/utils/chirp-csv';
+import { decodeUtf8DelimitedText } from '~/utils/delimited-text';
 import { parseSavedChannelsCsv, serializeSavedChannelsCsv } from '~/utils/saved-channels-csv';
 
 const CSV_FILE = {
-  description: 'CSV',
-  extensions: ['csv'],
-  mimeTypes: ['text/csv'],
+  description: 'Channel list',
+  extensions: ['csv', 'tab', 'tsv', 'txt'],
+  mimeTypes: ['text/csv', 'text/tab-separated-values', 'text/plain'],
 } as const;
 
 const MEMORY_FILE = {
@@ -42,14 +43,16 @@ export function registerBuiltinImportExport(registry: ImportExportRegistry): voi
   const csvSource: ImportExportDefinition = {
     id: IMPORT_EXPORT_IDS.importChannelsCsv,
     label: 'Import CSV',
-    description: 'HamBench library CSV, RepeaterBook export, or CHIRP CSV.',
+    description: 'HamBench library CSV/TSV, RepeaterBook export, or CHIRP CSV.',
     icon: 'i-lucide-file-up',
     kind: 'source',
     category: 'file',
     fileTypes: [CSV_FILE],
     available: (context) => (context.libraryLocked ? 'Built-in groups cannot be changed' : true),
     handler: (input) => {
-      const text = input.file?.text;
+      const text =
+        input.file?.text ??
+        (input.file?.bytes !== undefined ? decodeUtf8DelimitedText(input.file.bytes) : undefined);
 
       if (text === undefined) {
         throw new Error('CSV import needs file text');

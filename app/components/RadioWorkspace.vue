@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
 import type { TableColumn, TableRow } from '@nuxt/ui';
-import type { RadioChannel, RadioProgrammedChannel, RadioSettingValue } from '@springfield/ham-radio-api';
+import type { Frequency, RadioChannel, RadioProgrammedChannel, RadioSettingValue, RadioTone } from '@springfield/ham-radio-api';
 import type { SavedChannel } from '~/utils/saved-channels-db';
 import {
   collectChannelMemoryMapUiFields,
@@ -47,6 +47,13 @@ import {
   type ChannelPrintRadioRow,
 } from '~/utils/channel-print';
 import { bandNameForFrequency } from '~/utils/transmit-privileges';
+import {
+  channelDuplicateKey,
+  defaultRadioDuplicateRemovalSlots,
+  findRadioDuplicateGroups,
+  type RadioDuplicateEntry,
+} from '~/utils/channel-duplicates';
+import type { DuplicateSlideoverEntry } from '~/components/ChannelDuplicatesSlideover.vue';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import {
@@ -810,6 +817,9 @@ watch(
 
 watch([editorOpen, editingChannelNumber], syncLandingHeroEditorReady);
 const removeOpen = ref(false);
+const radioDuplicatesOpen = ref(false);
+const radioDuplicateRemoveOpen = ref(false);
+const radioDuplicateSelectedIds = ref(new Set<string>());
 const pendingRemoveNumbers = ref<number[]>([]);
 const isReorderingChannels = ref(false);
 const sortableRows = ref<DisplayChannelRow[]>([]);
@@ -1165,6 +1175,98 @@ async function confirmRemove(): Promise<void> {
 
   await removeChannels(numbers);
   clearRowSelection();
+
+  await nextTick();
+  syncChannelTableSortableTarget();
+  startChannelSortable();
+}
+
+function memoryTones(channelNumber: number): { transmitTone?: RadioTone; receiveTone?: RadioTone } {
+  const programmed = program.value?.channels.find((channel) => channel.channelNumber === channelNumber);
+
+  if (!programmed || typeof programmed.radioChannel === 'string') {
+    return {};
+  }
+
+  return {
+    transmitTone: programmed.radioChannel.transmitTone,
+    receiveTone: programmed.radioChannel.receiveTone,
+  };
+}
+
+const radioDuplicateEntries = computed<RadioDuplicateEntry[]>(() =>
+  displayChannels.value.map((row) => {
+    const tones = memoryTones(row.channelNumber);
+
+    return {
+      key: channelDuplicateKey({
+        receiveFrequency: row.receiveFrequencyHz as Frequency,
+        transmitFrequency: row.transmitFrequencyHz as Frequency,
+        transmitTone: tones.transmitTone,
+        receiveTone: tones.receiveTone,
+      }),
+      channelNumber: row.channelNumber,
+      name: row.name,
+      receiveFrequency: row.receiveFrequencyHz as Frequency,
+      transmitFrequency: row.transmitFrequencyHz as Frequency,
+      transmitTone: tones.transmitTone,
+      receiveTone: tones.receiveTone,
+    };
+  }),
+);
+
+const radioDuplicateGroups = computed(() => findRadioDuplicateGroups(radioDuplicateEntries.value));
+
+const radioDuplicateSlideoverGroups = computed(() =>
+  radioDuplicateGroups.value.map((group) => ({
+    key: group.key,
+    entries: group.entries.map((entry): DuplicateSlideoverEntry => {
+      const row = displayChannels.value.find((candidate) => candidate.channelNumber === entry.channelNumber);
+
+      return {
+        id: String(entry.channelNumber),
+        label: entry.name || `Channel ${entry.channelNumber}`,
+        sublabel: `Slot ${entry.channelNumber} · RX ${row?.receive ?? ''} · TX ${row?.transmit ?? ''}`,
+        removable: true,
+      };
+    }),
+  })),
+);
+
+const radioDuplicateRemoveDescription = computed(() => {
+  const count = radioDuplicateSelectedIds.value.size;
+  return count === 1
+    ? 'Remove 1 duplicate memory slot from the loaded image?'
+    : `Remove ${count} duplicate memory slots from the loaded image?`;
+});
+
+function openRadioDuplicates(): void {
+  radioDuplicateSelectedIds.value = new Set(
+    radioDuplicateGroups.value
+      .flatMap((group) => defaultRadioDuplicateRemovalSlots(group))
+      .map((slot) => String(slot)),
+  );
+  radioDuplicatesOpen.value = true;
+}
+
+async function confirmRadioDuplicateRemoval(): Promise<void> {
+  const numbers = [...radioDuplicateSelectedIds.value].map((id) => Number(id));
+
+  if (numbers.length === 0) {
+    return;
+  }
+
+  if (editingChannelNumber.value !== undefined && numbers.includes(editingChannelNumber.value)) {
+    editorOpen.value = false;
+    editingChannelNumber.value = undefined;
+  }
+
+  stopChannelSortable();
+  radioDuplicateRemoveOpen.value = false;
+  radioDuplicatesOpen.value = false;
+  radioDuplicateSelectedIds.value = new Set();
+
+  await removeChannels(numbers);
 
   await nextTick();
   syncChannelTableSortableTarget();
@@ -1543,6 +1645,14 @@ async function onSaveSerialLog(): Promise<void> {
                 :disabled="radioPrintRows.length === 0"
                 @click="openRadioPrintDialog"
               />
+              <UButton
+                icon="i-lucide-copy"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                label="Find duplicates"
+                @click="openRadioDuplicates"
+              />
             </div>
           </div>
           <div ref="channelTableRoot" class="min-h-0 flex-1 overflow-hidden">
@@ -1825,6 +1935,26 @@ async function onSaveSerialLog(): Promise<void> {
       <template #footer="{ close }">
         <UButton color="neutral" variant="outline" label="Cancel" @click="close" />
         <UButton color="error" label="Remove" @click="confirmRemove" />
+      </template>
+    </UModal>
+    <ChannelDuplicatesSlideover
+      v-model:open="radioDuplicatesOpen"
+      :selected-ids="radioDuplicateSelectedIds"
+      title="Find duplicates"
+      description="Scanning programmed memory slots for matching RX/TX frequencies and tones."
+      :groups="radioDuplicateSlideoverGroups"
+      @update:selected-ids="radioDuplicateSelectedIds = $event"
+      @remove="radioDuplicateRemoveOpen = true"
+    />
+    <UModal
+      v-model:open="radioDuplicateRemoveOpen"
+      title="Remove duplicates"
+      :description="radioDuplicateRemoveDescription"
+      :ui="{ footer: 'justify-end' }"
+    >
+      <template #footer="{ close }">
+        <UButton color="neutral" variant="outline" label="Cancel" @click="close" />
+        <UButton color="error" label="Remove selected" @click="confirmRadioDuplicateRemoval" />
       </template>
     </UModal>
   </div>

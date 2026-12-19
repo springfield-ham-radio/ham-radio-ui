@@ -113,8 +113,18 @@ export function frequencyMHzFieldError(text: string): string | undefined {
   return undefined;
 }
 
-export function parseFrequencyMHz(text: string): number | undefined {
+export function normalizeDecimalField(text: string, decimalComma: boolean): string {
   const trimmed = text.trim();
+
+  if (!decimalComma || !trimmed.includes(',')) {
+    return trimmed;
+  }
+
+  return trimmed.replace(',', '.');
+}
+
+export function parseFrequencyMHz(text: string, options?: { decimalComma?: boolean }): number | undefined {
+  const trimmed = normalizeDecimalField(text, options?.decimalComma === true);
 
   if (!trimmed) {
     return undefined;
