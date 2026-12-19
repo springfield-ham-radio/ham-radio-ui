@@ -85,15 +85,16 @@ export function rxToneMuteWarning(channel: Pick<RadioChannel, 'receiveFrequency'
     return undefined;
   }
 
-  const txActive = Boolean(channel.transmitTone?.tone);
   const simplex = transmitHz === receiveHz && transmitHz > 0;
-
-  if (!txActive) {
-    return { variant: 'split-no-tx-tone', tone: rxToneText };
-  }
 
   if (simplex) {
     return { variant: 'simplex', tone: rxToneText };
+  }
+
+  const txActive = Boolean(channel.transmitTone?.tone);
+
+  if (!txActive) {
+    return { variant: 'split-no-tx-tone', tone: rxToneText };
   }
 
   return undefined;
