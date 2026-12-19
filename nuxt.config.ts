@@ -28,6 +28,14 @@ export default defineNuxtConfig({
 
   modules: ['@nuxt/ui'],
 
+  // v4 shell lives under components/shell/; keep template names AppShellSidebar, not ShellAppShellSidebar.
+  components: [
+    {
+      path: '~/components/shell',
+      pathPrefix: false,
+    },
+  ],
+
   css: ['~/assets/css/main.css', '~/assets/css/v4-shell.css'],
 
   ssr: false,
