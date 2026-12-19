@@ -2761,7 +2761,10 @@ export function useRadio() {
     }
   }
 
-  async function openMemoryFile(preferredSessionId?: string): Promise<void> {
+  async function openMemoryFile(
+    preferredSessionId?: string,
+    file?: import('~/importExport/types').ImportExportFilePayload,
+  ): Promise<void> {
     const sessionId = preferredSessionId ?? cardId.value;
 
     if (!sessionId) {
@@ -2779,7 +2782,21 @@ export function useRadio() {
     }
 
     try {
-      const picked = await readTextFileWithPicker();
+      let picked: Awaited<ReturnType<typeof readTextFileWithPicker>>;
+
+      if (file?.text) {
+        picked = { text: file.text, path: file.name ?? 'memory.json' };
+      } else if (file?.bytes) {
+        toast.add({
+          title: 'Open memory image',
+          description: 'Use Open Memory on the Radio page to choose a .img file with the file picker.',
+          color: 'info',
+          icon: 'i-lucide-folder-open',
+        });
+        return;
+      } else {
+        picked = await readTextFileWithPicker();
+      }
 
       if (picked === undefined) {
         return;
@@ -3169,7 +3186,7 @@ export function useRadio() {
       model: 'baofeng-uv5r',
       serialPort: '/dev/cu.usbmodem-other',
     });
-    setLayout('tile');
+    setLayout('split');
     focusCard(cardId);
     transfers.value = presentRadioTransfer(transfers.value, {
       cardId,
@@ -3224,7 +3241,7 @@ export function useRadio() {
       serialPort: DEV_FIXTURE_SERIAL_PORT,
     });
     focusCard(decoyCardId);
-    setLayout('tile');
+    setLayout('split');
 
     transfers.value = presentRadioTransfer(transfers.value, {
       cardId: transferCardId,
@@ -3324,7 +3341,7 @@ export function useRadio() {
       serialPort: DEV_FIXTURE_SERIAL_PORT,
     });
     focusCard(cardId);
-    setLayout('tile');
+    setLayout('split');
 
     const loaded = thD74SettingsFixtureMemory(config);
     const radioId: RadioId = {

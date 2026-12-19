@@ -21,8 +21,10 @@
         "visible": false,
         "resizable": true,
         "fullscreen": false,
-        "dragDropEnabled": false,
-        "backgroundThrottling": "disabled"
+        "dragDropEnabled": true,
+        "backgroundThrottling": "disabled",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
       }
     ],
     "security": {

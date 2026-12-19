@@ -38,18 +38,26 @@ function sliceFunction(source: string, signature: string): string {
 }
 
 describe('radio board', () => {
-  it('should fall back to tabs when storage is empty, invalid, or the old stacked layout', () => {
-    expect(parseRadioBoardSettings(null)).toEqual({ layout: 'tabs', openIds: [], focusedId: undefined });
-    expect(parseRadioBoardSettings('{')).toEqual({ layout: 'tabs', openIds: [], focusedId: undefined });
-    expect(parseRadioBoardSettings('[]')).toEqual({ layout: 'tabs', openIds: [], focusedId: undefined });
+  const emptyBoard = {
+    layout: 'single' as const,
+    openIds: [],
+    focusedId: undefined,
+    splitLeftId: undefined,
+    splitRightId: undefined,
+    splitFocus: 'left' as const,
+  };
+
+  it('should fall back to single when storage is empty, invalid, or the old stacked layout', () => {
+    expect(parseRadioBoardSettings(null)).toEqual(emptyBoard);
+    expect(parseRadioBoardSettings('{')).toEqual(emptyBoard);
+    expect(parseRadioBoardSettings('[]')).toEqual(emptyBoard);
     expect(parseRadioBoardSettings(JSON.stringify({ layout: 'stack', openIds: ['base'] }))).toEqual({
-      layout: 'tabs',
+      ...emptyBoard,
       openIds: ['base'],
-      focusedId: undefined,
     });
   });
 
-  it('should keep tile layout and unique open ids', () => {
+  it('should migrate tile layout to split and unique open ids', () => {
     expect(
       parseRadioBoardSettings(
         JSON.stringify({
@@ -58,21 +66,28 @@ describe('radio board', () => {
         }),
       ),
     ).toEqual({
-      layout: 'tile',
+      ...emptyBoard,
+      layout: 'split',
       openIds: ['base', 'mobile'],
-      focusedId: undefined,
     });
   });
 
   it('should round-trip board settings', () => {
-    const settings = { layout: 'tile' as const, openIds: ['mobile', 'base'], focusedId: 'mobile' };
+    const settings = {
+      layout: 'split' as const,
+      openIds: ['mobile', 'base'],
+      focusedId: 'mobile',
+      splitLeftId: 'mobile',
+      splitRightId: 'base',
+      splitFocus: 'right' as const,
+    };
 
     expect(parseRadioBoardSettings(serializeRadioBoardSettings(settings))).toEqual(settings);
   });
 
   it('restores the last focused radio after restart', () => {
     const stored = parseRadioBoardSettings(
-      JSON.stringify({ layout: 'tabs', openIds: ['uv5r', 'thd74'], focusedId: 'thd74' }),
+      JSON.stringify({ layout: 'single', openIds: ['uv5r', 'thd74'], focusedId: 'thd74' }),
     );
     const open = reconcileOpenRadioIds(stored.openIds, ['uv5r', 'thd74']);
     const cards = hydratedBoardCards([], open);
@@ -82,7 +97,7 @@ describe('radio board', () => {
 
   it('falls back to the first open radio when the saved focus was deleted', () => {
     const stored = parseRadioBoardSettings(
-      JSON.stringify({ layout: 'tabs', openIds: ['uv5r', 'gone'], focusedId: 'gone' }),
+      JSON.stringify({ layout: 'single', openIds: ['uv5r', 'gone'], focusedId: 'gone' }),
     );
     const open = reconcileOpenRadioIds(stored.openIds, ['uv5r']);
     const cards = hydratedBoardCards([], open);
@@ -152,11 +167,11 @@ describe('radio board', () => {
 
     expect(board).toMatch(/<AppPage[^>]*page="radio"/);
     expect(board).toContain('body="fill"');
-    expect(board).toContain(':scrolled="!tabbed && scrolled"');
+    expect(board).toContain(':scrolled="scrolled"');
     expect(board).not.toContain('<AppPageHeader');
-    expect(board).toContain('radioPageStatusLine');
-    expect(board).toContain(':ui="pageNavPillsUi"');
-    expect(board).toContain('<ContentToolbar');
+    expect(board).toContain('#breadcrumb');
+    expect(board).not.toContain('radio-open-pills-toolbar');
+    expect(board).not.toContain('<ContentToolbar');
     expect(board).not.toContain('#nav');
     expect(board).toContain('RADIO_PAGE_HELP');
     expect(board).toContain(':help="RADIO_PAGE_HELP"');

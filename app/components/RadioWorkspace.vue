@@ -1387,19 +1387,17 @@ async function onSaveSerialLog(): Promise<void> {
             </span>
           </UTooltip>
           <USeparator orientation="vertical" class="h-5" />
-          <UTooltip :text="menuCaptureBlocksCard ? 'Menu capture is using this radio' : readFromRadio.label">
-            <span class="inline-flex">
-              <UButton
-                :icon="readFromRadio.icon"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                :disabled="menuCaptureBlocksCard"
-                :aria-label="readFromRadio.label"
-                @click="run(readFromRadio.id)"
-              />
-            </span>
-          </UTooltip>
+          <UButton
+            :icon="readFromRadio.icon"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="v4-labeled-io"
+            :disabled="menuCaptureBlocksCard"
+            :label="'Read'"
+            :title="menuCaptureBlocksCard ? 'Menu capture is using this radio' : readFromRadio.label"
+            @click="run(readFromRadio.id)"
+          />
           <UTooltip v-if="pendingChangeTotal > 0" :text="pendingChangeSummary">
             <UBadge
               :label="String(pendingChangeTotal)"
@@ -1410,19 +1408,17 @@ async function onSaveSerialLog(): Promise<void> {
               :aria-label="pendingChangeSummary"
             />
           </UTooltip>
-          <UTooltip :text="writeMemoryTooltip">
-            <span class="inline-flex">
-              <UButton
-                :icon="writeToRadio.icon"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                :disabled="!canWriteMemory || menuCaptureBlocksCard"
-                :aria-label="writeToRadio.label"
-                @click="run(writeToRadio.id)"
-              />
-            </span>
-          </UTooltip>
+          <UButton
+            :icon="writeToRadio.icon"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="v4-labeled-io"
+            :disabled="!canWriteMemory || menuCaptureBlocksCard"
+            :label="'Write'"
+            :title="writeMemoryTooltip"
+            @click="run(writeToRadio.id)"
+          />
         </div>
       </template>
       <template #channels>

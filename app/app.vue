@@ -1,13 +1,40 @@
 <template>
   <UApp>
-    <div class="flex h-dvh min-h-0 flex-col overflow-hidden bg-muted text-highlighted">
-      <AppHeader />
-      <DriverModuleUpdateAlert />
-      <EmptyCatalogBanner />
+    <div
+      v-if="isRadioPopout"
+      class="flex h-dvh min-h-0 flex-col overflow-hidden bg-muted text-highlighted"
+    >
       <main class="min-h-0 flex-1 overflow-hidden">
         <NuxtPage />
       </main>
     </div>
+    <div
+      v-else
+      class="v4-shell flex h-dvh min-h-0 overflow-hidden text-highlighted"
+      :class="{ 'v4-sidebar-collapsed': sidebarCollapsed }"
+    >
+      <AppShellSidebar />
+      <div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-tauri-drag-region>
+        <UButton
+          v-if="sidebarCollapsed"
+          class="v4-focus-ring v4-no-drag absolute left-2 top-2 z-20"
+          icon="i-lucide-panel-left-open"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          aria-label="Show sidebar"
+          @click="toggleSidebar"
+        />
+        <div class="v4-no-drag shrink-0">
+          <DriverModuleUpdateAlert />
+          <EmptyCatalogBanner />
+        </div>
+        <main class="min-h-0 flex-1 overflow-hidden">
+          <NuxtPage />
+        </main>
+      </div>
+    </div>
+    <CommandPaletteModal />
     <RadioReadDialog />
     <RadioDirectReadDialog v-model:open="directReadOpen" @confirm="readIntoGuestCard" />
     <RadioWriteDialog />
@@ -42,6 +69,11 @@ const { announceIfNeeded } = useWhatsNew();
 const { start: startAppUpdater } = useAppUpdater();
 const router = useRouter();
 const route = useRoute();
+const { collapsed: sidebarCollapsed, toggle: toggleSidebar } = useShellSidebar();
+useV4Accent();
+const isRadioPopout = computed(
+  () => route.path === '/' && typeof route.query.popout === 'string' && route.query.popout.length > 0,
+);
 
 const modulesDialogOpen = computed({
   get: () => {
@@ -108,12 +140,6 @@ useHead({
 
     return radioName ?? APP_NAME;
   }),
-});
-
-defineShortcuts({
-  'meta_,': () => {
-    void router.push('/preferences');
-  },
 });
 
 async function onModulesInstalled(): Promise<void> {

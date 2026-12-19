@@ -24,6 +24,8 @@ const props = defineProps<{
   focused: boolean;
   fill: boolean;
   guest?: boolean;
+  /** Flat pane chrome for v4 split layout (no card header ring). */
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -86,10 +88,11 @@ const detail = computed(() => {
   return parts.join(' · ');
 });
 const cardClass = computed(() => ({
-  'border-primary': props.focused,
-  'border-default': !props.focused,
+  'v4-radio-card-pane': props.embedded,
+  'border-primary': props.focused && !props.embedded,
+  'border-default': !props.focused && !props.embedded,
   'h-full min-h-0 flex-1': props.fill,
-  'min-h-[36rem]': !props.fill,
+  'min-h-[36rem]': !props.fill && !props.embedded,
 }));
 
 const { menuCaptureActive } = useRadio();
@@ -114,11 +117,15 @@ const compactCardAction = computed(
 
 <template>
   <section
-    class="relative flex min-h-0 min-w-0 w-full flex-col overflow-hidden rounded-xl border-2 bg-default shadow-sm"
-    :class="cardClass"
+    class="relative flex min-h-0 min-w-0 w-full flex-col overflow-hidden bg-default"
+    :class="[props.embedded ? '' : 'rounded-xl border-2 shadow-sm', cardClass]"
     @pointerdown="emit('focus')"
   >
-    <header ref="cardHeaderEl" class="flex shrink-0 items-center gap-3 border-b border-default px-3 py-2">
+    <header
+      v-if="!props.embedded"
+      ref="cardHeaderEl"
+      class="flex shrink-0 items-center gap-3 border-b border-default px-3 py-2"
+    >
       <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-elevated">
         <UIcon name="i-lucide-radio" class="size-4 text-highlighted" />
       </div>

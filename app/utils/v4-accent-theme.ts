@@ -1,0 +1,182 @@
+/** Curated accent presets for HamBench v4 (WCAG AA–verified). */
+export const V4_ACCENT_PRESETS = ['signal-blue', 'rf-teal', 'amber'] as const;
+
+export type V4AccentPreset = (typeof V4_ACCENT_PRESETS)[number];
+
+export const V4_ACCENT_STORAGE_KEY = 'ham-radio-v4-accent';
+
+export const DEFAULT_V4_ACCENT: V4AccentPreset = 'signal-blue';
+
+export interface V4AccentTokens {
+  ctaBg: string;
+  ctaText: string;
+  activeTab: string;
+  focusBar: string;
+  sidebarActiveBg: string;
+  sidebarActiveText: string;
+}
+
+export interface V4NeutralTokens {
+  mainBg: string;
+  sidebarBg: string;
+  paneHeaderBg: string;
+  text: string;
+  mutedText: string;
+  controlBorder: string;
+  cardBg: string;
+}
+
+const LIGHT_NEUTRALS: V4NeutralTokens = {
+  mainBg: '#ffffff',
+  sidebarBg: '#ececef',
+  paneHeaderBg: '#f7f7f9',
+  text: '#111113',
+  mutedText: '#4b4b55',
+  controlBorder: '#7c7c88',
+  cardBg: '#ffffff',
+};
+
+const DARK_NEUTRALS: V4NeutralTokens = {
+  mainBg: '#111114',
+  sidebarBg: '#18181c',
+  paneHeaderBg: '#1c1c21',
+  text: '#f4f4f6',
+  mutedText: '#a8a8b3',
+  controlBorder: '#6e6e7c',
+  cardBg: '#1c1c21',
+};
+
+const ACCENT_BY_MODE: Record<V4AccentPreset, { light: V4AccentTokens; dark: V4AccentTokens }> = {
+  'signal-blue': {
+    light: {
+      ctaBg: '#1d4ed8',
+      ctaText: '#ffffff',
+      activeTab: '#1d4ed8',
+      focusBar: '#1d4ed8',
+      sidebarActiveBg: '#dbeafe',
+      sidebarActiveText: '#1e3a8a',
+    },
+    dark: {
+      ctaBg: '#2563eb',
+      ctaText: '#ffffff',
+      activeTab: '#60a5fa',
+      focusBar: '#60a5fa',
+      sidebarActiveBg: '#172554',
+      sidebarActiveText: '#dbeafe',
+    },
+  },
+  'rf-teal': {
+    light: {
+      ctaBg: '#0f766e',
+      ctaText: '#ffffff',
+      activeTab: '#115e59',
+      focusBar: '#0f766e',
+      sidebarActiveBg: '#ccfbf1',
+      sidebarActiveText: '#134e4a',
+    },
+    dark: {
+      ctaBg: '#2dd4bf',
+      ctaText: '#0b1214',
+      activeTab: '#2dd4bf',
+      focusBar: '#2dd4bf',
+      sidebarActiveBg: '#132a29',
+      sidebarActiveText: '#ccfbf1',
+    },
+  },
+  amber: {
+    light: {
+      ctaBg: '#b45309',
+      ctaText: '#ffffff',
+      activeTab: '#9a3412',
+      focusBar: '#b45309',
+      sidebarActiveBg: '#fde68a',
+      sidebarActiveText: '#78350f',
+    },
+    dark: {
+      ctaBg: '#f59e0b',
+      ctaText: '#111114',
+      activeTab: '#fbbf24',
+      focusBar: '#fbbf24',
+      sidebarActiveBg: '#2c2416',
+      sidebarActiveText: '#fef3c7',
+    },
+  },
+};
+
+export function parseV4AccentPreset(value: unknown): V4AccentPreset {
+  if (typeof value === 'string' && (V4_ACCENT_PRESETS as readonly string[]).includes(value)) {
+    return value as V4AccentPreset;
+  }
+
+  return DEFAULT_V4_ACCENT;
+}
+
+export function readV4AccentPreset(): V4AccentPreset {
+  if (!import.meta.client) {
+    return DEFAULT_V4_ACCENT;
+  }
+
+  try {
+    return parseV4AccentPreset(localStorage.getItem(V4_ACCENT_STORAGE_KEY));
+  } catch {
+    return DEFAULT_V4_ACCENT;
+  }
+}
+
+export function writeV4AccentPreset(preset: V4AccentPreset): void {
+  if (!import.meta.client) {
+    return;
+  }
+
+  localStorage.setItem(V4_ACCENT_STORAGE_KEY, preset);
+}
+
+export function v4AccentTokens(preset: V4AccentPreset, dark: boolean): V4AccentTokens {
+  return ACCENT_BY_MODE[preset][dark ? 'dark' : 'light'];
+}
+
+export function v4NeutralTokens(dark: boolean): V4NeutralTokens {
+  return dark ? DARK_NEUTRALS : LIGHT_NEUTRALS;
+}
+
+/** CSS custom properties for the v4 shell on `document.documentElement`. */
+export function v4ThemeCssVariables(preset: V4AccentPreset, dark: boolean): Record<string, string> {
+  const accent = v4AccentTokens(preset, dark);
+  const neutral = v4NeutralTokens(dark);
+
+  return {
+    '--v4-main-bg': neutral.mainBg,
+    '--v4-sidebar-bg': neutral.sidebarBg,
+    '--v4-pane-header-bg': neutral.paneHeaderBg,
+    '--v4-text': neutral.text,
+    '--v4-muted': neutral.mutedText,
+    '--v4-control-border': neutral.controlBorder,
+    '--v4-card-bg': neutral.cardBg,
+    '--v4-accent-cta-bg': accent.ctaBg,
+    '--v4-accent-cta-text': accent.ctaText,
+    '--v4-accent-tab': accent.activeTab,
+    '--v4-accent-focus-bar': accent.focusBar,
+    '--v4-sidebar-active-bg': accent.sidebarActiveBg,
+    '--v4-sidebar-active-text': accent.sidebarActiveText,
+    '--v4-status-live-fg': dark ? '#86efac' : '#14532d',
+    '--v4-status-live-bg': dark ? '#052e16' : '#dcfce7',
+    '--v4-status-live-border': dark ? '#15803d' : '#15803d',
+    '--v4-status-warning-fg': dark ? '#fcd34d' : '#78350f',
+    '--v4-status-warning-bg': dark ? '#422006' : '#fef3c7',
+    '--v4-status-warning-border': dark ? '#b45309' : '#b45309',
+    '--v4-focus-ring': accent.focusBar,
+  };
+}
+
+export function applyV4ThemeToDocument(preset: V4AccentPreset, dark: boolean): void {
+  if (!import.meta.client) {
+    return;
+  }
+
+  const root = document.documentElement;
+  root.dataset.v4Accent = preset;
+
+  for (const [key, value] of Object.entries(v4ThemeCssVariables(preset, dark))) {
+    root.style.setProperty(key, value);
+  }
+}

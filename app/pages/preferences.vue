@@ -67,6 +67,18 @@
 
           <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
             <div class="flex flex-col gap-3 px-4 py-3">
+              <div>
+                <p class="text-sm font-medium text-highlighted">Accent</p>
+                <p class="text-xs text-muted">
+                  Curated palettes with independent status colors. Signal Blue is the HamBench default.
+                </p>
+              </div>
+              <V4AccentSelect />
+            </div>
+          </div>
+
+          <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
+            <div class="flex flex-col gap-3 px-4 py-3">
               <div class="flex items-center justify-between gap-4">
                 <div class="min-w-0">
                   <p class="text-sm font-medium text-highlighted">Map style</p>

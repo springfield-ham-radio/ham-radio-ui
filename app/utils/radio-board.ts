@@ -4,7 +4,9 @@ import type { SavedRadio } from './saved-radios';
 
 export const RADIO_BOARD_STORAGE_KEY = 'ham-radio-board';
 
-export type RadioBoardLayout = 'tabs' | 'tile';
+export type RadioBoardLayout = 'single' | 'split';
+
+export type SplitPaneSide = 'left' | 'right';
 
 /** A clone opened from Read from Radio, not stored under Preferences → Radios. */
 export interface GuestRadio {
@@ -21,13 +23,22 @@ export interface RadioBoardSettings {
   openIds: string[];
   /** Card id (saved-radio id or guest clone id) that was focused last on the Radio page. */
   focusedId?: string;
+  /** Split layout: left pane card id. */
+  splitLeftId?: string;
+  /** Split layout: right pane card id. */
+  splitRightId?: string;
+  /** Split layout: which pane receives the next sidebar selection. */
+  splitFocus?: SplitPaneSide;
 }
 
 export function defaultRadioBoardSettings(): RadioBoardSettings {
   return {
-    layout: 'tabs',
+    layout: 'single',
     openIds: [],
     focusedId: undefined,
+    splitLeftId: undefined,
+    splitRightId: undefined,
+    splitFocus: 'left',
   };
 }
 
@@ -48,7 +59,13 @@ export function parseRadioBoardSettings(raw: string | null): RadioBoardSettings 
     }
 
     const record = parsed as Record<string, unknown>;
-    const layout: RadioBoardLayout = record.layout === 'tile' ? 'tile' : 'tabs';
+    let layout: RadioBoardLayout = 'single';
+
+    if (record.layout === 'split' || record.layout === 'tile') {
+      layout = 'split';
+    } else if (record.layout === 'single' || record.layout === 'tabs') {
+      layout = 'single';
+    }
     const openIds: string[] = [];
     const seen = new Set<string>();
 
@@ -70,11 +87,17 @@ export function parseRadioBoardSettings(raw: string | null): RadioBoardSettings 
     }
 
     const focusedId = typeof record.focusedId === 'string' ? record.focusedId.trim() : undefined;
+    const splitLeftId = typeof record.splitLeftId === 'string' ? record.splitLeftId.trim() : undefined;
+    const splitRightId = typeof record.splitRightId === 'string' ? record.splitRightId.trim() : undefined;
+    const splitFocus: SplitPaneSide = record.splitFocus === 'right' ? 'right' : 'left';
 
     return {
       layout,
       openIds,
       focusedId: focusedId && focusedId.length > 0 ? focusedId : undefined,
+      splitLeftId: splitLeftId && splitLeftId.length > 0 ? splitLeftId : undefined,
+      splitRightId: splitRightId && splitRightId.length > 0 ? splitRightId : undefined,
+      splitFocus,
     };
   } catch {
     return defaultRadioBoardSettings();
@@ -83,12 +106,24 @@ export function parseRadioBoardSettings(raw: string | null): RadioBoardSettings 
 
 export function serializeRadioBoardSettings(settings: RadioBoardSettings): string {
   const payload: Record<string, unknown> = {
-    layout: settings.layout === 'tile' ? 'tile' : 'tabs',
+    layout: settings.layout === 'split' ? 'split' : 'single',
     openIds: settings.openIds,
   };
 
   if (settings.focusedId) {
     payload.focusedId = settings.focusedId;
+  }
+
+  if (settings.splitLeftId) {
+    payload.splitLeftId = settings.splitLeftId;
+  }
+
+  if (settings.splitRightId) {
+    payload.splitRightId = settings.splitRightId;
+  }
+
+  if (settings.splitFocus === 'right') {
+    payload.splitFocus = 'right';
   }
 
   return JSON.stringify(payload);

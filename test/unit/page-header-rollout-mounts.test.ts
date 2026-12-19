@@ -13,7 +13,7 @@ import {
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppPage from '../../app/components/AppPage.vue';
-import AppPageHeader from '../../app/components/AppPageHeader.vue';
+import AppUnifiedPageHeader from '../../app/components/shell/AppUnifiedPageHeader.vue';
 import LogPage from '../../app/pages/log.vue';
 import { useScrolledShadow } from '../../app/composables/useScrolledShadow.ts';
 
@@ -64,7 +64,7 @@ describe('page header rollout mounts', () => {
   it('should render the Log header above the sidebar band', () => {
     const wrapper = mount(LogPage, {
       global: {
-        components: { AppPage, AppPageHeader },
+        components: { AppPage, AppUnifiedPageHeader },
         stubs: {
           StationLogSummary: { template: '<aside data-test="log-sidebar" />' },
           StationLogMap: true,
@@ -80,7 +80,7 @@ describe('page header rollout mounts', () => {
       },
     });
 
-    const header = wrapper.findComponent(AppPageHeader);
+    const header = wrapper.findComponent(AppUnifiedPageHeader);
     const sidebar = wrapper.find('[data-test="log-sidebar"]');
 
     expect(header.exists()).toBe(true);

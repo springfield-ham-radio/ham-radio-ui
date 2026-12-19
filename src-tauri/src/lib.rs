@@ -155,7 +155,20 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
     let zoom_out = MenuItem::with_id(app, "zoom-out", "Zoom Out", true, Some("CmdOrCtrl+-"))?;
     let zoom_reset =
         MenuItem::with_id(app, "zoom-reset", "Zoom to 100%", true, Some("CmdOrCtrl+0"))?;
-    let view_menu = Submenu::with_items(app, "View", true, &[&zoom_in, &zoom_out, &zoom_reset])?;
+    let toggle_sidebar = MenuItem::with_id(
+        app,
+        "toggle-sidebar",
+        "Toggle Sidebar",
+        true,
+        Some("CmdOrCtrl+\\"),
+    )?;
+    let pop_out_radio = MenuItem::with_id(app, "pop-out-radio", "Pop Out Radio", true, None::<&str>)?;
+    let view_menu = Submenu::with_items(
+        app,
+        "View",
+        true,
+        &[&toggle_sidebar, &pop_out_radio, &PredefinedMenuItem::separator(app)?, &zoom_in, &zoom_out, &zoom_reset],
+    )?;
     let app_quit = MenuItem::with_id(app, "app-quit", "Quit HamBench", true, Some("CmdOrCtrl+Q"))?;
 
     #[cfg(target_os = "macos")]
@@ -752,6 +765,8 @@ CREATE INDEX idx_aprs_stations_last_heard ON aprs_stations(last_heard_at DESC);
                     log::error!("Failed to reset zoom: {error}");
                 }
             }
+            "toggle-sidebar" => emit_menu_event(app, "toggle-sidebar"),
+            "pop-out-radio" => emit_menu_event(app, "pop-out-radio"),
             "app-quit" => emit_menu_event(app, "app-quit"),
             _ => {}
         })

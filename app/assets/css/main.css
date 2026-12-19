@@ -11,9 +11,9 @@
 }
 
 .dark {
-  --ui-bg: var(--ui-color-neutral-950);
-  --ui-bg-muted: #000000;
-  --ui-bg-elevated: var(--ui-color-neutral-900);
+  --ui-bg: #111114;
+  --ui-bg-muted: #111114;
+  --ui-bg-elevated: #1c1c21;
   --ui-bg-accented: var(--ui-color-neutral-800);
   --ui-border: var(--ui-color-neutral-900);
   --ui-border-muted: var(--ui-color-neutral-800);

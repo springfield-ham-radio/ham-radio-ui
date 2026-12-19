@@ -41,14 +41,11 @@ defineExpose({ scrollToTop: reset });
 
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <AppPageHeader
+    <AppUnifiedPageHeader
       :title="section.label"
-      :icon="section.icon"
-      :subtitle="subtitle"
       :help="help"
       :badge="badge"
       :connection="connection"
-      :scrolled="headerScrolled"
     >
       <template
         v-for="slotName in HEADER_SLOT_NAMES.filter((name) => $slots[name])"
@@ -57,7 +54,10 @@ defineExpose({ scrollToTop: reset });
       >
         <slot :name="slotName" v-bind="slotProps ?? {}" />
       </template>
-    </AppPageHeader>
+      <template v-if="$slots.subtitle" #breadcrumb>
+        <slot name="subtitle" />
+      </template>
+    </AppUnifiedPageHeader>
 
     <div
       ref="bodyEl"
