@@ -221,7 +221,7 @@ mod tests {
         read_backup_index_in_dir, validate_backup_file_name, write_backup_index_in_dir, BACKUP_INDEX_FILE_NAME,
     };
     use std::fs;
-    use std::time::SystemTime;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_backups_dir(label: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
