@@ -5,7 +5,6 @@ import {
   DELIMITED_LIBRARY_FILE_FILTER,
   prepareDelimitedText,
   UTF16_BOM_ERROR,
-  type DelimitedImportIssue,
 } from '~/utils/delimited-text';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 
@@ -216,5 +215,3 @@ async function readDelimitedFileInBrowser(): Promise<DelimitedFilePayload | unde
     input.click();
   });
 }
-
-export type { DelimitedImportIssue };
