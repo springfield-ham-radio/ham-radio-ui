@@ -20,6 +20,7 @@
     <OnboardingStepper />
     <UnsavedMemoryConfirmModal />
     <PendingUpdateNotesDialog />
+    <ChannelImportReportModal />
   </UApp>
 </template>
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RadioChannel } from '@springfield/ham-radio-api';
+import { RadioChannelId, type RadioChannel } from '@springfield/ham-radio-api';
 import type { DropdownMenuItem, SplitterItem, TableColumn, TableRow } from '@nuxt/ui';
 import { h, resolveComponent } from 'vue';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
@@ -78,6 +78,11 @@ import {
   channelsPageLibraryChannelCount,
   channelsPageStatusLine,
 } from '~/utils/channels-page-status';
+import {
+  defaultLibraryDuplicateRemovalIds,
+  findLibraryDuplicateGroups,
+} from '~/utils/channel-duplicates';
+import type { DuplicateSlideoverEntry } from '~/components/ChannelDuplicatesSlideover.vue';
 
 useHead({ title: 'Channels' });
 
@@ -95,6 +100,7 @@ const {
   updateChannel,
   removeChannel,
   removeChannels,
+  removeChannelsWithUndo,
   groups,
   activeGroupId,
   activeGroup,
@@ -278,6 +284,10 @@ const isSavingGroup = shallowRef(false);
 const removeGroupOpen = shallowRef(false);
 const isRemovingGroup = shallowRef(false);
 const deleteChannelsOpen = shallowRef(false);
+const duplicatesOpen = ref(false);
+const duplicateRemoveOpen = ref(false);
+const duplicateSelectedIds = ref(new Set<string>());
+const isRemovingDuplicates = ref(false);
 const isDeletingChannels = shallowRef(false);
 type ChannelLibraryCreateAction = 'add-channel' | 'empty-group' | 'trip-group';
 
@@ -402,6 +412,54 @@ const distanceStartPoint = computed(() => {
   return station ? stationStartPoint(station) : undefined;
 });
 const scopedChannels = computed(() => channelsForGroup(activeGroupId.value));
+const libraryDuplicateGroups = computed(() => findLibraryDuplicateGroups(scopedChannels.value));
+const duplicateSlideoverGroups = computed(() =>
+  libraryDuplicateGroups.value.map((group) => ({
+    key: group.key,
+    entries: group.entries.map(
+      (channel): DuplicateSlideoverEntry => ({
+        id: String(channel.id),
+        label: channel.name || 'Unnamed channel',
+        sublabel: `RX ${formatFrequencyMHz(channel.receiveFrequency)} · TX ${formatFrequencyMHz(channel.transmitFrequency)} · ${formatSavedTone(channel.transmitTone)} / ${formatSavedTone(channel.receiveTone)}`,
+        removable: !isPredefinedChannelId(channel.id),
+      }),
+    ),
+  })),
+);
+const duplicateRemoveDescription = computed(() => {
+  const count = duplicateSelectedIds.value.size;
+  return count === 1
+    ? 'Remove 1 duplicate channel from the library?'
+    : `Remove ${count} duplicate channels from the library?`;
+});
+
+function openLibraryDuplicates(): void {
+  duplicateSelectedIds.value = new Set(
+    libraryDuplicateGroups.value.flatMap((group) => defaultLibraryDuplicateRemovalIds(group)),
+  );
+  duplicatesOpen.value = true;
+}
+
+async function confirmDuplicateRemoval(): Promise<void> {
+  const ids = [...duplicateSelectedIds.value].map((id) => RadioChannelId(id));
+
+  if (ids.length === 0) {
+    return;
+  }
+
+  isRemovingDuplicates.value = true;
+
+  try {
+    await removeChannelsWithUndo(ids);
+    duplicateRemoveOpen.value = false;
+    duplicatesOpen.value = false;
+    duplicateSelectedIds.value = new Set();
+  } catch {
+    // Toast is shown by the composable.
+  } finally {
+    isRemovingDuplicates.value = false;
+  }
+}
 const libraryBandFilterOptions = computed(() =>
   libraryBandFilterItems(uniqueLibraryBandTokens(scopedChannels.value)),
 );
@@ -1714,6 +1772,14 @@ async function onPackImportApply(): Promise<void> {
             :disabled="displayChannels.length === 0"
             @click="openLibraryPrintDialog"
           />
+          <UButton
+            icon="i-lucide-copy"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            label="Find duplicates"
+            @click="openLibraryDuplicates"
+          />
         </div>
       </div>
       <p v-if="distanceStartPoint" class="text-xs text-muted">
@@ -1961,6 +2027,31 @@ async function onPackImportApply(): Promise<void> {
       :pending="isSavingGroup"
       @confirm="confirmGroupName"
     />
+    <ChannelDuplicatesSlideover
+      v-model:open="duplicatesOpen"
+      :selected-ids="duplicateSelectedIds"
+      @update:selected-ids="duplicateSelectedIds = $event"
+      title="Find duplicates"
+      :description="`Scanning ${activeGroup?.name ?? 'this group'} for matching RX/TX frequencies and tones.`"
+      :groups="duplicateSlideoverGroups"
+      @remove="duplicateRemoveOpen = true"
+    />
+    <UModal
+      v-model:open="duplicateRemoveOpen"
+      title="Remove duplicates"
+      :description="duplicateRemoveDescription"
+      :ui="{ footer: 'justify-end' }"
+    >
+      <template #footer="{ close }">
+        <UButton color="neutral" variant="outline" label="Cancel" @click="close" />
+        <UButton
+          color="error"
+          label="Remove selected"
+          :loading="isRemovingDuplicates"
+          @click="confirmDuplicateRemoval"
+        />
+      </template>
+    </UModal>
     <UModal
       v-model:open="deleteChannelsOpen"
       :title="selectedCount === 1 ? 'Delete channel' : 'Delete channels'"

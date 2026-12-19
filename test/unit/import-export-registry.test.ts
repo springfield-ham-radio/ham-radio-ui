@@ -199,7 +199,10 @@ describe('import/export registry', () => {
       IMPORT_EXPORT_IDS.exportChannelsCsv,
       IMPORT_EXPORT_IDS.exportChannelsChirpCsv,
     ]);
-    expect(registry.matching({ fileName: 'notes.txt', mimeType: 'text/csv' })).toEqual([]);
+    expect(registry.matching({ fileName: 'notes.txt', kind: 'source' }).map((entry) => entry.id)).toEqual([
+      IMPORT_EXPORT_IDS.importChannelsCsv,
+    ]);
+    expect(registry.matching({ fileName: 'archive.bin', kind: 'target' })).toEqual([]);
   });
 
   it('lists the built-in catalog and keeps menu shortcuts aligned', () => {

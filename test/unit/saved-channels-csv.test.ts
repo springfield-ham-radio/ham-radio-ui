@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Frequency, RadioChannelId, RadioToneType } from '@springfield/ham-radio-api';
 import {
   parseSavedChannelsCsv,
+  SAVED_CHANNELS_CSV_HEADER,
   serializeSavedChannelsCsv,
 } from '../../app/utils/saved-channels-csv.ts';
 import type { SavedChannel } from '../../app/utils/saved-channels-db.ts';
@@ -238,5 +239,26 @@ Equator,146.640,146.040,CTCSS,88.5,CTCSS,88.5,,repeater,open,yes,KE5RS,0,-97.85
 
   it('rejects CSV files missing required columns', () => {
     expect(() => parseSavedChannelsCsv('name,tx_mhz\nA,146.52\n')).toThrow(/missing required column/);
+  });
+
+  it('imports valid library rows and collects row issues for invalid rows', () => {
+    const csv = `${SAVED_CHANNELS_CSV_HEADER}
+Good,146.520,146.520,CTCSS,88.5,CTCSS,88.5,,channel,,,,,,,,,,,,,,,,,,,,,
+Bad,abc,146.520,CTCSS,88.5,CTCSS,88.5,,channel,,,,,,,,,,,,,,,,,,,,,
+Also-good,146.625,146.625,CTCSS,88.5,CTCSS,88.5,,channel,,,,,,,,,,,,,,,,,,,,,`;
+    const parsed = parseSavedChannelsCsv(csv);
+
+    expect(parsed.channels).toHaveLength(2);
+    expect(parsed.issues).toEqual([{ line: 3, column: 'tx_mhz', reason: 'Invalid transmit frequency' }]);
+  });
+
+  it('accepts semicolon delimiters with comma decimals', () => {
+    const csv = `name;tx_mhz;rx_mhz;tx_tone_type;tx_tone;rx_tone_type;rx_tone
+RPT;146,520;146,520;CTCSS;88,5;CTCSS;88,5`;
+    const parsed = parseSavedChannelsCsv(csv);
+
+    expect(parsed.channels).toHaveLength(1);
+    expect(parsed.channels[0]?.transmitFrequency).toBe(Frequency(146_520_000));
+    expect(parsed.issues).toEqual([]);
   });
 });

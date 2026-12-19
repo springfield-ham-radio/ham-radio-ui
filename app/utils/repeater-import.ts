@@ -1,5 +1,11 @@
 import { Frequency, RadioToneType, type RadioChannel, type RadioTone } from '@springfield/ham-radio-api';
-import { parseFrequencyMHz } from '~/utils/channel-edit';
+import { normalizeDecimalField, parseFrequencyMHz } from '~/utils/channel-edit';
+import {
+  detectDelimiter,
+  parseDelimitedRows,
+  prepareDelimitedText,
+  type DelimitedImportIssue,
+} from '~/utils/delimited-text';
 import {
   linkedSystemsInText,
   normalizeLinkedNodes,
@@ -50,6 +56,7 @@ export interface ParsedRepeater {
 export interface ParsedRepeaterImport {
   format: RepeaterImportFormat;
   repeaters: ParsedRepeater[];
+  issues: DelimitedImportIssue[];
   /** True when the RepeaterBook header included node columns. CHIRP exports never do. */
   nodeColumnsPresent: boolean;
   /**
@@ -69,33 +76,56 @@ const NONE_TONE: RadioTone = { tone: 0, type: RadioToneType.CTCSS };
  * RepeaterBook `Frequency` or `Output Freq` is the downlink (radio receive). `Input Freq` is the uplink (radio transmit).
  */
 export function parseRepeaterImportCsv(text: string): ParsedRepeaterImport {
-  const rows = parseCsvRows(text.replace(/^\uFEFF/, ''));
+  const prepared = prepareDelimitedText(text);
+  const delimiter = detectDelimiter(prepared);
+  const parsedRows = parseDelimitedRows(prepared, delimiter);
 
-  if (rows.length === 0) {
+  if (parsedRows.length === 0) {
     throw new Error('CSV file is empty');
   }
 
-  const header = rows[0]!.map(normalizeHeader);
+  const header = parsedRows[0]!.cells.map(normalizeHeader);
   const format = detectRepeaterImportFormat(header);
 
   if (!format) {
     throw new Error('CSV is not a RepeaterBook or CHIRP export');
   }
 
+  const decimalComma = delimiter === ';';
+
+  return parseRepeaterImportRows(parsedRows, header, format, { decimalComma });
+}
+
+export function parseRepeaterImportRows(
+  parsedRows: ReadonlyArray<{ line: number; cells: string[] }>,
+  header: string[],
+  format: RepeaterImportFormat,
+  options: { decimalComma: boolean },
+): ParsedRepeaterImport {
   const repeaters: ParsedRepeater[] = [];
+  const issues: DelimitedImportIssue[] = [];
 
-  for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
-    const row = rows[rowIndex]!;
-    const parsed = format === 'repeaterbook' ? parseRepeaterBookRow(header, row) : parseChirpRow(header, row);
+  for (let rowIndex = 1; rowIndex < parsedRows.length; rowIndex += 1) {
+    const { line, cells } = parsedRows[rowIndex]!;
+    const parsed =
+      format === 'repeaterbook'
+        ? parseRepeaterBookRow(header, cells, options, line)
+        : parseChirpRow(header, cells, options, line);
 
-    if (parsed) {
-      repeaters.push(parsed);
+    if (parsed.repeater) {
+      repeaters.push(parsed.repeater);
+      continue;
+    }
+
+    if (parsed.issue) {
+      issues.push(parsed.issue);
     }
   }
 
   return {
     format,
     repeaters,
+    issues,
     nodeColumnsPresent: format === 'repeaterbook' && repeaterBookNodeColumnsPresent(header),
     linkedTextColumnsPresent: format === 'repeaterbook' && repeaterBookLinkedTextColumnsPresent(header),
     recordColumns: repeaterRecordColumns(format, header),
@@ -191,15 +221,33 @@ export function detectRepeaterImportFormat(header: string[]): RepeaterImportForm
   return undefined;
 }
 
-function parseRepeaterBookRow(header: string[], row: string[]): ParsedRepeater | undefined {
+type RepeaterRowParseResult = {
+  repeater?: ParsedRepeater;
+  issue?: DelimitedImportIssue;
+};
+
+function parseRepeaterBookRow(
+  header: string[],
+  row: string[],
+  options: { decimalComma: boolean },
+  line: number,
+): RepeaterRowParseResult {
   const cell = columnLookup(header, row);
-  const receiveHz = parseFrequencyMHz(cell('frequency', 'output_freq'));
+  const frequencyOptions = { decimalComma: options.decimalComma };
+  const receiveHz = parseFrequencyMHz(cell('frequency', 'output_freq'), frequencyOptions);
 
   if (receiveHz === undefined) {
-    return undefined;
+    return {
+      issue: {
+        line,
+        column: header.includes('frequency') ? 'frequency' : 'output_freq',
+        reason: 'Invalid receive frequency',
+      },
+    };
   }
 
-  const transmitHz = parseFrequencyMHz(cell('input_freq', 'input_frequency')) ?? receiveHz;
+  const transmitHz =
+    parseFrequencyMHz(cell('input_freq', 'input_frequency'), frequencyOptions) ?? receiveHz;
   const stateId = cell('state_id');
   const repeaterId = cell('rptr_id');
   const callsign = cell('callsign') || cell('call') || cell('name');
@@ -210,6 +258,7 @@ function parseRepeaterBookRow(header: string[], row: string[]): ParsedRepeater |
   const digitalAccess = emptyToUndefined(cell('digital_access'));
 
   return {
+    repeater: {
     sourceKey,
     sourceFormat: 'repeaterbook',
     callsign,
@@ -220,8 +269,8 @@ function parseRepeaterBookRow(header: string[], row: string[]): ParsedRepeater |
     landmark: emptyToUndefined(cell('landmark')),
     receiveFrequency: Frequency(receiveHz),
     transmitFrequency: Frequency(transmitHz),
-    transmitTone: parseRepeaterTone(cell('pl', 'uplink_ctcss', 'uplink_tone')),
-    receiveTone: parseRepeaterTone(cell('tsq', 'downlink_ctcss', 'downlink_tone')),
+    transmitTone: parseRepeaterTone(cell('pl', 'uplink_ctcss', 'uplink_tone'), options.decimalComma),
+    receiveTone: parseRepeaterTone(cell('tsq', 'downlink_ctcss', 'downlink_tone'), options.decimalComma),
     use: repeaterUseFromLabel(cell('use')),
     onAir: repeaterOnAirFromStatus(cell('operational_status', 'op_status', 'on_air')),
     modes: collectRepeaterBookModes(cell) || emptyToUndefined(cell('modes')),
@@ -234,6 +283,7 @@ function parseRepeaterBookRow(header: string[], row: string[]): ParsedRepeater |
     ),
     lastUpdate: emptyToUndefined(cell('last_update')),
     ...repeaterBookLinkedNodes(cell),
+    },
   };
 }
 
@@ -246,17 +296,24 @@ function repeaterCoordinates(latitudeRaw: string, longitudeRaw: string): { latit
   return coordinatesFromPair(parseOptionalNumber(latitudeRaw), parseOptionalNumber(longitudeRaw));
 }
 
-function parseChirpRow(header: string[], row: string[]): ParsedRepeater | undefined {
+function parseChirpRow(
+  header: string[],
+  row: string[],
+  options: { decimalComma: boolean },
+  line: number,
+): RepeaterRowParseResult {
   const cell = columnLookup(header, row);
-  const receiveHz = parseFrequencyMHz(cell('frequency'));
+  const frequencyOptions = { decimalComma: options.decimalComma };
+  const receiveHz = parseFrequencyMHz(cell('frequency'), frequencyOptions);
 
   if (receiveHz === undefined) {
-    return undefined;
+    return { issue: { line, column: 'frequency', reason: 'Invalid receive frequency' } };
   }
 
   const duplex = cell('duplex').trim().toLowerCase();
-  const offsetHz = parseFrequencyMHz(cell('offset')) ?? 0;
-  const transmitHz = chirpTransmitFrequency(receiveHz, duplex, offsetHz, cell('offset'));
+  const offsetRaw = cell('offset');
+  const offsetHz = parseFrequencyMHz(offsetRaw, frequencyOptions) ?? 0;
+  const transmitHz = chirpTransmitFrequency(receiveHz, duplex, offsetHz, offsetRaw, frequencyOptions);
   const location = cell('location');
   const callsign = cell('name') || cell('callsign');
   const tones = chirpTones(
@@ -266,9 +323,11 @@ function parseChirpRow(header: string[], row: string[]): ParsedRepeater | undefi
     cell('dtcscode'),
     cell('rxdtcscode'),
     cell('crossmode'),
+    options.decimalComma,
   );
 
   return {
+    repeater: {
     sourceKey: `chirp:${location || receiveHz}:${receiveHz}`,
     sourceFormat: 'chirp',
     callsign,
@@ -278,10 +337,17 @@ function parseChirpRow(header: string[], row: string[]): ParsedRepeater | undefi
     receiveTone: tones.receiveTone,
     modes: emptyToUndefined(cell('mode')),
     notes: emptyToUndefined(cell('comment')),
+    },
   };
 }
 
-function chirpTransmitFrequency(receiveHz: number, duplex: string, offsetHz: number, offsetRaw: string): number {
+function chirpTransmitFrequency(
+  receiveHz: number,
+  duplex: string,
+  offsetHz: number,
+  offsetRaw: string,
+  frequencyOptions: { decimalComma: boolean },
+): number {
   if (duplex === '+' || duplex === 'plus') {
     return receiveHz + offsetHz;
   }
@@ -291,7 +357,7 @@ function chirpTransmitFrequency(receiveHz: number, duplex: string, offsetHz: num
   }
 
   if (duplex === 'split') {
-    return parseFrequencyMHz(offsetRaw) ?? receiveHz;
+    return parseFrequencyMHz(offsetRaw, frequencyOptions) ?? receiveHz;
   }
 
   if (duplex === 'off') {
@@ -308,6 +374,7 @@ function chirpTones(
   dtcsRaw: string,
   rxDtcsRaw = '',
   crossModeRaw = '',
+  decimalComma = false,
 ): {
   transmitTone: RadioTone;
   receiveTone: RadioTone;
@@ -320,25 +387,25 @@ function chirpTones(
 
   if (toneMode === 'tone') {
     return {
-      transmitTone: parseCtcssHz(txCtcssRaw),
+      transmitTone: parseCtcssHz(txCtcssRaw, decimalComma),
       receiveTone: NONE_TONE,
     };
   }
 
   if (toneMode === 'tsql' || toneMode === 'tsql-r') {
     return {
-      transmitTone: parseCtcssHz(txCtcssRaw),
-      receiveTone: parseCtcssHz(rxCtcssRaw),
+      transmitTone: parseCtcssHz(txCtcssRaw, decimalComma),
+      receiveTone: parseCtcssHz(rxCtcssRaw, decimalComma),
     };
   }
 
   if (toneMode === 'dtcs' || toneMode === 'dcs' || toneMode === 'dtcs-r') {
-    const code = parseDcsCode(dtcsRaw);
+    const code = parseDcsCode(dtcsRaw, decimalComma);
     return { transmitTone: code, receiveTone: code };
   }
 
   if (toneMode === 'cross') {
-    return chirpCrossTones(crossModeRaw, txCtcssRaw, rxCtcssRaw, dtcsRaw, rxDtcsRaw);
+    return chirpCrossTones(crossModeRaw, txCtcssRaw, rxCtcssRaw, dtcsRaw, rxDtcsRaw, decimalComma);
   }
 
   return { transmitTone: NONE_TONE, receiveTone: NONE_TONE };
@@ -350,12 +417,13 @@ function chirpCrossTones(
   rxCtcssRaw: string,
   dtcsRaw: string,
   rxDtcsRaw: string,
+  decimalComma = false,
 ): { transmitTone: RadioTone; receiveTone: RadioTone } {
   const cross = crossModeRaw.trim().toLowerCase();
-  const txCtcss = parseCtcssHz(txCtcssRaw);
-  const rxCtcss = parseCtcssHz(rxCtcssRaw);
-  const txDcs = parseDcsCode(dtcsRaw);
-  const rxDcs = parseDcsCode(rxDtcsRaw || dtcsRaw);
+  const txCtcss = parseCtcssHz(txCtcssRaw, decimalComma);
+  const rxCtcss = parseCtcssHz(rxCtcssRaw, decimalComma);
+  const txDcs = parseDcsCode(dtcsRaw, decimalComma);
+  const rxDcs = parseDcsCode(rxDtcsRaw || dtcsRaw, decimalComma);
 
   switch (cross) {
     case 'tone->tone':
@@ -379,7 +447,7 @@ function chirpCrossTones(
   }
 }
 
-function parseRepeaterTone(raw: string): RadioTone {
+function parseRepeaterTone(raw: string, decimalComma = false): RadioTone {
   const value = raw.trim();
 
   if (!value || /^(csq|none|off|no|n\/a|0|0\.0)$/i.test(value)) {
@@ -389,14 +457,15 @@ function parseRepeaterTone(raw: string): RadioTone {
   const dcsMatch = value.match(/^d(?:tcs|cs)?\s*(\d{2,3})/i);
 
   if (dcsMatch) {
-    return parseDcsCode(dcsMatch[1]!);
+    return parseDcsCode(dcsMatch[1]!, decimalComma);
   }
 
-  return parseCtcssHz(value);
+  return parseCtcssHz(value, decimalComma);
 }
 
-function parseCtcssHz(raw: string): RadioTone {
-  const hz = Number(raw.trim().replace(/hz$/i, '').trim());
+function parseCtcssHz(raw: string, decimalComma = false): RadioTone {
+  const normalized = normalizeDecimalField(raw.replace(/hz$/i, ''), decimalComma);
+  const hz = Number(normalized.trim());
 
   if (!Number.isFinite(hz) || hz <= 0) {
     return NONE_TONE;
@@ -405,8 +474,9 @@ function parseCtcssHz(raw: string): RadioTone {
   return { tone: Math.round(hz * 10), type: RadioToneType.CTCSS };
 }
 
-function parseDcsCode(raw: string): RadioTone {
-  const code = Number(raw.trim());
+function parseDcsCode(raw: string, decimalComma = false): RadioTone {
+  const normalized = normalizeDecimalField(raw, decimalComma);
+  const code = Number(normalized.trim());
 
   if (!Number.isFinite(code) || code <= 0) {
     return NONE_TONE;
@@ -549,75 +619,4 @@ function parseOptionalNumber(raw: string): number | undefined {
 
 function normalizeHeader(value: string): string {
   return value.trim().toLowerCase().replaceAll(/[\s-]+/g, '_');
-}
-
-function parseCsvRows(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = '';
-  let inQuotes = false;
-  let index = 0;
-
-  while (index < text.length) {
-    const char = text[index]!;
-
-    if (inQuotes) {
-      if (char === '"') {
-        if (text[index + 1] === '"') {
-          field += '"';
-          index += 2;
-          continue;
-        }
-
-        inQuotes = false;
-        index += 1;
-        continue;
-      }
-
-      field += char;
-      index += 1;
-      continue;
-    }
-
-    if (char === '"') {
-      inQuotes = true;
-      index += 1;
-      continue;
-    }
-
-    if (char === ',') {
-      row.push(field);
-      field = '';
-      index += 1;
-      continue;
-    }
-
-    if (char === '\n' || char === '\r') {
-      if (char === '\r' && text[index + 1] === '\n') {
-        index += 1;
-      }
-
-      row.push(field);
-      field = '';
-
-      if (row.some((value) => value.trim() !== '')) {
-        rows.push(row);
-      }
-
-      row = [];
-      index += 1;
-      continue;
-    }
-
-    field += char;
-    index += 1;
-  }
-
-  row.push(field);
-
-  if (row.some((value) => value.trim() !== '')) {
-    rows.push(row);
-  }
-
-  return rows;
 }

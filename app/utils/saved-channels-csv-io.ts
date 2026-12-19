@@ -1,8 +1,20 @@
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
+import {
+  decodeUtf8DelimitedText,
+  DELIMITED_LIBRARY_FILE_FILTER,
+  type DelimitedImportIssue,
+} from '~/utils/delimited-text';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 
-const CSV_FILTER = { name: 'CSV', extensions: ['csv'] as string[] };
+const DELIMITED_ACCEPT = {
+  description: DELIMITED_LIBRARY_FILE_FILTER.name,
+  accept: {
+    'text/csv': ['.csv'],
+    'text/tab-separated-values': ['.tab', '.tsv'],
+    'text/plain': ['.txt'],
+  },
+} as const;
 
 /**
  * Prompt for a destination and write channel-library CSV contents.
@@ -17,7 +29,7 @@ export async function saveChannelLibraryCsvWithPicker(contents: string): Promise
   const path = await save({
     title: 'Export Channel Library',
     defaultPath,
-    filters: [CSV_FILTER],
+    filters: [{ name: DELIMITED_LIBRARY_FILE_FILTER.name, extensions: [...DELIMITED_LIBRARY_FILE_FILTER.extensions] }],
   });
 
   if (path == null) {
@@ -29,33 +41,57 @@ export async function saveChannelLibraryCsvWithPicker(contents: string): Promise
   return destination;
 }
 
-/**
- * Prompt for a CSV file and return its text contents.
- */
-export async function readChannelLibraryCsvWithPicker(): Promise<string | undefined> {
-  return readCsvWithPicker('Import Channel Library');
+export interface DelimitedFilePayload {
+  name?: string;
+  text: string;
+  bytes: Uint8Array;
 }
 
 /**
- * Prompt for a CSV file using a caller-supplied dialog title.
+ * Prompt for a delimited channel-library file and return decoded UTF-8 text.
  */
-export async function readCsvWithPicker(title: string): Promise<string | undefined> {
+export async function readChannelLibraryCsvWithPicker(): Promise<DelimitedFilePayload | undefined> {
+  return readDelimitedFileWithPicker('Import Channel Library');
+}
+
+/**
+ * Prompt for a delimited file using a caller-supplied dialog title.
+ */
+export async function readDelimitedFileWithPicker(title: string): Promise<DelimitedFilePayload | undefined> {
   if (!isTauriRuntime()) {
-    return readCsvInBrowser();
+    return readDelimitedFileInBrowser();
   }
 
   const path = await open({
     title,
     multiple: false,
     directory: false,
-    filters: [CSV_FILTER],
+    filters: [{ name: DELIMITED_LIBRARY_FILE_FILTER.name, extensions: [...DELIMITED_LIBRARY_FILE_FILTER.extensions] }],
   });
 
   if (typeof path !== 'string') {
     return undefined;
   }
 
-  return invoke<string>('load_text_file', { path });
+  const bytes = await readLocalFileBytes(path);
+  const text = decodeUtf8DelimitedText(bytes);
+  return { text, bytes, name: path };
+}
+
+/** @deprecated Use {@link readDelimitedFileWithPicker}. */
+export async function readCsvWithPicker(title: string): Promise<string | undefined> {
+  const picked = await readDelimitedFileWithPicker(title);
+  return picked?.text;
+}
+
+async function readLocalFileBytes(path: string): Promise<Uint8Array> {
+  const response = await fetch(convertFileSrc(path));
+
+  if (!response.ok) {
+    throw new Error(`Could not read ${path}`);
+  }
+
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 async function saveCsvInBrowser(contents: string, defaultPath: string): Promise<string | undefined> {
@@ -67,12 +103,7 @@ async function saveCsvInBrowser(contents: string, defaultPath: string): Promise<
     try {
       const handle = await picker.showSaveFilePicker({
         suggestedName: defaultPath,
-        types: [
-          {
-            description: 'CSV',
-            accept: { 'text/csv': ['.csv'] },
-          },
-        ],
+        types: [DELIMITED_ACCEPT],
       });
 
       const writable = await handle.createWritable();
@@ -98,43 +129,41 @@ async function saveCsvInBrowser(contents: string, defaultPath: string): Promise<
   return defaultPath;
 }
 
-function readCsvInBrowser(): Promise<string | undefined> {
+async function readDelimitedFileInBrowser(): Promise<DelimitedFilePayload | undefined> {
   const picker = window as Window & {
     showOpenFilePicker?: (options?: unknown) => Promise<FileSystemFileHandle[]>;
   };
 
   if (picker.showOpenFilePicker) {
-    return (async () => {
-      try {
-        const [handle] = await picker.showOpenFilePicker({
-          types: [
-            {
-              description: 'CSV',
-              accept: { 'text/csv': ['.csv'] },
-            },
-          ],
-        });
+    try {
+      const [handle] = await picker.showOpenFilePicker({
+        types: [DELIMITED_ACCEPT],
+      });
 
-        if (!handle) {
-          return undefined;
-        }
-
-        const file = await handle.getFile();
-        return file.text();
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return undefined;
-        }
-
-        throw error;
+      if (!handle) {
+        return undefined;
       }
-    })();
+
+      const file = await handle.getFile();
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      return {
+        name: file.name,
+        bytes,
+        text: decodeUtf8DelimitedText(bytes),
+      };
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return undefined;
+      }
+
+      throw error;
+    }
   }
 
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.csv,text/csv';
+    input.accept = '.csv,.tab,.tsv,.txt,text/csv,text/tab-separated-values,text/plain';
 
     input.addEventListener('change', () => {
       const file = input.files?.[0];
@@ -144,7 +173,19 @@ function readCsvInBrowser(): Promise<string | undefined> {
         return;
       }
 
-      void file.text().then(resolve);
+      void file.arrayBuffer().then((buffer) => {
+        const bytes = new Uint8Array(buffer);
+
+        try {
+          resolve({
+            name: file.name,
+            bytes,
+            text: decodeUtf8DelimitedText(bytes),
+          });
+        } catch (error) {
+          resolve(Promise.reject(error));
+        }
+      });
     });
 
     input.addEventListener('cancel', () => {
@@ -154,3 +195,5 @@ function readCsvInBrowser(): Promise<string | undefined> {
     input.click();
   });
 }
+
+export type { DelimitedImportIssue };
