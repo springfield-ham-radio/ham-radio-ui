@@ -74,6 +74,7 @@ import {
 } from '~/utils/radio-workspace-tabs';
 import { openCardDebugCatKey } from '~/composables/radio-card-debug-view';
 import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
+import { useRadioWorkspaceChannelFilter } from '~/composables/useRadioWorkspaceChannelFilter';
 import { cardDebugSubTabs } from '~/utils/debug-sub-tabs';
 import { healRadioTabModel } from '~/utils/radio-tab-header';
 import {
@@ -100,6 +101,7 @@ const UCheckbox = resolveComponent('UCheckbox');
 
 const injectedCardId = inject(radioCardIdKey);
 const { setRadioWorkspaceTab, radioWorkspaceTabFor } = useRadioWorkspaceTab();
+const { setChannelFilterActiveForCard, channelFilterActiveForCard } = useRadioWorkspaceChannelFilter();
 const { focusedCardId, arrangement, visibleCount, cards } = useRadioBoard();
 const landingHeroOpenEditorChannel = useState<number | undefined>(
   'landing-hero-open-editor-channel',
@@ -1125,6 +1127,7 @@ const {
   cardId: () => injectedCardId?.value ?? focusedCardId.value,
   macUi: () => macUi.value,
   channelFilterActive: () => channelFilterActive.value,
+  targetChannelFilterActive: (cardId) => channelFilterActiveForCard(cardId),
   targetChannelsTab: (cardId) => (radioWorkspaceTabFor(cardId) ?? 'channels') === 'channels',
   transferInFlightForCard,
   visibleRegularNumbers: () =>
@@ -1144,6 +1147,16 @@ const {
 });
 
 provide(radioChannelFilterActiveKey, channelFilterActive);
+
+watch(
+  () => [activeCardIdForUi.value, channelFilterActive.value] as const,
+  ([cardId, filtered]) => {
+    if (cardId) {
+      setChannelFilterActiveForCard(cardId, filtered);
+    }
+  },
+  { immediate: true },
+);
 
 const channelDropCopyTarget = computed(() =>
   copyTargets.value.find((target) => target.id === activeCardIdForUi.value),
@@ -1172,12 +1185,12 @@ const channelDropTargetActive = computed(() => channelDropValidChrome.value);
 const channelDropMode = computed(() => channelDropPaneFeedback.value.mode);
 
 watch(
-  () => [filteredTableChannels.value, channelTableRoot.value] as const,
+  () => [filteredTableChannels.value, channelTableRoot.value, channelFilterActive.value] as const,
   () => {
     nextTick(() => {
       const root = channelTableRoot.value;
 
-      if (!root) {
+      if (!root || channelFilterActive.value) {
         return;
       }
 

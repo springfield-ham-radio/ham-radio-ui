@@ -11,6 +11,7 @@ import {
 } from '~/utils/channel-cross-pane-drop';
 import {
   CHANNEL_DROP_PANE_ATTR,
+  channelDropInsertForTarget,
   channelDropUnavailableLabel,
   type ChannelDragMode,
   type ChannelDropInsert,
@@ -21,6 +22,7 @@ interface WorkspaceChannelDragDeps {
   cardId: () => string | undefined;
   macUi: () => boolean;
   channelFilterActive: () => boolean;
+  targetChannelFilterActive: (targetCardId: string) => boolean;
   targetChannelsTab: (targetCardId: string) => boolean;
   transferInFlightForCard: (cardId: string) => boolean;
   visibleRegularNumbers: () => number[];
@@ -130,6 +132,12 @@ export function useRadioWorkspaceChannelDrag(deps: WorkspaceChannelDragDeps) {
       return;
     }
 
+    const insert = channelDropInsertForTarget(
+      target.id,
+      state.hover.insert,
+      deps.targetChannelFilterActive,
+    );
+
     const built = buildCrossPaneDropPlan(
       portable,
       deps.programForCard(target.id),
@@ -139,8 +147,8 @@ export function useRadioWorkspaceChannelDrag(deps: WorkspaceChannelDragDeps) {
         channelSchema: target.channelSchema,
       },
       deps.licenseForTarget(target.id),
-      state.hover.insert,
-      dropContext(state, target, portable.length, state.hover.insert),
+      insert,
+      dropContext(state, target, portable.length, insert),
     );
 
     if ('unavailable' in built) {

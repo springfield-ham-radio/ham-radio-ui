@@ -264,6 +264,18 @@ export function hitChannelDropTarget(
   return {};
 }
 
+export function channelDropInsertForTarget(
+  targetCardId: string,
+  insert: ChannelDropInsert,
+  targetChannelFilterActive: (cardId: string) => boolean,
+): ChannelDropInsert {
+  if (targetChannelFilterActive(targetCardId)) {
+    return { kind: 'append' };
+  }
+
+  return insert;
+}
+
 export function syncChannelRowSlotAttributes(
   tbody: HTMLElement,
   liveChannelNumbers: readonly number[],

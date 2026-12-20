@@ -26,6 +26,7 @@ import { cardHeaderBetaBadges } from '~/utils/driver-trust-badge';
 import type { ConnectionStatus } from '~/utils/connection-status';
 import { isEditableShortcutTarget } from '~/utils/app-keyboard-shortcuts';
 import { pointerDownOnInteractiveControl } from '~/utils/radio-board-pane-drag';
+import { radioCardHasLoadedMemory } from '~/utils/radio-card-memory';
 import { RADIO_MODULE_CATALOG_RECORDS_KEY } from '~/composables/useRadioModuleCatalog';
 import type { RadioCatalogRecord } from '~/utils/radio-catalog-db';
 
@@ -93,7 +94,7 @@ const { headerPill: channelDropHeaderPill, headerPillMode: channelDropHeaderPill
   targetChannelsTab: (id) => (radioWorkspaceTabFor(id) ?? 'channels') === 'channels',
   transferInFlightForCard,
   programChannels: () => programChannelsForCard(cardId.value),
-  hasLoadedMemory: () => Boolean(memory.value && activeRadioId.value === cardId.value),
+  hasLoadedMemory: () => radioCardHasLoadedMemory(memory.value, activeRadioId.value),
 });
 
 const {
@@ -106,7 +107,7 @@ const {
   transferInFlightForCard,
   copyTarget: () => addTargets.value.find((target) => target.id === cardId.value),
   programChannels: () => programChannelsForCard(cardId.value),
-  hasLoadedMemory: () => Boolean(memory.value && activeRadioId.value === cardId.value),
+  hasLoadedMemory: () => radioCardHasLoadedMemory(memory.value, activeRadioId.value),
 });
 
 const channelTableRoot = shallowRef<HTMLElement | null>(null);
