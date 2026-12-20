@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.38.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.37.0...v3.38.0) (2026-12-20)
+
+
+### Features
+
+* add end-to-end DCS polarity ([#378](https://github.com/springfield-ham-radio/ham-radio-ui/issues/378)) ([#386](https://github.com/springfield-ham-radio/ham-radio-ui/issues/386)) ([18ad056](https://github.com/springfield-ham-radio/ham-radio-ui/commit/18ad0560886281ca155fb5f99972fd21c4b50207))
+* delimiter import, import reports, and Find Duplicates ([#383](https://github.com/springfield-ham-radio/ham-radio-ui/issues/383)) ([cc6355a](https://github.com/springfield-ham-radio/ham-radio-ui/commit/cc6355adc495cff78334777d904f8ae4fb554a3f))
+* **serial:** actionable connection diagnostics and USB chipset labels ([#382](https://github.com/springfield-ham-radio/ham-radio-ui/issues/382)) ([05bffbb](https://github.com/springfield-ham-radio/ham-radio-ui/commit/05bffbbfe70032c67a4e8ecb0135ec41ab7891a1))
+
 ## [3.37.0](https://github.com/springfield-ham-radio/ham-radio-ui/compare/v3.36.0...v3.37.0) (2026-12-19)
 
 
