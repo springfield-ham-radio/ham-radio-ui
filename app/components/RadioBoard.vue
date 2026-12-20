@@ -2,13 +2,14 @@
 import type { DropdownMenuItem, ToggleGroupItem } from '@nuxt/ui';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { useImportExportRunner } from '~/importExport/runner';
-import { addRadioMenuItems, persistedBoardOpenIds, type RadioBoardLayout } from '~/utils/radio-board';
+import { addRadioMenuItems, persistedBoardOpenIds } from '~/utils/radio-board';
+import type { RadioBoardArrangement } from '~/utils/radio-board-visibility';
+import { arrangementToggleDisabledGrid } from '~/utils/radio-board-workspace';
 import { savedRadioModelLabel, type SavedRadio, type SavedRadioDraft } from '~/utils/saved-radios';
 import { DEV_FIXTURE_SERIAL_PORT } from '~/utils/add-to-radio-dev-fixture';
 import { LANDING_TM_D710_FIXTURE_MODEL } from '~/utils/landing-tm-d710-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
-import { layoutUsesSplit } from '~/utils/radio-board-split';
 import { openRadioPopoutWindow } from '~/utils/radio-popout-window';
 import { serialPortLabel } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
@@ -36,21 +37,18 @@ const { entry, run } = useImportExportRunner();
 const readFromRadio = entry(IMPORT_EXPORT_IDS.readFromRadio);
 const {
   cards,
-  layout,
+  arrangement,
   focusedCardId,
+  visibleCount,
   hydrate,
-  focusCard,
   openCard,
   openGuestCard,
   promoteGuestCard,
   closeCard,
-  setLayout,
+  setArrangement,
+  toggleCardVisibility,
+  soloCard,
   cardById,
-  splitLeftId,
-  splitRightId,
-  splitFocus,
-  focusSplitPane,
-  closeSplitPane,
 } = useRadioBoard();
 const { disconnect } = useCat();
 const { confirmCloseDiscard } = useUnsavedMemoryConfirm();
@@ -352,8 +350,6 @@ const addRadioItems = computed<DropdownMenuItem[][]>(() =>
   }),
 );
 
-const splitMode = computed(() => layoutUsesSplit(layout.value) && openRadios.value.length > 0 && !isPopout.value);
-
 const contextRadioId = computed(() => {
   if (isPopout.value) {
     return String(route.query.popout);
@@ -380,30 +376,29 @@ const contextPortLabel = computed(() => {
   return serialPortLabel(radio.serialPort, readSerialPortSettings().portAliases);
 });
 
-const singleVisibleId = computed(() => contextRadioId.value);
+const paneStatusLabel = computed(() => `${visibleCount.value} of ${cards.value.length} panes visible`);
 
-function radioForCardId(id: string | undefined) {
-  return id ? openRadios.value.find((radio) => radio.id === id) : undefined;
-}
+const gridToggleDisabled = computed(() => arrangementToggleDisabledGrid(visibleCount.value));
 
-const layoutToggleItems: ToggleGroupItem[] = [
+const arrangementToggleItems = computed<ToggleGroupItem[]>(() => [
   {
-    value: 'single',
-    label: 'Single',
-    icon: 'i-lucide-list',
-    'aria-label': 'Single pane',
-  },
-  {
-    value: 'split',
-    label: 'Split',
+    value: 'columns',
+    label: 'Columns',
     icon: 'i-lucide-columns-2',
-    'aria-label': 'Split panes',
+    'aria-label': 'Columns layout',
   },
-];
+  {
+    value: 'grid',
+    label: 'Grid',
+    icon: 'i-lucide-layout-grid',
+    'aria-label': 'Grid layout',
+    disabled: gridToggleDisabled.value,
+  },
+]);
 
-const layoutToggle = requiredToggleGroupModel(
-  () => layout.value,
-  (next: RadioBoardLayout) => setLayout(next),
+const arrangementToggle = requiredToggleGroupModel(
+  () => arrangement.value,
+  (next: RadioBoardArrangement) => setArrangement(next),
 );
 
 async function popOutFocusedRadio(): Promise<void> {
@@ -445,28 +440,39 @@ async function closeRadio(id: string): Promise<void> {
       </template>
     </template>
     <template #secondary>
-      <UToggleGroup
-        v-if="!isPopout"
-        v-model="layoutToggle"
-        class="v4-layout-toggle v4-control-8"
-        attached
-        size="md"
-        color="neutral"
-        variant="outline"
-        active-color="neutral"
-        active-variant="subtle"
-        :items="layoutToggleItems"
-      />
-      <UButton
-        v-if="!isPopout && contextRadio"
-        icon="i-lucide-external-link"
-        color="neutral"
-        variant="outline"
-        size="md"
-        class="v4-control-8"
-        label="Pop out"
-        @click="void popOutFocusedRadio()"
-      />
+      <template v-if="!isPopout && openRadios.length >= 2">
+        <span
+          class="v4-control-8 inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-semibold tabular-nums text-muted"
+          style="border-color: var(--v4-control-border)"
+        >
+          {{ paneStatusLabel }}
+        </span>
+        <UTooltip v-if="gridToggleDisabled" text="Grid activates with 3+ visible panes">
+          <UToggleGroup
+            v-model="arrangementToggle"
+            class="v4-layout-toggle v4-control-8"
+            attached
+            size="md"
+            color="neutral"
+            variant="outline"
+            active-color="neutral"
+            active-variant="subtle"
+            :items="arrangementToggleItems"
+          />
+        </UTooltip>
+        <UToggleGroup
+          v-else
+          v-model="arrangementToggle"
+          class="v4-layout-toggle v4-control-8"
+          attached
+          size="md"
+          color="neutral"
+          variant="outline"
+          active-color="neutral"
+          active-variant="subtle"
+          :items="arrangementToggleItems"
+        />
+      </template>
     </template>
     <template #primary="{ compact }">
       <UDropdownMenu v-if="!isPopout" :items="addRadioItems">
@@ -513,7 +519,7 @@ async function closeRadio(id: string): Promise<void> {
         class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
       >
       <p class="max-w-md text-center text-sm text-muted">
-        Read from a connected radio, or open one you already saved. Single shows one radio. Split places two radios side by side.
+        Read from a connected radio, or open one you already saved. Use the sidebar to show, hide, and arrange multiple radios.
       </p>
       <div class="flex flex-wrap items-center justify-center gap-2">
         <UButton
@@ -541,81 +547,20 @@ async function closeRadio(id: string): Promise<void> {
       </div>
       </div>
 
-      <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div
-          v-if="splitMode"
-          ref="pageBody"
-          class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-          @scroll.passive="onScroll"
-        >
-          <RadioBoardSplitPanes
-            :left-focused="splitFocus === 'left'"
-            :right-focused="splitFocus === 'right'"
-            @focus-left="focusSplitPane('left')"
-            @focus-right="focusSplitPane('right')"
-          >
-            <template #left>
-              <RadioCard
-                v-if="radioForCardId(splitLeftId)"
-                :key="splitLeftId"
-                :radio="radioForCardId(splitLeftId)!"
-                :guest="cardById(splitLeftId!)?.guest !== undefined"
-                :focused="splitFocus === 'left'"
-                embedded
-                show-popout
-                fill
-                :connection="buildCardConnectionStatus(splitLeftId!, cardConnectionLookup)"
-                @focus="focusSplitPane('left')"
-                @close="closeSplitPane('left')"
-                @popout="void openRadioPopoutWindow(splitLeftId!, radioForCardId(splitLeftId)!.name)"
-                @save-radio="savingGuestCardId = splitLeftId"
-              />
-              <div v-else class="flex flex-1 items-center justify-center text-sm text-muted">
-                Select a radio in the sidebar for the left pane.
-              </div>
-            </template>
-            <template #right>
-              <RadioCard
-                v-if="radioForCardId(splitRightId)"
-                :key="splitRightId"
-                :radio="radioForCardId(splitRightId)!"
-                :guest="cardById(splitRightId!)?.guest !== undefined"
-                :focused="splitFocus === 'right'"
-                embedded
-                show-popout
-                fill
-                :connection="buildCardConnectionStatus(splitRightId!, cardConnectionLookup)"
-                @focus="focusSplitPane('right')"
-                @close="closeSplitPane('right')"
-                @popout="void openRadioPopoutWindow(splitRightId!, radioForCardId(splitRightId)!.name)"
-                @save-radio="savingGuestCardId = splitRightId"
-              />
-              <div v-else class="flex flex-1 items-center justify-center text-sm text-muted">
-                Select a radio in the sidebar for the right pane.
-              </div>
-            </template>
-          </RadioBoardSplitPanes>
-        </div>
-        <div
-          v-else
-          ref="pageBody"
-          class="min-h-0 min-w-0 flex-1 overflow-hidden"
-          @scroll.passive="onScroll"
-        >
-          <RadioCard
-            v-for="radio in openRadios"
-            v-show="isPopout ? radio.id === String(route.query.popout) : radio.id === singleVisibleId"
-            :key="radio.id"
-            :radio="radio"
-            :guest="cardById(radio.id)?.guest !== undefined"
-            :focused="focusedCardId === radio.id"
-            :embedded="splitMode"
-            fill
-            @focus="focusCard(radio.id)"
-            @close="closeRadio(radio.id)"
-            @save-radio="savingGuestCardId = radio.id"
-          />
-        </div>
+      <div
+        v-else
+        ref="pageBody"
+        class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        @scroll.passive="onScroll"
+      >
+        <RadioBoardWorkspace
+          :is-popout="isPopout"
+          :popout-card-id="isPopout ? String(route.query.popout) : undefined"
+          @close="(id) => void closeRadio(id)"
+          @hide="(id) => toggleCardVisibility(id)"
+          @solo="(id) => soloCard(id)"
+          @save-radio="(id) => (savingGuestCardId = id)"
+        />
       </div>
     </div>
   </AppPage>

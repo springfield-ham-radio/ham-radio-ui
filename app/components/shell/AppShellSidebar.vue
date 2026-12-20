@@ -17,10 +17,12 @@ import {
   buildCardConnectionStatus,
   useCardConnectionLookup,
 } from '~/composables/useCardConnectionLookup';
-import { cardIdInSplitPane, layoutUsesSplit, splitPaneLabel } from '~/utils/radio-board-split';
 import { openRadioPopoutWindow } from '~/utils/radio-popout-window';
 import { savedRadioModelLabel } from '~/utils/saved-radios';
 import { sidebarOpenRadioShortcutHint } from '~/utils/keyboard-shortcuts-reference';
+import { canHideCard } from '~/utils/radio-board-visibility';
+import { isPaneReorderDrag, pointerDownOnInteractiveControl } from '~/utils/radio-board-pane-drag';
+import type { RadioBoardDragState } from '~/utils/radio-board-pane-drag';
 
 const router = useRouter();
 const route = useRoute();
@@ -30,14 +32,16 @@ const { panels: developerPanels } = useDeveloperPanels();
 const { capturing: snifferCapturing } = useSnifferLocalCaptureState();
 const {
   cards,
-  layout,
-  splitLeftId,
-  splitRightId,
-  splitFocus,
+  hiddenIds,
   selectCardFromSidebar,
-  focusSplitPane,
+  toggleCardVisibility,
+  soloCard,
   focusedCardId,
+  isVisible,
+  reorderCards,
+  moveCardInSidebarOrder,
 } = useRadioBoard();
+const boardDrag = useState<RadioBoardDragState>('radio-board-drag', () => undefined);
 const { radios } = useSavedRadios();
 const { configurations, cardMemoryUnsavedCount } = useRadio();
 const cardConnectionLookup = useCardConnectionLookup();
@@ -64,12 +68,6 @@ const groups = computed(() => {
   return list;
 });
 
-const splitAssignment = computed(() => ({
-  leftId: splitLeftId.value,
-  rightId: splitRightId.value,
-  focus: splitFocus.value,
-}));
-
 const openRadiosForSidebar = computed(() => {
   return cards.value.flatMap((card, cardIndex) => {
     let name = '';
@@ -92,11 +90,17 @@ const openRadiosForSidebar = computed(() => {
     }
 
     const connection = buildCardConnectionStatus(card.id, cardConnectionLookup.value);
-    const pane = layoutUsesSplit(layout.value) ? cardIdInSplitPane(card.id, splitAssignment.value) : undefined;
     const unsavedCount = cardMemoryUnsavedCount(card.id);
-    const paneLabel = pane ? splitPaneLabel(pane) : undefined;
-
+    const visible = isVisible(card.id);
+    const focused = focusedCardId.value === card.id;
     const sidebarIndex = cardIndex + 1;
+    let rowState: 'focused' | 'visible' | 'hidden' = 'visible';
+
+    if (!visible) {
+      rowState = 'hidden';
+    } else if (focused && route.path === '/') {
+      rowState = 'focused';
+    }
 
     return [
       {
@@ -104,12 +108,11 @@ const openRadiosForSidebar = computed(() => {
         name,
         model,
         live: connection.state === 'connected',
-        paneLabel,
         unsavedCount,
         shortcutHint: sidebarOpenRadioShortcutHint(sidebarIndex, macUi.value),
-        shown:
-          route.path === '/' &&
-          (layoutUsesSplit(layout.value) ? pane !== undefined : focusedCardId.value === card.id),
+        rowState,
+        visibilityLabel: rowState === 'focused' ? 'Focused' : rowState === 'hidden' ? 'Hidden' : 'Visible',
+        canHide: canHideCard(card.id, cards.value.map((entry) => entry.id), hiddenIds.value),
       },
     ];
   });
@@ -125,13 +128,59 @@ function onRadioRowClick(cardId: string): void {
   }
 
   selectCardFromSidebar(cardId);
+}
 
-  if (layoutUsesSplit(layout.value)) {
-    const pane = cardIdInSplitPane(cardId, splitAssignment.value);
+function onEyeClick(cardId: string, event: MouseEvent): void {
+  if (event.altKey) {
+    soloCard(cardId);
+    return;
+  }
 
-    if (pane) {
-      focusSplitPane(pane);
-    }
+  toggleCardVisibility(cardId);
+}
+
+function onGripPointerDown(cardId: string, event: PointerEvent): void {
+  if (pointerDownOnInteractiveControl(event.target)) {
+    return;
+  }
+
+  boardDrag.value = { kind: 'pane-reorder', cardId };
+  (event.currentTarget as HTMLElement | undefined)?.setPointerCapture(event.pointerId);
+}
+
+function onGripPointerUp(cardId: string, event: PointerEvent): void {
+  if (!isPaneReorderDrag(boardDrag.value) || boardDrag.value.cardId !== cardId) {
+    return;
+  }
+
+  boardDrag.value = undefined;
+  (event.currentTarget as HTMLElement | undefined)?.releasePointerCapture(event.pointerId);
+}
+
+function onGripPointerEnter(targetCardId: string): void {
+  const drag = boardDrag.value;
+
+  if (!isPaneReorderDrag(drag) || drag.cardId === targetCardId) {
+    return;
+  }
+
+  reorderCards(drag.cardId, targetCardId, true);
+}
+
+function onSidebarRadioKeydown(cardId: string, event: KeyboardEvent): void {
+  if (!event.altKey || event.metaKey || event.ctrlKey) {
+    return;
+  }
+
+  if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    moveCardInSidebarOrder(cardId, 'up');
+    return;
+  }
+
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    moveCardInSidebarOrder(cardId, 'down');
   }
 }
 
@@ -235,15 +284,35 @@ function showSection(sectionId: AppSectionId): boolean {
               >
                 <li v-for="radio in openRadiosForSidebar" :key="radio.id">
                   <div
-                    class="v4-sidebar-open-radio-row group relative flex min-h-10 items-center gap-2 rounded-lg px-2 py-1"
-                    :class="radio.shown ? 'v4-sidebar-nav-active' : ''"
+                    class="v4-sidebar-open-radio-row group relative flex min-h-10 items-center gap-1 rounded-lg px-1.5 py-1"
+                    :class="{
+                      'v4-sidebar-radio-row-focused': radio.rowState === 'focused',
+                      'v4-sidebar-radio-row-visible': radio.rowState === 'visible',
+                      'v4-sidebar-radio-row-hidden': radio.rowState === 'hidden',
+                    }"
+                    @pointerenter="onGripPointerEnter(radio.id)"
                   >
                     <button
                       type="button"
-                      class="v4-focus-ring flex min-w-0 flex-1 items-center gap-2 text-left"
-                      @click="onRadioRowClick(radio.id)"
+                      class="v4-sidebar-radio-grip v4-focus-ring shrink-0 rounded p-1 text-muted"
+                      aria-label="Reorder radio"
+                      @pointerdown="onGripPointerDown(radio.id, $event)"
+                      @pointerup="onGripPointerUp(radio.id, $event)"
                     >
-                      <UIcon name="i-lucide-radio" class="size-4 shrink-0" />
+                      <UIcon name="i-lucide-grip-vertical" class="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      class="v4-focus-ring flex min-w-0 flex-1 items-center gap-2 text-left"
+                      :aria-current="radio.rowState === 'focused' ? 'true' : undefined"
+                      @click="onRadioRowClick(radio.id)"
+                      @keydown="onSidebarRadioKeydown(radio.id, $event)"
+                    >
+                      <UIcon
+                        :name="radio.rowState === 'hidden' ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                        class="size-4 shrink-0"
+                        :class="radio.rowState === 'hidden' ? 'text-muted' : ''"
+                      />
                       <span class="min-w-0 flex-1">
                         <span class="block truncate text-[13px] font-medium">{{ radio.name }}</span>
                         <span class="mt-0.5 inline-flex flex-wrap items-center gap-1 text-[11px] font-semibold">
@@ -255,7 +324,7 @@ function showSection(sectionId: AppSectionId): boolean {
                             <UIcon name="i-lucide-circle-off" class="size-3" />
                             Offline
                           </span>
-                          <span v-if="radio.paneLabel" class="text-muted">· {{ radio.paneLabel }}</span>
+                          <span class="text-muted">· {{ radio.visibilityLabel }}</span>
                         </span>
                       </span>
                       <span
@@ -267,6 +336,24 @@ function showSection(sectionId: AppSectionId): boolean {
                         {{ radio.unsavedCount }}
                       </span>
                     </button>
+                    <UTooltip
+                      :text="
+                        radio.canHide
+                          ? 'Hide pane (⌥-click to solo)'
+                          : 'At least one pane must stay visible'
+                      "
+                    >
+                      <UButton
+                        class="v4-focus-ring v4-touch-target shrink-0"
+                        :icon="radio.rowState === 'hidden' ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                        color="neutral"
+                        variant="ghost"
+                        size="sm"
+                        :disabled="!radio.canHide && radio.rowState !== 'hidden'"
+                        :aria-label="radio.rowState === 'hidden' ? 'Show pane' : 'Hide pane'"
+                        @click.stop="onEyeClick(radio.id, $event)"
+                      />
+                    </UTooltip>
                     <div class="v4-sidebar-open-radio-trailing shrink-0">
                       <span
                         v-if="radio.shortcutHint"

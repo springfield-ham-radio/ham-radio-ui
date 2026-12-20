@@ -358,3 +358,109 @@
 .v4-preferences-nav {
   background: var(--v4-sidebar-bg);
 }
+
+.v4-radio-board-surface {
+  box-sizing: border-box;
+  min-height: 0;
+  height: 100%;
+  container-type: inline-size;
+  container-name: v4-radio-workspace;
+}
+
+.v4-radio-board-columns {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px;
+}
+
+.v4-radio-board-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(460px, 1fr));
+  grid-auto-rows: minmax(360px, 1fr);
+  gap: 12px;
+  overflow: auto;
+  padding: 8px;
+}
+
+@container v4-radio-workspace (min-width: 1440px) {
+  .v4-radio-board-grid.v4-radio-board-grid-wide {
+    grid-template-columns: repeat(3, minmax(460px, 1fr));
+  }
+}
+
+.v4-radio-board-pane-cell {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.v4-radio-board-columns .v4-radio-board-pane-cell {
+  flex: 1 1 460px;
+  min-width: 460px;
+}
+
+.v4-radio-board-pane-cell-focused {
+  z-index: 1;
+}
+
+.v4-radio-board-pane-cell-focused .v4-radio-card-pane {
+  border: 2px solid var(--pane-focus-ring);
+  box-sizing: border-box;
+}
+
+.v4-radio-board-column-separator {
+  width: 12px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.v4-pane-header-focused {
+  --header-control-border: #8a8a98;
+  --header-control-bg: rgba(17, 17, 20, 0.35);
+  background: color-mix(in srgb, var(--pane-accent) 18%, #222228);
+  border-bottom: 1px solid color-mix(in srgb, var(--pane-accent) 45%, #3a3a44);
+}
+
+:root:not(.dark) .v4-pane-header-focused {
+  --header-control-border: #6f6f7b;
+  --header-control-bg: #ffffff;
+  background: color-mix(in srgb, var(--pane-accent) 12%, #ffffff);
+  border-bottom: 1px solid color-mix(in srgb, var(--pane-accent) 32%, #d4d4dc);
+}
+
+:root:not(.dark) .v4-pane-header-focused .v4-status-live {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.v4-sidebar-radio-row-focused {
+  background: var(--v4-sidebar-active-bg);
+  color: var(--v4-sidebar-active-text);
+}
+
+.v4-sidebar-radio-row-visible {
+  background: color-mix(in srgb, var(--v4-card-bg) 88%, var(--v4-main-bg));
+  border: 1px solid color-mix(in srgb, var(--v4-control-border) 55%, transparent);
+}
+
+.v4-sidebar-radio-row-hidden {
+  opacity: 0.72;
+  color: var(--v4-muted);
+}
+
+.v4-sidebar-radio-grip {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.v4-sidebar-open-radio-row:hover .v4-sidebar-radio-grip,
+.v4-sidebar-open-radio-row:focus-within .v4-sidebar-radio-grip {
+  opacity: 1;
+  pointer-events: auto;
+}

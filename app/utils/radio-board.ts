@@ -1,10 +1,20 @@
 import type { DropdownMenuItem } from '@nuxt/ui';
 
-import type { SplitPaneSide } from './radio-board-split';
 import type { SavedRadio } from './saved-radios';
+import {
+  focusAfterVisibilityChange,
+  migrateSplitToVisibility,
+  pruneHiddenIds,
+  pruneSoloRestoreIds,
+  reconcileHiddenIds,
+  type RadioBoardArrangement,
+} from './radio-board-visibility';
 
 export const RADIO_BOARD_STORAGE_KEY = 'ham-radio-board';
 
+export type { RadioBoardArrangement };
+
+/** @deprecated Legacy layout field — migrated on read. */
 export type RadioBoardLayout = 'single' | 'split';
 
 /** A clone opened from Read from Radio, not stored under Preferences → Radios. */
@@ -17,33 +27,81 @@ export interface GuestRadio {
 }
 
 export interface RadioBoardSettings {
-  layout: RadioBoardLayout;
+  arrangement: RadioBoardArrangement;
   /** Saved-radio ids currently shown as cards, in display order. */
   openIds: string[];
   /** Card id (saved-radio id or guest clone id) that was focused last on the Radio page. */
   focusedId?: string;
-  /** Split layout: left pane card id. */
-  splitLeftId?: string;
-  /** Split layout: right pane card id. */
-  splitRightId?: string;
-  /** Split layout: which pane receives the next sidebar selection. */
-  splitFocus?: SplitPaneSide;
+  hiddenIds: string[];
+  soloRestoreIds?: string[];
 }
 
 export function defaultRadioBoardSettings(): RadioBoardSettings {
   return {
-    layout: 'single',
+    arrangement: 'columns',
     openIds: [],
     focusedId: undefined,
-    splitLeftId: undefined,
-    splitRightId: undefined,
-    splitFocus: 'left',
+    hiddenIds: [],
+    soloRestoreIds: undefined,
   };
+}
+
+function uniqueOpenIds(raw: unknown): string[] {
+  const openIds: string[] = [];
+  const seen = new Set<string>();
+
+  if (!Array.isArray(raw)) {
+    return openIds;
+  }
+
+  for (const id of raw) {
+    if (typeof id !== 'string') {
+      continue;
+    }
+
+    const trimmed = id.trim();
+
+    if (trimmed.length === 0 || seen.has(trimmed)) {
+      continue;
+    }
+
+    seen.add(trimmed);
+    openIds.push(trimmed);
+  }
+
+  return openIds;
+}
+
+function parseHiddenIds(raw: unknown, openIds: readonly string[]): string[] {
+  const open = new Set(openIds);
+  const hidden: string[] = [];
+  const seen = new Set<string>();
+
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+
+  for (const id of raw) {
+    if (typeof id !== 'string') {
+      continue;
+    }
+
+    const trimmed = id.trim();
+
+    if (trimmed.length === 0 || !open.has(trimmed) || seen.has(trimmed)) {
+      continue;
+    }
+
+    seen.add(trimmed);
+    hidden.push(trimmed);
+  }
+
+  return hidden;
 }
 
 /**
  * Parse the radio-page layout and which radios are open.
- * Older saves used `stack` for the column layout; that is now tabs.
+ * Older saves used `layout: split` with split panes — migrated to hiddenIds.
  */
 export function parseRadioBoardSettings(raw: string | null): RadioBoardSettings {
   if (!raw) {
@@ -58,45 +116,37 @@ export function parseRadioBoardSettings(raw: string | null): RadioBoardSettings 
     }
 
     const record = parsed as Record<string, unknown>;
-    let layout: RadioBoardLayout = 'single';
-
-    if (record.layout === 'split' || record.layout === 'tile') {
-      layout = 'split';
-    } else if (record.layout === 'single' || record.layout === 'tabs') {
-      layout = 'single';
-    }
-    const openIds: string[] = [];
-    const seen = new Set<string>();
-
-    if (Array.isArray(record.openIds)) {
-      for (const id of record.openIds) {
-        if (typeof id !== 'string') {
-          continue;
-        }
-
-        const trimmed = id.trim();
-
-        if (trimmed.length === 0 || seen.has(trimmed)) {
-          continue;
-        }
-
-        seen.add(trimmed);
-        openIds.push(trimmed);
-      }
-    }
-
+    const openIds = uniqueOpenIds(record.openIds);
     const focusedId = typeof record.focusedId === 'string' ? record.focusedId.trim() : undefined;
-    const splitLeftId = typeof record.splitLeftId === 'string' ? record.splitLeftId.trim() : undefined;
-    const splitRightId = typeof record.splitRightId === 'string' ? record.splitRightId.trim() : undefined;
-    const splitFocus: SplitPaneSide = record.splitFocus === 'right' ? 'right' : 'left';
+
+    let arrangement: RadioBoardArrangement = 'columns';
+
+    if (record.arrangement === 'grid' || record.arrangement === 'columns') {
+      arrangement = record.arrangement;
+    }
+
+    let hiddenIds = parseHiddenIds(record.hiddenIds, openIds);
+    let soloRestoreIds = parseHiddenIds(record.soloRestoreIds, openIds);
+    soloRestoreIds = soloRestoreIds.length > 0 ? soloRestoreIds : undefined;
+
+    const legacyLayout = record.layout;
+
+    if (hiddenIds.length === 0 && (legacyLayout === 'split' || legacyLayout === 'tile')) {
+      const splitLeftId = typeof record.splitLeftId === 'string' ? record.splitLeftId.trim() : undefined;
+      const splitRightId = typeof record.splitRightId === 'string' ? record.splitRightId.trim() : undefined;
+      hiddenIds = migrateSplitToVisibility(openIds, splitLeftId, splitRightId);
+      arrangement = 'columns';
+    }
+
+    hiddenIds = reconcileHiddenIds(hiddenIds, openIds, focusedId);
+    soloRestoreIds = pruneSoloRestoreIds(soloRestoreIds, openIds);
 
     return {
-      layout,
+      arrangement,
       openIds,
       focusedId: focusedId && focusedId.length > 0 ? focusedId : undefined,
-      splitLeftId: splitLeftId && splitLeftId.length > 0 ? splitLeftId : undefined,
-      splitRightId: splitRightId && splitRightId.length > 0 ? splitRightId : undefined,
-      splitFocus,
+      hiddenIds,
+      soloRestoreIds,
     };
   } catch {
     return defaultRadioBoardSettings();
@@ -105,24 +155,17 @@ export function parseRadioBoardSettings(raw: string | null): RadioBoardSettings 
 
 export function serializeRadioBoardSettings(settings: RadioBoardSettings): string {
   const payload: Record<string, unknown> = {
-    layout: settings.layout === 'split' ? 'split' : 'single',
+    arrangement: settings.arrangement,
     openIds: settings.openIds,
+    hiddenIds: settings.hiddenIds,
   };
 
   if (settings.focusedId) {
     payload.focusedId = settings.focusedId;
   }
 
-  if (settings.splitLeftId) {
-    payload.splitLeftId = settings.splitLeftId;
-  }
-
-  if (settings.splitRightId) {
-    payload.splitRightId = settings.splitRightId;
-  }
-
-  if (settings.splitFocus === 'right') {
-    payload.splitFocus = 'right';
+  if (settings.soloRestoreIds && settings.soloRestoreIds.length > 0) {
+    payload.soloRestoreIds = settings.soloRestoreIds;
   }
 
   return JSON.stringify(payload);
@@ -148,6 +191,20 @@ export function writeRadioBoardSettings(settings: RadioBoardSettings): void {
   localStorage.setItem(RADIO_BOARD_STORAGE_KEY, serializeRadioBoardSettings(settings));
 }
 
+export function orderCardsByStoredOpenIds<T extends { id: string; savedRadioId?: string }>(
+  cards: readonly T[],
+  openSavedIds: readonly string[],
+): T[] {
+  const guests = cards.filter((card) => card.savedRadioId === undefined);
+  const savedById = new Map(cards.filter((card) => card.savedRadioId).map((card) => [card.savedRadioId!, card]));
+  const orderedSaved = openSavedIds.flatMap((id) => {
+    const card = savedById.get(id);
+    return card ? [card] : [];
+  });
+
+  return [...guests, ...orderedSaved];
+}
+
 /**
  * Drop cards whose saved radio was deleted, preserving order.
  */
@@ -159,7 +216,7 @@ export function reconcileOpenRadioIds(openIds: readonly string[], validIds: read
 /**
  * Saved-radio ids to keep on the board. Guest clones are session-only.
  */
-export function persistedBoardOpenIds(cards: readonly { savedRadioId?: string }[]): string[] {
+export function persistedBoardOpenIds(cards: readonly { id: string; savedRadioId?: string }[]): string[] {
   return cards.flatMap((card) => (card.savedRadioId ? [card.savedRadioId] : []));
 }
 
@@ -181,12 +238,16 @@ export function hydratedBoardCards<T extends { id: string; guest?: unknown }>(
 }
 
 /** Keep the focused card when it is still on the board after hydration. */
-export function focusedCardAfterHydrate(focusedId: string | undefined, cards: readonly { id: string }[]): string | undefined {
-  if (focusedId && cards.some((card) => card.id === focusedId)) {
-    return focusedId;
-  }
-
-  return cards[0]?.id;
+export function focusedCardAfterHydrate(
+  focusedId: string | undefined,
+  cards: readonly { id: string }[],
+  hiddenIds: readonly string[] = [],
+): string | undefined {
+  const cardIds = cards.map((card) => card.id);
+  return (
+    focusAfterVisibilityChange(focusedId, cardIds, hiddenIds) ??
+    cards[0]?.id
+  );
 }
 
 const newRadioMenuItem = (onNew: () => void): DropdownMenuItem => ({

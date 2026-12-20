@@ -6,8 +6,9 @@ describe('toggle group pickers', () => {
     const source = readFileSync(new URL('../../app/components/RadioBoard.vue', import.meta.url), 'utf8');
 
     expect(source).toContain('<UToggleGroup');
-    expect(source).toContain("value: 'single'");
-    expect(source).toContain("'aria-label': 'Single pane'");
+    expect(source).toContain("value: 'columns'");
+    expect(source).toContain("'aria-label': 'Columns layout'");
+    expect(source).toContain("value: 'grid'");
     expect(source).toContain('requiredToggleGroupModel');
     expect(source).not.toContain('selectLayout(');
   });

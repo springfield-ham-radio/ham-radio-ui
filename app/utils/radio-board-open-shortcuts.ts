@@ -1,16 +1,13 @@
 import {
-  assignCardToFocusedPane,
-  cardIdInSplitPane,
-  layoutUsesSplit,
-  type SplitPaneAssignment,
-  type SplitPaneSide,
-} from '~/utils/radio-board-split';
-import type { RadioBoardLayout } from '~/utils/radio-board';
+  focusAfterVisibilityChange,
+  isCardVisible,
+  unhideCard,
+  visibleCardIds,
+} from '~/utils/radio-board-visibility';
 
 export interface RadioBoardShortcutContext {
   cardIds: readonly string[];
-  layout: RadioBoardLayout;
-  split: SplitPaneAssignment;
+  hiddenIds: readonly string[];
   focusedCardId?: string;
 }
 
@@ -20,18 +17,10 @@ export type OpenRadioActivationPlan =
       kind: 'activate';
       cardId: string;
       navigateToRadioPage: boolean;
-      focusSplitPane?: SplitPaneSide;
-      splitAssignment?: SplitPaneAssignment;
+      hiddenIds?: string[];
+      focusedCardId: string;
+      scrollIntoView: boolean;
     };
-
-function activeCardIdInContext(context: RadioBoardShortcutContext): string | undefined {
-  if (layoutUsesSplit(context.layout)) {
-    const paneId = context.split.focus === 'left' ? context.split.leftId : context.split.rightId;
-    return paneId ?? context.focusedCardId ?? context.cardIds[0];
-  }
-
-  return context.focusedCardId ?? context.cardIds[0];
-}
 
 export function planOpenRadioBySidebarIndex(
   context: RadioBoardShortcutContext,
@@ -47,43 +36,66 @@ export function planOpenRadioBySidebarIndex(
     return { kind: 'noop' };
   }
 
-  const base = { kind: 'activate' as const, cardId, navigateToRadioPage: true };
-
-  if (!layoutUsesSplit(context.layout)) {
-    return base;
-  }
-
-  const pane = cardIdInSplitPane(cardId, context.split);
-
-  if (pane) {
-    return { ...base, focusSplitPane: pane };
-  }
+  const hiddenIds = isCardVisible(cardId, context.hiddenIds)
+    ? undefined
+    : unhideCard(cardId, context.hiddenIds);
 
   return {
-    ...base,
-    splitAssignment: assignCardToFocusedPane(context.split, cardId),
+    kind: 'activate',
+    cardId,
+    navigateToRadioPage: true,
+    hiddenIds,
+    focusedCardId: cardId,
+    scrollIntoView: true,
   };
+}
+
+function activeCardIdInContext(context: RadioBoardShortcutContext): string | undefined {
+  if (context.focusedCardId && isCardVisible(context.focusedCardId, context.hiddenIds)) {
+    return context.focusedCardId;
+  }
+
+  return visibleCardIds(context.cardIds, context.hiddenIds)[0];
 }
 
 export function planOpenRadioCycle(
   context: RadioBoardShortcutContext,
   direction: 'next' | 'prev',
 ): OpenRadioActivationPlan {
-  const { cardIds } = context;
+  const visible = visibleCardIds(context.cardIds, context.hiddenIds);
 
-  if (cardIds.length < 2) {
+  if (visible.length < 2) {
     return { kind: 'noop' };
   }
 
   const currentId = activeCardIdInContext(context);
-  let currentIndex = currentId ? cardIds.indexOf(currentId) : -1;
+  let currentIndex = currentId ? visible.indexOf(currentId) : -1;
 
   if (currentIndex < 0) {
     currentIndex = 0;
   }
 
   const delta = direction === 'next' ? 1 : -1;
-  const nextIndex = (currentIndex + delta + cardIds.length) % cardIds.length;
+  const nextIndex = (currentIndex + delta + visible.length) % visible.length;
+  const cardId = visible[nextIndex]!;
 
-  return planOpenRadioBySidebarIndex(context, nextIndex + 1);
+  return {
+    kind: 'activate',
+    cardId,
+    navigateToRadioPage: true,
+    focusedCardId: cardId,
+    scrollIntoView: true,
+  };
+}
+
+export function focusedAfterShortcutActivate(
+  context: RadioBoardShortcutContext,
+  plan: OpenRadioActivationPlan,
+): string | undefined {
+  if (plan.kind === 'noop') {
+    return context.focusedCardId;
+  }
+
+  const hidden = plan.hiddenIds ?? context.hiddenIds;
+  return focusAfterVisibilityChange(plan.focusedCardId, context.cardIds, hidden);
 }

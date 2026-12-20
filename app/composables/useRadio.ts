@@ -286,7 +286,7 @@ export function useRadio() {
   const catalogLoaded = useState('radio-catalog-loaded', () => false);
   const { lockedPorts: catLockedPorts, holderFor, setHolderPorts } = useCatPortLock();
   const { radios } = useSavedRadios();
-  const { transferCardId, focusedCardId, cards, openGuestCard, focusCard, beginTransfer, clearTransfer, setLayout } =
+  const { transferCardId, focusedCardId, cards, openGuestCard, focusCard, beginTransfer, clearTransfer } =
     useRadioBoard();
   const { confirmReplaceUnsaved } = useUnsavedMemoryConfirm();
   const addToRadioFixtureCardId = useState<string | undefined>('add-to-radio-fixture-card', () => undefined);
@@ -3293,7 +3293,6 @@ export function useRadio() {
       model: 'baofeng-uv5r',
       serialPort: '/dev/cu.usbmodem-other',
     });
-    setLayout('split');
     focusCard(cardId);
     transfers.value = presentRadioTransfer(transfers.value, {
       cardId,
@@ -3348,7 +3347,6 @@ export function useRadio() {
       serialPort: DEV_FIXTURE_SERIAL_PORT,
     });
     focusCard(decoyCardId);
-    setLayout('split');
 
     transfers.value = presentRadioTransfer(transfers.value, {
       cardId: transferCardId,
@@ -3448,7 +3446,6 @@ export function useRadio() {
       serialPort: DEV_FIXTURE_SERIAL_PORT,
     });
     focusCard(cardId);
-    setLayout('split');
 
     const loaded = thD74SettingsFixtureMemory(config);
     const radioId: RadioId = {

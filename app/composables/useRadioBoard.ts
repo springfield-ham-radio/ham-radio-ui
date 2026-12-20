@@ -3,85 +3,68 @@ import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
 import { clearMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import {
-  assignCardToFocusedPane,
-  clearPane,
-  initialSplitFromFocused,
-  layoutUsesSplit,
-  reconcileSplitAssignment,
-  type SplitPaneAssignment,
-  type SplitPaneSide,
-} from '~/utils/radio-board-split';
-import {
   planOpenRadioBySidebarIndex,
   planOpenRadioCycle,
   type OpenRadioActivationPlan,
   type RadioBoardShortcutContext,
 } from '~/utils/radio-board-open-shortcuts';
+import { moveCardIdInOrder, reorderCardIds } from '~/utils/radio-board-reorder';
+import type { RadioBoardArrangement } from '~/utils/radio-board-visibility';
+import { arrangementToggleDisabledGrid } from '~/utils/radio-board-workspace';
+import {
+  canHideCard,
+  focusAfterVisibilityChange,
+  isCardVisible,
+  pruneHiddenIds,
+  pruneSoloRestoreIds,
+  reconcileHiddenIds,
+  soloEyeToggle,
+  toggleCardHidden,
+  unhideCard,
+  visibleCardIds,
+  visiblePaneCount,
+} from '~/utils/radio-board-visibility';
 import {
   focusedCardAfterHydrate,
   hydratedBoardCards,
+  orderCardsByStoredOpenIds,
   persistedBoardOpenIds,
   readRadioBoardSettings,
   reconcileOpenRadioIds,
   writeRadioBoardSettings,
   type GuestRadio,
-  type RadioBoardLayout,
 } from '~/utils/radio-board';
 
 export interface RadioBoardCard {
   id: string;
-  /** Preferences radio. Absent when this card is a guest clone. */
   savedRadioId?: string;
-  /** Clone that was not added under Preferences. */
   guest?: GuestRadio;
-  /** Serial port used the last time CAT connected for this card. */
   catPort?: string;
 }
 
-/**
- * Which saved radios are open on the Radio page, and how their cards are laid out.
- *
- * Memory for each card lives with `useRadio`. This store only tracks the board.
- */
 export function useRadioBoard() {
   const { clearRadioWorkspaceTab } = useRadioWorkspaceTab();
   const menuCapturePortHolds = useState<Record<string, string>>('menu-capture-port-holds', () => ({}));
   const cards = useState<RadioBoardCard[]>('radio-board-cards', () => []);
-  const layout = useState<RadioBoardLayout>('radio-board-layout', () => 'single');
+  const arrangement = useState<RadioBoardArrangement>('radio-board-arrangement', () => 'columns');
+  const hiddenIds = useState<string[]>('radio-board-hidden-ids', () => []);
+  const soloRestoreIds = useState<string[] | undefined>('radio-board-solo-restore', () => undefined);
   const focusedCardId = useState<string | undefined>('radio-board-focus', () => undefined);
-  const splitLeftId = useState<string | undefined>('radio-board-split-left', () => undefined);
-  const splitRightId = useState<string | undefined>('radio-board-split-right', () => undefined);
-  const splitFocus = useState<SplitPaneSide>('radio-board-split-focus', () => 'left');
-  /** Card that Read or Write was opened for, so the dialog does not follow a later click. */
   const transferCardId = useState<string | undefined>('radio-transfer-card', () => undefined);
   const hydrated = useState('radio-board-hydrated', () => false);
+  const scrollCardIntoViewId = useState<string | undefined>('radio-board-scroll-into-view', () => undefined);
 
   const openIds = computed(() => persistedBoardOpenIds(cards.value));
+  const cardIds = computed(() => cards.value.map((card) => card.id));
+  const visibleIds = computed(() => visibleCardIds(cardIds.value, hiddenIds.value));
+  const visibleCount = computed(() => visiblePaneCount(cardIds.value, hiddenIds.value));
 
-  function splitAssignment(): SplitPaneAssignment {
-    return {
-      leftId: splitLeftId.value,
-      rightId: splitRightId.value,
-      focus: splitFocus.value,
-    };
-  }
-
-  function applySplitAssignment(assignment: SplitPaneAssignment): void {
-    splitLeftId.value = assignment.leftId;
-    splitRightId.value = assignment.rightId;
-    splitFocus.value = assignment.focus;
-  }
-
-  function syncSplitAfterOpenChange(): void {
-    if (!layoutUsesSplit(layout.value)) {
-      return;
-    }
-
-    const reconciled = reconcileSplitAssignment(
-      splitAssignment(),
-      cards.value.map((card) => card.id),
+  function syncFocusToVisible(): void {
+    focusedCardId.value = focusAfterVisibilityChange(
+      focusedCardId.value,
+      cardIds.value,
+      hiddenIds.value,
     );
-    applySplitAssignment(reconciled);
   }
 
   function persist(): void {
@@ -90,18 +73,14 @@ export function useRadioBoard() {
     }
 
     writeRadioBoardSettings({
-      layout: layout.value,
+      arrangement: arrangement.value,
       openIds: openIds.value,
       focusedId: focusedCardId.value,
-      splitLeftId: splitLeftId.value,
-      splitRightId: splitRightId.value,
-      splitFocus: splitFocus.value,
+      hiddenIds: hiddenIds.value,
+      soloRestoreIds: soloRestoreIds.value,
     });
   }
 
-  /**
-   * Restore layout and open cards once saved-radio ids are known.
-   */
   function hydrate(validIds: readonly string[]): void {
     if (!import.meta.client || hydrated.value) {
       return;
@@ -110,20 +89,12 @@ export function useRadioBoard() {
     const stored = readRadioBoardSettings();
     const open = reconcileOpenRadioIds(stored.openIds, validIds);
     const nextCards = hydratedBoardCards(cards.value, open);
-    layout.value = stored.layout;
-    cards.value = nextCards;
-    focusedCardId.value = focusedCardAfterHydrate(stored.focusedId ?? focusedCardId.value, nextCards);
-    const initialSplit =
-      stored.splitLeftId || stored.splitRightId
-        ? {
-            leftId: stored.splitLeftId,
-            rightId: stored.splitRightId,
-            focus: stored.splitFocus ?? 'left',
-          }
-        : initialSplitFromFocused(focusedCardId.value, nextCards.map((card) => card.id));
-    applySplitAssignment(
-      reconcileSplitAssignment(initialSplit, nextCards.map((card) => card.id)),
-    );
+    cards.value = orderCardsByStoredOpenIds(nextCards, open);
+    arrangement.value = stored.arrangement;
+    hiddenIds.value = reconcileHiddenIds(stored.hiddenIds, cards.value.map((card) => card.id), stored.focusedId);
+    soloRestoreIds.value = pruneSoloRestoreIds(stored.soloRestoreIds, cards.value.map((card) => card.id));
+    focusedCardId.value = focusedCardAfterHydrate(stored.focusedId, cards.value, hiddenIds.value);
+    syncFocusToVisible();
     hydrated.value = true;
   }
 
@@ -135,27 +106,26 @@ export function useRadioBoard() {
     return cards.value.find((card) => card.id === id);
   }
 
-  function focusCard(id: string): void {
+  function isVisible(id: string): boolean {
+    return isCardVisible(id, hiddenIds.value);
+  }
+
+  function focusCard(id: string, options?: { scrollIntoView?: boolean }): void {
     if (!cards.value.some((card) => card.id === id)) {
       return;
     }
 
-    focusedCardId.value = id;
+    let nextHidden = hiddenIds.value;
 
-    if (layoutUsesSplit(layout.value)) {
-      const pane = splitLeftId.value === id ? 'left' : splitRightId.value === id ? 'right' : splitFocus.value;
-      splitFocus.value = pane;
+    if (!isCardVisible(id, nextHidden)) {
+      nextHidden = unhideCard(id, nextHidden);
+      hiddenIds.value = nextHidden;
     }
 
-    persist();
-  }
+    focusedCardId.value = id;
 
-  function focusSplitPane(side: SplitPaneSide): void {
-    splitFocus.value = side;
-    const id = side === 'left' ? splitLeftId.value : splitRightId.value;
-
-    if (id) {
-      focusedCardId.value = id;
+    if (options?.scrollIntoView) {
+      scrollCardIntoViewId.value = id;
     }
 
     persist();
@@ -167,14 +137,46 @@ export function useRadioBoard() {
       return;
     }
 
-    if (layoutUsesSplit(layout.value)) {
-      applySplitAssignment(assignCardToFocusedPane(splitAssignment(), id));
-      focusedCardId.value = id;
-      persist();
+    focusCard(id, { scrollIntoView: true });
+  }
+
+  function setArrangement(next: RadioBoardArrangement): void {
+    if (next === 'grid' && arrangementToggleDisabledGrid(visibleCount.value)) {
       return;
     }
 
-    focusCard(id);
+    arrangement.value = next;
+    persist();
+  }
+
+  function setCardHidden(id: string, hidden: boolean): void {
+    if (hidden) {
+      if (!canHideCard(id, cardIds.value, hiddenIds.value)) {
+        return;
+      }
+
+      hiddenIds.value = toggleCardHidden(id, cardIds.value, hiddenIds.value);
+    } else {
+      hiddenIds.value = unhideCard(id, hiddenIds.value);
+    }
+
+    soloRestoreIds.value = undefined;
+    syncFocusToVisible();
+    persist();
+  }
+
+  function toggleCardVisibility(id: string): void {
+    const visible = isCardVisible(id, hiddenIds.value);
+    setCardHidden(id, visible);
+  }
+
+  function soloCard(id: string): void {
+    const result = soloEyeToggle(id, cardIds.value, hiddenIds.value, soloRestoreIds.value);
+    hiddenIds.value = result.hiddenIds;
+    soloRestoreIds.value = result.soloRestoreIds;
+    syncFocusToVisible();
+    focusedCardId.value = id;
+    persist();
   }
 
   function openCard(savedRadioId: string): void {
@@ -186,47 +188,31 @@ export function useRadioBoard() {
     }
 
     cards.value = [...cards.value, { id: savedRadioId, savedRadioId }];
+    hiddenIds.value = unhideCard(savedRadioId, hiddenIds.value);
     focusedCardId.value = savedRadioId;
-
-    if (layoutUsesSplit(layout.value)) {
-      applySplitAssignment(assignCardToFocusedPane(splitAssignment(), savedRadioId));
-    }
-
-    syncSplitAfterOpenChange();
     persist();
   }
 
-  /**
-   * Open a card for a clone that is not saved under Preferences.
-   * The card lasts until it is closed or the app reloads.
-   */
-  /** Restore a board card from pop-out shared storage (preserves card id). */
   function ensureCard(card: RadioBoardCard): void {
     if (cardById(card.id)) {
       return;
     }
 
     cards.value = [...cards.value, card];
+    hiddenIds.value = unhideCard(card.id, hiddenIds.value);
     focusedCardId.value = card.id;
-    syncSplitAfterOpenChange();
     persist();
   }
 
   function openGuestCard(guest: GuestRadio): string {
     const id = crypto.randomUUID();
     cards.value = [...cards.value, { id, guest }];
+    hiddenIds.value = unhideCard(id, hiddenIds.value);
     focusedCardId.value = id;
-
-    if (layoutUsesSplit(layout.value)) {
-      applySplitAssignment(assignCardToFocusedPane(splitAssignment(), id));
-    }
-
-    syncSplitAfterOpenChange();
     persist();
     return id;
   }
 
-  /** Turn a guest card into a saved-radio card. The id stays the same, so its session and transfers carry over. */
   function promoteGuestCard(id: string): void {
     cards.value = cards.value.map((card) => {
       if (card.id !== id || !card.guest) {
@@ -252,53 +238,49 @@ export function useRadioBoard() {
     }
 
     cards.value = cards.value.filter((entry) => entry.id !== id);
+    const remainingIds = cardIds.value;
+    hiddenIds.value = reconcileHiddenIds(pruneHiddenIds(hiddenIds.value, remainingIds), remainingIds, focusedCardId.value);
+    soloRestoreIds.value = pruneSoloRestoreIds(soloRestoreIds.value, remainingIds);
 
     if (focusedCardId.value === id) {
-      focusedCardId.value = cards.value[0]?.id;
-    }
-
-    if (layoutUsesSplit(layout.value)) {
-      let assignment = splitAssignment();
-
-      if (assignment.leftId === id) {
-        assignment = clearPane(assignment, 'left');
-      }
-
-      if (assignment.rightId === id) {
-        assignment = clearPane(assignment, 'right');
-      }
-
-      applySplitAssignment(reconcileSplitAssignment(assignment, cards.value.map((card) => card.id)));
+      syncFocusToVisible();
     }
 
     if (transferCardId.value === id) {
       transferCardId.value = undefined;
     }
 
-    persist();
-  }
-
-  function setLayout(next: RadioBoardLayout): void {
-    const wasSplit = layoutUsesSplit(layout.value);
-    layout.value = next;
-
-    if (layoutUsesSplit(next) && !wasSplit) {
-      applySplitAssignment(
-        initialSplitFromFocused(
-          focusedCardId.value,
-          cards.value.map((card) => card.id),
-        ),
-      );
+    if (arrangement.value === 'grid' && arrangementToggleDisabledGrid(visibleCount.value)) {
+      arrangement.value = 'columns';
     }
 
     persist();
   }
 
-  function closeSplitPane(side: SplitPaneSide): void {
-    const closingId = side === 'left' ? splitLeftId.value : splitRightId.value;
+  function setCardOrder(nextIds: string[]): void {
+    const byId = new Map(cards.value.map((card) => [card.id, card]));
+    const reordered = nextIds.flatMap((id) => {
+      const card = byId.get(id);
+      return card ? [card] : [];
+    });
+    const trailing = cards.value.filter((card) => !nextIds.includes(card.id));
+    cards.value = [...reordered, ...trailing];
+    persist();
+  }
 
-    if (closingId) {
-      closeCard(closingId);
+  function reorderCards(draggedId: string, targetId: string, placeAfter: boolean): void {
+    const next = reorderCardIds(cardIds.value, draggedId, targetId, placeAfter);
+
+    if (next) {
+      setCardOrder(next);
+    }
+  }
+
+  function moveCardInSidebarOrder(cardId: string, direction: 'up' | 'down'): void {
+    const next = moveCardIdInOrder(cardIds.value, cardId, direction);
+
+    if (next) {
+      setCardOrder(next);
     }
   }
 
@@ -326,11 +308,14 @@ export function useRadioBoard() {
     transferCardId.value = undefined;
   }
 
+  function clearScrollIntoViewRequest(): void {
+    scrollCardIntoViewId.value = undefined;
+  }
+
   function keyboardShortcutContext(): RadioBoardShortcutContext {
     return {
-      cardIds: cards.value.map((card) => card.id),
-      layout: layout.value,
-      split: splitAssignment(),
+      cardIds: cardIds.value,
+      hiddenIds: hiddenIds.value,
       focusedCardId: focusedCardId.value,
     };
   }
@@ -340,19 +325,17 @@ export function useRadioBoard() {
       return false;
     }
 
-    if (plan.focusSplitPane) {
-      focusSplitPane(plan.focusSplitPane);
-      return true;
+    if (plan.hiddenIds) {
+      hiddenIds.value = plan.hiddenIds;
     }
 
-    if (plan.splitAssignment) {
-      applySplitAssignment(plan.splitAssignment);
-      focusedCardId.value = plan.cardId;
-      persist();
-      return true;
+    focusedCardId.value = focusAfterVisibilityChange(plan.focusedCardId, cardIds.value, hiddenIds.value);
+
+    if (plan.scrollIntoView) {
+      scrollCardIntoViewId.value = plan.cardId;
     }
 
-    focusCard(plan.cardId);
+    persist();
     return true;
   }
 
@@ -366,28 +349,36 @@ export function useRadioBoard() {
 
   return {
     cards,
-    layout,
+    arrangement,
+    hiddenIds,
+    soloRestoreIds,
     focusedCardId,
-    splitLeftId,
-    splitRightId,
-    splitFocus,
+    scrollCardIntoViewId,
     transferCardId,
     openIds,
+    visibleIds,
+    visibleCount,
+    hydrated,
     hydrate,
     cardById,
+    isVisible,
     focusCard,
-    focusSplitPane,
     selectCardFromSidebar,
+    setArrangement,
+    toggleCardVisibility,
+    setCardHidden,
+    soloCard,
     openCard,
     openGuestCard,
     ensureCard,
     promoteGuestCard,
     closeCard,
-    closeSplitPane,
-    setLayout,
+    reorderCards,
+    moveCardInSidebarOrder,
     setCatPort,
     beginTransfer,
     clearTransfer,
+    clearScrollIntoViewRequest,
     jumpToOpenRadioBySidebarIndex,
     cycleOpenRadio,
   };

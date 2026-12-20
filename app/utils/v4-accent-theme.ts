@@ -12,6 +12,8 @@ export interface V4AccentTokens {
   ctaText: string;
   activeTab: string;
   focusBar: string;
+  paneAccent: string;
+  paneFocusRing: string;
   sidebarActiveBg: string;
   sidebarActiveText: string;
 }
@@ -74,6 +76,8 @@ const ACCENT_BY_MODE: Record<V4AccentPreset, { light: V4AccentTokens; dark: V4Ac
       ctaText: '#ffffff',
       activeTab: '#1d4ed8',
       focusBar: '#1d4ed8',
+      paneAccent: '#1d4ed8',
+      paneFocusRing: '#1d4ed8',
       sidebarActiveBg: '#dbeafe',
       sidebarActiveText: '#1e3a8a',
     },
@@ -82,6 +86,8 @@ const ACCENT_BY_MODE: Record<V4AccentPreset, { light: V4AccentTokens; dark: V4Ac
       ctaText: '#ffffff',
       activeTab: '#60a5fa',
       focusBar: '#60a5fa',
+      paneAccent: '#2563eb',
+      paneFocusRing: '#60a5fa',
       sidebarActiveBg: '#172554',
       sidebarActiveText: '#dbeafe',
     },
@@ -92,6 +98,8 @@ const ACCENT_BY_MODE: Record<V4AccentPreset, { light: V4AccentTokens; dark: V4Ac
       ctaText: '#ffffff',
       activeTab: '#115e59',
       focusBar: '#0f766e',
+      paneAccent: '#0f766e',
+      paneFocusRing: '#0f766e',
       sidebarActiveBg: '#ccfbf1',
       sidebarActiveText: '#134e4a',
     },
@@ -100,6 +108,8 @@ const ACCENT_BY_MODE: Record<V4AccentPreset, { light: V4AccentTokens; dark: V4Ac
       ctaText: '#0b1214',
       activeTab: '#2dd4bf',
       focusBar: '#2dd4bf',
+      paneAccent: '#0d9488',
+      paneFocusRing: '#2dd4bf',
       sidebarActiveBg: '#132a29',
       sidebarActiveText: '#ccfbf1',
     },
@@ -110,6 +120,8 @@ const ACCENT_BY_MODE: Record<V4AccentPreset, { light: V4AccentTokens; dark: V4Ac
       ctaText: '#ffffff',
       activeTab: '#9a3412',
       focusBar: '#b45309',
+      paneAccent: '#b45309',
+      paneFocusRing: '#b45309',
       sidebarActiveBg: '#fde68a',
       sidebarActiveText: '#78350f',
     },
@@ -118,6 +130,8 @@ const ACCENT_BY_MODE: Record<V4AccentPreset, { light: V4AccentTokens; dark: V4Ac
       ctaText: '#111114',
       activeTab: '#fbbf24',
       focusBar: '#fbbf24',
+      paneAccent: '#d97706',
+      paneFocusRing: '#f59e0b',
       sidebarActiveBg: '#2c2416',
       sidebarActiveText: '#fef3c7',
     },
@@ -177,6 +191,8 @@ export function v4ThemeCssVariables(preset: V4AccentPreset, dark: boolean): Reco
     '--v4-accent-cta-text': accent.ctaText,
     '--v4-accent-tab': accent.activeTab,
     '--v4-accent-focus-bar': accent.focusBar,
+    '--pane-accent': accent.paneAccent,
+    '--pane-focus-ring': accent.paneFocusRing,
     '--v4-sidebar-active-bg': accent.sidebarActiveBg,
     '--v4-sidebar-active-text': accent.sidebarActiveText,
     '--v4-status-live-fg': dark ? '#86efac' : '#14532d',

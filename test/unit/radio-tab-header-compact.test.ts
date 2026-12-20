@@ -19,6 +19,9 @@ import { CONNECTION_BADGE_COMPACT_BELOW_PX } from '../../app/utils/connection-st
 describe('Radio card header compact badge', () => {
   beforeEach(() => {
     headerWidth.value = 280;
+    vi.stubGlobal('useRadioBoard', () => ({
+      moveCardInSidebarOrder: vi.fn(),
+    }));
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('watch', vi.fn());

@@ -17,6 +17,7 @@ import { savedRadioModelLabel, type SavedRadio } from '~/utils/saved-radios';
 import { isDevFixtureSerialPort } from '~/utils/add-to-radio-dev-fixture';
 import { cardHeaderBetaBadges } from '~/utils/driver-trust-badge';
 import type { ConnectionStatus } from '~/utils/connection-status';
+import { isEditableShortcutTarget } from '~/utils/app-keyboard-shortcuts';
 import { RADIO_MODULE_CATALOG_RECORDS_KEY } from '~/composables/useRadioModuleCatalog';
 import type { RadioCatalogRecord } from '~/utils/radio-catalog-db';
 
@@ -25,19 +26,26 @@ const props = defineProps<{
   focused: boolean;
   fill: boolean;
   guest?: boolean;
-  /** Flat pane chrome for v4 split layout. */
+  /** Flat pane chrome for v4 workspace layout. */
   embedded?: boolean;
-  /** Pane header ↗ pop-out control (split layout). */
-  showPopout?: boolean;
-  /** Live/offline badge for split pane headers. */
+  /** Multi-radio workspace pane header controls. */
+  workspacePane?: boolean;
+  /** Muted accent header tint when focused in a multi-pane workspace. */
+  multiPaneFocus?: boolean;
+  /** Live/offline badge for workspace pane headers. */
   connection?: ConnectionStatus;
 }>();
 
 const emit = defineEmits<{
   focus: [];
   close: [];
+  hide: [];
+  solo: [];
   saveRadio: [];
   popout: [];
+  headerReorderPointerdown: [event: PointerEvent];
+  headerReorderPointerup: [event: PointerEvent];
+  headerReorderPointerenter: [];
 }>();
 
 const canSaveRadio = computed(
@@ -55,6 +63,7 @@ const aprsCardConnection = reactive(useAprsCardConnection(
 provide(aprsCardConnectionKey, aprsCardConnection);
 
 const { configurations, memoryUnsaved, cardMemoryUnsavedCount } = useRadio();
+const { moveCardInSidebarOrder } = useRadioBoard();
 const unsavedCount = computed(() => cardMemoryUnsavedCount(cardId.value));
 const paneConnection = computed(() => props.connection ?? { state: 'disconnected' as const });
 const catalogRecords = useState<RadioCatalogRecord[]>(RADIO_MODULE_CATALOG_RECORDS_KEY, () => []);
@@ -121,6 +130,27 @@ const compactCardBadge = computed(
 const compactCardAction = computed(
   () => cardHeaderWidth.value > 0 && cardHeaderWidth.value < HEADER_ACTION_COMPACT_BELOW_PX,
 );
+
+function onWorkspaceHeaderKeydown(event: KeyboardEvent): void {
+  if (!props.workspacePane || !event.altKey || event.metaKey || event.ctrlKey) {
+    return;
+  }
+
+  if (isEditableShortcutTarget(event.target)) {
+    return;
+  }
+
+  if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    moveCardInSidebarOrder(cardId.value, 'up');
+    return;
+  }
+
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    moveCardInSidebarOrder(cardId.value, 'down');
+  }
+}
 </script>
 
 <template>
@@ -132,7 +162,15 @@ const compactCardAction = computed(
     <header
       ref="cardHeaderEl"
       class="flex shrink-0 items-center gap-3 border-b border-default px-3 py-2"
-      :class="props.embedded ? 'v4-pane-header' : ''"
+      :class="[
+        props.embedded ? 'v4-pane-header' : '',
+        props.workspacePane && props.multiPaneFocus ? 'v4-pane-header-focused' : '',
+        props.workspacePane ? 'v4-pane-header-workspace' : '',
+      ]"
+      @pointerdown="props.workspacePane ? emit('headerReorderPointerdown', $event) : undefined"
+      @pointerup="props.workspacePane ? emit('headerReorderPointerup', $event) : undefined"
+      @pointerenter="props.workspacePane ? emit('headerReorderPointerenter') : undefined"
+      @keydown="onWorkspaceHeaderKeydown"
     >
       <div
         v-if="!props.embedded"
@@ -189,7 +227,7 @@ const compactCardAction = computed(
         />
       </div>
       <RadioCardSessionControl
-        v-if="!props.embedded"
+        v-if="!props.embedded || props.workspacePane"
         :radio-id="radio.id"
         :radio-model="radio.model"
         :guest="guest"
@@ -197,16 +235,40 @@ const compactCardAction = computed(
         :compact-action="compactCardAction"
       />
       <DriverTrustBadges v-if="!props.embedded && cardDriverBadges.length > 0" :badges="cardDriverBadges" />
-      <UButton
-        v-if="showPopout"
-        class="v4-focus-ring v4-touch-target v4-control-8"
-        icon="i-lucide-external-link"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        aria-label="Pop out radio"
-        @click="emit('popout')"
-      />
+      <template v-if="workspacePane">
+        <UButton
+          class="v4-focus-ring v4-touch-target v4-control-8"
+          icon="i-lucide-external-link"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          aria-label="Pop out radio"
+          @click.stop="emit('popout')"
+        />
+        <UButton
+          class="v4-focus-ring v4-touch-target v4-control-8"
+          icon="i-lucide-eye-off"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          aria-label="Hide pane"
+          @click.stop="emit('hide')"
+        />
+        <UDropdownMenu
+          :items="[
+            [{ label: 'Solo pane', icon: 'i-lucide-eye', onSelect: () => emit('solo') }],
+          ]"
+        >
+          <UButton
+            class="v4-focus-ring v4-touch-target v4-control-8"
+            icon="i-lucide-ellipsis-vertical"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            aria-label="Pane actions"
+          />
+        </UDropdownMenu>
+      </template>
       <UButton
         class="v4-focus-ring v4-touch-target v4-control-8"
         icon="i-lucide-x"
@@ -214,7 +276,7 @@ const compactCardAction = computed(
         variant="ghost"
         size="sm"
         aria-label="Close radio"
-        @click="emit('close')"
+        @click.stop="emit('close')"
       />
     </header>
     <UAlert

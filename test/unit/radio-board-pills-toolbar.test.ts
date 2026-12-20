@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RadioBoardLayout } from '../../app/utils/radio-board.ts';
+import type { RadioBoardArrangement } from '../../app/utils/radio-board-visibility.ts';
 import type { SavedRadio } from '../../app/utils/saved-radios.ts';
 
 vi.mock('@vueuse/core', () => ({
@@ -15,7 +15,7 @@ vi.mock('../../app/composables/useLandingReady.ts', () => ({
 
 import RadioBoard from '../../app/components/RadioBoard.vue';
 import AppPage from '../../app/components/AppPage.vue';
-import RadioBoardSplitPanes from '../../app/components/shell/RadioBoardSplitPanes.vue';
+import RadioBoardWorkspace from '../../app/components/shell/RadioBoardWorkspace.vue';
 import { requiredToggleGroupModel } from '../../app/utils/required-toggle-group-model.ts';
 import { useScrolledShadow } from '../../app/composables/useScrolledShadow.ts';
 
@@ -40,22 +40,19 @@ const savedB: SavedRadio = {
 };
 
 describe('RadioBoard v4 shell header', () => {
-  const layout = ref<RadioBoardLayout>('single');
+  const arrangement = ref<RadioBoardArrangement>('columns');
+  const hiddenIds = ref<string[]>([]);
   const cards = ref([
     { id: 'a', savedRadioId: 'a', catPort: '/dev/a' },
     { id: 'b', savedRadioId: 'b', catPort: '/dev/b' },
   ]);
   const focusedCardId = ref('a');
-  const splitLeftId = ref('a');
-  const splitRightId = ref('b');
-  const splitFocus = ref<'left' | 'right'>('left');
   const radios = ref([savedA, savedB]);
 
   beforeEach(() => {
-    layout.value = 'single';
+    arrangement.value = 'columns';
+    hiddenIds.value = [];
     focusedCardId.value = 'a';
-    splitLeftId.value = 'a';
-    splitRightId.value = 'b';
     cards.value = [
       { id: 'a', savedRadioId: 'a', catPort: '/dev/a' },
       { id: 'b', savedRadioId: 'b', catPort: '/dev/b' },
@@ -81,28 +78,28 @@ describe('RadioBoard v4 shell header', () => {
     vi.stubGlobal('useSavedRadios', () => ({ radios }));
     vi.stubGlobal('useRadioBoard', () => ({
       cards,
-      layout,
+      arrangement,
+      hiddenIds,
       focusedCardId,
-      splitLeftId,
-      splitRightId,
-      splitFocus,
+      visibleCount: computed(() => cards.value.length - hiddenIds.value.length),
       hydrate: vi.fn(),
       focusCard: (id: string) => {
         focusedCardId.value = id;
-      },
-      focusSplitPane: (side: 'left' | 'right') => {
-        splitFocus.value = side;
       },
       selectCardFromSidebar: vi.fn(),
       openCard: vi.fn(),
       openGuestCard: vi.fn(),
       promoteGuestCard: vi.fn(),
       closeCard: vi.fn(),
-      closeSplitPane: vi.fn(),
-      setLayout: (next: RadioBoardLayout) => {
-        layout.value = next;
+      setArrangement: (next: RadioBoardArrangement) => {
+        arrangement.value = next;
       },
+      toggleCardVisibility: vi.fn(),
+      soloCard: vi.fn(),
+      isVisible: (id: string) => !hiddenIds.value.includes(id),
       cardById: (id: string | undefined) => cards.value.find((card) => card.id === id),
+      scrollCardIntoViewId: ref(undefined),
+      clearScrollIntoViewRequest: vi.fn(),
     }));
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([{ id: { model: 'tm-d710a', name: 'Kenwood TM-D710' }, host: true }]),
@@ -149,7 +146,7 @@ describe('RadioBoard v4 shell header', () => {
   function mountBoard() {
     return mount(RadioBoard, {
       global: {
-        components: { AppPage, RadioBoardSplitPanes },
+        components: { AppPage, RadioBoardWorkspace },
         stubs: {
           AppUnifiedPageHeader: {
             template: '<header data-test="unified-page-header"><slot name="breadcrumb" /><slot name="secondary" /><slot name="primary" /></header>',
@@ -159,6 +156,7 @@ describe('RadioBoard v4 shell header', () => {
           UDropdownMenu: { template: '<div><slot /></div>' },
           UButton: true,
           UToggleGroup: true,
+          UTooltip: true,
           UIcon: true,
           HelpTooltip: true,
         },
@@ -173,12 +171,11 @@ describe('RadioBoard v4 shell header', () => {
     expect(wrapper.find('[data-test="unified-page-header"]').exists()).toBe(true);
   });
 
-  it('should render split panes when split layout is active', async () => {
+  it('should render the multi-radio workspace when radios are open', async () => {
     const wrapper = mountBoard();
 
-    layout.value = 'split';
     await nextTick();
 
-    expect(wrapper.findAll('section[aria-label="Left pane"], section[aria-label="Right pane"]').length).toBe(2);
+    expect(wrapper.findComponent(RadioBoardWorkspace).exists()).toBe(true);
   });
 });
