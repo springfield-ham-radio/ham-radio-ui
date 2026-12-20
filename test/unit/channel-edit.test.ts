@@ -36,6 +36,7 @@ import {
   defaultRepeaterOffsetHz,
   patchFromDuplex,
   moveProgrammedChannel,
+  moveProgrammedChannels,
   reorderProgrammedChannels,
   serializeChannelFieldValue,
   toneToKey,
@@ -474,6 +475,122 @@ describe('moveProgrammedChannel', () => {
     expect(moveProgrammedChannel(original, 1, -1, 8).channels).toBe(original);
     expect(moveProgrammedChannel(original, 1, 8, 8).channels).toBe(original);
     expect(moveProgrammedChannel(original, 9, 2, 8).channels).toBe(original);
+  });
+});
+
+describe('moveProgrammedChannels', () => {
+  function namedChannel(channelNumber: number, name: string): RadioProgrammedChannel {
+    return programmedChannel({
+      channelNumber,
+      radioChannel: {
+        name,
+        receiveFrequency: Frequency(146_520_000),
+        transmitFrequency: Frequency(146_520_000),
+        receiveTone: { tone: 0, type: RadioToneType.CTCSS },
+        transmitTone: { tone: 0, type: RadioToneType.CTCSS },
+      },
+    });
+  }
+
+  function namesBySlot(channels: RadioProgrammedChannel[]): Record<number, string> {
+    return Object.fromEntries(
+      channels.map((channel) => {
+        const name = typeof channel.radioChannel === 'object' ? channel.radioChannel.name : channel.radioChannel;
+        return [channel.channelNumber, name];
+      }),
+    );
+  }
+
+  it('packs selected rows contiguously in current slot order', () => {
+    const result = moveProgrammedChannels(
+      [namedChannel(0, 'A'), namedChannel(2, 'B'), namedChannel(5, 'C'), namedChannel(7, 'D')],
+      [5, 0, 2],
+      3,
+      10,
+    );
+
+    expect(result.refused).toBeUndefined();
+    expect(result.previousToNext.get(0)).toBe(3);
+    expect(result.previousToNext.get(2)).toBe(4);
+    expect(result.previousToNext.get(5)).toBe(5);
+    expect(namesBySlot(result.channels)).toEqual({
+      3: 'A',
+      4: 'B',
+      5: 'C',
+      7: 'D',
+    });
+  });
+
+  it('inserts a packed block and shifts occupied slots upward until a gap', () => {
+    const result = moveProgrammedChannels(
+      [namedChannel(0, 'A'), namedChannel(1, 'B'), namedChannel(2, 'C'), namedChannel(4, 'D'), namedChannel(6, 'E')],
+      [4, 6],
+      0,
+      10,
+    );
+
+    expect(result.refused).toBeUndefined();
+    expect(result.previousToNext.get(4)).toBe(0);
+    expect(result.previousToNext.get(6)).toBe(1);
+    expect(result.previousToNext.get(0)).toBe(2);
+    expect(result.previousToNext.get(1)).toBe(3);
+    expect(result.previousToNext.get(2)).toBe(4);
+    expect(namesBySlot(result.channels)).toEqual({
+      0: 'D',
+      1: 'E',
+      2: 'A',
+      3: 'B',
+      4: 'C',
+    });
+  });
+
+  it('treats string-record slots as occupied and never overwrites them', () => {
+    const unresolved: RadioProgrammedChannel = {
+      channelNumber: 3,
+      radioChannel: 'SKIP',
+    };
+    const result = moveProgrammedChannels(
+      [namedChannel(0, 'A'), namedChannel(1, 'B'), unresolved, namedChannel(5, 'C')],
+      [0, 1],
+      3,
+      8,
+    );
+
+    expect(result.refused).toBeUndefined();
+    expect(result.previousToNext.get(0)).toBe(3);
+    expect(result.previousToNext.get(1)).toBe(4);
+    expect(result.previousToNext.get(3)).toBe(5);
+    expect(result.channels.find((channel) => channel.channelNumber === 5)?.radioChannel).toBe('SKIP');
+    expect(namesBySlot(result.channels.filter((channel) => typeof channel.radioChannel !== 'string'))).toEqual({
+      3: 'A',
+      4: 'B',
+      6: 'C',
+    });
+  });
+
+  it('refuses a single-channel move past capacity', () => {
+    const channels = [namedChannel(0, 'A')];
+    const result = moveProgrammedChannels(channels, [0], 8, 8);
+
+    expect(result.refused).toBe('No free memory slot after 8. Clear a slot or choose another destination.');
+    expect(result.channels).toBe(channels);
+  });
+
+  it('refuses when packed destinations would exceed capacity', () => {
+    const channels = [namedChannel(0, 'A'), namedChannel(1, 'B')];
+    const result = moveProgrammedChannels(channels, [0, 1], 7, 8);
+
+    expect(result.refused).toBe('No free memory slot after 7. Clear a slot or choose another destination.');
+    expect(result.channels).toBe(channels);
+  });
+
+  it('refuses when there are not enough empty slots above the target', () => {
+    const channels = [namedChannel(0, 'A'), namedChannel(1, 'B'), namedChannel(2, 'C'), namedChannel(3, 'D')];
+    const result = moveProgrammedChannels(channels, [0, 1], 2, 4);
+
+    expect(result.refused).toBe('No free memory slot after 2. Clear a slot or choose another destination.');
+    expect(result.previousToNext.size).toBe(0);
+    expect(result.channels).toBe(channels);
   });
 });
 

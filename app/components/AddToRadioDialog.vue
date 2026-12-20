@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PrivilegeAssessment } from '~/utils/license-people';
-import type { SavedChannel } from '~/utils/saved-channels-db';
+import type { RadioChannel } from '@springfield/ham-radio-api';
 import { describeLibrarySlotAssignment } from '~/utils/channel-edit';
 import type { RadioAddTarget } from '~/composables/useRadio';
 import {
@@ -12,7 +12,7 @@ import {
 const open = defineModel<boolean>('open', { required: true });
 
 const props = defineProps<{
-  channels: SavedChannel[];
+  channels: RadioChannel[];
   targets: RadioAddTarget[];
   preferredId?: string;
   pending?: boolean;

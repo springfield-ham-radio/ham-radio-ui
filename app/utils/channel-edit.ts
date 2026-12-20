@@ -787,10 +787,7 @@ export function moveProgrammedChannel(
     slot += 1;
 
     if (slot >= capacity) {
-      const refused =
-        capacityRefusal === 'specials-boundary'
-          ? 'Radio memory is full; no free slot after that position.'
-          : `No free memory slot after ${toNumber}. Clear a slot or choose another destination.`;
+      const refused = channelMoveRefusal(toNumber, capacityRefusal);
 
       return {
         channels,
@@ -804,6 +801,121 @@ export function moveProgrammedChannel(
     const nextNumber = previousToNext.get(channel.channelNumber);
 
     if (nextNumber === undefined) {
+      return channel;
+    }
+
+    return { ...channel, channelNumber: nextNumber };
+  });
+
+  return {
+    channels: sortProgrammedChannels(nextChannels),
+    previousToNext,
+  };
+}
+
+function channelMoveRefusal(
+  toNumber: number,
+  capacityRefusal: ChannelMoveCapacityRefusal,
+): string {
+  return capacityRefusal === 'specials-boundary'
+    ? 'Radio memory is full; no free slot after that position.'
+    : `No free memory slot after ${toNumber}. Clear a slot or choose another destination.`;
+}
+
+/**
+ * Move several programmed channels so they occupy contiguous slots starting at {@link toNumber}.
+ *
+ * Selected rows keep their current slot order. Occupied regular slots at the destination
+ * shift upward until empty slots absorb the insert, matching {@link moveProgrammedChannel}.
+ * Unresolved string records count as occupied and are never overwritten.
+ */
+export function moveProgrammedChannels(
+  channels: RadioProgrammedChannel[],
+  fromNumbers: readonly number[],
+  toNumber: number,
+  capacity: number,
+  capacityRefusal: ChannelMoveCapacityRefusal = 'default',
+): ChannelReorder {
+  const selectedNumbers = [...new Set(fromNumbers)]
+    .filter((channelNumber) => Number.isInteger(channelNumber) && channelNumber >= 0 && channelNumber < capacity)
+    .sort((left, right) => left - right);
+
+  if (selectedNumbers.length === 0 || !Number.isInteger(toNumber) || toNumber < 0) {
+    return { channels, previousToNext: new Map() };
+  }
+
+  if (toNumber >= capacity) {
+    return {
+      channels,
+      previousToNext: new Map(),
+      refused: channelMoveRefusal(toNumber, capacityRefusal),
+    };
+  }
+
+  if (selectedNumbers.length === 1) {
+    return moveProgrammedChannel(channels, selectedNumbers[0]!, toNumber, capacity, capacityRefusal);
+  }
+
+  if (toNumber + selectedNumbers.length > capacity) {
+    return {
+      channels,
+      previousToNext: new Map(),
+      refused: channelMoveRefusal(toNumber, capacityRefusal),
+    };
+  }
+
+  const moving = selectedNumbers.map((channelNumber) =>
+    channels.find((channel) => channel.channelNumber === channelNumber),
+  );
+
+  if (moving.some((channel) => channel === undefined)) {
+    return { channels, previousToNext: new Map() };
+  }
+
+  const remainingOccupied = occupiedChannelSlots(channels);
+
+  for (const channelNumber of selectedNumbers) {
+    remainingOccupied.delete(channelNumber);
+  }
+
+  const previousToNext = new Map<number, number>();
+  let shift = selectedNumbers.length;
+
+  for (let slot = toNumber; slot < capacity && shift > 0; slot += 1) {
+    if (!remainingOccupied.has(slot)) {
+      shift -= 1;
+      continue;
+    }
+
+    const destination = slot + shift;
+
+    if (destination >= capacity) {
+      return {
+        channels,
+        previousToNext: new Map(),
+        refused: channelMoveRefusal(toNumber, capacityRefusal),
+      };
+    }
+
+    previousToNext.set(slot, destination);
+  }
+
+  if (shift > 0) {
+    return {
+      channels,
+      previousToNext: new Map(),
+      refused: channelMoveRefusal(toNumber, capacityRefusal),
+    };
+  }
+
+  for (let index = 0; index < selectedNumbers.length; index += 1) {
+    previousToNext.set(selectedNumbers[index]!, toNumber + index);
+  }
+
+  const nextChannels = channels.map((channel) => {
+    const nextNumber = previousToNext.get(channel.channelNumber);
+
+    if (nextNumber === undefined || nextNumber === channel.channelNumber) {
       return channel;
     }
 

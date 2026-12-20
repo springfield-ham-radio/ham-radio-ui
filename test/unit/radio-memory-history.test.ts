@@ -51,6 +51,21 @@ describe('radio-memory-history', () => {
     expect(describeRadioMemoryEdit(program([]), program([], { squelch: 1 }))).toBe('Change settings');
   });
 
+  it('labels a multi-channel move as one undo step', () => {
+    const before = program([
+      { channelNumber: 0, radioChannel: { name: 'A', receiveFrequency: 1, transmitFrequency: 1 } },
+      { channelNumber: 2, radioChannel: { name: 'B', receiveFrequency: 2, transmitFrequency: 2 } },
+      { channelNumber: 4, radioChannel: { name: 'C', receiveFrequency: 3, transmitFrequency: 3 } },
+    ]);
+    const after = program([
+      { channelNumber: 1, radioChannel: { name: 'A', receiveFrequency: 1, transmitFrequency: 1 } },
+      { channelNumber: 2, radioChannel: { name: 'B', receiveFrequency: 2, transmitFrequency: 2 } },
+      { channelNumber: 3, radioChannel: { name: 'C', receiveFrequency: 3, transmitFrequency: 3 } },
+    ]);
+
+    expect(describeRadioMemoryEdit(before, after)).toBe('Move 2 channels');
+  });
+
   it('records undo and redo and clears redo on a new edit', () => {
     const first = program([]);
     const second = program([{ channelNumber: 0, radioChannel: { receiveFrequency: 1, transmitFrequency: 1 } }]);

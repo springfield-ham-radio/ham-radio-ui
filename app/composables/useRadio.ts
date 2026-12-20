@@ -26,6 +26,7 @@ import {
   channelRecordCapacity,
   channelNameMaxLength,
   moveProgrammedChannel,
+  moveProgrammedChannels,
   programLibraryChannelsIntoSlots,
   reorderProgrammedChannels,
   type ChannelPatch,
@@ -2492,6 +2493,62 @@ export function useRadio() {
     return result.previousToNext;
   }
 
+  async function moveChannels(fromNumbers: number[], toNumber: number): Promise<Map<number, number>> {
+    if (!program.value || !memory.value || !activeRadioId.value || fromNumbers.length === 0) {
+      return new Map();
+    }
+
+    const memoryMap = settingsMemoryMap.value;
+    const capacity = channelCapacity(memoryMap);
+    const capacityRefusal = hasMemoryMapSpecialChannels(memoryMap) ? 'specials-boundary' : 'default';
+    const result = moveProgrammedChannels(
+      program.value.channels,
+      fromNumbers,
+      toNumber,
+      capacity,
+      capacityRefusal,
+    );
+
+    if (result.refused) {
+      toast.add({
+        title: fromNumbers.length === 1 ? 'Cannot move channel' : 'Cannot move channels',
+        description: result.refused,
+        color: 'error',
+        icon: 'i-lucide-circle-alert',
+      });
+
+      return new Map();
+    }
+
+    if (result.previousToNext.size === 0) {
+      return result.previousToNext;
+    }
+
+    persistProgram({
+      ...program.value,
+      channels: result.channels,
+    });
+
+    const movedCount = fromNumbers.length;
+    const destinations = fromNumbers
+      .map((fromNumber) => result.previousToNext.get(fromNumber))
+      .filter((slot): slot is number => slot !== undefined);
+    const first = destinations[0];
+    const last = destinations[destinations.length - 1];
+
+    toast.add({
+      title: movedCount === 1 ? 'Channel moved' : 'Channels moved',
+      description:
+        movedCount === 1
+          ? `Memory slot ${fromNumbers[0]} is now memory slot ${first}.`
+          : `${movedCount} channels now occupy memory slots ${first} to ${last}.`,
+      color: 'success',
+      icon: 'i-lucide-arrow-right',
+    });
+
+    return result.previousToNext;
+  }
+
   async function removeChannels(channelNumbers: number[]): Promise<void> {
     if (!program.value || !memory.value || !activeRadioId.value || channelNumbers.length === 0) {
       return;
@@ -3662,6 +3719,7 @@ export function useRadio() {
     addChannels,
     reorderChannels,
     moveChannel,
+    moveChannels,
     removeChannels,
     cancelTransfer,
     saveSerialLog,

@@ -21,9 +21,12 @@ import { driverWriteSupport } from '~/utils/driver-write-capability';
 import {
   channelCapacity,
   channelSlotsAfterLastOccupied,
+  moveProgrammedChannels,
   nextAvailableChannelNumber,
   programLibraryChannelsIntoSlots,
 } from '~/utils/channel-edit';
+import { matchesRadioMemorySearch } from '~/utils/radio-memory-search';
+import { copyTargetsExcludingCard, portableChannelsFromMemory } from '~/utils/radio-channel-copy';
 import { isSpecialChannelIndex } from '@springfield/ham-radio-utils';
 import {
   hasMemoryMapSpecialChannels,
@@ -99,8 +102,11 @@ const {
   updateSettings,
   updateChannel,
   addChannel,
+  addChannels,
+  addTargets,
   reorderChannels,
   moveChannel,
+  moveChannels,
   removeChannels,
   saveSerialLog,
   savedRadio,
@@ -534,6 +540,28 @@ const tableSlotKey = computed(() =>
     .join(','),
 );
 
+const channelSearch = shallowRef('');
+const channelSearchActive = computed(() => channelSearch.value.trim().length > 0);
+const filteredTableChannels = computed(() => {
+  if (!channelSearchActive.value) {
+    return tableChannels.value;
+  }
+
+  return tableChannels.value.filter((row) => matchesRadioMemorySearch(row, channelSearch.value));
+});
+const channelSearchSummary = computed(() => {
+  if (!channelSearchActive.value) {
+    return '';
+  }
+
+  return `Showing ${filteredTableChannels.value.length} of ${tableChannels.value.length}`;
+});
+const channelTableEmpty = computed(() =>
+  channelSearchActive.value && tableChannels.value.length > 0
+    ? 'No channels match that search.'
+    : 'No channels in this memory.',
+);
+
 function pendingEdgeClass(row: DisplayChannelRow): string {
   if (row.pendingKind === 'added') {
     return 'shadow-[inset_3px_0_0_0_var(--ui-success)]';
@@ -626,7 +654,7 @@ function clearRowSelection(): void {
 
 function commitMacSelection(channelNumber: number, modifiers: MacSelectionModifiers): void {
   const next = applyMacRowSelection(
-    tableChannels.value.filter((channel) => !channel.baselineOnly).map((channel) => String(channel.channelNumber)),
+    filteredTableChannels.value.filter((channel) => !channel.baselineOnly).map((channel) => String(channel.channelNumber)),
     {
       selected: rowSelection.value,
       anchorId: selectionAnchorId.value,
@@ -1069,7 +1097,11 @@ function syncChannelTableSortableTarget(): void {
 }
 
 watch(
-  () => displayChannelSlotKey.value,
+  () =>
+    filteredTableChannels.value
+      .filter((channel) => !channel.baselineOnly)
+      .map((channel) => String(channel.channelNumber))
+      .join(','),
   (slotKey) => {
     const visibleIds = slotKey.length > 0 ? slotKey.split(',') : [];
     const pruned = pruneRowSelection(rowSelection.value, visibleIds);
@@ -1081,13 +1113,18 @@ watch(
 );
 
 watch(
-  () => [activeRadioId.value, tableSlotKey.value, channelTableRoot.value] as const,
+  () => [activeRadioId.value, tableSlotKey.value, channelTableRoot.value, channelSearchActive.value] as const,
   async () => {
     if (isReorderingChannels.value) {
       return;
     }
 
     stopChannelSortable();
+
+    if (channelSearchActive.value) {
+      return;
+    }
+
     await nextTick();
     syncChannelTableSortableTarget();
     startChannelSortable();
@@ -1286,26 +1323,8 @@ async function confirmRadioDuplicateRemoval(): Promise<void> {
   startChannelSortable();
 }
 
-function portableChannelFromMemory(channelNumber: number): RadioChannel | undefined {
-  const programmed = program.value?.channels.find((channel) => channel.channelNumber === channelNumber);
-
-  if (!programmed || typeof programmed.radioChannel === 'string') {
-    return undefined;
-  }
-
-  return {
-    name: programmed.radioChannel.name,
-    transmitFrequency: programmed.radioChannel.transmitFrequency,
-    receiveFrequency: programmed.radioChannel.receiveFrequency,
-    transmitTone: programmed.radioChannel.transmitTone,
-    receiveTone: programmed.radioChannel.receiveTone,
-  };
-}
-
 async function saveSelectedToLibrary(): Promise<void> {
-  const portableChannels = selectedChannelNumbers.value
-    .map((channelNumber) => portableChannelFromMemory(channelNumber))
-    .filter((channel): channel is RadioChannel => channel !== undefined);
+  const portableChannels = portableChannelsFromMemory(program.value?.channels ?? [], selectedChannelNumbers.value);
 
   if (portableChannels.length === 0) {
     return;
@@ -1321,6 +1340,193 @@ async function saveSelectedToLibrary(): Promise<void> {
   } finally {
     isSavingToLibrary.value = false;
   }
+}
+
+const currentCardId = computed(() => injectedCardId?.value ?? focusedCardId.value);
+const copyTargets = computed(() => copyTargetsExcludingCard(addTargets.value, currentCardId.value));
+const canCopyToAnotherRadio = computed(
+  () => selectedCount.value > 0 && copyTargets.value.some((target) => target.ready),
+);
+const copyToAnotherRadioTooltip = computed(() => {
+  if (!copyTargets.value.some((target) => target.ready)) {
+    return 'Open and read another radio first';
+  }
+
+  return 'Copy selected channels to another open radio';
+});
+const copyToRadioOpen = shallowRef(false);
+const copyToRadioPending = shallowRef(false);
+const pendingCopyChannels = shallowRef<RadioChannel[]>([]);
+
+function licenseForCopyTarget(targetId: string) {
+  return assessmentFor(choiceForRadio(radioById(targetId)));
+}
+
+function requestCopyToAnotherRadio(): void {
+  if (!canCopyToAnotherRadio.value) {
+    return;
+  }
+
+  pendingCopyChannels.value = portableChannelsFromMemory(
+    program.value?.channels ?? [],
+    selectedChannelNumbers.value,
+  );
+
+  if (pendingCopyChannels.value.length === 0) {
+    return;
+  }
+
+  copyToRadioOpen.value = true;
+}
+
+async function confirmCopyToRadio(payload: { sessionId: string; mode: 'all' | 'valid-only' }): Promise<void> {
+  const target = copyTargets.value.find((candidate) => candidate.id === payload.sessionId);
+
+  if (!target?.ready) {
+    return;
+  }
+
+  const license = licenseForCopyTarget(target.id);
+  const rows = addToRadioValidationRows(
+    pendingCopyChannels.value,
+    target.freeSlotNumbers,
+    {
+      bands: target.bands,
+      memoryMap: target.settingsMemoryMap,
+      channelSchema: target.channelSchema,
+    },
+    license,
+  );
+  const accepted = payload.mode === 'all' ? rows : addToRadioRowsWithoutErrors(rows);
+  const assignment = programLibraryChannelsIntoSlots(
+    accepted.map((row) => row.channel),
+    accepted.map((row) => row.slotNumber),
+    target.settingsMemoryMap,
+  );
+
+  copyToRadioPending.value = true;
+
+  try {
+    const added = await addChannels(assignment.programmed, target.id);
+
+    if (added > 0) {
+      copyToRadioOpen.value = false;
+      pendingCopyChannels.value = [];
+    }
+  } finally {
+    copyToRadioPending.value = false;
+  }
+}
+
+const moveToSlotOpen = shallowRef(false);
+const moveTargetSlotText = shallowRef('0');
+const selectedMoveNumbers = computed(() =>
+  [...selectedChannelNumbers.value].sort((left, right) => left - right),
+);
+const moveTargetSlot = computed(() => {
+  const text = String(moveTargetSlotText.value ?? '').trim();
+
+  if (!text) {
+    return undefined;
+  }
+
+  const parsed = Number(text);
+  return Number.isInteger(parsed) ? parsed : undefined;
+});
+const movePreview = computed(() => {
+  if (moveTargetSlot.value === undefined || selectedMoveNumbers.value.length === 0 || !program.value) {
+    return undefined;
+  }
+
+  return moveProgrammedChannels(
+    program.value.channels,
+    selectedMoveNumbers.value,
+    moveTargetSlot.value,
+    radioChannelCapacity.value,
+    hasMemoryMapSpecialChannels(settingsMemoryMap.value) ? 'specials-boundary' : 'default',
+  );
+});
+const movePreviewText = computed(() => {
+  const preview = movePreview.value;
+  const target = moveTargetSlot.value;
+  const count = selectedMoveNumbers.value.length;
+
+  if (target === undefined || target < 0) {
+    return `Enter a slot from 0 to ${Math.max(radioChannelCapacity.value - 1, 0)}.`;
+  }
+
+  if (!preview) {
+    return '';
+  }
+
+  if (preview.refused) {
+    return preview.refused;
+  }
+
+  if (target >= radioChannelCapacity.value) {
+    return `Enter a slot from 0 to ${Math.max(radioChannelCapacity.value - 1, 0)}.`;
+  }
+
+  const destinations = selectedMoveNumbers.value
+    .map((fromNumber) => preview.previousToNext.get(fromNumber) ?? fromNumber)
+    .join(', ');
+  const shifted = [...preview.previousToNext.entries()]
+    .filter(([fromNumber]) => !selectedMoveNumbers.value.includes(fromNumber))
+    .map(([fromNumber, nextNumber]) => `${fromNumber}→${nextNumber}`);
+
+  const packed =
+    count === 1
+      ? `Move 1 channel to slot ${destinations}.`
+      : `Pack ${count} channels into slots ${destinations}.`;
+
+  if (shifted.length === 0) {
+    return packed;
+  }
+
+  return `${packed} Shifted: ${shifted.join(', ')}.`;
+});
+const canConfirmMove = computed(() => {
+  const target = moveTargetSlot.value;
+  return target !== undefined && target >= 0 && selectedMoveNumbers.value.length > 0;
+});
+
+function requestMoveSelected(): void {
+  if (selectedCount.value === 0) {
+    return;
+  }
+
+  moveTargetSlotText.value = String(selectedMoveNumbers.value[0] ?? 0);
+  moveToSlotOpen.value = true;
+}
+
+async function confirmMoveSelected(): Promise<void> {
+  if (moveTargetSlot.value === undefined) {
+    return;
+  }
+
+  const fromNumbers = [...selectedMoveNumbers.value];
+  const mapping = await moveChannels(fromNumbers, moveTargetSlot.value);
+
+  if (mapping.size === 0) {
+    return;
+  }
+
+  const nextSelection: Record<string, boolean> = {};
+
+  for (const fromNumber of fromNumbers) {
+    const nextNumber = mapping.get(fromNumber) ?? fromNumber;
+    nextSelection[String(nextNumber)] = true;
+  }
+
+  await nextTick();
+  rowSelection.value = nextSelection;
+  selectionAnchorId.value = String(mapping.get(fromNumbers[0]!) ?? fromNumbers[0]);
+
+  if (editingChannelNumber.value !== undefined) {
+    editingChannelNumber.value = mapping.get(editingChannelNumber.value) ?? editingChannelNumber.value;
+  }
+
+  moveToSlotOpen.value = false;
 }
 
 const outOfClassCount = computed(() => displayChannels.value.filter((channel) => channel.privilegeWarning).length);
@@ -1555,6 +1761,27 @@ async function onSaveSerialLog(): Promise<void> {
           />
           <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <div class="flex min-w-0 items-center gap-2">
+                <UInput
+                  v-model="channelSearch"
+                  icon="i-lucide-search"
+                  placeholder="Search memory"
+                  size="sm"
+                  class="w-44 min-w-0 sm:w-56"
+                >
+                  <template v-if="channelSearch" #trailing>
+                    <UButton
+                      icon="i-lucide-x"
+                      color="neutral"
+                      variant="link"
+                      size="xs"
+                      aria-label="Clear search"
+                      @click="channelSearch = ''"
+                    />
+                  </template>
+                </UInput>
+                <p v-if="channelSearchSummary" class="shrink-0 text-xs text-muted tabular-nums">{{ channelSearchSummary }}</p>
+              </div>
               <USelectMenu
                 v-if="privilegeChoices > 1"
                 v-model="privilegeSelection"
@@ -1649,6 +1876,28 @@ async function onSaveSerialLog(): Promise<void> {
                 @click="requestRemoveSelected"
               />
               <UButton
+                icon="i-lucide-arrow-right-left"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                label="Move to slot…"
+                :disabled="selectedCount === 0"
+                @click="requestMoveSelected"
+              />
+              <UTooltip :text="copyToAnotherRadioTooltip" :disabled="canCopyToAnotherRadio">
+                <span class="inline-flex">
+                  <UButton
+                    icon="i-lucide-copy"
+                    color="primary"
+                    variant="soft"
+                    size="sm"
+                    label="Copy to another radio"
+                    :disabled="!canCopyToAnotherRadio"
+                    @click="requestCopyToAnotherRadio"
+                  />
+                </span>
+              </UTooltip>
+              <UButton
                 :icon="saveToLibrary.icon"
                 color="primary"
                 variant="soft"
@@ -1682,7 +1931,7 @@ async function onSaveSerialLog(): Promise<void> {
             <UTable
               :key="tableSlotKey"
               v-model:row-selection="rowSelection"
-              :data="tableChannels"
+              :data="filteredTableChannels"
               :columns="columns"
               :meta="channelTableMeta"
               :row-selection-options="{ enableRowSelection: canSelectChannelRow }"
@@ -1696,12 +1945,12 @@ async function onSaveSerialLog(): Promise<void> {
                 tbody: 'channel-table-tbody divide-y-0',
                 empty: 'py-4 text-center text-xs text-muted',
               }"
-              empty="No channels in this memory."
+              :empty="channelTableEmpty"
               @select="onSelectChannel"
             >
               <template #drag-cell="{ row }">
                 <span
-                  v-if="!row.original.baselineOnly"
+                  v-if="!row.original.baselineOnly && !channelSearchActive"
                   class="channel-drag-handle inline-flex text-muted"
                   aria-label="Drag to reorder channel"
                   @click.stop
@@ -1826,10 +2075,11 @@ async function onSaveSerialLog(): Promise<void> {
             </div>
           </div>
           <p class="mt-2 shrink-0 text-xs text-muted">
-            Drag the handle to reorder channels or drop into a gap to take the first empty slot in that gap; dropping
+            Search filters this memory table by slot, name, frequency, band, tone, or radio settings. Drag handles
+            pause while a search is active. Drag the handle to reorder channels or drop into a gap to take the first empty slot in that gap; dropping
             between adjacent occupied slots reorders those memory positions. Open a channel to set its memory slot
             directly (an empty slot moves it; an occupied slot inserts and shifts later slots to the first gap). Select
-            channels to save them to the library or remove them from this radio. Shift-click selects a range, and
+            channels to save them to the library, move them to another slot, copy them to another open radio, or remove them from this radio. Shift-click selects a range, and
             Command-click adds or removes one channel. Add a channel after the last programmed memory slot (wrapping to
             the first free slot when the end is full), or choose Add from library to copy saved channels into unused
             slots in that same order. You can also select saved channels on the Channels
@@ -1924,7 +2174,17 @@ async function onSaveSerialLog(): Promise<void> {
       mode="add"
       :radio-name="libraryRadioName"
       :free-slot-numbers="freeSlotNumbers"
+      :validation-radio="loadedValidationRadio"
+      :license="privilegeAssessment"
       @add="onAddFromLibrary"
+    />
+    <AddToRadioDialog
+      v-model:open="copyToRadioOpen"
+      :channels="pendingCopyChannels"
+      :targets="copyTargets"
+      :pending="copyToRadioPending"
+      :license-for-target="licenseForCopyTarget"
+      @confirm="confirmCopyToRadio"
     />
     <ChannelFitDialog
       v-model:open="libraryFitOpen"
@@ -1949,6 +2209,32 @@ async function onSaveSerialLog(): Promise<void> {
       @create="onCreateChannel"
       @move="onChannelMove"
     />
+    <UModal
+      v-model:open="moveToSlotOpen"
+      title="Move to slot"
+      description="Selected channels pack together starting at this slot. Occupied slots shift up until an empty slot absorbs the move."
+      :ui="{ footer: 'justify-end' }"
+    >
+      <template #body>
+        <div class="space-y-3">
+          <UFormField :label="`Target slot (0–${Math.max(radioChannelCapacity - 1, 0)})`">
+            <UInput
+              v-model="moveTargetSlotText"
+              type="number"
+              min="0"
+              :max="Math.max(radioChannelCapacity - 1, 0)"
+              size="sm"
+              class="w-32"
+            />
+          </UFormField>
+          <p class="text-sm text-muted">{{ movePreviewText }}</p>
+        </div>
+      </template>
+      <template #footer="{ close }">
+        <UButton color="neutral" variant="outline" label="Cancel" @click="close" />
+        <UButton color="primary" label="Move" :disabled="!canConfirmMove" @click="confirmMoveSelected" />
+      </template>
+    </UModal>
     <UModal
       v-model:open="removeOpen"
       :title="removeTitle"
