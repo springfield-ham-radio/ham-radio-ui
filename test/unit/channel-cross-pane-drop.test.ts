@@ -32,7 +32,7 @@ const sampleMap: RadioMemoryMap = {
 import {
   acceptedProgrammedFromPlan,
   buildCrossPaneDropPlan,
-  sourceNumbersForCommittedCount,
+  sourceNumbersForCommittedValidation,
 } from '../../app/utils/channel-cross-pane-drop.ts';
 const portable: RadioChannel[] = [
   {
@@ -70,8 +70,15 @@ describe('channel cross-pane drop', () => {
     }
   });
 
-  it('limits move source removal to committed count', () => {
-    expect(sourceNumbersForCommittedCount([3, 5, 7], 2)).toEqual([3, 5]);
+  it('removes only source channels that were actually committed after valid-only fit', () => {
+    const validationRows = [
+      { slotNumber: 0, channel: portable[0]!, findings: [{ level: 'error' as const, message: 'bad' }] },
+      { slotNumber: 1, channel: portable[0]!, findings: [] },
+      { slotNumber: 2, channel: portable[0]!, findings: [] },
+    ];
+
+    expect(sourceNumbersForCommittedValidation([3, 5, 7], validationRows, 'valid-only')).toEqual([5, 7]);
+    expect(sourceNumbersForCommittedValidation([3, 5, 7], validationRows, 'all')).toEqual([3, 5, 7]);
   });
 
   it('accepts programmed rows from fit plan', () => {

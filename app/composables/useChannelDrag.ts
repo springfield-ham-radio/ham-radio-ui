@@ -20,6 +20,8 @@ export interface ChannelDragState {
   channelNumbers: number[];
   mode: ChannelDragMode;
   pointerId: number;
+  pointerX: number;
+  pointerY: number;
   crossPane: boolean;
   hover?: ChannelDropHover;
   samePaneInsertIndex?: number;
@@ -32,7 +34,7 @@ export interface UseChannelDragOptions {
   visibleRegularNumbers: () => number[];
   selectedChannelNumbers: () => number[];
   getTableRoot: () => HTMLElement | null;
-  arrangementColumns: () => boolean;
+  horizontalColumnScroll: () => boolean;
   onSamePaneReorder: (channelNumbers: number[], insertIndex: number) => void | Promise<void>;
   onPointerRelease: (state: ChannelDragState) => void | Promise<void>;
 }
@@ -108,7 +110,7 @@ export function useChannelDrag(options: UseChannelDragOptions) {
   }
 
   function autoScrollColumns(clientX: number): void {
-    if (!options.arrangementColumns()) {
+    if (!options.horizontalColumnScroll()) {
       return;
     }
 
@@ -132,12 +134,12 @@ export function useChannelDrag(options: UseChannelDragOptions) {
   function tickAutoScroll(): void {
     const drag = dragState.value;
 
-    if (!drag?.hover) {
+    if (!drag || drag.kind !== 'channel') {
       stopAutoScroll();
       return;
     }
 
-    autoScrollColumns(drag.hover.clientX);
+    autoScrollColumns(drag.pointerX);
     autoScrollFrame = requestAnimationFrame(tickAutoScroll);
   }
 
@@ -158,6 +160,8 @@ export function useChannelDrag(options: UseChannelDragOptions) {
     dragState.value = {
       ...drag,
       mode,
+      pointerX: event.clientX,
+      pointerY: event.clientY,
       crossPane,
       samePaneInsertIndex:
         !crossPane && tbody ? rowInsertIndexFromPointer(tbody, event.clientY) : undefined,
@@ -259,11 +263,17 @@ export function useChannelDrag(options: UseChannelDragOptions) {
       channelNumbers,
       mode: channelDragModeFromEvent(options.macUi(), event),
       pointerId: event.pointerId,
+      pointerX: event.clientX,
+      pointerY: event.clientY,
       crossPane: false,
     };
 
     bindModifierListeners();
     attachWindowPointerListeners();
+
+    if (autoScrollFrame === undefined) {
+      autoScrollFrame = requestAnimationFrame(tickAutoScroll);
+    }
   }
 
   onScopeDispose(() => {

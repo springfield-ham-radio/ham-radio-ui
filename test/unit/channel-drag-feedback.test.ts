@@ -121,6 +121,36 @@ describe('evaluateChannelDropPaneFeedback', () => {
     expect(feedback.appendLabel).toBe('+ Append 1 channel at Ch 1');
   });
 
+  it('returns unavailable scrim when the target is on a non-Channels tab', () => {
+    const feedback = evaluateChannelDropPaneFeedback(
+      { ...baseContext, targetOnChannelsTab: false },
+      {
+        channelFilterActive: false,
+        targetOccupiedSlots: [0],
+        targetChannels: [programmed(0)],
+        memoryMap: sampleMap,
+      },
+    );
+
+    expect(feedback.kind).toBe('unavailable');
+    expect(feedback.scrimText).toBe("⊘ Can't drop — switch to Channels tab");
+  });
+
+  it('returns unavailable scrim when the target card is busy', () => {
+    const feedback = evaluateChannelDropPaneFeedback(
+      { ...baseContext, targetTransferBusy: true },
+      {
+        channelFilterActive: false,
+        targetOccupiedSlots: [0],
+        targetChannels: [programmed(0)],
+        memoryMap: sampleMap,
+      },
+    );
+
+    expect(feedback.kind).toBe('unavailable');
+    expect(feedback.scrimText).toBe("⊘ Can't drop — radio busy");
+  });
+
   it('returns unavailable scrim when the target has no memory', () => {
     const feedback = evaluateChannelDropPaneFeedback(
       { ...baseContext, targetReady: false },

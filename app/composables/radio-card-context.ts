@@ -1,4 +1,4 @@
-import type { ComputedRef, InjectionKey } from 'vue';
+import type { ComputedRef, InjectionKey, Ref } from 'vue';
 
 /**
  * Saved-radio id of the card that contains the current component.
@@ -9,3 +9,7 @@ export const radioCardIdKey: InjectionKey<ComputedRef<string | undefined>> = Sym
 
 /** Whether the channels table in this card is filtered (search / warnings). */
 export const radioChannelFilterActiveKey: InjectionKey<ComputedRef<boolean>> = Symbol('radioChannelFilterActive');
+
+/** Channels table mount root inside this card (for drop indicator layout). */
+export const radioChannelTableRootKey: InjectionKey<Ref<HTMLElement | null | undefined>> =
+  Symbol('radioChannelTableRoot');

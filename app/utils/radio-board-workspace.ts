@@ -17,6 +17,14 @@ export function arrangementToggleDisabledGrid(visiblePaneCount: number): boolean
   return visiblePaneCount < 3;
 }
 
+/** Horizontally scrollable column layout (Columns mode, or Grid with fewer than 3 panes). */
+export function workspaceUsesHorizontalColumnScroll(
+  arrangement: RadioBoardArrangement,
+  visiblePaneCount: number,
+): boolean {
+  return !(arrangement === 'grid' && visiblePaneCount >= 3);
+}
+
 export function workspaceSurfaceClass(
   arrangement: RadioBoardArrangement,
   visiblePaneCount: number,

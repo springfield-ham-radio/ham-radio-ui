@@ -10,8 +10,15 @@ import {
 } from '@springfield/ham-radio-utils';
 import { h, resolveComponent } from 'vue';
 import { channelRowsFromProgram, type ChannelRow } from '~/composables/useRadio';
-import { radioCardIdKey, radioChannelFilterActiveKey } from '~/composables/radio-card-context';
+import {
+  radioCardIdKey,
+  radioChannelFilterActiveKey,
+  radioChannelTableRootKey,
+} from '~/composables/radio-card-context';
 import { useChannelDropPaneFeedback } from '~/composables/useChannelDropPaneFeedback';
+import { useChannelDropIndicatorLayout } from '~/composables/useChannelDropIndicatorLayout';
+import { syncChannelRowSlotAttributes } from '~/utils/channel-drag';
+import { workspaceUsesHorizontalColumnScroll } from '~/utils/radio-board-workspace';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { useImportExportRunner } from '~/importExport/runner';
 import { extraChannelTableFields } from '~/utils/channel-table';
@@ -93,7 +100,7 @@ const UCheckbox = resolveComponent('UCheckbox');
 
 const injectedCardId = inject(radioCardIdKey);
 const { setRadioWorkspaceTab, radioWorkspaceTabFor } = useRadioWorkspaceTab();
-const { focusedCardId } = useRadioBoard();
+const { focusedCardId, arrangement, visibleCount, cards } = useRadioBoard();
 const landingHeroOpenEditorChannel = useState<number | undefined>(
   'landing-hero-open-editor-channel',
   () => undefined,
@@ -118,7 +125,7 @@ const {
   commitProgramChannels,
   programChannelsForCard,
   addTargets,
-  transferInFlight,
+  transferInFlightForCard,
   reorderChannels,
   moveChannel,
   moveChannels,
@@ -140,7 +147,6 @@ const {
   firmwareWarnReadOnly,
   firmwareWarnReadOnlyMessage,
 } = useRadio();
-const { cards, arrangement } = useRadioBoard();
 const { radioById } = useSavedRadios();
 const {
   privilegeGroups,
@@ -676,7 +682,8 @@ const channelTableMeta = computed(() => ({
       const cardId = activeCardIdForUi.value;
 
       if (
-        drag?.sourceCardId === cardId &&
+        drag?.crossPane &&
+        drag.sourceCardId === cardId &&
         drag.channelNumbers.includes(row.original.channelNumber)
       ) {
         classes.push(
@@ -1100,7 +1107,9 @@ async function onChannelMove(toNumber: number): Promise<void> {
   editingChannelNumber.value = mapping.get(previous) ?? previous;
 }
 
-const channelTableRoot = ref<HTMLElement | null>(null);
+const channelTableRootLocal = shallowRef<HTMLElement | null>(null);
+const channelTableRootFromCard = inject(radioChannelTableRootKey, null);
+const channelTableRoot = channelTableRootFromCard ?? channelTableRootLocal;
 
 const {
   dragState: channelDragState,
@@ -1117,12 +1126,12 @@ const {
   macUi: () => macUi.value,
   channelFilterActive: () => channelFilterActive.value,
   targetChannelsTab: (cardId) => (radioWorkspaceTabFor(cardId) ?? 'channels') === 'channels',
-  transferInFlight: () => transferInFlight.value,
+  transferInFlightForCard,
   visibleRegularNumbers: () =>
     filteredTableChannels.value.filter((channel) => !channel.baselineOnly).map((channel) => channel.channelNumber),
   selectedChannelNumbers: () => selectedChannelNumbers.value,
-  getTableRoot: () => channelTableRoot.value,
-  arrangementColumns: () => arrangement.value === 'columns',
+  getTableRoot: () => channelTableRoot.value ?? null,
+  horizontalColumnScroll: () => workspaceUsesHorizontalColumnScroll(arrangement.value, visibleCount.value),
   program: () => program.value?.channels,
   programForCard: programChannelsForCard,
   copyTargets: () => copyTargets.value,
@@ -1142,76 +1151,50 @@ const channelDropCopyTarget = computed(() =>
 
 const {
   feedback: channelDropPaneFeedback,
-  showScrim: channelDropShowScrim,
   showValidChrome: channelDropValidChrome,
 } = useChannelDropPaneFeedback({
   cardId: () => activeCardIdForUi.value,
   channelFilterActive: () => channelFilterActive.value,
   targetChannelsTab: (cardId) => (radioWorkspaceTabFor(cardId) ?? 'channels') === 'channels',
-  transferInFlight: () => transferInFlight.value,
+  transferInFlightForCard,
   copyTarget: () => channelDropCopyTarget.value,
   programChannels: () => program.value?.channels ?? [],
   hasLoadedMemory: () => hasLoadedMemory.value,
 });
 
-const channelDropIndicatorLayout = shallowRef<{
-  insertLineTopPx?: number;
-  appendBoxTopPx?: number;
-}>({});
-
-watch(
-  () =>
-    [
-      globalChannelDrag.value,
-      channelDropPaneFeedback.value.kind,
-      channelDropPaneFeedback.value.insertAtChannel,
-      channelTableRoot.value,
-    ] as const,
-  () => {
-    const feedback = channelDropPaneFeedback.value;
-    const root = channelTableRoot.value;
-
-    if (!root || feedback.kind === 'none' || feedback.kind === 'unavailable') {
-      channelDropIndicatorLayout.value = {};
-      return;
-    }
-
-    const pane = root.closest('.v4-channels-panel');
-
-    if (!(pane instanceof HTMLElement)) {
-      channelDropIndicatorLayout.value = {};
-      return;
-    }
-
-    const paneRect = pane.getBoundingClientRect();
-
-    if (feedback.kind === 'insert-line' && feedback.insertAtChannel !== undefined) {
-      const marker = root.querySelector(`[data-channel-row-slot="${feedback.insertAtChannel}"]`);
-      const row = marker?.closest('tr');
-
-      if (row instanceof HTMLElement) {
-        const rowRect = row.getBoundingClientRect();
-        channelDropIndicatorLayout.value = { insertLineTopPx: rowRect.top - paneRect.top };
-        return;
-      }
-    }
-
-    if (feedback.kind === 'append-box') {
-      const tbody = root.querySelector('tbody.channel-table-tbody');
-      const anchor = tbody instanceof HTMLElement ? tbody : root;
-      const rect = anchor.getBoundingClientRect();
-      channelDropIndicatorLayout.value = { appendBoxTopPx: rect.bottom - paneRect.top + 6 };
-      return;
-    }
-
-    channelDropIndicatorLayout.value = {};
-  },
-  { flush: 'post' },
+const { layout: channelDropIndicatorLayout } = useChannelDropIndicatorLayout(
+  channelDropPaneFeedback,
+  channelTableRoot,
 );
 
 const channelDropTargetActive = computed(() => channelDropValidChrome.value);
 
 const channelDropMode = computed(() => channelDropPaneFeedback.value.mode);
+
+watch(
+  () => [filteredTableChannels.value, channelTableRoot.value] as const,
+  () => {
+    nextTick(() => {
+      const root = channelTableRoot.value;
+
+      if (!root) {
+        return;
+      }
+
+      const tbody = root.querySelector('tbody.channel-table-tbody');
+
+      if (!(tbody instanceof HTMLElement)) {
+        return;
+      }
+
+      const numbers = filteredTableChannels.value
+        .filter((channel) => !channel.baselineOnly)
+        .map((channel) => channel.channelNumber);
+      syncChannelRowSlotAttributes(tbody, numbers);
+    });
+  },
+  { flush: 'post', deep: true },
+);
 
 watch(
   () =>
@@ -1945,14 +1928,13 @@ async function onSaveSerialLog(): Promise<void> {
                 ? 'v4-channel-drop-target-move'
                 : 'v4-channel-drop-target-copy'
               : '',
-            channelDropShowScrim ? 'v4-channel-drop-pane-blocked' : '',
           ]"
-          :data-channel-drop-pane="activeCardIdForUi"
         >
           <ChannelDropPaneFeedback
             :feedback="channelDropPaneFeedback"
             :insert-line-top-px="channelDropIndicatorLayout.insertLineTopPx ?? null"
             :append-box-top-px="channelDropIndicatorLayout.appendBoxTopPx ?? null"
+            :show-scrim-layer="false"
           />
           <UAlert
             v-if="firmwareWarnReadOnlyMessage"
@@ -2171,7 +2153,7 @@ async function onSaveSerialLog(): Promise<void> {
             />
             <USeparator orientation="vertical" class="h-4" />
             <UDropdownMenu
-              v-if="copyTargets.length > 1"
+              v-if="copyTargets.length > 0"
               :items="crossRadioMenuItems('copy', selectedChannelNumbers)"
             >
               <UButton
@@ -2179,13 +2161,13 @@ async function onSaveSerialLog(): Promise<void> {
                 color="neutral"
                 variant="outline"
                 size="xs"
-                class="v4-selection-bar-secondary @max-[760px]:hidden"
+                class="v4-selection-bar-secondary"
                 label="Copy to radio ▾"
                 :disabled="selectedCount === 0"
               />
             </UDropdownMenu>
             <UDropdownMenu
-              v-if="copyTargets.length > 1"
+              v-if="copyTargets.length > 0"
               :items="crossRadioMenuItems('move', selectedChannelNumbers)"
             >
               <UButton
@@ -2193,7 +2175,7 @@ async function onSaveSerialLog(): Promise<void> {
                 color="neutral"
                 variant="outline"
                 size="xs"
-                class="v4-selection-bar-secondary @max-[760px]:hidden"
+                class="v4-selection-bar-secondary"
                 label="Move to radio ▾"
                 :disabled="selectedCount === 0"
               />
@@ -2301,7 +2283,6 @@ async function onSaveSerialLog(): Promise<void> {
                 <span
                   v-if="!row.original.baselineOnly && !channelFilterActive"
                   class="channel-drag-handle inline-flex text-muted"
-                  :data-channel-row-slot="String(row.original.channelNumber)"
                   aria-label="Drag to reorder channel"
                   @pointerdown="onDragHandlePointerDown($event, row.original)"
                   @click.stop
@@ -2341,7 +2322,7 @@ async function onSaveSerialLog(): Promise<void> {
               <template #actions-cell="{ row }">
                 <div v-if="!row.original.baselineOnly" class="flex items-center justify-end gap-0.5" @click.stop>
                   <UDropdownMenu
-                    v-if="copyTargets.length > 1"
+                    v-if="copyTargets.length > 0"
                     :items="rowCrossRadioMenuItems(row.original.channelNumber)"
                   >
                     <UButton

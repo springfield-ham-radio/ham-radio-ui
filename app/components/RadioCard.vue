@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { computed, inject, provide, reactive } from 'vue';
+import { computed, inject, provide, reactive, shallowRef } from 'vue';
 import { useElementSize } from '@vueuse/core';
 import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
 import { useAprsCardConnection } from '~/composables/useAprsCardConnection';
-import { radioCardIdKey, radioChannelFilterActiveKey } from '~/composables/radio-card-context';
+import {
+  radioCardIdKey,
+  radioChannelFilterActiveKey,
+  radioChannelTableRootKey,
+} from '~/composables/radio-card-context';
 import { useChannelDropHeaderPill } from '~/composables/useChannelDropHeaderPill';
+import { useChannelDropPaneFeedback } from '~/composables/useChannelDropPaneFeedback';
 import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
 import {
   CONNECTION_BADGE_COMPACT_BELOW_PX,
@@ -75,7 +80,7 @@ const {
   activeRadioId,
   addTargets,
   programChannelsForCard,
-  transferInFlight,
+  transferInFlightForCard,
 } = useRadio();
 const { radioWorkspaceTabFor } = useRadioWorkspaceTab();
 const channelFilterActive = inject(radioChannelFilterActiveKey, computed(() => false));
@@ -86,10 +91,26 @@ const { headerPill: channelDropHeaderPill, headerPillMode: channelDropHeaderPill
   copyTarget: () => addTargets.value.find((target) => target.id === cardId.value),
   channelFilterActive: () => channelFilterActive.value,
   targetChannelsTab: (id) => (radioWorkspaceTabFor(id) ?? 'channels') === 'channels',
-  transferInFlight: () => transferInFlight.value,
+  transferInFlightForCard,
   programChannels: () => programChannelsForCard(cardId.value),
-  hasLoadedMemory: () => Boolean(memory.value && activeRadioId.value),
+  hasLoadedMemory: () => Boolean(memory.value && activeRadioId.value === cardId.value),
 });
+
+const {
+  feedback: channelDropPaneFeedback,
+  showScrim: channelDropShowScrim,
+} = useChannelDropPaneFeedback({
+  cardId: () => cardId.value,
+  channelFilterActive: () => channelFilterActive.value,
+  targetChannelsTab: (id) => (radioWorkspaceTabFor(id) ?? 'channels') === 'channels',
+  transferInFlightForCard,
+  copyTarget: () => addTargets.value.find((target) => target.id === cardId.value),
+  programChannels: () => programChannelsForCard(cardId.value),
+  hasLoadedMemory: () => Boolean(memory.value && activeRadioId.value === cardId.value),
+});
+
+const channelTableRoot = shallowRef<HTMLElement | null>(null);
+provide(radioChannelTableRootKey, channelTableRoot);
 const { moveCardInSidebarOrder } = useRadioBoard();
 const unsavedCount = computed(() => cardMemoryUnsavedCount(cardId.value));
 const paneConnection = computed(() => props.connection ?? { state: 'disconnected' as const });
@@ -208,6 +229,7 @@ function onWorkspaceHeaderPointerup(event: PointerEvent): void {
 <template>
   <section
     :data-radio-card-id="radio.id"
+    :data-channel-drop-pane="radio.id"
     class="relative flex min-h-0 min-w-0 w-full flex-col overflow-hidden bg-default"
     :class="[props.embedded ? '' : 'rounded-xl border-2 shadow-sm', cardClass]"
     @pointerdown="emit('focus')"
@@ -355,7 +377,14 @@ function onWorkspaceHeaderPointerup(event: PointerEvent): void {
       title="Driver not installed"
       :description="`Install the ${modelLabel} driver under Preferences → Drivers.`"
     />
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div
+      class="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+      :class="channelDropShowScrim ? 'v4-channel-drop-pane-blocked' : ''"
+    >
+      <ChannelDropPaneFeedback
+        :feedback="channelDropPaneFeedback"
+        :show-indicator-layers="false"
+      />
       <RadioWorkspace />
     </div>
     <RadioProgressDialog />

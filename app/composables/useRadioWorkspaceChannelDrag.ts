@@ -6,7 +6,7 @@ import type { RadioAddTarget } from '~/composables/useRadio';
 import {
   acceptedProgrammedFromPlan,
   buildCrossPaneDropPlan,
-  sourceNumbersForCommittedCount,
+  sourceNumbersForCommittedValidation,
   type CrossPaneDropPlan,
 } from '~/utils/channel-cross-pane-drop';
 import {
@@ -22,11 +22,11 @@ interface WorkspaceChannelDragDeps {
   macUi: () => boolean;
   channelFilterActive: () => boolean;
   targetChannelsTab: (targetCardId: string) => boolean;
-  transferInFlight: () => boolean;
+  transferInFlightForCard: (cardId: string) => boolean;
   visibleRegularNumbers: () => number[];
   selectedChannelNumbers: () => number[];
   getTableRoot: () => HTMLElement | null;
-  arrangementColumns: () => boolean;
+  horizontalColumnScroll: () => boolean;
   program: () => RadioProgrammedChannel[] | undefined;
   programForCard: (cardId: string) => RadioProgrammedChannel[];
   copyTargets: () => RadioAddTarget[];
@@ -84,7 +84,12 @@ export function useRadioWorkspaceChannelDrag(deps: WorkspaceChannelDragDeps) {
     });
 
     if (mode === 'move') {
-      await deps.removeChannels(sourceNumbersForCommittedCount(sourceNumbers, programmed.length), sourceCardId);
+      const sourceToRemove = sourceNumbersForCommittedValidation(
+        sourceNumbers,
+        plan.validationRows,
+        fitMode,
+      );
+      await deps.removeChannels(sourceToRemove, sourceCardId);
     }
   }
 
@@ -101,8 +106,8 @@ export function useRadioWorkspaceChannelDrag(deps: WorkspaceChannelDragDeps) {
       channelCount: portableCount,
       targetReady: target.ready,
       targetOnChannelsTab: deps.targetChannelsTab(target.id),
-      targetTransferBusy: deps.transferInFlight(),
-      sourceTransferBusy: deps.transferInFlight(),
+      targetTransferBusy: deps.transferInFlightForCard(target.id),
+      sourceTransferBusy: deps.transferInFlightForCard(state.sourceCardId),
       freeRegularSlotCount: target.freeSlotNumbers.length,
       insert,
     };
@@ -196,7 +201,7 @@ export function useRadioWorkspaceChannelDrag(deps: WorkspaceChannelDragDeps) {
     visibleRegularNumbers: deps.visibleRegularNumbers,
     selectedChannelNumbers: deps.selectedChannelNumbers,
     getTableRoot: deps.getTableRoot,
-    arrangementColumns: deps.arrangementColumns,
+    horizontalColumnScroll: deps.horizontalColumnScroll,
     onSamePaneReorder,
     onPointerRelease,
   });
@@ -263,8 +268,8 @@ export function useRadioWorkspaceChannelDrag(deps: WorkspaceChannelDragDeps) {
         channelCount: portable.length,
         targetReady: true,
         targetOnChannelsTab: deps.targetChannelsTab(targetCardId),
-        targetTransferBusy: deps.transferInFlight(),
-        sourceTransferBusy: deps.transferInFlight(),
+        targetTransferBusy: deps.transferInFlightForCard(targetCardId),
+        sourceTransferBusy: deps.transferInFlightForCard(deps.cardId() ?? ''),
         freeRegularSlotCount: target.freeSlotNumbers.length,
         insert,
       },
@@ -300,14 +305,23 @@ export function useRadioWorkspaceChannelDrag(deps: WorkspaceChannelDragDeps) {
     const sourceId = deps.cardId();
     const targets = deps.copyTargets().filter((target) => target.id !== sourceId && target.ready);
 
+    if (targets.length === 0) {
+      return [];
+    }
+
+    const sectionLabel = mode === 'copy' ? 'Copy to radio' : 'Move to radio';
+
     return [
-      targets.map((target) => ({
-        label: target.name,
-        disabled: target.freeSlotNumbers.length < channelNumbers.length,
-        onSelect: () => {
-          void runMenuCrossPane(mode, target.id, channelNumbers);
-        },
-      })),
+      [
+        { label: sectionLabel, type: 'label' },
+        ...targets.map((target) => ({
+          label: target.name,
+          disabled: target.freeSlotNumbers.length < channelNumbers.length,
+          onSelect: () => {
+            void runMenuCrossPane(mode, target.id, channelNumbers);
+          },
+        })),
+      ],
     ];
   }
 

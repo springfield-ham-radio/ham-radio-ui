@@ -11,6 +11,7 @@ import { programLibraryChannelsIntoSlots } from '~/utils/channel-edit';
 import {
   addToRadioRowsWithoutErrors,
   addToRadioValidationRows,
+  partitionChannelFindings,
   type ChannelValidationLicense,
   type ChannelValidationRadio,
 } from '~/utils/channel-validation';
@@ -90,9 +91,22 @@ export function acceptedProgrammedFromPlan(
   return programmed;
 }
 
-export function sourceNumbersForCommittedCount(
-  draggedNumbers: readonly number[],
-  committedCount: number,
+export function sourceNumbersForCommittedValidation(
+  sourceNumbers: readonly number[],
+  validationRows: ReturnType<typeof addToRadioValidationRows>,
+  fitMode: 'all' | 'valid-only',
 ): number[] {
-  return draggedNumbers.slice(0, Math.max(0, committedCount));
+  const removed: number[] = [];
+
+  validationRows.forEach((row, index) => {
+    const include =
+      fitMode === 'all' || partitionChannelFindings(row.findings).errors.length === 0;
+    const sourceNumber = sourceNumbers[index];
+
+    if (include && sourceNumber !== undefined) {
+      removed.push(sourceNumber);
+    }
+  });
+
+  return removed;
 }

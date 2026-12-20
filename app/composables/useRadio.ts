@@ -479,8 +479,12 @@ export function useRadio() {
   const progressPort = computed(() => cardTransfer.value?.port);
   const transferInFlight = computed(() => {
     const id = transferCardId.value ?? cardId.value;
-    return Boolean(id && transfers.value[id]?.inFlight);
+    return transferInFlightForCard(id);
   });
+
+  function transferInFlightForCard(id: string | undefined): boolean {
+    return Boolean(id && transfers.value[id]?.inFlight);
+  }
   const transferBusyPorts = computed(() => inFlightTransferPorts(transfers.value));
 
   const progressSerialLog = computed(() =>
@@ -3767,6 +3771,7 @@ export function useRadio() {
     dismissBackupFailureProgress,
     onProgressDialogClosed,
     transferInFlight,
+    transferInFlightForCard,
     openMemoryFile,
     restoreRadioImageBackup,
     saveMemoryFile,

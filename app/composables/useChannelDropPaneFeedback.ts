@@ -12,7 +12,7 @@ export interface ChannelDropPaneFeedbackOptions {
   cardId: () => string | undefined;
   channelFilterActive: () => boolean;
   targetChannelsTab: (cardId: string) => boolean;
-  transferInFlight: () => boolean;
+  transferInFlightForCard: (cardId: string) => boolean;
   copyTarget: () => RadioAddTarget | undefined;
   programChannels: () => readonly RadioProgrammedChannel[];
   hasLoadedMemory: () => boolean;
@@ -50,8 +50,8 @@ export function useChannelDropPaneFeedback(options: ChannelDropPaneFeedbackOptio
       channelCount: drag.channelNumbers.length,
       targetReady: target.ready && options.hasLoadedMemory(),
       targetOnChannelsTab: options.targetChannelsTab(cardId),
-      targetTransferBusy: options.transferInFlight(),
-      sourceTransferBusy: options.transferInFlight(),
+      targetTransferBusy: options.transferInFlightForCard(cardId),
+      sourceTransferBusy: options.transferInFlightForCard(drag.sourceCardId),
       freeRegularSlotCount: target.freeSlotNumbers.length,
       insert,
     });

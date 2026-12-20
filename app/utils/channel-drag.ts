@@ -249,9 +249,37 @@ export function hitChannelDropTarget(
       const cardId = pane.getAttribute(CHANNEL_DROP_PANE_ATTR) ?? undefined;
       return { cardId, insert: { kind: 'append' } };
     }
+
+    const card = element.closest(`[${RADIO_CARD_ID_ATTR}]`);
+
+    if (card instanceof HTMLElement) {
+      const cardId = card.getAttribute(RADIO_CARD_ID_ATTR) ?? undefined;
+
+      if (cardId) {
+        return { cardId, insert: { kind: 'append' } };
+      }
+    }
   }
 
   return {};
+}
+
+export function syncChannelRowSlotAttributes(
+  tbody: HTMLElement,
+  liveChannelNumbers: readonly number[],
+): void {
+  const rows = [...tbody.querySelectorAll<HTMLElement>('tr.channel-row-live')];
+
+  rows.forEach((row, index) => {
+    const channelNumber = liveChannelNumbers[index];
+
+    if (channelNumber === undefined) {
+      row.removeAttribute(CHANNEL_ROW_SLOT_ATTR);
+      return;
+    }
+
+    row.setAttribute(CHANNEL_ROW_SLOT_ATTR, String(channelNumber));
+  });
 }
 
 export function rowInsertIndexFromPointer(

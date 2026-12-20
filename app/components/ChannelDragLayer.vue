@@ -10,19 +10,22 @@ const macUi = computed(
   () => runtimePlatform() === 'macos' || (!isTauriRuntime() && navigator.platform.includes('Mac')),
 );
 
-const visible = computed(() => dragState.value?.kind === 'channel');
+const visible = computed(() => dragState.value?.kind === 'channel' && dragState.value.crossPane);
 const count = computed(() => dragState.value?.channelNumbers.length ?? 0);
 const mode = computed(() => dragState.value?.mode ?? 'copy');
 const position = computed(() => {
-  const hover = dragState.value?.hover;
+  const drag = dragState.value;
 
-  if (!hover) {
+  if (!drag) {
     return { left: '0px', top: '0px' };
   }
 
+  const x = drag.hover?.clientX ?? drag.pointerX;
+  const y = drag.hover?.clientY ?? drag.pointerY;
+
   return {
-    left: `${hover.clientX + 14}px`,
-    top: `${hover.clientY + 18}px`,
+    left: `${x + 14}px`,
+    top: `${y + 18}px`,
   };
 });
 

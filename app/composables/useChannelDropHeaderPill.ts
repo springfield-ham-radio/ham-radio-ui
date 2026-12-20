@@ -9,7 +9,7 @@ export function useChannelDropHeaderPill(options: {
   copyTarget: () => RadioAddTarget | undefined;
   channelFilterActive: () => boolean;
   targetChannelsTab: (cardId: string) => boolean;
-  transferInFlight: () => boolean;
+  transferInFlightForCard: (cardId: string) => boolean;
   programChannels: () => readonly RadioProgrammedChannel[];
   hasLoadedMemory: () => boolean;
 }) {
@@ -18,7 +18,7 @@ export function useChannelDropHeaderPill(options: {
     cardId: options.cardId,
     channelFilterActive: options.channelFilterActive,
     targetChannelsTab: options.targetChannelsTab,
-    transferInFlight: options.transferInFlight,
+    transferInFlightForCard: options.transferInFlightForCard,
     copyTarget: options.copyTarget,
     programChannels: options.programChannels,
     hasLoadedMemory: options.hasLoadedMemory,
