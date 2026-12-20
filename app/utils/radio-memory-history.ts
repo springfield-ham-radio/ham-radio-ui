@@ -70,11 +70,18 @@ function movedChannelLabel(before: RadioProgram, after: RadioProgram): string | 
     return `Move channel ${moved[0]!.from}`;
   }
 
+  if (moved.length > 1) {
+    return `Move ${moved.length} channels`;
+  }
+
   return undefined;
 }
 
 function sameChannelPayload(left: RadioProgrammedChannel, right: RadioProgrammedChannel): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
+  return (
+    JSON.stringify({ radioChannel: left.radioChannel, settings: left.settings }) ===
+    JSON.stringify({ radioChannel: right.radioChannel, settings: right.settings })
+  );
 }
 
 function editedChannelLabel(before: RadioProgram, after: RadioProgram): string | undefined {

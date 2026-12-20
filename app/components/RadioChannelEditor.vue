@@ -850,7 +850,13 @@ function submitCreate(): void {
       </div>
     </template>
   </USlideover>
-  <ChannelLibraryPicker v-if="!isCreate" v-model:open="libraryPickerOpen" @select="applyLibraryChannel" />
+  <ChannelLibraryPicker
+    v-if="!isCreate"
+    v-model:open="libraryPickerOpen"
+    :validation-radio="validationRadio"
+    :license="license"
+    @select="applyLibraryChannel"
+  />
   <ChannelFitDialog
     v-if="!isCreate && validationRadio"
     v-model:open="libraryFitOpen"

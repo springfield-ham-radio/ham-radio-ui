@@ -3,6 +3,8 @@ import { CTCSS, Frequency, type RadioMemoryMap, type RadioTone, RadioToneType } 
 import {
   addToRadioRowsWithoutErrors,
   addToRadioValidationRows,
+  channelFitBadgeState,
+  channelFitsRadio,
   partitionChannelFindings,
   validateChannelForRadio,
   type ChannelValidationRadio,
@@ -469,5 +471,31 @@ describe('partitionChannelFindings', () => {
 
     expect(partitioned.errors).toHaveLength(1);
     expect(partitioned.warnings).toHaveLength(1);
+  });
+});
+
+describe('channelFitBadgeState', () => {
+  it('classifies Fits, Warnings, and Doesn\'t fit', () => {
+    expect(channelFitBadgeState([])).toBe('fits');
+    expect(
+      channelFitBadgeState([{ level: 'warning', field: 'name', code: 'name-truncated', message: 'truncated' }]),
+    ).toBe('warnings');
+    expect(
+      channelFitBadgeState([
+        { level: 'warning', field: 'name', code: 'name-truncated', message: 'truncated' },
+        { level: 'error', field: 'transmitFrequency', code: 'transmit-outside-bands', message: 'out of band' },
+      ]),
+    ).toBe('does-not-fit');
+  });
+
+  it('treats warnings as fitting and hides rows with errors', () => {
+    const warnings = [{ level: 'warning' as const, field: 'name' as const, code: 'name-truncated', message: 'truncated' }];
+    const errors = [
+      { level: 'error' as const, field: 'transmitFrequency' as const, code: 'transmit-outside-bands', message: 'out of band' },
+    ];
+
+    expect(channelFitsRadio([])).toBe(true);
+    expect(channelFitsRadio(warnings)).toBe(true);
+    expect(channelFitsRadio(errors)).toBe(false);
   });
 });

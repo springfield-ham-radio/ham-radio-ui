@@ -4,6 +4,12 @@ import { ALL_CHANNELS_TAB_ID } from '~/utils/channel-groups';
 import { isPredefinedGroupId } from '~/utils/predefined-channel-groups';
 import { describeLibrarySlotAssignment, formatFrequencyMHz } from '~/utils/channel-edit';
 import { formatSavedTone, matchesSavedChannelSearch, type SavedChannel } from '~/utils/saved-channels-db';
+import {
+  channelFitsRadio,
+  validateChannelForRadio,
+  type ChannelValidationLicense,
+  type ChannelValidationRadio,
+} from '~/utils/channel-validation';
 
 const open = defineModel<boolean>('open', { required: true });
 
@@ -13,6 +19,8 @@ const props = withDefaults(
     mode?: 'replace' | 'add';
     radioName?: string;
     freeSlotNumbers?: number[];
+    validationRadio?: ChannelValidationRadio;
+    license?: ChannelValidationLicense;
   }>(),
   {
     mode: 'replace',
@@ -32,9 +40,43 @@ const query = shallowRef('');
 const selectedId = shallowRef<RadioChannelId | undefined>();
 const selectedIds = shallowRef<RadioChannelId[]>([]);
 const groupId = shallowRef(ALL_CHANNELS_TAB_ID);
+const fitsThisRadio = shallowRef(true);
 
 const scopedChannels = computed(() => channelsForGroup(groupId.value));
-const filteredChannels = computed(() => scopedChannels.value.filter((channel) => matchesSavedChannelSearch(channel, query.value)));
+const searchedChannels = computed(() =>
+  scopedChannels.value.filter((channel) => matchesSavedChannelSearch(channel, query.value)),
+);
+const fitFindingsById = computed(() => {
+  const findings = new Map<string, ReturnType<typeof validateChannelForRadio>>();
+  const radio = props.validationRadio;
+
+  if (!radio) {
+    return findings;
+  }
+
+  for (const channel of searchedChannels.value) {
+    findings.set(String(channel.id), validateChannelForRadio(channel, radio, props.license));
+  }
+
+  return findings;
+});
+const hiddenUnfitCount = computed(() => {
+  if (!props.validationRadio || !fitsThisRadio.value) {
+    return 0;
+  }
+
+  return searchedChannels.value.filter((channel) => {
+    const findings = fitFindingsById.value.get(String(channel.id)) ?? [];
+    return !channelFitsRadio(findings);
+  }).length;
+});
+const filteredChannels = computed(() => {
+  if (!props.validationRadio || !fitsThisRadio.value) {
+    return searchedChannels.value;
+  }
+
+  return searchedChannels.value.filter((channel) => channelFitsRadio(fitFindingsById.value.get(String(channel.id)) ?? []));
+});
 
 const showLoading = computed(
   () => isLoading.value && channels.value.length === 0 && !isPredefinedGroupId(groupId.value),
@@ -45,7 +87,16 @@ const libraryEmpty = computed(
 const groupEmpty = computed(
   () => !showLoading.value && channels.value.length > 0 && scopedChannels.value.length === 0 && query.value.trim() === '',
 );
-const noMatches = computed(() => !showLoading.value && scopedChannels.value.length > 0 && filteredChannels.value.length === 0);
+const noMatches = computed(
+  () =>
+    !showLoading.value &&
+    scopedChannels.value.length > 0 &&
+    filteredChannels.value.length === 0 &&
+    hiddenUnfitCount.value === 0,
+);
+const hiddenByFitOnly = computed(
+  () => !showLoading.value && searchedChannels.value.length > 0 && filteredChannels.value.length === 0 && hiddenUnfitCount.value > 0,
+);
 const canReplace = computed(() => filteredChannels.value.some((channel) => channel.id === selectedId.value));
 const addCount = computed(() => Math.min(selectedIds.value.length, props.freeSlotNumbers.length));
 const canAdd = computed(() => props.mode === 'add' && addCount.value > 0);
@@ -83,6 +134,7 @@ watch(open, (isOpen) => {
   selectedId.value = undefined;
   selectedIds.value = [];
   groupId.value = ALL_CHANNELS_TAB_ID;
+  fitsThisRadio.value = true;
   void refresh();
 });
 
@@ -94,6 +146,15 @@ watch(groups, () => {
 
 watch(groupId, () => {
   if (props.mode === 'replace') {
+    selectedId.value = undefined;
+  }
+});
+
+watch(filteredChannels, (rows) => {
+  const visible = new Set(rows.map((channel) => channel.id));
+  selectedIds.value = selectedIds.value.filter((id) => visible.has(id));
+
+  if (selectedId.value && !visible.has(selectedId.value)) {
     selectedId.value = undefined;
   }
 });
@@ -218,6 +279,20 @@ function chooseAndConfirm(channel: SavedChannel): void {
 
         <UInput v-model="query" icon="i-lucide-search" autofocus placeholder="Search by name, frequency, or repeater" class="w-full" />
 
+        <div v-if="validationRadio" class="flex flex-wrap items-center gap-2">
+          <UButton
+            size="xs"
+            color="neutral"
+            :variant="fitsThisRadio ? 'soft' : 'outline'"
+            label="Fits this radio"
+            :aria-pressed="fitsThisRadio"
+            @click="fitsThisRadio = !fitsThisRadio"
+          />
+          <p v-if="hiddenUnfitCount > 0" class="text-xs text-muted">
+            {{ hiddenUnfitCount }} {{ hiddenUnfitCount === 1 ? 'channel' : 'channels' }} hidden
+          </p>
+        </div>
+
         <UAlert
           v-if="error"
           color="error"
@@ -240,6 +315,10 @@ function chooseAndConfirm(channel: SavedChannel): void {
         <p v-else-if="groupEmpty" class="text-sm text-muted">This group is empty.</p>
 
         <p v-else-if="noMatches" class="text-sm text-muted">No channels match that search.</p>
+
+        <p v-else-if="hiddenByFitOnly" class="text-sm text-muted">
+          No channels fit this radio. Turn off Fits this radio to inspect hidden rows.
+        </p>
 
         <div
           v-else-if="filteredChannels.length > 0"
@@ -276,6 +355,11 @@ function chooseAndConfirm(channel: SavedChannel): void {
                 class="shrink-0"
               />
               <span class="truncate text-sm text-highlighted">{{ channelTitle(channel) }}</span>
+              <ChannelFitBadge
+                v-if="validationRadio"
+                :findings="fitFindingsById.get(String(channel.id)) ?? []"
+                class="ml-auto shrink-0"
+              />
             </span>
             <span class="truncate text-xs text-muted tabular-nums">{{ channelDetail(channel) }}</span>
           </button>

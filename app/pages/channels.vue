@@ -9,7 +9,13 @@ import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { HOME_STATION_ID } from '~/utils/antenna-station';
 import { formatChannelLocation, sortChannelsByLocation } from '~/utils/channel-location';
 import { addToRadioDevFixture } from '~/utils/add-to-radio-dev-fixture';
-import { addToRadioRowsWithoutErrors, addToRadioValidationRows } from '~/utils/channel-validation';
+import {
+  addToRadioRowsWithoutErrors,
+  addToRadioValidationRows,
+  channelFitsRadio,
+  validateChannelForRadio,
+  type ChannelValidationFinding,
+} from '~/utils/channel-validation';
 import { formatFrequencyMHz, programLibraryChannelsIntoSlots } from '~/utils/channel-edit';
 import { ALL_CHANNELS_TAB_ID, isTripChannelGroup } from '~/utils/channel-groups';
 import type { ChannelPackDocument, ChannelPackMetadata } from '~/utils/channel-pack';
@@ -256,6 +262,9 @@ const isAddingToRadio = ref(false);
 const editorOpen = ref(false);
 const editingChannel = ref<SavedChannel | undefined>();
 const addToRadioOpen = ref(false);
+const fitCheckRadioId = shallowRef('none');
+const fitCheckInitialized = shallowRef(false);
+const fitsThisRadio = shallowRef(false);
 const rowSelection = ref<Record<string, boolean>>({});
 const selectionAnchorId = shallowRef<string | undefined>();
 let ignoreNextCheckboxToggle = false;
@@ -400,6 +409,7 @@ interface DisplaySavedChannel extends SavedChannel {
   band: string;
   distanceKm?: number;
   distanceLabel: string;
+  fitFindings: ChannelValidationFinding[];
 }
 
 const isTripGroup = computed(() => isTripChannelGroup(activeGroup.value));
@@ -463,6 +473,38 @@ async function confirmDuplicateRemoval(): Promise<void> {
 const libraryBandFilterOptions = computed(() =>
   libraryBandFilterItems(uniqueLibraryBandTokens(scopedChannels.value)),
 );
+const readyFitTargets = computed(() => addTargets.value.filter((target) => target.ready));
+const fitCheckItems = computed(() => [
+  { label: 'None', value: 'none' },
+  ...readyFitTargets.value.map((target) => ({ label: target.name, value: target.id })),
+]);
+const selectedFitTarget = computed(() =>
+  readyFitTargets.value.find((target) => target.id === fitCheckRadioId.value),
+);
+
+function findingsForFitCheck(channel: SavedChannel): ChannelValidationFinding[] {
+  const target = selectedFitTarget.value;
+
+  if (!target) {
+    return [];
+  }
+
+  return validateChannelForRadio(
+    channel,
+    {
+      bands: target.bands,
+      memoryMap: target.settingsMemoryMap,
+      channelSchema: target.channelSchema,
+    },
+    licenseForAddTarget(target.id),
+  );
+}
+
+function onFitCheckRadio(value: string | undefined): void {
+  fitCheckRadioId.value = value && value.length > 0 ? value : 'none';
+  fitCheckInitialized.value = true;
+}
+
 const displayChannels = computed<DisplaySavedChannel[]>(() => {
   let rows = filteredChannels.value.filter((channel) => matchesLibraryLinkedFilter(channel, linkedFilter.value));
   rows = rows.filter((channel) => matchesLibraryBandFilter(channel, selectedBandTokens.value));
@@ -478,6 +520,10 @@ const displayChannels = computed<DisplaySavedChannel[]>(() => {
       openOnly: tripOpenFilter.value === 'open-only',
       onAirOnly: false,
     });
+  }
+
+  if (selectedFitTarget.value && fitsThisRadio.value) {
+    rows = rows.filter((channel) => channelFitsRadio(findingsForFitCheck(channel)));
   }
 
   const primarySort = sorting.value[0];
@@ -496,6 +542,7 @@ const displayChannels = computed<DisplaySavedChannel[]>(() => {
       band: bandNameForFrequency(channel.transmitFrequency),
       distanceKm,
       distanceLabel: formatTripDistance(distanceKm, distanceUnit.value),
+      fitFindings: findingsForFitCheck(channel),
     };
   });
 });
@@ -769,6 +816,15 @@ const columns = computed<TableColumn<DisplaySavedChannel>[]>(() => [
     id: 'name',
     header: 'Name',
   },
+  ...(selectedFitTarget.value
+    ? [
+        {
+          id: 'fit',
+          header: 'Fit',
+          enableSorting: false,
+        } satisfies TableColumn<DisplaySavedChannel>,
+      ]
+    : []),
   {
     id: 'callsign',
     header: 'Call sign',
@@ -868,6 +924,30 @@ const columnMenuItems = computed(() => {
 watch(activeGroupId, () => {
   clearRowSelection();
 });
+
+watch(
+  [addTargets, focusedCardId],
+  () => {
+    if (!fitCheckInitialized.value) {
+      const focused = addTargets.value.find((target) => target.id === focusedCardId.value && target.ready);
+
+      if (focused) {
+        fitCheckRadioId.value = focused.id;
+        fitCheckInitialized.value = true;
+      }
+
+      return;
+    }
+
+    if (
+      fitCheckRadioId.value !== 'none' &&
+      !addTargets.value.some((target) => target.id === fitCheckRadioId.value && target.ready)
+    ) {
+      fitCheckRadioId.value = 'none';
+    }
+  },
+  { immediate: true },
+);
 
 watch(displayChannels, (rows) => {
   const visibleIds = rows.map((channel) => String(channel.id));
@@ -1687,6 +1767,28 @@ async function onPackImportApply(): Promise<void> {
             :search-input="libraryBandFilterOptions.length > 8"
           />
         </UFormField>
+        <UFormField label="Check fit for:" class="w-44 shrink-0">
+          <USelectMenu
+            :model-value="fitCheckRadioId"
+            :items="fitCheckItems"
+            value-key="value"
+            color="neutral"
+            size="sm"
+            class="w-full"
+            :search-input="fitCheckItems.length > 8"
+            @update:model-value="onFitCheckRadio($event as string | undefined)"
+          />
+        </UFormField>
+        <UButton
+          v-if="selectedFitTarget"
+          size="sm"
+          color="neutral"
+          :variant="fitsThisRadio ? 'soft' : 'outline'"
+          label="Fits this radio"
+          :aria-pressed="fitsThisRadio"
+          class="mb-0.5"
+          @click="fitsThisRadio = !fitsThisRadio"
+        />
         <UFormField label="On-air" class="shrink-0">
           <UToggleGroup
             v-model="onAirFilterToggle"
@@ -1982,6 +2084,9 @@ async function onPackImportApply(): Promise<void> {
             </UTooltip>
             <span class="truncate">{{ row.original.name || '—' }}</span>
           </div>
+        </template>
+        <template #fit-cell="{ row }">
+          <ChannelFitBadge :findings="row.original.fitFindings" />
         </template>
         <template #actions-cell="{ row }">
           <div v-if="!isPredefinedChannelId(row.original.id)" class="flex items-center justify-end gap-0.5" @click.stop>
