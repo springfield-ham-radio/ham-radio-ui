@@ -267,23 +267,27 @@ function showSection(sectionId: AppSectionId): boolean {
                         {{ radio.unsavedCount }}
                       </span>
                     </button>
-                    <span
-                      v-if="radio.shortcutHint"
-                      class="v4-sidebar-radio-shortcut-hint shrink-0 text-[11px] font-medium tabular-nums text-muted"
-                    >
-                      {{ radio.shortcutHint }}
-                    </span>
-                    <UTooltip text="Pop out radio">
-                      <UButton
-                        class="v4-sidebar-radio-popout v4-focus-ring v4-touch-target shrink-0"
-                        icon="i-lucide-external-link"
-                        color="neutral"
-                        variant="ghost"
-                        size="sm"
-                        aria-label="Pop out radio"
-                        @click.stop="void popoutRadio(radio.id, radio.name)"
-                      />
-                    </UTooltip>
+                    <div class="v4-sidebar-open-radio-trailing shrink-0">
+                      <span
+                        v-if="radio.shortcutHint"
+                        class="v4-sidebar-radio-shortcut-hint text-[11px] font-medium tabular-nums text-muted"
+                      >
+                        {{ radio.shortcutHint }}
+                      </span>
+                      <div class="v4-sidebar-radio-popout-slot">
+                        <UTooltip text="Pop out radio">
+                          <UButton
+                            class="v4-sidebar-radio-popout v4-focus-ring v4-touch-target"
+                            icon="i-lucide-external-link"
+                            color="neutral"
+                            variant="ghost"
+                            size="sm"
+                            aria-label="Pop out radio"
+                            @click.stop="void popoutRadio(radio.id, radio.name)"
+                          />
+                        </UTooltip>
+                      </div>
+                    </div>
                   </div>
                 </li>
               </ul>

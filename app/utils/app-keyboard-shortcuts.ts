@@ -48,23 +48,6 @@ export function canNavigateSectionByDigit(
   return sectionId;
 }
 
-const DIGIT_CODE_RE = /^Digit([1-9])$/;
-
-/** Digit 1–9 from KeyboardEvent (`event.code` first for macOS Option+Command shortcuts). */
-export function keyboardShortcutDigit(event: Pick<KeyboardEvent, 'code' | 'key'>): number | undefined {
-  const codeMatch = event.code.match(DIGIT_CODE_RE);
-
-  if (codeMatch) {
-    return Number(codeMatch[1]);
-  }
-
-  if (/^[1-9]$/.test(event.key)) {
-    return Number(event.key);
-  }
-
-  return undefined;
-}
-
 export function openRadioDirectShortcutLabel(oneBasedIndex: number, mac: boolean): string | undefined {
   if (!Number.isInteger(oneBasedIndex) || oneBasedIndex < 1 || oneBasedIndex > 9) {
     return undefined;

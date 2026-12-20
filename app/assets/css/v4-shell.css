@@ -70,23 +70,38 @@
   color: var(--v4-sidebar-active-text);
 }
 
-.v4-sidebar-open-radio-row .v4-sidebar-radio-popout {
+.v4-sidebar-open-radio-trailing {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.v4-sidebar-radio-popout-slot {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
   opacity: 0;
   pointer-events: none;
 }
 
-.v4-sidebar-open-radio-row .v4-sidebar-radio-shortcut-hint {
-  opacity: 1;
-}
-
-.v4-sidebar-open-radio-row:hover .v4-sidebar-radio-popout,
-.v4-sidebar-open-radio-row:focus-within .v4-sidebar-radio-popout {
+.v4-sidebar-open-radio-row:hover .v4-sidebar-radio-popout-slot,
+.v4-sidebar-open-radio-row:focus-within .v4-sidebar-radio-popout-slot {
+  position: static;
+  transform: none;
   opacity: 1;
   pointer-events: auto;
 }
 
 .v4-sidebar-open-radio-row:hover .v4-sidebar-radio-shortcut-hint,
 .v4-sidebar-open-radio-row:focus-within .v4-sidebar-radio-shortcut-hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
   opacity: 0;
   pointer-events: none;
 }

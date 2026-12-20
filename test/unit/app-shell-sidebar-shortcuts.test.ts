@@ -9,13 +9,15 @@ describe('AppShellSidebar keyboard hint markup', () => {
     const palette = readFileSync(join(process.cwd(), 'app/components/shell/CommandPaletteModal.vue'), 'utf8');
 
     expect(sidebar).toContain('v4-sidebar-open-radio-row');
+    expect(sidebar).toContain('v4-sidebar-open-radio-trailing');
     expect(sidebar).toContain('v4-sidebar-radio-shortcut-hint');
-    expect(sidebar).toContain('v4-sidebar-radio-popout');
+    expect(sidebar).toContain('v4-sidebar-radio-popout-slot');
     expect(sidebar).toContain('sidebarOpenRadioShortcutHint');
     expect(sidebar).toContain('aria-label="Pop out radio"');
 
-    expect(shellCss).toContain('.v4-sidebar-open-radio-row:hover .v4-sidebar-radio-popout');
-    expect(shellCss).toContain('.v4-sidebar-open-radio-row:focus-within .v4-sidebar-radio-popout');
+    expect(shellCss).toContain('.v4-sidebar-open-radio-trailing');
+    expect(shellCss).toContain('.v4-sidebar-open-radio-row:hover .v4-sidebar-radio-popout-slot');
+    expect(shellCss).toContain('.v4-sidebar-open-radio-row:focus-within .v4-sidebar-radio-popout-slot');
 
     expect(palette).toContain('navigationShortcutSummaryLines');
     expect(palette).toContain('command-palette-shortcut-hints');

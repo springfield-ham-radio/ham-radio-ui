@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   canNavigateSectionByDigit,
   isEditableShortcutTarget,
-  keyboardShortcutDigit,
   openRadioCycleShortcutLabels,
   openRadioDirectShortcutLabel,
   sectionIdForDigit,
@@ -33,14 +32,6 @@ describe('app keyboard shortcuts', () => {
   it('builds platform shortcut keys', () => {
     expect(shortcutDigitKey(3, true)).toBe('meta_3');
     expect(shortcutDigitKey(9, false)).toBe('ctrl_9');
-  });
-
-  it('parses digits from event.code for macOS option aliases', () => {
-    const macEvent = new KeyboardEvent('keydown', { code: 'Digit1', key: '¡', altKey: true, metaKey: true });
-    expect(keyboardShortcutDigit(macEvent)).toBe(1);
-
-    const digitKey = new KeyboardEvent('keydown', { code: 'Unidentified', key: '3' });
-    expect(keyboardShortcutDigit(digitKey)).toBe(3);
   });
 
   it('formats open-radio shortcut hints per platform', () => {
