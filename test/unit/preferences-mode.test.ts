@@ -8,13 +8,18 @@ import {
   PREFERENCE_SECTION_IDS,
   resolvePreferenceSection,
 } from '../../app/utils/preference-sections.ts';
-import { shouldExitPreferencesOnEscape } from '../../app/utils/preferences-escape.ts';
+import {
+  handlePreferencesEscapeKeydown,
+  shouldExitPreferencesOnEscape,
+} from '../../app/utils/preferences-escape.ts';
 import {
   pathnameFromFullPath,
+  pathnameMatchesKnownSection,
   recordPreferencesReturnFrom,
   resetPreferencesReturnForTests,
   resolvePreferencesReturnTarget,
   preferencesReturnFullPath,
+  shouldRecordPreferencesReturnFrom,
 } from '../../app/utils/preferences-return.ts';
 import {
   exitPreferences,
@@ -70,6 +75,21 @@ describe('preferences mode', () => {
     });
   });
 
+  it('ignores START_LOCATION when recording and falls back for unknown origins', () => {
+    resetPreferencesReturnForTests();
+    expect(shouldRecordPreferencesReturnFrom({ path: '/', matched: [] })).toBe(false);
+    expect(pathnameMatchesKnownSection('/unknown-route')).toBe(false);
+    expect(resolvePreferencesReturnTarget('/unknown-route')).toEqual({
+      label: '← Back to HamBench',
+      path: '/',
+    });
+
+    expect(shouldRecordPreferencesReturnFrom({ path: '/preferences', matched: [{ path: '/preferences' }] })).toBe(
+      false,
+    );
+    expect(shouldRecordPreferencesReturnFrom({ path: '/map', matched: [{ path: '/map' }] })).toBe(true);
+  });
+
   it('toggle helper opens preferences and closes with replace to the stored section', () => {
     resetPreferencesReturnForTests();
     const replace = vi.fn();
@@ -110,6 +130,36 @@ describe('preferences mode', () => {
     expect(isEditableShortcutTarget(input)).toBe(true);
   });
 
+  it('preferences Escape keydown respects overlays and only preventsDefault when exiting', () => {
+    document.body.innerHTML = '<div id="root"></div>';
+    const replace = vi.fn();
+    const router = { replace } as unknown as import('vue-router').Router;
+
+    const exitEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    handlePreferencesEscapeKeydown(exitEvent, router, '/preferences');
+    expect(exitEvent.defaultPrevented).toBe(true);
+    expect(replace).toHaveBeenCalled();
+
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    document.body.appendChild(dialog);
+  replace.mockClear();
+    const overlayEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    handlePreferencesEscapeKeydown(overlayEvent, router, '/preferences');
+    expect(overlayEvent.defaultPrevented).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+    dialog.remove();
+
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    replace.mockClear();
+    const editableEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    Object.defineProperty(editableEvent, 'target', { value: input });
+    handlePreferencesEscapeKeydown(editableEvent, router, '/preferences');
+    expect(editableEvent.defaultPrevented).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('exitPreferences replaces with stored return path', () => {
     resetPreferencesReturnForTests();
     recordPreferencesReturnFrom('/log');
@@ -144,6 +194,8 @@ describe('preferences mode', () => {
     const shortcuts = readFileSync(join(process.cwd(), 'app/plugins/app-keyboard-shortcuts.client.ts'), 'utf8');
     expect(shortcuts).toContain('togglePreferences');
     expect(shortcuts).toContain('meta_comma');
+    expect(shortcuts).toContain('handlePreferencesEscapeKeydown');
+    expect(shortcuts).not.toContain('escape:');
 
     const tauriMenu = readFileSync(join(process.cwd(), 'app/plugins/tauri-menu.client.ts'), 'utf8');
     expect(tauriMenu).toContain('togglePreferences');

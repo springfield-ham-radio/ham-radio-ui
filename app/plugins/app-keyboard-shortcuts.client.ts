@@ -1,7 +1,7 @@
 import { sectionDefinition } from '~/utils/app-sections';
 import { sectionIdForDigit } from '~/utils/app-keyboard-shortcuts';
-import { shouldExitPreferencesOnEscape } from '~/utils/preferences-escape';
-import { exitPreferences, isPreferencesRoute, togglePreferences } from '~/utils/preferences-toggle';
+import { handlePreferencesEscapeKeydown } from '~/utils/preferences-escape';
+import { togglePreferences } from '~/utils/preferences-toggle';
 
 export default defineNuxtPlugin(() => {
   const router = useRouter();
@@ -43,19 +43,15 @@ export default defineNuxtPlugin(() => {
     ctrl_comma: () => {
       togglePreferences(router, router.currentRoute.value);
     },
-    escape: () => {
-      const current = router.currentRoute.value;
-
-      if (!isPreferencesRoute(current)) {
-        return;
-      }
-
-      if (!shouldExitPreferencesOnEscape(document.activeElement)) {
-        return;
-      }
-
-      exitPreferences(router);
-    },
   });
 
+  const onPreferencesEscape = (event: KeyboardEvent) => {
+    handlePreferencesEscapeKeydown(event, router, router.currentRoute.value.path);
+  };
+
+  window.addEventListener('keydown', onPreferencesEscape);
+
+  return () => {
+    window.removeEventListener('keydown', onPreferencesEscape);
+  };
 });

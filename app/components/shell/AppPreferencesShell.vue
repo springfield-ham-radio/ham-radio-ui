@@ -10,7 +10,7 @@ import {
   type PreferenceSectionId,
 } from '~/utils/preference-sections';
 import { exitPreferences } from '~/utils/preferences-toggle';
-import { resolvePreferencesReturnTarget, preferencesReturnFullPath } from '~/utils/preferences-return';
+import { preferencesReturnFullPathRef, resolvePreferencesReturnTarget } from '~/utils/preferences-return';
 
 const route = useRoute();
 const router = useRouter();
@@ -30,7 +30,7 @@ const currentSection = computed<PreferenceSectionId>(() => {
   return resolvePreferenceSection(section);
 });
 
-const backTarget = computed(() => resolvePreferencesReturnTarget(preferencesReturnFullPath()));
+const backTarget = computed(() => resolvePreferencesReturnTarget(preferencesReturnFullPathRef.value));
 
 function selectSection(section: PreferenceSectionId): void {
   void router.replace(preferenceSectionLocation(section));
