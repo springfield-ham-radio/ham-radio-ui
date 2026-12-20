@@ -36,7 +36,11 @@ const compactSecondaryAction = computed(
       </h1>
       <slot name="breadcrumb" />
       <slot name="help">
-        <HelpTooltip v-if="help" v-bind="typeof help === 'string' ? { text: help } : help" />
+        <HelpTooltip
+          v-if="help"
+          class="v4-header-help"
+          v-bind="typeof help === 'string' ? { text: help } : help"
+        />
       </slot>
       <slot name="badge">
         <ConnectionStatusBadge

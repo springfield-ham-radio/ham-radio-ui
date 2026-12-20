@@ -15,6 +15,7 @@ vi.mock('../../app/composables/useLandingReady.ts', () => ({
 
 import RadioBoard from '../../app/components/RadioBoard.vue';
 import AppPage from '../../app/components/AppPage.vue';
+import RadioBoardSplitPanes from '../../app/components/shell/RadioBoardSplitPanes.vue';
 import { requiredToggleGroupModel } from '../../app/utils/required-toggle-group-model.ts';
 import { useScrolledShadow } from '../../app/composables/useScrolledShadow.ts';
 
@@ -148,7 +149,7 @@ describe('RadioBoard v4 shell header', () => {
   function mountBoard() {
     return mount(RadioBoard, {
       global: {
-        components: { AppPage },
+        components: { AppPage, RadioBoardSplitPanes },
         stubs: {
           AppUnifiedPageHeader: {
             template: '<header data-test="unified-page-header"><slot name="breadcrumb" /><slot name="secondary" /><slot name="primary" /></header>',

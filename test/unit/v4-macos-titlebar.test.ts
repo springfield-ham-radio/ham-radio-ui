@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
   isMacOverlayTitlebarUi,
   shouldApplyMacTitlebarHeaderInset,
+  V4_MACOS_COLLAPSED_EXPAND_LEFT,
+  V4_MACOS_COLLAPSED_HEADER_PADDING,
+  V4_MACOS_COLLAPSED_EXPAND_TOP,
   V4_MACOS_OVERLAY_TITLEBAR_CLASS,
   V4_MACOS_TRAFFIC_INSET,
+  V4_MACOS_TRAFFIC_LIGHT_POSITION,
 } from '../../app/utils/v4-macos-titlebar.ts';
 
 describe('v4 macOS overlay titlebar', () => {
@@ -40,8 +45,22 @@ describe('v4 macOS overlay titlebar', () => {
     ).toBe(true);
   });
 
-  it('exports stable shell class and traffic inset token', () => {
+  it('exports stable shell class and collapsed titlebar spacing', () => {
     expect(V4_MACOS_OVERLAY_TITLEBAR_CLASS).toBe('v4-macos-overlay-titlebar');
-    expect(V4_MACOS_TRAFFIC_INSET).toBe('5.25rem');
+    expect(V4_MACOS_COLLAPSED_EXPAND_LEFT).toBe('88px');
+    expect(V4_MACOS_COLLAPSED_HEADER_PADDING).toBe('128px');
+    expect(V4_MACOS_COLLAPSED_EXPAND_TOP).toBe('10px');
+    expect(V4_MACOS_TRAFFIC_INSET).toBe('88px');
+    expect(V4_MACOS_TRAFFIC_LIGHT_POSITION).toEqual({ x: 16, y: 26 });
+  });
+
+  it('pins macOS traffic light placement in tauri.conf.json', () => {
+    const tauri = JSON.parse(
+      readFileSync(new URL('../../src-tauri/tauri.conf.json', import.meta.url), 'utf8'),
+    ) as {
+      app: { windows: Array<{ trafficLightPosition?: { x: number; y: number } }> };
+    };
+
+    expect(tauri.app.windows[0]?.trafficLightPosition).toEqual(V4_MACOS_TRAFFIC_LIGHT_POSITION);
   });
 });

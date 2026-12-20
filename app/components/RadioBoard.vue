@@ -382,11 +382,6 @@ const contextPortLabel = computed(() => {
 
 const singleVisibleId = computed(() => contextRadioId.value);
 
-const splitPanes = computed(() => [
-  { side: 'left' as const, id: splitLeftId.value },
-  { side: 'right' as const, id: splitRightId.value },
-]);
-
 function radioForCardId(id: string | undefined) {
   return id ? openRadios.value.find((radio) => radio.id === id) : undefined;
 }
@@ -453,10 +448,12 @@ async function closeRadio(id: string): Promise<void> {
       <UToggleGroup
         v-if="!isPopout"
         v-model="layoutToggle"
+        class="v4-layout-toggle"
         attached
         size="md"
         color="neutral"
         variant="outline"
+        active-color="neutral"
         active-variant="subtle"
         :items="layoutToggleItems"
       />
@@ -546,36 +543,56 @@ async function closeRadio(id: string): Promise<void> {
         <div
           v-if="splitMode"
           ref="pageBody"
-          class="grid min-h-0 min-w-0 flex-1 grid-cols-2 overflow-hidden"
+          class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
           @scroll.passive="onScroll"
         >
-          <section
-            v-for="pane in splitPanes"
-            :key="pane.side"
-            class="flex min-h-0 min-w-0 flex-col overflow-hidden border-default"
-            :class="[pane.side === 'right' ? 'border-s' : '', splitFocus === pane.side ? 'v4-pane-focused' : 'border-t-[3px] border-t-transparent']"
-            :aria-label="pane.side === 'left' ? 'Left pane' : 'Right pane'"
-            @pointerdown="focusSplitPane(pane.side)"
+          <RadioBoardSplitPanes
+            :left-focused="splitFocus === 'left'"
+            :right-focused="splitFocus === 'right'"
+            @focus-left="focusSplitPane('left')"
+            @focus-right="focusSplitPane('right')"
           >
-            <RadioCard
-              v-if="radioForCardId(pane.id)"
-              :key="pane.id"
-              :radio="radioForCardId(pane.id)!"
-              :guest="cardById(pane.id!)?.guest !== undefined"
-              :focused="splitFocus === pane.side"
-              embedded
-              show-popout
-              fill
-              :connection="buildCardConnectionStatus(pane.id!, cardConnectionLookup)"
-              @focus="focusSplitPane(pane.side)"
-              @close="closeSplitPane(pane.side)"
-              @popout="void openRadioPopoutWindow(pane.id!, radioForCardId(pane.id)!.name)"
-              @save-radio="savingGuestCardId = pane.id"
-            />
-            <div v-else class="flex flex-1 items-center justify-center text-sm text-muted">
-              Select a radio in the sidebar for the {{ pane.side }} pane.
-            </div>
-          </section>
+            <template #left>
+              <RadioCard
+                v-if="radioForCardId(splitLeftId)"
+                :key="splitLeftId"
+                :radio="radioForCardId(splitLeftId)!"
+                :guest="cardById(splitLeftId!)?.guest !== undefined"
+                :focused="splitFocus === 'left'"
+                embedded
+                show-popout
+                fill
+                :connection="buildCardConnectionStatus(splitLeftId!, cardConnectionLookup)"
+                @focus="focusSplitPane('left')"
+                @close="closeSplitPane('left')"
+                @popout="void openRadioPopoutWindow(splitLeftId!, radioForCardId(splitLeftId)!.name)"
+                @save-radio="savingGuestCardId = splitLeftId"
+              />
+              <div v-else class="flex flex-1 items-center justify-center text-sm text-muted">
+                Select a radio in the sidebar for the left pane.
+              </div>
+            </template>
+            <template #right>
+              <RadioCard
+                v-if="radioForCardId(splitRightId)"
+                :key="splitRightId"
+                :radio="radioForCardId(splitRightId)!"
+                :guest="cardById(splitRightId!)?.guest !== undefined"
+                :focused="splitFocus === 'right'"
+                embedded
+                show-popout
+                fill
+                :connection="buildCardConnectionStatus(splitRightId!, cardConnectionLookup)"
+                @focus="focusSplitPane('right')"
+                @close="closeSplitPane('right')"
+                @popout="void openRadioPopoutWindow(splitRightId!, radioForCardId(splitRightId)!.name)"
+                @save-radio="savingGuestCardId = splitRightId"
+              />
+              <div v-else class="flex flex-1 items-center justify-center text-sm text-muted">
+                Select a radio in the sidebar for the right pane.
+              </div>
+            </template>
+          </RadioBoardSplitPanes>
         </div>
         <div
           v-else

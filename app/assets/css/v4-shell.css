@@ -1,6 +1,7 @@
 .v4-shell {
   --v4-sidebar-width: 232px;
-  --v4-macos-traffic-inset: 5.25rem;
+  --v4-macos-traffic-inset: 88px;
+  --v4-macos-collapsed-header-padding: 128px;
   --v4-macos-sidebar-header-inset: 4.25rem;
   background: var(--v4-main-bg, #ffffff);
   color: var(--v4-text, #111113);
@@ -8,13 +9,19 @@
 
 /* macOS overlay titlebar: collapsed sidebar — clear traffic lights on expand control and page header. */
 .v4-macos-overlay-titlebar.v4-sidebar-collapsed .v4-collapsed-sidebar-expand {
-  left: var(--v4-macos-traffic-inset);
-  top: 0.625rem;
+  left: 88px;
+  top: 10px;
 }
 
 .v4-macos-overlay-titlebar.v4-sidebar-collapsed .v4-unified-header {
-  padding-inline-start: calc(var(--v4-macos-traffic-inset) + 2.25rem);
+  padding-inline-start: 128px;
 }
+
+.v4-macos-overlay-titlebar.v4-sidebar-collapsed .v4-collapsed-sidebar-expand,
+.v4-macos-overlay-titlebar.v4-sidebar-collapsed .v4-header-help button {
+  color: var(--v4-muted);
+}
+
 
 /* Pop-out and other views without the sidebar band. */
 .v4-radio-popout.v4-macos-overlay-titlebar .v4-unified-header {
@@ -58,6 +65,22 @@
   color: var(--v4-accent-cta-text);
 }
 
+.v4-shell .v4-accent-soft {
+  background: color-mix(in srgb, var(--v4-accent-cta-bg) 14%, transparent);
+  color: var(--v4-accent-tab);
+}
+
+.v4-shell .v4-remove-outline {
+  background: transparent;
+  color: var(--v4-remove-outline-text);
+  border: 1px solid var(--v4-remove-outline-border);
+}
+
+.v4-shell .v4-layout-toggle [data-state='on'] {
+  background: color-mix(in srgb, var(--v4-accent-cta-bg) 14%, transparent) !important;
+  color: var(--v4-accent-tab) !important;
+}
+
 .v4-shell .v4-workspace-bar {
   height: 44px;
 }
@@ -69,6 +92,70 @@
 
 .v4-shell .v4-pane-focused {
   border-top: 3px solid var(--v4-accent-focus-bar);
+}
+
+.v4-shell .v4-split-canvas {
+  background: var(--v4-split-gutter);
+}
+
+.v4-shell .v4-split-pane {
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid var(--v4-split-pane-border);
+  border-top-width: 3px;
+}
+
+.v4-shell .v4-split-pane-focused {
+  background: var(--v4-split-pane-bg-focused);
+  border-top-color: var(--v4-accent-focus-bar);
+  --v4-pane-header-bg: var(--v4-split-pane-header-focused);
+}
+
+.v4-shell .v4-split-pane-unfocused {
+  background: var(--v4-split-pane-bg-unfocused);
+  border-top-color: transparent;
+  --v4-pane-header-bg: var(--v4-split-pane-header-unfocused);
+}
+
+.v4-shell .v4-split-resize-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.v4-shell .v4-split-resize-pill {
+  width: 4px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--v4-split-handle);
+  transition: background-color 120ms ease;
+}
+
+.v4-shell .v4-split-resize-handle:hover .v4-split-resize-pill,
+.v4-shell .v4-split-resize-handle-active .v4-split-resize-pill {
+  background: var(--v4-accent-tab);
+}
+
+.v4-shell .v4-collapsed-sidebar-expand {
+  position: absolute;
+  z-index: 20;
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  padding: 0;
+  color: var(--v4-muted);
+  cursor: pointer;
+}
+
+.v4-shell .v4-collapsed-sidebar-expand:hover {
+  background: var(--v4-macos-titlebar-hover);
 }
 
 .v4-shell .v4-status-live {

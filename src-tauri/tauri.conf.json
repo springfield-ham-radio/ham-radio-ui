@@ -24,7 +24,11 @@
         "dragDropEnabled": true,
         "backgroundThrottling": "disabled",
         "titleBarStyle": "Overlay",
-        "hiddenTitle": true
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 16,
+          "y": 26
+        }
       }
     ],
     "security": {

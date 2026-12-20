@@ -19,16 +19,15 @@
     >
       <AppShellSidebar />
       <div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-tauri-drag-region>
-        <UButton
+        <button
           v-if="sidebarCollapsed"
-          class="v4-collapsed-sidebar-expand v4-focus-ring v4-no-drag absolute left-2 top-2 z-20"
-          icon="i-lucide-panel-left-open"
-          color="neutral"
-          variant="outline"
-          size="sm"
+          type="button"
+          class="v4-collapsed-sidebar-expand v4-focus-ring v4-no-drag"
           aria-label="Show sidebar"
           @click="toggleSidebar"
-        />
+        >
+          <UIcon name="i-lucide-panel-left-open" class="size-[18px]" />
+        </button>
         <div class="v4-no-drag shrink-0">
           <DriverModuleUpdateAlert />
           <EmptyCatalogBanner />

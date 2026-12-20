@@ -24,6 +24,13 @@ export interface V4NeutralTokens {
   mutedText: string;
   controlBorder: string;
   cardBg: string;
+  splitGutter: string;
+  splitPaneUnfocused: string;
+  splitPaneUnfocusedHeader: string;
+  splitPaneFocused: string;
+  splitPaneFocusedHeader: string;
+  splitPaneBorder: string;
+  splitHandle: string;
 }
 
 const LIGHT_NEUTRALS: V4NeutralTokens = {
@@ -34,6 +41,13 @@ const LIGHT_NEUTRALS: V4NeutralTokens = {
   mutedText: '#4b4b55',
   controlBorder: '#7c7c88',
   cardBg: '#ffffff',
+  splitGutter: '#e3e3e9',
+  splitPaneUnfocused: '#f6f6f8',
+  splitPaneUnfocusedHeader: '#eeeef1',
+  splitPaneFocused: '#ffffff',
+  splitPaneFocusedHeader: '#f7f7f9',
+  splitPaneBorder: '#6f6f7b',
+  splitHandle: '#5c5c68',
 };
 
 const DARK_NEUTRALS: V4NeutralTokens = {
@@ -44,6 +58,13 @@ const DARK_NEUTRALS: V4NeutralTokens = {
   mutedText: '#a8a8b3',
   controlBorder: '#6e6e7c',
   cardBg: '#1c1c21',
+  splitGutter: '#0a0a0d',
+  splitPaneUnfocused: '#151518',
+  splitPaneUnfocusedHeader: '#1a1a1f',
+  splitPaneFocused: '#1c1c21',
+  splitPaneFocusedHeader: '#222228',
+  splitPaneBorder: '#767684',
+  splitHandle: '#a1a1ad',
 };
 
 const ACCENT_BY_MODE: Record<V4AccentPreset, { light: V4AccentTokens; dark: V4AccentTokens }> = {
@@ -165,6 +186,16 @@ export function v4ThemeCssVariables(preset: V4AccentPreset, dark: boolean): Reco
     '--v4-status-warning-bg': dark ? '#422006' : '#fef3c7',
     '--v4-status-warning-border': dark ? '#b45309' : '#b45309',
     '--v4-focus-ring': accent.focusBar,
+    '--v4-split-gutter': neutral.splitGutter,
+    '--v4-split-pane-bg-unfocused': neutral.splitPaneUnfocused,
+    '--v4-split-pane-header-unfocused': neutral.splitPaneUnfocusedHeader,
+    '--v4-split-pane-bg-focused': neutral.splitPaneFocused,
+    '--v4-split-pane-header-focused': neutral.splitPaneFocusedHeader,
+    '--v4-split-pane-border': neutral.splitPaneBorder,
+    '--v4-split-handle': neutral.splitHandle,
+    '--v4-remove-outline-text': dark ? '#fca5a5' : '#991b1b',
+    '--v4-remove-outline-border': dark ? '#ef4444' : '#b91c1c',
+    '--v4-macos-titlebar-hover': dark ? '#26262c' : '#ececef',
   };
 }
 

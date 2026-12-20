@@ -1,11 +1,21 @@
 /** CSS class on the shell when macOS overlay traffic lights need horizontal clearance. */
 export const V4_MACOS_OVERLAY_TITLEBAR_CLASS = 'v4-macos-overlay-titlebar';
 
-/** Left clearance for native traffic lights (overlay titlebar). */
-export const V4_MACOS_TRAFFIC_INSET = '5.25rem';
+/** Collapsed expand control — 20px gap after traffic lights (overlay at x: 16). */
+export const V4_MACOS_COLLAPSED_EXPAND_LEFT = '88px';
+
+/** Collapsed unified header padding (expand left + 32px control + 8px gap). */
+export const V4_MACOS_COLLAPSED_HEADER_PADDING = '128px';
+
+/** Pop-out / generic traffic-light clearance. */
+export const V4_MACOS_TRAFFIC_INSET = V4_MACOS_COLLAPSED_EXPAND_LEFT;
 
 /** Sidebar header uses slightly less inset when expanded (matches prior ps-[4.25rem]). */
 export const V4_MACOS_SIDEBAR_HEADER_INSET = '4.25rem';
+
+export const V4_MACOS_COLLAPSED_EXPAND_TOP = '10px';
+
+export const V4_MACOS_TRAFFIC_LIGHT_POSITION = { x: 16, y: 26 } as const;
 
 export function isMacOverlayTitlebarUi(options: {
   platform: string;
