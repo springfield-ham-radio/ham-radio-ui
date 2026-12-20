@@ -137,6 +137,11 @@ describe('RadioWorkspace channels toolbar markup', () => {
   it('shows contextual selection bar and copy tooltip wiring', () => {
     expect(workspaceSource).toContain('v4-channel-selection-bar');
     expect(workspaceSource).toContain('v-if="selectedCount > 0"');
+    expect(workspaceSource).toContain('label="Clear"');
+    expect(workspaceSource).toContain('icon="i-lucide-x"');
+    expect(workspaceSource).toContain('v4-selection-bar-secondary v4-control-8');
+    expect(workspaceSource).toContain('variant="outline"');
+    expect(workspaceSource).not.toMatch(/label="Clear"[^>]*variant="ghost"/);
     expect(workspaceSource).toContain('label="Copy to radio…"');
     expect(workspaceSource).toContain('label="Move to slot…"');
     expect(workspaceSource).toContain(':text="copyToAnotherRadioTooltip"');

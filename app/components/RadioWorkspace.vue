@@ -2063,7 +2063,15 @@ async function onSaveSerialLog(): Promise<void> {
             class="v4-channel-selection-bar mb-2 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5"
           >
             <span class="text-xs font-semibold tabular-nums">{{ selectedCount }} selected</span>
-            <UButton color="neutral" variant="ghost" size="xs" label="Clear" @click="clearRowSelection" />
+            <UButton
+              icon="i-lucide-x"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              class="v4-selection-bar-secondary v4-control-8"
+              label="Clear"
+              @click="clearRowSelection"
+            />
             <USeparator orientation="vertical" class="h-4" />
             <UButton
               icon="i-lucide-arrow-right-left"
