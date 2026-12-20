@@ -25,7 +25,7 @@ const emit = defineEmits<{
   confirm: [mapping: { columnMap: CsvColumnMap; txMode: CsvTxMode; rowKind: SavedChannelKind }];
 }>();
 
-const NONE = '';
+const NONE = '__none__';
 
 const txModeItems = [
   { label: 'TX frequency column', value: 'tx-column' as const },
@@ -52,7 +52,9 @@ const renameName = ref('');
 
 const headerItems = computed(() => [
   { label: 'Not mapped', value: NONE },
-  ...headers.value.map((header) => ({ label: header || '(blank)', value: header })),
+  ...headers.value
+    .filter((header) => header.trim().length > 0)
+    .map((header) => ({ label: header, value: header })),
 ]);
 
 const presetItems = computed(() => [
@@ -73,6 +75,7 @@ watch(
 
     loadFromText();
   },
+  { immediate: true },
 );
 
 function loadFromText(): void {
@@ -114,7 +117,16 @@ function applyPreset(preset: CsvColumnMappingPreset): void {
   renameName.value = preset.name;
 }
 
+function mappedSelectValue(value: string | undefined): string {
+  return value?.trim() ? value : NONE;
+}
+
 function onPresetChange(id: string): void {
+  if (!id || id === NONE) {
+    selectedPresetId.value = NONE;
+    return;
+  }
+
   selectedPresetId.value = id;
   const preset = presets.value.find((entry) => entry.id === id);
 
@@ -126,7 +138,7 @@ function onPresetChange(id: string): void {
 function setMapped(key: keyof CsvColumnMap, value: string): void {
   const next = { ...columnMap.value };
 
-  if (!value) {
+  if (!value || value === NONE) {
     delete next[key];
   } else {
     next[key] = value;
@@ -157,7 +169,7 @@ function savePreset(): void {
 }
 
 function renamePreset(): void {
-  if (!selectedPreset.value) {
+  if (!selectedPreset.value || !renameName.value.trim()) {
     return;
   }
 
@@ -213,7 +225,7 @@ function confirm(): void {
               :items="presetItems"
               value-key="value"
               class="w-full"
-              @update:model-value="onPresetChange(String($event ?? ''))"
+              @update:model-value="onPresetChange(String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="Save as">
@@ -227,7 +239,13 @@ function confirm(): void {
           <UFormField label="Rename" class="min-w-48 flex-1">
             <UInput v-model="renameName" class="w-full" />
           </UFormField>
-          <UButton color="neutral" variant="outline" label="Rename" @click="renamePreset" />
+          <UButton
+            color="neutral"
+            variant="outline"
+            label="Rename"
+            :disabled="!renameName.trim()"
+            @click="renamePreset"
+          />
           <UButton color="error" variant="outline" label="Delete" @click="deletePreset" />
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
@@ -241,175 +259,175 @@ function confirm(): void {
         <div class="grid gap-3 sm:grid-cols-2">
           <UFormField label="RX frequency (MHz)" required>
             <USelect
-              :model-value="columnMap.rxFrequency ?? NONE"
+              :model-value="mappedSelectValue(columnMap.rxFrequency)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('rxFrequency', String($event ?? ''))"
+              @update:model-value="setMapped('rxFrequency', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField v-if="txMode === 'tx-column'" label="TX frequency (MHz)" required>
             <USelect
-              :model-value="columnMap.txFrequency ?? NONE"
+              :model-value="mappedSelectValue(columnMap.txFrequency)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('txFrequency', String($event ?? ''))"
+              @update:model-value="setMapped('txFrequency', String($event ?? NONE))"
             />
           </UFormField>
           <template v-else-if="txMode === 'chirp-duplex'">
             <UFormField label="Duplex" required>
               <USelect
-                :model-value="columnMap.duplex ?? NONE"
+                :model-value="mappedSelectValue(columnMap.duplex)"
                 :items="headerItems"
                 value-key="value"
                 class="w-full"
-                @update:model-value="setMapped('duplex', String($event ?? ''))"
+                @update:model-value="setMapped('duplex', String($event ?? NONE))"
               />
             </UFormField>
             <UFormField label="Offset" required>
               <USelect
-                :model-value="columnMap.offset ?? NONE"
+                :model-value="mappedSelectValue(columnMap.offset)"
                 :items="headerItems"
                 value-key="value"
                 class="w-full"
-                @update:model-value="setMapped('offset', String($event ?? ''))"
+                @update:model-value="setMapped('offset', String($event ?? NONE))"
               />
             </UFormField>
           </template>
           <UFormField v-else label="Input Freq" required>
             <USelect
-              :model-value="columnMap.inputFrequency ?? NONE"
+              :model-value="mappedSelectValue(columnMap.inputFrequency)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('inputFrequency', String($event ?? ''))"
+              @update:model-value="setMapped('inputFrequency', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="Name">
             <USelect
-              :model-value="columnMap.name ?? NONE"
+              :model-value="mappedSelectValue(columnMap.name)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('name', String($event ?? ''))"
+              @update:model-value="setMapped('name', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="Callsign">
             <USelect
-              :model-value="columnMap.callsign ?? NONE"
+              :model-value="mappedSelectValue(columnMap.callsign)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('callsign', String($event ?? ''))"
+              @update:model-value="setMapped('callsign', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="Notes">
             <USelect
-              :model-value="columnMap.notes ?? NONE"
+              :model-value="mappedSelectValue(columnMap.notes)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('notes', String($event ?? ''))"
+              @update:model-value="setMapped('notes', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="TX tone">
             <USelect
-              :model-value="columnMap.txTone ?? NONE"
+              :model-value="mappedSelectValue(columnMap.txTone)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('txTone', String($event ?? ''))"
+              @update:model-value="setMapped('txTone', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="TX tone type">
             <USelect
-              :model-value="columnMap.txToneType ?? NONE"
+              :model-value="mappedSelectValue(columnMap.txToneType)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('txToneType', String($event ?? ''))"
+              @update:model-value="setMapped('txToneType', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="TX tone value">
             <USelect
-              :model-value="columnMap.txToneValue ?? NONE"
+              :model-value="mappedSelectValue(columnMap.txToneValue)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('txToneValue', String($event ?? ''))"
+              @update:model-value="setMapped('txToneValue', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="RX tone">
             <USelect
-              :model-value="columnMap.rxTone ?? NONE"
+              :model-value="mappedSelectValue(columnMap.rxTone)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('rxTone', String($event ?? ''))"
+              @update:model-value="setMapped('rxTone', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="RX tone type">
             <USelect
-              :model-value="columnMap.rxToneType ?? NONE"
+              :model-value="mappedSelectValue(columnMap.rxToneType)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('rxToneType', String($event ?? ''))"
+              @update:model-value="setMapped('rxToneType', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="RX tone value">
             <USelect
-              :model-value="columnMap.rxToneValue ?? NONE"
+              :model-value="mappedSelectValue(columnMap.rxToneValue)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('rxToneValue', String($event ?? ''))"
+              @update:model-value="setMapped('rxToneValue', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="Latitude">
             <USelect
-              :model-value="columnMap.latitude ?? NONE"
+              :model-value="mappedSelectValue(columnMap.latitude)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('latitude', String($event ?? ''))"
+              @update:model-value="setMapped('latitude', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="Longitude">
             <USelect
-              :model-value="columnMap.longitude ?? NONE"
+              :model-value="mappedSelectValue(columnMap.longitude)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('longitude', String($event ?? ''))"
+              @update:model-value="setMapped('longitude', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="Maidenhead grid">
             <USelect
-              :model-value="columnMap.grid ?? NONE"
+              :model-value="mappedSelectValue(columnMap.grid)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('grid', String($event ?? ''))"
+              @update:model-value="setMapped('grid', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="Use">
             <USelect
-              :model-value="columnMap.use ?? NONE"
+              :model-value="mappedSelectValue(columnMap.use)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('use', String($event ?? ''))"
+              @update:model-value="setMapped('use', String($event ?? NONE))"
             />
           </UFormField>
           <UFormField label="On-air">
             <USelect
-              :model-value="columnMap.onAir ?? NONE"
+              :model-value="mappedSelectValue(columnMap.onAir)"
               :items="headerItems"
               value-key="value"
               class="w-full"
-              @update:model-value="setMapped('onAir', String($event ?? ''))"
+              @update:model-value="setMapped('onAir', String($event ?? NONE))"
             />
           </UFormField>
         </div>

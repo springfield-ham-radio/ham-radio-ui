@@ -104,7 +104,7 @@ describe('ChannelCsvMappingDialog mount', () => {
     expect(values.length).toBeGreaterThan(0);
     expect(values.every((value) => value !== '')).toBe(true);
 
-    const preview = readFileSync(new URL('../../app/components/ChannelCsvPreviewDialog.vue', import.meta.url), 'utf8');
+    const preview = readFileSync('app/components/ChannelCsvPreviewDialog.vue', 'utf8');
     expect(preview).not.toMatch(/value:\s*['"]{2}/);
     expect(preview).not.toContain('<USelect');
   });
