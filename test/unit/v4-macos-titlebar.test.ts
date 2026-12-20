@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import {
   isMacOverlayTitlebarUi,
   shouldApplyMacTitlebarHeaderInset,
+  V4_COLLAPSED_EXPAND_LEFT,
+  V4_COLLAPSED_HEADER_PADDING,
   V4_MACOS_COLLAPSED_EXPAND_LEFT,
   V4_MACOS_COLLAPSED_HEADER_PADDING,
   V4_MACOS_COLLAPSED_EXPAND_TOP,
@@ -47,6 +49,8 @@ describe('v4 macOS overlay titlebar', () => {
 
   it('exports stable shell class and collapsed titlebar spacing', () => {
     expect(V4_MACOS_OVERLAY_TITLEBAR_CLASS).toBe('v4-macos-overlay-titlebar');
+    expect(V4_COLLAPSED_EXPAND_LEFT).toBe('8px');
+    expect(V4_COLLAPSED_HEADER_PADDING).toBe('48px');
     expect(V4_MACOS_COLLAPSED_EXPAND_LEFT).toBe('88px');
     expect(V4_MACOS_COLLAPSED_HEADER_PADDING).toBe('128px');
     expect(V4_MACOS_COLLAPSED_EXPAND_TOP).toBe('10px');

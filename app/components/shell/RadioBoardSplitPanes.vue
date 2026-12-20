@@ -128,11 +128,7 @@ function onHandleKeyDown(event: KeyboardEvent): void {
       padding: `${SPLIT_CANVAS_PADDING.top}px ${SPLIT_CANVAS_PADDING.right}px ${SPLIT_CANVAS_PADDING.bottom}px ${SPLIT_CANVAS_PADDING.left}px`,
     }"
   >
-    <div
-      data-v4-split-row
-      class="flex min-h-0 min-w-0 flex-1 items-stretch"
-      :style="{ columnGap: `${SPLIT_GUTTER_PX}px` }"
-    >
+    <div data-v4-split-row class="flex min-h-0 min-w-0 flex-1 items-stretch">
       <section
         class="v4-split-pane v4-no-drag flex min-h-0 min-w-0 flex-col overflow-hidden"
         :class="leftFocused ? 'v4-split-pane-focused' : 'v4-split-pane-unfocused'"

@@ -1,6 +1,10 @@
 /** CSS class on the shell when macOS overlay traffic lights need horizontal clearance. */
 export const V4_MACOS_OVERLAY_TITLEBAR_CLASS = 'v4-macos-overlay-titlebar';
 
+/** Non-macOS collapsed expand / header spacing (8px + 32px control + 8px gap). */
+export const V4_COLLAPSED_EXPAND_LEFT = '8px';
+export const V4_COLLAPSED_HEADER_PADDING = '48px';
+
 /** Collapsed expand control — 20px gap after traffic lights (overlay at x: 16). */
 export const V4_MACOS_COLLAPSED_EXPAND_LEFT = '88px';
 

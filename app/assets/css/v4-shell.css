@@ -7,6 +7,16 @@
   color: var(--v4-text, #111113);
 }
 
+/* Collapsed sidebar expand + header clearance (non-macOS default; macOS overlay overrides below). */
+.v4-shell.v4-sidebar-collapsed .v4-collapsed-sidebar-expand {
+  left: 8px;
+  top: 10px;
+}
+
+.v4-shell.v4-sidebar-collapsed .v4-unified-header {
+  padding-inline-start: 48px;
+}
+
 /* macOS overlay titlebar: collapsed sidebar — clear traffic lights on expand control and page header. */
 .v4-macos-overlay-titlebar.v4-sidebar-collapsed .v4-collapsed-sidebar-expand {
   left: 88px;
@@ -102,18 +112,16 @@
   box-sizing: border-box;
   border-radius: 8px;
   border: 1px solid var(--v4-split-pane-border);
-  border-top-width: 3px;
 }
 
 .v4-shell .v4-split-pane-focused {
   background: var(--v4-split-pane-bg-focused);
-  border-top-color: var(--v4-accent-focus-bar);
+  box-shadow: inset 0 3px 0 0 var(--v4-accent-focus-bar);
   --v4-pane-header-bg: var(--v4-split-pane-header-focused);
 }
 
 .v4-shell .v4-split-pane-unfocused {
   background: var(--v4-split-pane-bg-unfocused);
-  border-top-color: transparent;
   --v4-pane-header-bg: var(--v4-split-pane-header-unfocused);
 }
 
