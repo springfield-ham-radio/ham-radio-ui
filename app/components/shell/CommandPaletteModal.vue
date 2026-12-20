@@ -7,6 +7,9 @@ import {
   type CommandPaletteItem,
 } from '~/utils/command-palette';
 import { sectionDefinition } from '~/utils/app-sections';
+import { navigationShortcutSummaryLines } from '~/utils/keyboard-shortcuts-reference';
+import { runtimePlatform } from '~/utils/runtime-platform';
+import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 
 const router = useRouter();
 const { open, hide } = useCommandPalette();
@@ -16,6 +19,11 @@ const { panels: developerPanels } = useDeveloperPanels();
 
 const query = ref('');
 const activeIndex = ref(0);
+
+const macUi = computed(
+  () => runtimePlatform() === 'macos' || (!isTauriRuntime() && navigator.platform.includes('Mac')),
+);
+const shortcutSummary = computed(() => navigationShortcutSummaryLines(macUi.value));
 
 const openRadios = computed(() => {
   return cards.value.flatMap((card) => {
@@ -39,7 +47,7 @@ const openRadios = computed(() => {
 });
 
 const allItems = computed<CommandPaletteItem[]>(() => {
-  const items = [...sectionPaletteItems(), ...preferencesPaletteItems()];
+  const items = [...sectionPaletteItems(macUi.value), ...preferencesPaletteItems()];
 
   items.push(
     ...openRadioPaletteItems(openRadios.value, (radioId) => {
@@ -167,6 +175,15 @@ onBeforeUnmount(() => {
           </li>
           <li v-if="filtered.length === 0" class="px-3 py-6 text-center text-sm text-muted">No matches</li>
         </ul>
+        <p
+          v-if="!query.trim()"
+          class="border-t border-default px-1 pt-2 text-[11px] leading-relaxed text-muted"
+          data-test="command-palette-shortcut-hints"
+        >
+          <span v-for="(line, lineIndex) in shortcutSummary" :key="line">
+            {{ line }}<template v-if="lineIndex < shortcutSummary.length - 1"> · </template>
+          </span>
+        </p>
       </div>
     </template>
   </UModal>

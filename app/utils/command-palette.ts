@@ -1,4 +1,4 @@
-import { APP_SECTIONS, type AppSectionId } from '~/utils/app-sections';
+import { APP_SECTIONS, sectionShortcutLabel, type AppSectionId } from '~/utils/app-sections';
 
 export interface CommandPaletteItem {
   id: string;
@@ -22,10 +22,11 @@ export const PREFERENCES_PALETTE_SECTIONS: readonly { id: string; label: string 
   { id: 'updates', label: 'Updates' },
 ];
 
-export function sectionPaletteItems(): CommandPaletteItem[] {
+export function sectionPaletteItems(mac = false): CommandPaletteItem[] {
   return APP_SECTIONS.map((section) => ({
     id: `section-${section.id}`,
     label: section.label,
+    description: sectionShortcutLabel(section.id, mac),
     group: 'Sections',
     to: section.path,
     keywords: [section.id],

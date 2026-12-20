@@ -12,6 +12,12 @@ import {
   type SplitPaneSide,
 } from '~/utils/radio-board-split';
 import {
+  planOpenRadioBySidebarIndex,
+  planOpenRadioCycle,
+  type OpenRadioActivationPlan,
+  type RadioBoardShortcutContext,
+} from '~/utils/radio-board-open-shortcuts';
+import {
   focusedCardAfterHydrate,
   hydratedBoardCards,
   persistedBoardOpenIds,
@@ -320,6 +326,44 @@ export function useRadioBoard() {
     transferCardId.value = undefined;
   }
 
+  function keyboardShortcutContext(): RadioBoardShortcutContext {
+    return {
+      cardIds: cards.value.map((card) => card.id),
+      layout: layout.value,
+      split: splitAssignment(),
+      focusedCardId: focusedCardId.value,
+    };
+  }
+
+  function applyOpenRadioActivationPlan(plan: OpenRadioActivationPlan): boolean {
+    if (plan.kind === 'noop') {
+      return false;
+    }
+
+    if (plan.focusSplitPane) {
+      focusSplitPane(plan.focusSplitPane);
+      return true;
+    }
+
+    if (plan.splitAssignment) {
+      applySplitAssignment(plan.splitAssignment);
+      focusedCardId.value = plan.cardId;
+      persist();
+      return true;
+    }
+
+    focusCard(plan.cardId);
+    return true;
+  }
+
+  function jumpToOpenRadioBySidebarIndex(oneBasedIndex: number): boolean {
+    return applyOpenRadioActivationPlan(planOpenRadioBySidebarIndex(keyboardShortcutContext(), oneBasedIndex));
+  }
+
+  function cycleOpenRadio(direction: 'next' | 'prev'): boolean {
+    return applyOpenRadioActivationPlan(planOpenRadioCycle(keyboardShortcutContext(), direction));
+  }
+
   return {
     cards,
     layout,
@@ -344,5 +388,7 @@ export function useRadioBoard() {
     setCatPort,
     beginTransfer,
     clearTransfer,
+    jumpToOpenRadioBySidebarIndex,
+    cycleOpenRadio,
   };
 }

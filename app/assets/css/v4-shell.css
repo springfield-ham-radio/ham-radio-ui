@@ -70,6 +70,27 @@
   color: var(--v4-sidebar-active-text);
 }
 
+.v4-sidebar-open-radio-row .v4-sidebar-radio-popout {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.v4-sidebar-open-radio-row .v4-sidebar-radio-shortcut-hint {
+  opacity: 1;
+}
+
+.v4-sidebar-open-radio-row:hover .v4-sidebar-radio-popout,
+.v4-sidebar-open-radio-row:focus-within .v4-sidebar-radio-popout {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.v4-sidebar-open-radio-row:hover .v4-sidebar-radio-shortcut-hint,
+.v4-sidebar-open-radio-row:focus-within .v4-sidebar-radio-shortcut-hint {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .v4-shell .v4-accent-cta,
 .v4-accent-cta {
   background: var(--v4-accent-cta-bg);

@@ -20,6 +20,7 @@ import {
 import { cardIdInSplitPane, layoutUsesSplit, splitPaneLabel } from '~/utils/radio-board-split';
 import { openRadioPopoutWindow } from '~/utils/radio-popout-window';
 import { savedRadioModelLabel } from '~/utils/saved-radios';
+import { sidebarOpenRadioShortcutHint } from '~/utils/keyboard-shortcuts-reference';
 
 const router = useRouter();
 const route = useRoute();
@@ -70,7 +71,7 @@ const splitAssignment = computed(() => ({
 }));
 
 const openRadiosForSidebar = computed(() => {
-  return cards.value.flatMap((card) => {
+  return cards.value.flatMap((card, cardIndex) => {
     let name = '';
     let model = '';
 
@@ -95,6 +96,8 @@ const openRadiosForSidebar = computed(() => {
     const unsavedCount = cardMemoryUnsavedCount(card.id);
     const paneLabel = pane ? splitPaneLabel(pane) : undefined;
 
+    const sidebarIndex = cardIndex + 1;
+
     return [
       {
         id: card.id,
@@ -103,6 +106,7 @@ const openRadiosForSidebar = computed(() => {
         live: connection.state === 'connected',
         paneLabel,
         unsavedCount,
+        shortcutHint: sidebarOpenRadioShortcutHint(sidebarIndex, macUi.value),
         shown:
           route.path === '/' &&
           (layoutUsesSplit(layout.value) ? pane !== undefined : focusedCardId.value === card.id),
@@ -231,7 +235,7 @@ function showSection(sectionId: AppSectionId): boolean {
               >
                 <li v-for="radio in openRadiosForSidebar" :key="radio.id">
                   <div
-                    class="relative flex min-h-10 items-center gap-2 rounded-lg px-2 py-1"
+                    class="v4-sidebar-open-radio-row group relative flex min-h-10 items-center gap-2 rounded-lg px-2 py-1"
                     :class="radio.shown ? 'v4-sidebar-nav-active' : ''"
                   >
                     <button
@@ -263,15 +267,23 @@ function showSection(sectionId: AppSectionId): boolean {
                         {{ radio.unsavedCount }}
                       </span>
                     </button>
-                    <UButton
-                      class="v4-focus-ring v4-touch-target shrink-0"
-                      icon="i-lucide-external-link"
-                      color="neutral"
-                      variant="ghost"
-                      size="sm"
-                      aria-label="Pop out radio"
-                      @click.stop="void popoutRadio(radio.id, radio.name)"
-                    />
+                    <span
+                      v-if="radio.shortcutHint"
+                      class="v4-sidebar-radio-shortcut-hint shrink-0 text-[11px] font-medium tabular-nums text-muted"
+                    >
+                      {{ radio.shortcutHint }}
+                    </span>
+                    <UTooltip text="Pop out radio">
+                      <UButton
+                        class="v4-sidebar-radio-popout v4-focus-ring v4-touch-target shrink-0"
+                        icon="i-lucide-external-link"
+                        color="neutral"
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Pop out radio"
+                        @click.stop="void popoutRadio(radio.id, radio.name)"
+                      />
+                    </UTooltip>
                   </div>
                 </li>
               </ul>
