@@ -103,6 +103,24 @@
   height: 44px;
 }
 
+.v4-shell .v4-channels-toolbar {
+  height: 44px;
+  min-height: 44px;
+}
+
+.v4-shell .v4-channel-selection-bar {
+  background: color-mix(in srgb, var(--v4-accent-cta-bg) 12%, transparent);
+  border-color: color-mix(in srgb, var(--v4-accent-cta-bg) 35%, transparent);
+}
+
+.dark .v4-shell .v4-channel-warning-banner {
+  border-color: #d97706;
+}
+
+.dark .v4-shell .v4-channel-selection-bar .v4-selection-bar-secondary {
+  border-color: #8a8a98;
+}
+
 .v4-shell .v4-workspace-tab-active {
   color: var(--v4-accent-tab) !important;
   border-bottom-color: var(--v4-accent-tab);
