@@ -376,7 +376,7 @@ function onStopSession(): void {
 </script>
 
 <template>
-  <div class="flex shrink-0 items-center gap-2">
+  <div class="v4-session-actions flex shrink-0 items-center gap-2">
     <ConnectionStatusBadge
       v-if="connectionStatus"
       :status="connectionStatus"
@@ -393,6 +393,7 @@ function onStopSession(): void {
         color="neutral"
         variant="outline"
         size="sm"
+        class="v4-control-8"
         icon="i-lucide-circle-stop"
         :label="compactAction === true ? undefined : 'Stop session'"
         aria-label="Stop session"
@@ -418,6 +419,7 @@ function onStopSession(): void {
         color="neutral"
         variant="outline"
         size="sm"
+        class="v4-control-8"
         icon="i-lucide-arrow-left-right"
         :label="compactAction === true ? undefined : switchLabel"
         :aria-label="switchLabel"
@@ -436,6 +438,7 @@ function onStopSession(): void {
           color="neutral"
           variant="outline"
           size="sm"
+          class="v4-control-8"
           icon="i-lucide-cable"
           :label="compactAction === true ? undefined : connectActionLabel"
           :aria-label="connectActionLabel"
@@ -453,6 +456,7 @@ function onStopSession(): void {
         color="neutral"
         variant="outline"
         size="sm"
+        class="v4-control-8"
         icon="i-lucide-cable"
         :label="compactAction === true ? undefined : connectActionLabel"
         :aria-label="connectActionLabel"
@@ -469,7 +473,7 @@ function onStopSession(): void {
       size="sm"
       icon="i-lucide-check"
       :label="compactAction === true ? undefined : 'Connected'"
-      class="v4-session-connected pointer-events-none"
+      class="v4-session-connected v4-control-8 pointer-events-none"
       aria-disabled="true"
       tabindex="-1"
     />
@@ -479,6 +483,7 @@ function onStopSession(): void {
         color="neutral"
         variant="outline"
         size="sm"
+        class="v4-control-8"
         icon="i-lucide-unplug"
         :label="compactAction === true ? undefined : 'Disconnect'"
         aria-label="Disconnect"

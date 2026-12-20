@@ -157,7 +157,7 @@ const compactCardAction = computed(
           >
             <span
               v-if="paneConnection.state === 'connected'"
-              class="v4-status-live inline-flex items-center gap-1 rounded-lg px-1.5 py-px font-bold"
+              class="v4-status-live v4-control-8 inline-flex items-center gap-1 px-1.5 py-px font-bold"
             >
               <UIcon name="i-lucide-check-circle" class="size-3" />
               Live
@@ -168,7 +168,7 @@ const compactCardAction = computed(
             </span>
             <span
               v-if="unsavedCount > 0"
-              class="v4-status-warning inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold"
+              class="v4-status-warning v4-control-8 inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold"
             >
               <UIcon name="i-lucide-triangle-alert" class="size-3" />
               {{ unsavedCount }} unsaved

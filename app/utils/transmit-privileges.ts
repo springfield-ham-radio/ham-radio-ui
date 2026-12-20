@@ -61,7 +61,24 @@ interface LicenseClass {
 
 const LICENSE_CLASSES = licenseClasses as LicenseClass[];
 const FRS_LICENSE_CLASS_ID = LICENSE_CLASSES.find((licenseClass) => licenseClass.name === 'FRS')?.id;
+const GENERAL_LICENSE_CLASS_ID = LICENSE_CLASSES.find((licenseClass) => licenseClass.name === 'General')?.id;
+const EXTRA_LICENSE_CLASS_ID = LICENSE_CLASSES.find((licenseClass) => licenseClass.name === 'Amateur Extra')?.id;
 const HAM_CLASS_NAMES = new Set(['Technician', 'General', 'Amateur Extra', 'Advanced (Grandfathered)', 'Novice (Grandfathered)']);
+
+/** ARRL Extra-only CW/data segments within wider band envelopes (20m / 40m). */
+const EXTRA_ONLY_CW_SEGMENT_HZ = new Set([14_010_000, 7_010_000]);
+
+function isGeneralOnExtraOnlyCwSegment(frequencyHz: number, classIds: readonly string[]): boolean {
+  if (!EXTRA_ONLY_CW_SEGMENT_HZ.has(Math.round(frequencyHz))) {
+    return false;
+  }
+
+  if (!GENERAL_LICENSE_CLASS_ID || !EXTRA_LICENSE_CLASS_ID) {
+    return false;
+  }
+
+  return classIds.includes(GENERAL_LICENSE_CLASS_ID) && !classIds.includes(EXTRA_LICENSE_CLASS_ID);
+}
 
 export interface TransmitPrivilegeWarning {
   title: string;
@@ -126,12 +143,24 @@ export function transmitPrivilegeWarning(
     return undefined;
   }
 
+  const frequencyMHz = `${(frequencyHz / 1_000_000).toFixed(4)} MHz`;
+
+  if (isGeneralOnExtraOnlyCwSegment(frequencyHz, options.classIds)) {
+    const band = findBandByFrequency(frequencyHz);
+    const bandName = band ? displayBandName(band.name) : bandNameForFrequency(frequencyHz) || frequencyMHz;
+
+    return {
+      title: `Outside ${options.label || 'your license'} privileges`,
+      bandLabel: band ? `${bandName} · ${frequencyMHz}` : frequencyMHz,
+      detail: `Transmit on ${bandName} requires an Amateur Extra license.`,
+    };
+  }
+
   if (isTransmitAllowed(frequencyHz, options.classIds)) {
     return undefined;
   }
 
   const band = findBandByFrequency(frequencyHz);
-  const frequencyMHz = `${(frequencyHz / 1_000_000).toFixed(4)} MHz`;
   const label = options.label || 'your license';
 
   if (!band) {

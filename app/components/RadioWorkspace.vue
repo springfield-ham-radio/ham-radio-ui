@@ -1760,10 +1760,10 @@ async function onSaveSerialLog(): Promise<void> {
       :ui="workspaceTabUi"
     >
       <template #list-trailing>
-        <div class="ml-auto flex shrink-0 items-center gap-2 ps-2">
+        <div class="@container v4-workspace-memory-actions ml-auto flex shrink-0 items-center gap-2 ps-2">
           <span
             v-if="memoryFileLabel"
-            class="v4-workspace-filename hidden max-w-[12rem] truncate rounded-lg border px-2 py-1 text-xs font-semibold sm:inline-flex"
+            class="v4-workspace-filename v4-control-8 hidden max-w-[12rem] truncate border px-2 py-1 text-xs font-semibold sm:inline-flex"
             style="border-color: var(--v4-control-border); background: var(--v4-card-bg); color: var(--v4-muted)"
             :title="memoryFileLabel"
           >
@@ -1771,7 +1771,7 @@ async function onSaveSerialLog(): Promise<void> {
           </span>
           <span
             v-if="pendingChangeTotal > 0"
-            class="v4-status-warning inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold tabular-nums"
+            class="v4-status-warning v4-control-8 inline-flex items-center gap-1 px-2 py-1 text-xs font-bold tabular-nums"
             :title="pendingChangeSummary"
           >
             <UIcon name="i-lucide-triangle-alert" class="size-3.5" />
@@ -1783,17 +1783,46 @@ async function onSaveSerialLog(): Promise<void> {
               color="neutral"
               variant="outline"
               size="sm"
+              class="v4-control-8 hidden @min-[760px]:inline-flex"
+              label="Open"
+              :aria-label="openMemory.label"
+              @click="run(openMemory.id)"
+            />
+          </UTooltip>
+          <UTooltip :text="openMemory.label">
+            <UButton
+              :icon="openMemory.icon"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              class="v4-control-8 @min-[760px]:hidden"
               :aria-label="openMemory.label"
               @click="run(openMemory.id)"
             />
           </UTooltip>
           <UTooltip :text="saveMemoryTooltip">
-            <span class="inline-flex">
+            <span class="hidden @min-[760px]:inline-flex">
               <UButton
                 :icon="saveMemory.icon"
                 color="neutral"
                 variant="outline"
                 size="sm"
+                class="v4-control-8"
+                label="Save"
+                :disabled="!hasLoadedMemory"
+                aria-label="Save memory file"
+                @click="run(saveMemory.id)"
+              />
+            </span>
+          </UTooltip>
+          <UTooltip :text="saveMemoryTooltip">
+            <span class="inline-flex @min-[760px]:hidden">
+              <UButton
+                :icon="saveMemory.icon"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                class="v4-control-8"
                 :disabled="!hasLoadedMemory"
                 aria-label="Save memory file"
                 @click="run(saveMemory.id)"
@@ -1806,7 +1835,7 @@ async function onSaveSerialLog(): Promise<void> {
             color="neutral"
             variant="outline"
             size="sm"
-            class="v4-labeled-io"
+            class="v4-control-8 v4-labeled-io"
             :disabled="menuCaptureBlocksCard"
             :label="'Read'"
             :title="menuCaptureBlocksCard ? 'Menu capture is using this radio' : readFromRadio.label"
@@ -1817,7 +1846,7 @@ async function onSaveSerialLog(): Promise<void> {
             color="neutral"
             variant="outline"
             size="sm"
-            class="v4-labeled-io"
+            class="v4-control-8 v4-labeled-io"
             :disabled="!canWriteMemory || menuCaptureBlocksCard"
             :label="'Write'"
             :title="writeMemoryTooltip"
@@ -1909,6 +1938,7 @@ async function onSaveSerialLog(): Promise<void> {
                     color="neutral"
                     variant="outline"
                     size="sm"
+                    class="v4-control-8"
                     aria-label="Undo memory edit"
                     :disabled="!canUndoMemory"
                     @click="undoMemoryEdit()"
@@ -1922,6 +1952,7 @@ async function onSaveSerialLog(): Promise<void> {
                     color="neutral"
                     variant="outline"
                     size="sm"
+                    class="v4-control-8"
                     aria-label="Redo memory edit"
                     :disabled="!canRedoMemory"
                     @click="redoMemoryEdit()"
@@ -1936,7 +1967,7 @@ async function onSaveSerialLog(): Promise<void> {
                       icon="i-lucide-plus"
                       color="primary"
                       size="sm"
-                      class="v4-accent-cta"
+                      class="v4-accent-cta v4-control-8"
                       label="Add channel"
                       :disabled="!canAddChannel"
                       @click="openAddChannel"
@@ -1950,7 +1981,7 @@ async function onSaveSerialLog(): Promise<void> {
                     color="primary"
                     variant="soft"
                     size="sm"
-                    class="v4-accent-soft v4-accent-outline-cta"
+                    class="v4-accent-soft v4-accent-outline-cta v4-control-8"
                     label="Add from library"
                       :disabled="!canAddChannel"
                       @click="libraryAddOpen = true"
@@ -1969,7 +2000,7 @@ async function onSaveSerialLog(): Promise<void> {
                     icon="i-lucide-plus"
                     color="primary"
                     size="sm"
-                    class="v4-accent-cta"
+                    class="v4-accent-cta v4-control-8"
                     label="Add"
                     :disabled="!canAddChannel"
                     @click="openAddChannel"
@@ -1981,7 +2012,7 @@ async function onSaveSerialLog(): Promise<void> {
                       color="primary"
                       size="sm"
                       square
-                      class="v4-accent-cta"
+                      class="v4-accent-cta v4-control-8"
                       icon="i-lucide-chevron-down"
                       aria-label="More add actions"
                       :disabled="!canAddChannel"
@@ -1996,6 +2027,7 @@ async function onSaveSerialLog(): Promise<void> {
                   color="neutral"
                   variant="outline"
                   size="sm"
+                  class="v4-control-8"
                   aria-label="More channel actions"
                 />
               </UDropdownMenu>
@@ -2018,7 +2050,7 @@ async function onSaveSerialLog(): Promise<void> {
               color="neutral"
               variant="outline"
               icon="i-lucide-filter"
-              class="v4-warnings-filter-toggle shrink-0"
+              class="v4-warnings-filter-toggle v4-control-8 shrink-0"
               :aria-pressed="warningsOnly"
               @click="warningsOnly = !warningsOnly"
             >

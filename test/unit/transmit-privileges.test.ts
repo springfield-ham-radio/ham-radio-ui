@@ -8,6 +8,7 @@ import {
 
 const GENERAL_CLASS_ID = 'f3a6c1d2-8e7f-4a5b-9d3e-2c4a9b6e7f8d';
 const TECHNICIAN_CLASS_ID = 'b7c9d9e4-5f0a-4f2d-9c2d-1e3b8e7a8b5f';
+const EXTRA_CLASS_ID = 'd6e8f7a2-3b4c-5d9e-1f2a-8c3b7e4a9f6d';
 
 const generalAssessment = {
   active: true,
@@ -81,6 +82,19 @@ describe('transmit-privileges', () => {
       expect(transmitPrivilegeWarning(150_000_000, generalAssessment)?.detail).toContain('not in a known allocation');
 
       expect(transmitPrivilegeWarning(467_550_000, generalAssessment)?.title).toBe('Outside General privileges');
+    });
+
+    it('warns when a General license hits an Extra-only 20m CW segment', () => {
+      const extraOnlyCwHz = 14_010_000;
+      const warning = transmitPrivilegeWarning(extraOnlyCwHz, generalAssessment);
+
+      expect(warning?.title).toBe('Outside General privileges');
+      expect(warning?.detail).toMatch(/Amateur Extra/i);
+      expect(hasTransmitPrivilege(extraOnlyCwHz, EXTRA_CLASS_ID)).toBe(true);
+    });
+
+    it('warns when a General license hits an Extra-only 40m CW segment', () => {
+      expect(transmitPrivilegeWarning(7_010_000, generalAssessment)?.title).toBe('Outside General privileges');
     });
   });
 });

@@ -436,7 +436,7 @@ async function closeRadio(id: string): Promise<void> {
         <span class="truncate text-sm font-semibold text-highlighted">{{ contextRadio.name }}</span>
         <span
           v-if="contextConnection?.state === 'connected'"
-          class="v4-status-live inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold"
+          class="v4-status-live v4-control-8 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold"
         >
           <UIcon name="i-lucide-check-circle" class="size-3" />
           Live
@@ -463,6 +463,7 @@ async function closeRadio(id: string): Promise<void> {
         color="neutral"
         variant="outline"
         size="md"
+        class="v4-control-8"
         label="Pop out"
         @click="void popOutFocusedRadio()"
       />
@@ -474,6 +475,7 @@ async function closeRadio(id: string): Promise<void> {
           color="neutral"
           variant="outline"
           size="md"
+          class="v4-control-8"
           :label="compact ? undefined : 'Add radio'"
           aria-label="Add radio"
         />

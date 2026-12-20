@@ -113,6 +113,15 @@ describe('RadioWorkspace channels toolbar markup', () => {
   const workspaceSource = readFileSync(join(process.cwd(), 'app/components/RadioWorkspace.vue'), 'utf8');
   const shellCss = readFileSync(join(process.cwd(), 'app/assets/css/v4-shell.css'), 'utf8');
 
+  it('uses responsive Open/Save labels in the workspace memory actions row', () => {
+    expect(workspaceSource).toContain('@container v4-workspace-memory-actions');
+    expect(workspaceSource).toContain('label="Open"');
+    expect(workspaceSource).toContain('label="Save"');
+    expect(workspaceSource).toContain('@min-[760px]:inline-flex');
+    expect(workspaceSource).toContain('@min-[760px]:hidden');
+    expect(workspaceSource).toContain('v4-control-8');
+  });
+
   it('uses pane @container breakpoint and 44px toolbar row', () => {
     expect(workspaceSource).toContain('@container v4-channels-panel');
     expect(workspaceSource).toContain('v4-channels-toolbar');
@@ -176,5 +185,7 @@ describe('RadioWorkspace channels toolbar markup', () => {
     expect(workspaceSource).toContain('Warnings ({{ outOfClassCount }})');
     expect(shellCss).toContain('.v4-warnings-filter-toggle');
     expect(shellCss).toContain('v4-accent-outline-cta');
+    expect(shellCss).toContain('.v4-control-8');
+    expect(shellCss).toMatch(/\.dark .+v4-accent-outline-cta[\s\S]*var\(--v4-accent-cta-bg\)/);
   });
 });
