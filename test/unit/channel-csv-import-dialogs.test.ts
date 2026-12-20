@@ -8,9 +8,13 @@ describe('CSV mapping and preview dialogs', () => {
     expect(source).toContain('title="Column mapping"');
     expect(source).toContain('inspectCsvTable');
     expect(source).toContain('sampleRows');
-    expect(source).toContain('Duplex + Offset');
+    expect(source).toContain('Shift + offset');
     expect(source).toContain('Input Freq');
     expect(source).toContain('TX frequency column');
+    expect(source).toContain('role="radiogroup"');
+    expect(source).toContain('Sample rows · first 2 of file');
+    expect(source).toContain('Split tone columns (type + value)');
+    expect(source).toContain('Location & metadata');
     expect(source).toContain('Maidenhead grid');
     expect(source).toContain('saveCsvColumnMappingPreset');
     expect(source).toContain('renameCsvColumnMappingPreset');

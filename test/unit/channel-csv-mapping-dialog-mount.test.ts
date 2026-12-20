@@ -10,14 +10,22 @@ const stubs = {
     name: 'UModal',
     props: ['open', 'title', 'description'],
     setup(props, { slots }) {
-      return () => (props.open ? h('div', [slots.body?.(), slots.footer?.({ close: () => undefined })]) : null);
+      return () =>
+        props.open
+          ? h('div', [slots.description?.() ?? props.description, slots.body?.(), slots.footer?.({ close: () => undefined })])
+          : null;
     },
   }),
   UFormField: defineComponent({
     name: 'UFormField',
-    props: ['label', 'error', 'required'],
+    props: ['label', 'error', 'required', 'hint'],
     setup(props, { slots }) {
-      return () => h('label', { 'data-label': props.label }, slots.default?.());
+      return () =>
+        h('label', { 'data-label': props.label }, [
+          slots.label?.() ?? props.label,
+          props.hint,
+          slots.default?.(),
+        ]);
     },
   }),
   UInput: defineComponent({
@@ -36,9 +44,19 @@ const stubs = {
     name: 'UButton',
     props: ['label', 'disabled'],
     emits: ['click'],
-    setup(props, { emit }) {
+    setup(props, { emit, attrs }) {
       return () =>
-        h('button', { type: 'button', disabled: props.disabled === true, onClick: () => emit('click') }, props.label as string);
+        h(
+          'button',
+          {
+            type: 'button',
+            disabled: props.disabled === true,
+            role: attrs.role as string | undefined,
+            'aria-checked': attrs['aria-checked'] as string | boolean | undefined,
+            onClick: () => emit('click'),
+          },
+          props.label as string,
+        );
     },
   }),
   UAlert: defineComponent({
@@ -46,6 +64,20 @@ const stubs = {
     props: ['title', 'description'],
     setup(props) {
       return () => h('div', `${props.title ?? ''} ${props.description ?? ''}`);
+    },
+  }),
+  UBadge: defineComponent({
+    name: 'UBadge',
+    props: ['label'],
+    setup(props) {
+      return () => h('span', props.label as string);
+    },
+  }),
+  UTooltip: defineComponent({
+    name: 'UTooltip',
+    props: ['text'],
+    setup(props, { slots }) {
+      return () => h('span', { title: props.text as string }, slots.default?.());
     },
   }),
   USelect: defineComponent({
@@ -66,11 +98,12 @@ const stubs = {
   }),
 };
 
-function mountDialog(text: string) {
+function mountDialog(text: string, fileName?: string) {
   return mount(ChannelCsvMappingDialog, {
     props: {
       open: true,
       text,
+      fileName,
     },
     global: { stubs },
   });
@@ -120,5 +153,72 @@ describe('ChannelCsvMappingDialog mount', () => {
     expect(wrapper.text()).toContain('146.940');
     expect(wrapper.text()).toContain('W5KA');
     expect(wrapper.text()).toContain('Simplex');
+  });
+
+  it('shows the file basename, top sample pills, and a segmented TX mode switch', async () => {
+    const wrapper = mountDialog(
+      'RX,TX,Name\n146.940,146.340,W5KA\n146.520,146.520,Simplex\n147.000,147.600,Third\n',
+      'imports/oem-sample-1.csv',
+    );
+    await nextTick();
+
+    expect(wrapper.text()).toContain('Map columns in oem-sample-1.csv');
+    expect(wrapper.find('[title="imports/oem-sample-1.csv"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Sample rows · first 2 of file');
+    expect(wrapper.text()).toContain('✓ RX frequency');
+    expect(wrapper.text()).toContain('✓ TX frequency');
+    expect(wrapper.text()).toContain('✓ Name');
+    expect(wrapper.text()).toContain('W5KA');
+    expect(wrapper.text()).toContain('Simplex');
+    expect(wrapper.text()).not.toContain('Third');
+
+    const txMode = wrapper.find('[aria-label="TX frequency mode"]');
+    expect(txMode.attributes('role')).toBe('radiogroup');
+    expect(wrapper.text()).toContain('✓ TX frequency column');
+    expect(wrapper.text()).toContain('Shift + offset');
+
+    const offsetMode = wrapper.findAll('button').find((button) => button.text() === 'Shift + offset');
+    expect(offsetMode).toBeDefined();
+    await offsetMode!.trigger('click');
+    await nextTick();
+
+    expect(wrapper.text()).toContain('✓ Shift + offset');
+    expect(wrapper.text()).toContain('Shift / Duplex');
+    expect(wrapper.text()).toContain('Offset (MHz)');
+    expect(wrapper.text()).not.toContain('TX frequency (MHz)');
+  });
+
+  it('keeps split tones and location collapsed until mapped or opened', async () => {
+    const wrapper = mountDialog('RX,TX,Name\n146.940,146.340,W5KA\n');
+    await nextTick();
+
+    expect(wrapper.text()).toContain('Split tone columns (type + value)');
+    expect(wrapper.text()).toContain('none mapped');
+    expect(wrapper.text()).not.toContain('TX tone type');
+    expect(wrapper.text()).toContain('Location & metadata');
+    expect(wrapper.text()).not.toContain('Maidenhead grid');
+
+    const splitToggle = wrapper.findAll('button').find((button) => button.text().includes('Split tone columns'));
+    expect(splitToggle).toBeDefined();
+    await splitToggle!.trigger('click');
+    await nextTick();
+    expect(wrapper.text()).toContain('TX tone type');
+    expect(wrapper.text()).toContain('RX tone value');
+
+    const locationToggle = wrapper.findAll('button').find((button) => button.text().includes('Location & metadata'));
+    expect(locationToggle).toBeDefined();
+    await locationToggle!.trigger('click');
+    await nextTick();
+    expect(wrapper.text()).toContain('Maidenhead grid');
+    expect(wrapper.text()).toContain('Repeaters only');
+  });
+
+  it('auto-expands split tones and location when those fields are mapped', async () => {
+    const wrapper = mountDialog('RX,TX,TX_Tone_Type,TX_Tone,Grid\n146.940,146.340,Tone,100.0,EM12\n');
+    await nextTick();
+
+    expect(wrapper.text()).toContain('TX tone type');
+    expect(wrapper.text()).toContain('Maidenhead grid');
+    expect(wrapper.text()).toContain('✓ Maidenhead grid');
   });
 });
