@@ -10,7 +10,8 @@ import {
 } from '@springfield/ham-radio-utils';
 import { h, resolveComponent } from 'vue';
 import { channelRowsFromProgram, type ChannelRow } from '~/composables/useRadio';
-import { radioCardIdKey } from '~/composables/radio-card-context';
+import { radioCardIdKey, radioChannelFilterActiveKey } from '~/composables/radio-card-context';
+import { useChannelDropPaneFeedback } from '~/composables/useChannelDropPaneFeedback';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { useImportExportRunner } from '~/importExport/runner';
 import { extraChannelTableFields } from '~/utils/channel-table';
@@ -1133,16 +1134,84 @@ const {
   filteredLiveRows: () => filteredTableChannels.value.filter((channel) => !channel.baselineOnly),
 });
 
-const channelDropTargetActive = computed(() => {
-  const drag = globalChannelDrag.value;
-  const cardId = activeCardIdForUi.value;
+provide(radioChannelFilterActiveKey, channelFilterActive);
 
-  return Boolean(
-    drag?.crossPane && drag.hover?.targetCardId === cardId && drag.sourceCardId !== cardId,
-  );
+const channelDropCopyTarget = computed(() =>
+  copyTargets.value.find((target) => target.id === activeCardIdForUi.value),
+);
+
+const {
+  feedback: channelDropPaneFeedback,
+  showScrim: channelDropShowScrim,
+  showValidChrome: channelDropValidChrome,
+} = useChannelDropPaneFeedback({
+  cardId: () => activeCardIdForUi.value,
+  channelFilterActive: () => channelFilterActive.value,
+  targetChannelsTab: (cardId) => (radioWorkspaceTabFor(cardId) ?? 'channels') === 'channels',
+  transferInFlight: () => transferInFlight.value,
+  copyTarget: () => channelDropCopyTarget.value,
+  programChannels: () => program.value?.channels ?? [],
+  hasLoadedMemory: () => hasLoadedMemory.value,
 });
 
-const channelDropMode = computed(() => globalChannelDrag.value?.mode ?? 'copy');
+const channelDropIndicatorLayout = shallowRef<{
+  insertLineTopPx?: number;
+  appendBoxTopPx?: number;
+}>({});
+
+watch(
+  () =>
+    [
+      globalChannelDrag.value,
+      channelDropPaneFeedback.value.kind,
+      channelDropPaneFeedback.value.insertAtChannel,
+      channelTableRoot.value,
+    ] as const,
+  () => {
+    const feedback = channelDropPaneFeedback.value;
+    const root = channelTableRoot.value;
+
+    if (!root || feedback.kind === 'none' || feedback.kind === 'unavailable') {
+      channelDropIndicatorLayout.value = {};
+      return;
+    }
+
+    const pane = root.closest('.v4-channels-panel');
+
+    if (!(pane instanceof HTMLElement)) {
+      channelDropIndicatorLayout.value = {};
+      return;
+    }
+
+    const paneRect = pane.getBoundingClientRect();
+
+    if (feedback.kind === 'insert-line' && feedback.insertAtChannel !== undefined) {
+      const marker = root.querySelector(`[data-channel-row-slot="${feedback.insertAtChannel}"]`);
+      const row = marker?.closest('tr');
+
+      if (row instanceof HTMLElement) {
+        const rowRect = row.getBoundingClientRect();
+        channelDropIndicatorLayout.value = { insertLineTopPx: rowRect.top - paneRect.top };
+        return;
+      }
+    }
+
+    if (feedback.kind === 'append-box') {
+      const tbody = root.querySelector('tbody.channel-table-tbody');
+      const anchor = tbody instanceof HTMLElement ? tbody : root;
+      const rect = anchor.getBoundingClientRect();
+      channelDropIndicatorLayout.value = { appendBoxTopPx: rect.bottom - paneRect.top + 6 };
+      return;
+    }
+
+    channelDropIndicatorLayout.value = {};
+  },
+  { flush: 'post' },
+);
+
+const channelDropTargetActive = computed(() => channelDropValidChrome.value);
+
+const channelDropMode = computed(() => channelDropPaneFeedback.value.mode);
 
 watch(
   () =>
@@ -1869,16 +1938,22 @@ async function onSaveSerialLog(): Promise<void> {
         <RadioMemoryEmpty v-if="!activeRadioId" />
         <div
           v-else
-          class="@container v4-channels-panel flex min-h-0 flex-1 flex-col overflow-hidden pt-2"
+          class="@container v4-channels-panel relative flex min-h-0 flex-1 flex-col overflow-hidden pt-2"
           :class="[
             channelDropTargetActive
               ? channelDropMode === 'move'
                 ? 'v4-channel-drop-target-move'
                 : 'v4-channel-drop-target-copy'
               : '',
+            channelDropShowScrim ? 'v4-channel-drop-pane-blocked' : '',
           ]"
           :data-channel-drop-pane="activeCardIdForUi"
         >
+          <ChannelDropPaneFeedback
+            :feedback="channelDropPaneFeedback"
+            :insert-line-top-px="channelDropIndicatorLayout.insertLineTopPx ?? null"
+            :append-box-top-px="channelDropIndicatorLayout.appendBoxTopPx ?? null"
+          />
           <UAlert
             v-if="firmwareWarnReadOnlyMessage"
             class="mb-2 shrink-0"

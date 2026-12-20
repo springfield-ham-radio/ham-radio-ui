@@ -140,3 +140,87 @@ body {
 .v4-channel-drag-ghost-hint {
   color: var(--ui-text-muted);
 }
+
+.v4-channel-drop-pane-blocked {
+  cursor: not-allowed;
+}
+
+.v4-channel-drop-scrim {
+  background: color-mix(in srgb, var(--ui-bg-default) 55%, transparent);
+}
+
+.v4-channel-drop-scrim-pill {
+  border-radius: 999px;
+  background: var(--ui-bg-elevated);
+  padding: 0.45rem 0.85rem;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.v4-channel-drop-header-pill {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  padding: 0.2rem 0.55rem;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 999px;
+}
+
+.v4-channel-drop-header-pill-copy,
+.v4-channel-drop-insert-copy,
+.v4-channel-drop-append-copy {
+  color: #1d4ed8;
+}
+
+.v4-channel-drop-header-pill-copy,
+.v4-channel-drop-append-copy {
+  border-color: color-mix(in srgb, #3b82f6 65%, transparent);
+  background: color-mix(in srgb, #3b82f6 12%, var(--ui-bg-default));
+}
+
+.v4-channel-drop-header-pill-move,
+.v4-channel-drop-insert-move,
+.v4-channel-drop-append-move {
+  color: #b45309;
+}
+
+.v4-channel-drop-header-pill-move,
+.v4-channel-drop-append-move {
+  border-color: color-mix(in srgb, #f59e0b 65%, transparent);
+  background: color-mix(in srgb, #f59e0b 14%, var(--ui-bg-default));
+}
+
+.v4-channel-drop-insert {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  pointer-events: none;
+}
+
+.v4-channel-drop-insert-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: currentColor;
+}
+
+.v4-channel-drop-insert-line {
+  flex: 1 1 auto;
+  height: 2px;
+  background: currentColor;
+}
+
+.v4-channel-drop-insert-tag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.v4-channel-drop-append {
+  min-height: 2.5rem;
+}

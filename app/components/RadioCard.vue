@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, provide, reactive } from 'vue';
+import { computed, inject, provide, reactive } from 'vue';
 import { useElementSize } from '@vueuse/core';
 import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
 import { useAprsCardConnection } from '~/composables/useAprsCardConnection';
-import { radioCardIdKey } from '~/composables/radio-card-context';
+import { radioCardIdKey, radioChannelFilterActiveKey } from '~/composables/radio-card-context';
+import { useChannelDropHeaderPill } from '~/composables/useChannelDropHeaderPill';
+import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
 import {
   CONNECTION_BADGE_COMPACT_BELOW_PX,
   HEADER_ACTION_COMPACT_BELOW_PX,
@@ -65,7 +67,29 @@ const aprsCardConnection = reactive(useAprsCardConnection(
 ));
 provide(aprsCardConnectionKey, aprsCardConnection);
 
-const { configurations, memoryUnsaved, cardMemoryUnsavedCount } = useRadio();
+const {
+  configurations,
+  memoryUnsaved,
+  cardMemoryUnsavedCount,
+  memory,
+  activeRadioId,
+  addTargets,
+  programChannelsForCard,
+  transferInFlight,
+} = useRadio();
+const { radioWorkspaceTabFor } = useRadioWorkspaceTab();
+const channelFilterActive = inject(radioChannelFilterActiveKey, computed(() => false));
+
+const { headerPill: channelDropHeaderPill, headerPillMode: channelDropHeaderPillMode } = useChannelDropHeaderPill({
+  cardId: () => cardId.value,
+  workspacePane: () => props.workspacePane === true,
+  copyTarget: () => addTargets.value.find((target) => target.id === cardId.value),
+  channelFilterActive: () => channelFilterActive.value,
+  targetChannelsTab: (id) => (radioWorkspaceTabFor(id) ?? 'channels') === 'channels',
+  transferInFlight: () => transferInFlight.value,
+  programChannels: () => programChannelsForCard(cardId.value),
+  hasLoadedMemory: () => Boolean(memory.value && activeRadioId.value),
+});
 const { moveCardInSidebarOrder } = useRadioBoard();
 const unsavedCount = computed(() => cardMemoryUnsavedCount(cardId.value));
 const paneConnection = computed(() => props.connection ?? { state: 'disconnected' as const });
@@ -266,6 +290,17 @@ function onWorkspaceHeaderPointerup(event: PointerEvent): void {
         :compact-action="compactCardAction"
       />
       <DriverTrustBadges v-if="!props.embedded && cardDriverBadges.length > 0" :badges="cardDriverBadges" />
+      <span
+        v-if="channelDropHeaderPill"
+        class="v4-channel-drop-header-pill v4-control-8 shrink-0"
+        :class="
+          channelDropHeaderPillMode === 'move'
+            ? 'v4-channel-drop-header-pill-move'
+            : 'v4-channel-drop-header-pill-copy'
+        "
+      >
+        {{ channelDropHeaderPill }}
+      </span>
       <template v-if="workspacePane">
         <UButton
           class="v4-focus-ring v4-touch-target v4-control-8"
