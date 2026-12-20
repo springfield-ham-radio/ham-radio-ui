@@ -29,6 +29,11 @@ Use **Import CSV** on the Channels page. HamBench accepts:
 - HamBench library CSV (`name,tx_mhz,rx_mhz,…,kind`)
 - RepeaterBook website CSV exports (personal use, registered RepeaterBook account)
 - CHIRP CSV exports, including RepeaterBook’s CHIRP export
+- Other CSV or TSV files after you map their columns
+
+If the headers do not match a built-in format, HamBench opens **Column mapping**. Map RX frequency (required) and choose how TX is stored: a TX MHz column, CHIRP-style Duplex + Offset, or RepeaterBook-style Input Freq (simplex rows fall back to RX). Optional fields include name, callsign, notes, tones (one combined column or separate type and value, including inverted DCS such as `023R`), latitude and longitude or a Maidenhead grid, Use, and On-air. Choose whether mapped rows are channels or repeaters. Save a named mapping to reuse it; a later file with the same headers selects that mapping automatically. **Map columns…** on the import preview remaps a recognized file when you need a different layout.
+
+Every CSV import opens a preview before anything is written. The preview lists added, updated, and unchanged rows, notes that existing names and notes stay as stored, and shows skipped rows with line, column, and problem plus **Copy report**. **Apply** is unavailable when no valid rows remain. Cancel leaves the library unchanged. Applying writes the valid rows in one step.
 
 RepeaterBook and CHIRP rows are stored in the same library and shown with a **Repeater** badge. RepeaterBook `Frequency` is the downlink (radio receive); `Input Freq` is the uplink (radio transmit). Data courtesy of RepeaterBook.com when that export is used.
 
@@ -38,7 +43,7 @@ RepeaterBook rows also store a source key, city, county, state, country, landmar
 
 City, state, landmark, and modes are no longer copied into notes. A RepeaterBook **Notes** cell is still stored, and a **Digital Access** value is stored as notes (`Digital access 293`) because that cell is an access code, not a node number. Notes written before this change are left as they are: a line such as `Austin, Texas · FM AllStar EchoLink · Digital access 293` cannot be split reliably, because city names contain commas and dashes, modes are free text, and the separator can appear in notes you typed.
 
-Importing a file again matches an existing row by source key. When a row has no source key yet, it still matches on kind, call sign, and both frequencies. A match updates tones, offset, status, modes, location, linked-system flags and nodes, and coordinates when the new row has coordinates. It does not add a second row, and it does not replace the name or notes you edited. The toast reports how many rows were added, updated, and unchanged.
+Importing a file again matches an existing row by source key. When a row has no source key yet, it still matches on kind, call sign, and both frequencies. A match updates tones, offset, status, modes, location, linked-system flags and nodes, and coordinates when the new row has coordinates. It does not add a second row, and it does not replace the name or notes you edited. The preview and the toast report how many rows were added, updated, and unchanged. CSV import never deletes library rows.
 
 Library CSV and CHIRP import/export preserve inverted DCS polarity. In library CSV, inverted codes export as `023R` in the tone column; plain `023` or `023N` import as normal polarity. Channel editors show a plain-English TX/RX tone summary and let you set DCS to inverted on radios that store reverse polarity on the wire.
 
@@ -46,11 +51,11 @@ The **Location** column shows city and state (`Austin, Texas`) when those are kn
 
 ## Map
 
-Use **Map** above the channel table to open a collapsible repeater map. The map shows the same rows as the table after group, search, **Band**, **On-air**, **Linked only**, and trip filters. **Band** and **On-air** choices are remembered in the browser. Repeater on-air status comes from imported repeater records; channels without that field appear only when **On-air** is **All**. Open or closed state and the splitter size are remembered; the map starts **closed** on first visit.
+Use **Map** above the channel table to open a collapsible repeater map. The map shows the same rows as the table after group, search, **Band**, **On-air**, **Within range**, **Linked only**, and trip filters. **Band** and **On-air** choices are remembered in the browser. Repeater on-air status comes from imported repeater records; channels without that field appear only when **On-air** is **All**. Open or closed state and the splitter size are remembered; the map starts **closed** on first visit.
 
 Markers use band colors with a legend for the bands in view. Click a pin to highlight the row, scroll it into view, and open a popup with call sign, frequencies, tones, and location. When **Distance from** has a start point, the popup also shows straight-line distance and compass bearing. Row hover highlights the matching pin without changing checkbox selection.
 
-**Distance from** also drives a distance-start pin on the map. An optional **Range** field (miles or kilometers per **Preferences → Channels**) draws a ring around that start point; leave it blank to turn the ring off. Rows without coordinates are counted in a short note under the map.
+**Distance from** also drives a distance-start pin on the map. An optional **Range** field (miles or kilometers per **Preferences → Channels**) draws a ring around that start point; leave it blank to turn the ring off. When a start point and a range are set, **Within range** keeps only located rows inside that ring in the table and on the map. Unlocated rows are hidden while that filter is on. Rows without coordinates are counted in a short note under the map.
 
 If tiles cannot load, the map keeps markers on a plain background and shows a connection warning. Basemap choice is documented in `docs/adr/0003-map-basemap.md`.
 
@@ -58,7 +63,7 @@ The **Map** tab plots located repeaters and ordinary channels from your stored l
 
 ## Distance
 
-**Distance from** is on every group. Pick a saved station or type coordinates. HamBench starts with the selected station when that station has a location, otherwise Home. The **Distance** column is straight-line miles or kilometers (**Preferences → Channels**; miles unless you change it). Sort the column either way. Rows without coordinates, including CHIRP imports and RepeaterBook website exports that omit latitude and longitude, show — and stay last. Hide **Distance** from **Columns**. With no start point the column is hidden. Bearing is not shown.
+**Distance from** is on every group. Pick a saved station or type coordinates. HamBench starts with the selected station when that station has a location, otherwise Home. The **Distance** column is straight-line miles or kilometers (**Preferences → Channels**; miles unless you change it). Sort the column either way. Rows without coordinates, including CHIRP imports and RepeaterBook website exports that omit latitude and longitude, show — and stay last. Hide **Distance** from **Columns**. With no start point the column is hidden. Bearing is not shown. **Within range** uses the same start point and **Range** value as the map ring.
 
 ## Trip lists
 

@@ -342,7 +342,7 @@ function parseChirpRow(
   };
 }
 
-function chirpTransmitFrequency(
+export function chirpTransmitFrequency(
   receiveHz: number,
   duplex: string,
   offsetHz: number,

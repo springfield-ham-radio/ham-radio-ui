@@ -166,6 +166,18 @@ describe('Channels page mount', () => {
     expect(source).toContain('writeChannelLibraryFilterSettings');
     expect(filterRow).toContain('<ChannelDistanceFrom');
     expect(filterRow).toContain('Range (mi)');
+    expect(filterRow).toContain('label="Within range"');
+    expect(filterRow.indexOf('Range (mi)')).toBeLessThan(filterRow.indexOf('label="Within range"'));
+    expect(filterRow.indexOf('label="Within range"')).toBeLessThan(filterRow.indexOf('label="Linked"'));
+    const withinRangeButton = filterRow.slice(
+      filterRow.indexOf('v-if="withinRangeAvailable"'),
+      filterRow.indexOf('label="Linked"'),
+    );
+    expect(withinRangeButton).toContain(`:color="withinRange ? 'primary' : 'neutral'"`);
+    expect(withinRangeButton).toContain(`:variant="withinRange ? 'solid' : 'outline'"`);
+    expect(withinRangeButton).toContain(`:icon="withinRange ? 'i-lucide-check' : undefined"`);
+    expect(withinRangeButton).toContain(':aria-pressed="withinRange"');
+    expect(withinRangeButton).not.toContain(`withinRange ? 'soft'`);
     expect(filterRow.indexOf('label="Map"')).toBeLessThan(filterRow.indexOf('label="Columns"'));
     expect(filterRow).toContain('Straight-line distance');
     expect(source).toContain("useState<ChannelLibraryCreateAction>('channel-library-create-action'");
