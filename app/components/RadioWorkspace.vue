@@ -8,7 +8,6 @@ import {
   formatMemoryMapFieldValue,
   type RadioMemoryMapUiField,
 } from '@springfield/ham-radio-utils';
-import { insertNodeAt, removeNode, useSortable } from '@vueuse/integrations/useSortable';
 import { h, resolveComponent } from 'vue';
 import { channelRowsFromProgram, type ChannelRow } from '~/composables/useRadio';
 import { radioCardIdKey } from '~/composables/radio-card-context';
@@ -39,7 +38,8 @@ import {
   channelSchemaFromSettingsSchema,
   type ChannelValidationRadio,
 } from '~/utils/channel-validation';
-import { channelTableTbodyFromRoot } from '~/utils/channel-table-sortable';
+import { useRadioWorkspaceChannelDrag } from '~/composables/useRadioWorkspaceChannelDrag';
+import { useChannelDragState } from '~/composables/useChannelDrag';
 import { serialDebugPacketsWhenActive } from '~/utils/serial-debug-packets';
 import { privilegeValue } from '~/utils/license-people';
 import {
@@ -114,7 +114,10 @@ const {
   updateChannel,
   addChannel,
   addChannels,
+  commitProgramChannels,
+  programChannelsForCard,
   addTargets,
+  transferInFlight,
   reorderChannels,
   moveChannel,
   moveChannels,
@@ -136,7 +139,7 @@ const {
   firmwareWarnReadOnly,
   firmwareWarnReadOnlyMessage,
 } = useRadio();
-const { cards } = useRadioBoard();
+const { cards, arrangement } = useRadioBoard();
 const { radioById } = useSavedRadios();
 const {
   privilegeGroups,
@@ -326,6 +329,12 @@ function replaceCatQuery(showCat: boolean): void {
 }
 
 watch(activeTab, (tab) => {
+  const cardId = injectedCardId?.value;
+
+  if (cardId) {
+    setRadioWorkspaceTab(cardId, tab);
+  }
+
   if (!supportsCat.value) {
     return;
   }
@@ -656,11 +665,28 @@ function pendingBadgeIcon(kind: DisplayChannelRow['pendingKind']): string {
   return 'i-lucide-pencil';
 }
 
-const channelTableMeta = {
+const globalChannelDrag = useChannelDragState();
+
+const channelTableMeta = computed(() => ({
   class: {
-    tr: (row: { original: DisplayChannelRow }) => (row.original.baselineOnly ? 'channel-row-baseline' : 'channel-row-live'),
+    tr: (row: { original: DisplayChannelRow }) => {
+      const classes = [row.original.baselineOnly ? 'channel-row-baseline' : 'channel-row-live'];
+      const drag = globalChannelDrag.value;
+      const cardId = activeCardIdForUi.value;
+
+      if (
+        drag?.sourceCardId === cardId &&
+        drag.channelNumbers.includes(row.original.channelNumber)
+      ) {
+        classes.push(
+          drag.mode === 'move' ? 'v4-channel-drag-source-move' : 'v4-channel-drag-source-copy',
+        );
+      }
+
+      return classes.join(' ');
+    },
   },
-};
+}));
 
 function canSelectChannelRow(row: { original: DisplayChannelRow }): boolean {
   return !row.original.baselineOnly;
@@ -890,9 +916,6 @@ const radioDuplicatesOpen = ref(false);
 const radioDuplicateRemoveOpen = ref(false);
 const radioDuplicateSelectedIds = ref(new Set<string>());
 const pendingRemoveNumbers = ref<number[]>([]);
-const isReorderingChannels = ref(false);
-const sortableRows = ref<DisplayChannelRow[]>([]);
-
 const occupiedChannelNumbers = computed(() => program.value?.channels.map((channel) => channel.channelNumber) ?? []);
 const radioChannelCapacity = computed(() => channelCapacity(settingsMemoryMap.value));
 const nextFreeChannelNumber = computed(() =>
@@ -1032,10 +1055,6 @@ function onSelectSpecialChannel(first: unknown, second?: unknown): void {
 }
 
 function onSelectChannel(first: unknown, second?: unknown): void {
-  if (isReorderingChannels.value) {
-    return;
-  }
-
   const row = [first, second].find(isChannelTableRow);
   const event = [first, second].find((value): value is Event => value instanceof Event);
   const target = event?.target;
@@ -1081,47 +1100,49 @@ async function onChannelMove(toNumber: number): Promise<void> {
 }
 
 const channelTableRoot = ref<HTMLElement | null>(null);
-const channelTableTbody = shallowRef<HTMLElement | null>(null);
 
-const { start: startChannelSortable, stop: stopChannelSortable } = useSortable(channelTableTbody, sortableRows, {
-  animation: 150,
-  draggable: 'tr.channel-row-live',
-  handle: '.channel-drag-handle',
-  ghostClass: 'channel-row-ghost',
-  chosenClass: 'channel-row-chosen',
-  forceFallback: true,
-  onStart() {
-    isReorderingChannels.value = true;
-  },
-  onUpdate(event) {
-    const fromIndex = event.oldIndex;
-    const toIndex = event.newIndex;
-
-    if (fromIndex === undefined || toIndex === undefined || fromIndex === toIndex) {
-      return;
-    }
-
-    if (event.item && event.from) {
-      removeNode(event.item);
-      insertNodeAt(event.from, event.item, fromIndex);
-    }
-
-    void applyChannelReorder(fromIndex, toIndex);
-  },
-  onEnd() {
-    window.setTimeout(() => {
-      isReorderingChannels.value = false;
-      stopChannelSortable();
-      void nextTick().then(() => {
-        void restartChannelSortableIfAllowed();
-      });
-    }, 0);
-  },
+const {
+  dragState: channelDragState,
+  onDragHandlePointerDown,
+  dragFitOpen: channelDragFitOpen,
+  dragFitPending: channelDragFitPending,
+  pendingDragCommit,
+  confirmDragFit,
+  cancelDragFit,
+  crossRadioMenuItems,
+  rowCrossRadioMenuItems,
+} = useRadioWorkspaceChannelDrag({
+  cardId: () => injectedCardId?.value ?? focusedCardId.value,
+  macUi: () => macUi.value,
+  channelFilterActive: () => channelFilterActive.value,
+  targetChannelsTab: (cardId) => (radioWorkspaceTabFor(cardId) ?? 'channels') === 'channels',
+  transferInFlight: () => transferInFlight.value,
+  visibleRegularNumbers: () =>
+    filteredTableChannels.value.filter((channel) => !channel.baselineOnly).map((channel) => channel.channelNumber),
+  selectedChannelNumbers: () => selectedChannelNumbers.value,
+  getTableRoot: () => channelTableRoot.value,
+  arrangementColumns: () => arrangement.value === 'columns',
+  program: () => program.value?.channels,
+  programForCard: programChannelsForCard,
+  copyTargets: () => copyTargets.value,
+  licenseForTarget: licenseForCopyTarget,
+  reorderChannels,
+  moveChannels,
+  commitProgramChannels,
+  removeChannels,
+  filteredLiveRows: () => filteredTableChannels.value.filter((channel) => !channel.baselineOnly),
 });
 
-function syncChannelTableSortableTarget(): void {
-  channelTableTbody.value = channelTableRoot.value ? channelTableTbodyFromRoot(channelTableRoot.value) : null;
-}
+const channelDropTargetActive = computed(() => {
+  const drag = globalChannelDrag.value;
+  const cardId = activeCardIdForUi.value;
+
+  return Boolean(
+    drag?.crossPane && drag.hover?.targetCardId === cardId && drag.sourceCardId !== cardId,
+  );
+});
+
+const channelDropMode = computed(() => globalChannelDrag.value?.mode ?? 'copy');
 
 watch(
   () =>
@@ -1138,36 +1159,6 @@ watch(
     }
   },
 );
-
-async function restartChannelSortableIfAllowed(): Promise<void> {
-  await nextTick();
-  syncChannelTableSortableTarget();
-
-  if (!channelFilterActive.value) {
-    startChannelSortable();
-  }
-}
-
-watch(
-  () => [activeRadioId.value, tableSlotKey.value, channelTableRoot.value, channelFilterActive.value] as const,
-  async () => {
-    if (isReorderingChannels.value) {
-      return;
-    }
-
-    stopChannelSortable();
-
-    if (channelFilterActive.value) {
-      return;
-    }
-
-    await restartChannelSortableIfAllowed();
-  },
-);
-
-onUnmounted(() => {
-  stopChannelSortable();
-});
 
 function onChannelPatch(patch: Parameters<typeof updateChannel>[1]): void {
   if (editingChannelNumber.value === undefined) {
@@ -1253,14 +1244,11 @@ async function confirmRemove(): Promise<void> {
     editingChannelNumber.value = undefined;
   }
 
-  stopChannelSortable();
   removeOpen.value = false;
   pendingRemoveNumbers.value = [];
 
   await removeChannels(numbers);
   clearRowSelection();
-
-  await restartChannelSortableIfAllowed();
 }
 
 function memoryTones(channelNumber: number): { transmitTone?: RadioTone; receiveTone?: RadioTone } {
@@ -1343,14 +1331,11 @@ async function confirmRadioDuplicateRemoval(): Promise<void> {
     editingChannelNumber.value = undefined;
   }
 
-  stopChannelSortable();
   radioDuplicateRemoveOpen.value = false;
   radioDuplicatesOpen.value = false;
   radioDuplicateSelectedIds.value = new Set();
 
   await removeChannels(numbers);
-
-  await restartChannelSortableIfAllowed();
 }
 
 async function saveSelectedToLibrary(): Promise<void> {
@@ -1374,6 +1359,32 @@ async function saveSelectedToLibrary(): Promise<void> {
 
 const currentCardId = computed(() => injectedCardId?.value ?? focusedCardId.value);
 const copyTargets = computed(() => copyTargetsExcludingCard(addTargets.value, currentCardId.value));
+
+const channelDragFitChannels = computed(() => {
+  const pending = pendingDragCommit.value;
+
+  if (!pending) {
+    return [];
+  }
+
+  return portableChannelsFromMemory(program.value?.channels ?? [], pending.sourceNumbers);
+});
+
+const channelDragFitTarget = computed(() =>
+  copyTargets.value.find((target) => target.id === pendingDragCommit.value?.targetCardId),
+);
+
+const channelDragFitSlots = computed(() => pendingDragCommit.value?.plan.targetSlots ?? []);
+
+const channelDragFitRadio = computed<ChannelValidationRadio>(() => ({
+  bands: channelDragFitTarget.value?.bands,
+  memoryMap: channelDragFitTarget.value?.settingsMemoryMap,
+  channelSchema: channelDragFitTarget.value?.channelSchema,
+}));
+
+const channelDragFitLicense = computed(() =>
+  channelDragFitTarget.value ? licenseForCopyTarget(channelDragFitTarget.value.id) : privilegeAssessment.value,
+);
 const canCopyToAnotherRadio = computed(
   () => selectedCount.value > 0 && copyTargets.value.some((target) => target.ready),
 );
@@ -1856,7 +1867,18 @@ async function onSaveSerialLog(): Promise<void> {
       </template>
       <template #channels>
         <RadioMemoryEmpty v-if="!activeRadioId" />
-        <div v-else class="@container v4-channels-panel flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
+        <div
+          v-else
+          class="@container v4-channels-panel flex min-h-0 flex-1 flex-col overflow-hidden pt-2"
+          :class="[
+            channelDropTargetActive
+              ? channelDropMode === 'move'
+                ? 'v4-channel-drop-target-move'
+                : 'v4-channel-drop-target-copy'
+              : '',
+          ]"
+          :data-channel-drop-pane="activeCardIdForUi"
+        >
           <UAlert
             v-if="firmwareWarnReadOnlyMessage"
             class="mb-2 shrink-0"
@@ -2073,6 +2095,34 @@ async function onSaveSerialLog(): Promise<void> {
               @click="clearRowSelection"
             />
             <USeparator orientation="vertical" class="h-4" />
+            <UDropdownMenu
+              v-if="copyTargets.length > 1"
+              :items="crossRadioMenuItems('copy', selectedChannelNumbers)"
+            >
+              <UButton
+                icon="i-lucide-copy"
+                color="neutral"
+                variant="outline"
+                size="xs"
+                class="v4-selection-bar-secondary @max-[760px]:hidden"
+                label="Copy to radio ▾"
+                :disabled="selectedCount === 0"
+              />
+            </UDropdownMenu>
+            <UDropdownMenu
+              v-if="copyTargets.length > 1"
+              :items="crossRadioMenuItems('move', selectedChannelNumbers)"
+            >
+              <UButton
+                icon="i-lucide-arrow-right-left"
+                color="neutral"
+                variant="outline"
+                size="xs"
+                class="v4-selection-bar-secondary @max-[760px]:hidden"
+                label="Move to radio ▾"
+                :disabled="selectedCount === 0"
+              />
+            </UDropdownMenu>
             <UButton
               icon="i-lucide-arrow-right-left"
               color="neutral"
@@ -2176,7 +2226,9 @@ async function onSaveSerialLog(): Promise<void> {
                 <span
                   v-if="!row.original.baselineOnly && !channelFilterActive"
                   class="channel-drag-handle inline-flex text-muted"
+                  :data-channel-row-slot="String(row.original.channelNumber)"
                   aria-label="Drag to reorder channel"
+                  @pointerdown="onDragHandlePointerDown($event, row.original)"
                   @click.stop
                 >
                   <UIcon name="i-lucide-grip-vertical" class="pointer-events-none size-3.5" />
@@ -2213,6 +2265,18 @@ async function onSaveSerialLog(): Promise<void> {
               </template>
               <template #actions-cell="{ row }">
                 <div v-if="!row.original.baselineOnly" class="flex items-center justify-end gap-0.5" @click.stop>
+                  <UDropdownMenu
+                    v-if="copyTargets.length > 1"
+                    :items="rowCrossRadioMenuItems(row.original.channelNumber)"
+                  >
+                    <UButton
+                      icon="i-lucide-more-horizontal"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      aria-label="Channel actions"
+                    />
+                  </UDropdownMenu>
                   <UButton
                     icon="i-lucide-pencil"
                     color="neutral"
@@ -2406,6 +2470,17 @@ async function onSaveSerialLog(): Promise<void> {
       :license="privilegeAssessment"
       title="Add from library"
       @confirm="confirmLibraryFit"
+    />
+    <ChannelFitDialog
+      v-model:open="channelDragFitOpen"
+      :channels="channelDragFitChannels"
+      :slot-numbers="channelDragFitSlots"
+      :radio="channelDragFitRadio"
+      :license="channelDragFitLicense"
+      :pending="channelDragFitPending"
+      clean-label="Apply"
+      @confirm="confirmDragFit"
+      @update:open="(open) => !open && cancelDragFit()"
     />
     <RadioChannelEditor
       v-model:open="editorOpen"

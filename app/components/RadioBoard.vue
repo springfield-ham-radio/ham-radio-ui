@@ -552,6 +552,8 @@ async function closeRadio(id: string): Promise<void> {
     </div>
   </AppPage>
 
+  <ChannelDragLayer />
+
   <SavedRadioEditor v-model:open="newRadioOpen" @save="onNewRadioSave" />
   <SavedRadioEditor
     v-model:open="saveRadioOpen"

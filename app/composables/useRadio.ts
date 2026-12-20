@@ -357,6 +357,10 @@ export function useRadio() {
     return cards.value.find((card) => card.id === sessionId)?.guest;
   }
 
+  function programChannelsForCard(sessionId: string): RadioProgrammedChannel[] {
+    return readSession(sessionId)?.program?.channels ?? [];
+  }
+
   function readSession(id: string | undefined): RadioCardSession | undefined {
     if (!id) {
       return undefined;
@@ -2359,6 +2363,36 @@ export function useRadio() {
     return true;
   }
 
+  async function commitProgramChannels(
+    channels: RadioProgrammedChannel[],
+    sessionId?: string,
+    options?: { title?: string; description?: string },
+  ): Promise<void> {
+    const id = sessionId ?? cardId.value;
+    const session = readSession(id);
+
+    if (!id || !session?.program || !session.memory || !session.activeRadioId) {
+      return;
+    }
+
+    persistProgram(
+      {
+        ...session.program,
+        channels: [...channels].sort((left, right) => left.channelNumber - right.channelNumber),
+      },
+      id,
+    );
+
+    if (options?.title) {
+      toast.add({
+        title: options.title,
+        description: options.description,
+        color: 'success',
+        icon: 'i-lucide-check',
+      });
+    }
+  }
+
   async function addChannels(programmed: RadioProgrammedChannel[], sessionId?: string): Promise<number> {
     const id = sessionId ?? cardId.value;
     const session = readSession(id);
@@ -2549,16 +2583,22 @@ export function useRadio() {
     return result.previousToNext;
   }
 
-  async function removeChannels(channelNumbers: number[]): Promise<void> {
-    if (!program.value || !memory.value || !activeRadioId.value || channelNumbers.length === 0) {
+  async function removeChannels(channelNumbers: number[], sessionId?: string): Promise<void> {
+    const id = sessionId ?? cardId.value;
+    const session = readSession(id);
+
+    if (!id || !session?.program || !session.memory || !session.activeRadioId || channelNumbers.length === 0) {
       return;
     }
 
     const remove = new Set(channelNumbers);
-    persistProgram({
-      ...program.value,
-      channels: program.value.channels.filter((channel) => !remove.has(channel.channelNumber)),
-    });
+    persistProgram(
+      {
+        ...session.program,
+        channels: session.program.channels.filter((channel) => !remove.has(channel.channelNumber)),
+      },
+      id,
+    );
 
     toast.add({
       title: channelNumbers.length === 1 ? 'Channel removed' : 'Channels removed',
@@ -3714,6 +3754,8 @@ export function useRadio() {
     updateChannel,
     addChannel,
     addChannels,
+    programChannelsForCard,
+    commitProgramChannels,
     reorderChannels,
     moveChannel,
     moveChannels,

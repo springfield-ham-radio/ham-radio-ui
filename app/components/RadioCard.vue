@@ -183,6 +183,7 @@ function onWorkspaceHeaderPointerup(event: PointerEvent): void {
 
 <template>
   <section
+    :data-radio-card-id="radio.id"
     class="relative flex min-h-0 min-w-0 w-full flex-col overflow-hidden bg-default"
     :class="[props.embedded ? '' : 'rounded-xl border-2 shadow-sm', cardClass]"
     @pointerdown="emit('focus')"
