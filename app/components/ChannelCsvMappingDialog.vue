@@ -394,7 +394,7 @@ function mappedCsvHeaders(fileHeaders: readonly string[], map: CsvColumnMap): Se
     modal
     dismissible
     :ui="{
-      content: 'sm:max-w-3xl max-w-[800px] max-h-[90vh]',
+      content: 'max-w-[800px] sm:max-w-[800px] max-h-[90vh]',
       body: 'max-h-[90vh] overflow-y-auto',
       footer: 'justify-between gap-3',
     }"
@@ -633,7 +633,7 @@ function mappedCsvHeaders(fileHeaders: readonly string[], map: CsvColumnMap): Se
                 @update:model-value="setMapped('name', String($event ?? NONE))"
               />
             </UFormField>
-            <UFormField label="TX tone" hint="Combined, e.g. 103.5 or D023N">
+            <UFormField label="TX tone" description="Combined, e.g. 103.5 or D023N">
               <USelect
                 :model-value="mappedSelectValue(columnMap.txTone)"
                 :items="headerItems"
@@ -654,12 +654,15 @@ function mappedCsvHeaders(fileHeaders: readonly string[], map: CsvColumnMap): Se
           </div>
           <button
             type="button"
-            class="flex w-full items-center justify-between rounded-md border border-default bg-muted px-2 py-1.5 text-left text-xs font-medium text-highlighted"
+            class="flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-accented bg-muted px-2 py-1.5 text-left text-xs font-medium text-highlighted"
             :aria-expanded="splitTonesOpen"
             @click="toggleSplitTones"
           >
-            <span>Split tone columns (type + value)</span>
-            <span class="text-muted">{{ splitToneMappedCount > 0 ? `${splitToneMappedCount} mapped` : 'none mapped' }}</span>
+            <span class="flex min-w-0 items-center gap-1.5">
+              <UIcon :name="splitTonesOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-3.5 shrink-0 text-muted" />
+              Split tone columns (type + value)
+            </span>
+            <span class="shrink-0 text-muted">{{ splitToneMappedCount > 0 ? `${splitToneMappedCount} mapped` : 'none mapped' }}</span>
           </button>
           <div v-if="splitTonesOpen" class="grid gap-3 sm:grid-cols-2">
             <UFormField label="TX tone type">
@@ -709,6 +712,7 @@ function mappedCsvHeaders(fileHeaders: readonly string[], map: CsvColumnMap): Se
             @click="toggleLocation"
           >
             <span class="flex items-center gap-2">
+              <UIcon :name="locationOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-3.5 text-muted" />
               <h3 class="text-sm font-medium text-highlighted">Location & metadata</h3>
               <UBadge color="neutral" variant="subtle" :label="`${locationMappedCount} mapped`" />
             </span>

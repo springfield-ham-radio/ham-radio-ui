@@ -73,6 +73,13 @@ const stubs = {
       return () => h('span', props.label as string);
     },
   }),
+  UIcon: defineComponent({
+    name: 'UIcon',
+    props: ['name'],
+    setup() {
+      return () => h('span', { 'aria-hidden': 'true' });
+    },
+  }),
   UTooltip: defineComponent({
     name: 'UTooltip',
     props: ['text'],
