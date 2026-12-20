@@ -1,4 +1,5 @@
 import type { RadioChannelId, RadioTone } from '@springfield/ham-radio-api';
+import { formatFrequencyMHz } from '~/utils/channel-edit';
 import { linkedNodesEqual, mergeLinkedNodes } from '~/utils/linked-nodes';
 import {
   coordinatesFromPair,
@@ -6,6 +7,7 @@ import {
   type SavedChannelRecordColumns,
   type SavedChannelSourceFormat,
 } from '~/utils/saved-channels-db';
+import { formatRadioToneDisplay } from '~/utils/tone-display';
 
 export interface LibraryImportPolicy {
   columns: SavedChannelRecordColumns;
@@ -15,6 +17,12 @@ export interface LibraryImportPolicy {
   importedAt: string;
 }
 
+export interface LibraryImportDiffEntry {
+  kind: 'add' | 'update';
+  label: string;
+  summary: string;
+}
+
 export interface LibraryImportPlan {
   insert: SavedChannel[];
   update: SavedChannel[];
@@ -22,6 +30,7 @@ export interface LibraryImportPlan {
   added: number;
   updated: number;
   unchanged: number;
+  diff: LibraryImportDiffEntry[];
 }
 
 /**
@@ -179,6 +188,23 @@ export function planLibraryImport(
     }
   }
 
+  const diff: LibraryImportDiffEntry[] = [
+    ...insert.map((channel) => ({
+      kind: 'add' as const,
+      label: libraryImportLabel(channel),
+      summary: libraryImportAddSummary(channel),
+    })),
+    ...netUpdate.map((channel) => {
+      const original = originalById.get(String(channel.id));
+
+      return {
+        kind: 'update' as const,
+        label: libraryImportLabel(original ?? channel),
+        summary: original ? summarizeLibraryImportChange(original, channel) : 'Updated',
+      };
+    }),
+  ];
+
   return {
     insert,
     update: netUpdate,
@@ -186,7 +212,66 @@ export function planLibraryImport(
     added: insert.length,
     updated: netUpdate.length,
     unchanged,
+    diff,
   };
+}
+
+function libraryImportLabel(channel: Pick<SavedChannel, 'name' | 'callsign'>): string {
+  return (channel.callsign || channel.name || 'Channel').trim();
+}
+
+function libraryImportAddSummary(channel: SavedChannel): string {
+  return `RX ${formatFrequencyMHz(channel.receiveFrequency)} · TX ${formatFrequencyMHz(channel.transmitFrequency)}`;
+}
+
+function summarizeLibraryImportChange(before: SavedChannel, after: SavedChannel): string {
+  const parts: string[] = [];
+
+  if (before.transmitFrequency !== after.transmitFrequency || before.receiveFrequency !== after.receiveFrequency) {
+    parts.push('frequencies updated');
+  }
+
+  const txSummary = toneChangeSummary(before.transmitTone, after.transmitTone);
+
+  if (txSummary) {
+    parts.push(`TX tone ${txSummary}`);
+  }
+
+  const rxSummary = toneChangeSummary(before.receiveTone, after.receiveTone);
+
+  if (rxSummary) {
+    parts.push(`RX tone ${rxSummary}`);
+  }
+
+  if (before.use !== after.use) {
+    parts.push('use updated');
+  }
+
+  if (before.onAir !== after.onAir) {
+    parts.push('on-air updated');
+  }
+
+  if (before.latitude !== after.latitude || before.longitude !== after.longitude) {
+    parts.push('location updated');
+  }
+
+  return parts.join('; ') || 'Updated';
+}
+
+function toneChangeSummary(before: RadioTone, after: RadioTone): string | undefined {
+  if (tonesEqual(before, after)) {
+    return undefined;
+  }
+
+  return `${formatLibraryTone(before)} → ${formatLibraryTone(after)}`;
+}
+
+function formatLibraryTone(tone: RadioTone): string {
+  if (!tone.tone) {
+    return 'none';
+  }
+
+  return formatRadioToneDisplay(tone, 'pack');
 }
 
 function stampImportedRow(model: SavedChannel, policy: LibraryImportPolicy): SavedChannel {

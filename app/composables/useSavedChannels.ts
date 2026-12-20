@@ -41,7 +41,9 @@ import {
   type ChannelPackImportPlan,
 } from '~/utils/channel-pack-import';
 import { linkedNodesForKind } from '~/utils/linked-nodes';
-import { formatLibraryImportSummary, planLibraryImport } from '~/utils/library-import';
+import { formatLibraryImportSummary, planLibraryImport, type LibraryImportPlan } from '~/utils/library-import';
+import { parseMappedChannelsCsv, type CsvColumnMap, type CsvTxMode } from '~/utils/csv-column-mapping';
+import type { ParsedSavedChannelsCsv } from '~/utils/saved-channels-csv';
 import { fillRepeaterBookUseAndOnAir } from '~/utils/repeaterbook-listings';
 import {
   importedRepeaterNotes,
@@ -49,7 +51,6 @@ import {
   type ParsedRepeater,
 } from '~/utils/repeater-import';
 import { decodeUtf8DelimitedText } from '~/utils/delimited-text';
-import { useImportReport } from '~/composables/useImportReport';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import {
@@ -62,6 +63,7 @@ import {
   radioChannelToSavedChannel,
   updateSavedChannel,
   type SavedChannel,
+  type SavedChannelKind,
 } from '~/utils/saved-channels-db';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { importExportEntry } from '~/importExport/registry';
@@ -73,8 +75,13 @@ import {
 
 export function useSavedChannels() {
   const toast = useToast();
-  const { showImportReport } = useImportReport();
   const channels = useState<SavedChannel[]>('saved-channels', () => []);
+  const csvMappingOpen = useState('csv-column-mapping-open', () => false);
+  const csvPreviewOpen = useState('csv-import-preview-open', () => false);
+  const csvImportApplying = useState('csv-import-applying', () => false);
+  const pendingCsvText = useState<string | null>('pending-csv-text', () => null);
+  const pendingCsvFileName = useState<string | undefined>('pending-csv-file-name', () => undefined);
+  const pendingCsvPreview = useState<PendingLibraryCsvPreview | null>('pending-csv-preview', () => null);
   const storedGroups = useState<ChannelGroup[]>('channel-groups', () => []);
   const { visibleGroups: predefinedGroups } = usePredefinedChannelGroups();
   const groups = computed(() => [...predefinedGroups.value, ...storedGroups.value]);
@@ -577,105 +584,31 @@ export function useSavedChannels() {
         return 0;
       }
 
-      const rendered = await importExportEntry(IMPORT_EXPORT_IDS.importChannelsCsv).handler({
-        file: { text: picked.text, name: picked.name, bytes: input.file?.bytes },
-      });
-      const parsed = rendered.document;
+      pendingCsvText.value = picked.text;
+      pendingCsvFileName.value = picked.name;
 
-      if (!parsed) {
-        return 0;
-      }
-
-      if (parsed.channels.length === 0 && parsed.issues.length === 0) {
-        toast.add({
-          title: 'Nothing to import',
-          description: 'The file did not contain any channels.',
-          color: 'warning',
-          icon: 'i-lucide-file-up',
+      try {
+        const rendered = await importExportEntry(IMPORT_EXPORT_IDS.importChannelsCsv).handler({
+          file: { text: picked.text, name: picked.name, bytes: input.file?.bytes },
         });
-        return 0;
+        const parsed = rendered.document;
+
+        if (!parsed) {
+          return 0;
+        }
+
+        await openCsvImportPreview(parsed);
+      } catch (cause) {
+        if (isUnrecognizedCsvFormat(cause)) {
+          csvPreviewOpen.value = false;
+          csvMappingOpen.value = true;
+          return 0;
+        }
+
+        throw cause;
       }
 
-      if (parsed.channels.length === 0 && parsed.issues.length > 0) {
-        showImportReport({
-          imported: 0,
-          skipped: parsed.issues.length,
-          issues: parsed.issues,
-        });
-        return 0;
-      }
-
-      let models = parsed.channels.map((channel, index) =>
-        radioChannelToSavedChannel(channel, {
-          notes: parsed.notes[index],
-          kind: parsed.kinds[index],
-          use: parsed.uses[index],
-          onAir: parsed.onAir[index],
-          callsign: parsed.callsigns[index],
-          latitude: parsed.latitudes[index],
-          longitude: parsed.longitudes[index],
-          ...linkedNodesForKind(parsed.kinds[index] ?? 'channel', parsed.linkedNodes[index]),
-          sourceKey: parsed.sourceKeys[index],
-          sourceFormat: parsed.sourceFormats[index],
-          city: parsed.cities[index],
-          county: parsed.counties[index],
-          state: parsed.states[index],
-          country: parsed.countries[index],
-          landmark: parsed.landmarks[index],
-          modes: parsed.modes[index],
-          lastUpdate: parsed.lastUpdates[index],
-        }),
-      );
-
-      if (parsed.source === 'repeaterbook' && isTauriRuntime()) {
-        const repeaters = await fillRepeaterBookUseAndOnAir(parsed.repeaters ?? [], (url) =>
-          invoke<string>('fetch_repeaterbook_search', { url }),
-        );
-        models = repeaters.map((repeater) => savedChannelFromParsedRepeater(repeater));
-      }
-
-      const plan = planLibraryImport(channels.value, models, {
-        columns: parsed.recordColumns,
-        replaceLinkedNodes: parsed.replaceLinkedNodes,
-        replaceLinkedPresence: parsed.replaceLinkedPresence,
-        importedAt: new Date().toISOString(),
-      });
-
-      for (const row of plan.update) {
-        await updateSavedChannel(row);
-      }
-
-      await insertSavedChannelModels(plan.insert);
-
-      if (activeGroup.value && !activeGroup.value.builtin) {
-        await addChannelsToGroup(activeGroup.value.id, plan.memberIds);
-      }
-
-      await reloadLibrary();
-      const sourceLabel =
-        parsed.source === 'repeaterbook'
-          ? 'RepeaterBook CSV'
-          : parsed.source === 'chirp'
-            ? 'CHIRP CSV'
-            : 'CSV';
-      const destination = activeGroup.value ? activeGroup.value.name : 'the library';
-      const description = `${formatLibraryImportSummary(plan.added, plan.updated, plan.unchanged)} from ${sourceLabel} in ${destination}.`;
-
-      if (parsed.issues.length > 0) {
-        showImportReport({
-          imported: parsed.channels.length,
-          skipped: parsed.issues.length,
-          issues: parsed.issues,
-        });
-      } else {
-        toast.add({
-          title: parsed.source === 'library' ? 'Library imported' : 'Repeaters imported',
-          description,
-          color: 'success',
-          icon: 'i-lucide-file-up',
-        });
-      }
-      return plan.added;
+      return 0;
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Failed to import channel library';
       toast.add({
@@ -686,6 +619,160 @@ export function useSavedChannels() {
       });
       throw cause;
     }
+  }
+
+  async function confirmCsvColumnMapping(mapping: {
+    columnMap: CsvColumnMap;
+    txMode: CsvTxMode;
+    rowKind: SavedChannelKind;
+  }): Promise<void> {
+    const text = pendingCsvText.value;
+
+    if (!text) {
+      return;
+    }
+
+    try {
+      const parsed = parseMappedChannelsCsv(text, mapping);
+      await openCsvImportPreview(parsed);
+      csvMappingOpen.value = false;
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Could not apply that column mapping';
+      toast.add({
+        title: 'Could not map columns',
+        description: message,
+        color: 'error',
+        icon: 'i-lucide-circle-alert',
+      });
+    }
+  }
+
+  function remapLibraryCsvImport(): void {
+    if (!pendingCsvText.value) {
+      return;
+    }
+
+    csvMappingOpen.value = true;
+    csvPreviewOpen.value = false;
+  }
+
+  function cancelLibraryCsvImport(): void {
+    csvMappingOpen.value = false;
+    csvPreviewOpen.value = false;
+    csvImportApplying.value = false;
+    pendingCsvText.value = null;
+    pendingCsvFileName.value = undefined;
+    pendingCsvPreview.value = null;
+  }
+
+  async function applyLibraryCsvImport(): Promise<number> {
+    const preview = pendingCsvPreview.value;
+
+    if (!preview || preview.parsed.channels.length === 0) {
+      return 0;
+    }
+
+    csvImportApplying.value = true;
+
+    try {
+      const statements: SqlStatement[] = [];
+      const executor = recordingSqlExecutor(statements);
+
+      for (const row of preview.plan.update) {
+        await updateSavedChannel(row, executor);
+      }
+
+      await insertSavedChannelModels(preview.plan.insert, executor);
+
+      if (activeGroup.value && !activeGroup.value.builtin) {
+        await addChannelsToGroup(activeGroup.value.id, preview.plan.memberIds, executor);
+      }
+
+      await commitSqlTransaction(statements);
+      await reloadLibrary();
+      const destination = activeGroup.value ? activeGroup.value.name : 'the library';
+      const description = `${formatLibraryImportSummary(preview.plan.added, preview.plan.updated, preview.plan.unchanged)} from ${preview.sourceLabel} in ${destination}.`;
+
+      toast.add({
+        title: preview.parsed.source === 'library' ? 'Library imported' : 'Repeaters imported',
+        description,
+        color: 'success',
+        icon: 'i-lucide-file-up',
+      });
+      const added = preview.plan.added;
+      cancelLibraryCsvImport();
+      return added;
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Failed to import channel library';
+      toast.add({
+        title: 'Could not import library',
+        description: message,
+        color: 'error',
+        icon: 'i-lucide-circle-alert',
+      });
+      throw cause;
+    } finally {
+      csvImportApplying.value = false;
+    }
+  }
+
+  async function openCsvImportPreview(parsed: ParsedSavedChannelsCsv): Promise<void> {
+    if (parsed.channels.length === 0 && parsed.issues.length === 0) {
+      toast.add({
+        title: 'Nothing to import',
+        description: 'The file did not contain any channels.',
+        color: 'warning',
+        icon: 'i-lucide-file-up',
+      });
+      cancelLibraryCsvImport();
+      return;
+    }
+
+    let models = parsed.channels.map((channel, index) =>
+      radioChannelToSavedChannel(channel, {
+        notes: parsed.notes[index],
+        kind: parsed.kinds[index],
+        use: parsed.uses[index],
+        onAir: parsed.onAir[index],
+        callsign: parsed.callsigns[index],
+        latitude: parsed.latitudes[index],
+        longitude: parsed.longitudes[index],
+        ...linkedNodesForKind(parsed.kinds[index] ?? 'channel', parsed.linkedNodes[index]),
+        sourceKey: parsed.sourceKeys[index],
+        sourceFormat: parsed.sourceFormats[index],
+        city: parsed.cities[index],
+        county: parsed.counties[index],
+        state: parsed.states[index],
+        country: parsed.countries[index],
+        landmark: parsed.landmarks[index],
+        modes: parsed.modes[index],
+        lastUpdate: parsed.lastUpdates[index],
+      }),
+    );
+
+    if (parsed.source === 'repeaterbook' && isTauriRuntime()) {
+      const repeaters = await fillRepeaterBookUseAndOnAir(parsed.repeaters ?? [], (url) =>
+        invoke<string>('fetch_repeaterbook_search', { url }),
+      );
+      models = repeaters.map((repeater) => savedChannelFromParsedRepeater(repeater));
+    }
+
+    const plan = planLibraryImport(channels.value, models, {
+      columns: parsed.recordColumns,
+      replaceLinkedNodes: parsed.replaceLinkedNodes,
+      replaceLinkedPresence: parsed.replaceLinkedPresence,
+      importedAt: new Date().toISOString(),
+    });
+    const sourceLabel =
+      parsed.source === 'repeaterbook' ? 'RepeaterBook CSV' : parsed.source === 'chirp' ? 'CHIRP CSV' : 'CSV';
+
+    pendingCsvPreview.value = {
+      parsed,
+      plan,
+      sourceLabel,
+    };
+    csvMappingOpen.value = false;
+    csvPreviewOpen.value = true;
   }
 
   function packGroupCandidates() {
@@ -1022,6 +1109,16 @@ export function useSavedChannels() {
     exportLibraryCsv,
     exportChirpLibraryCsv,
     importLibraryCsv,
+    csvMappingOpen,
+    csvPreviewOpen,
+    csvImportApplying,
+    pendingCsvText,
+    pendingCsvFileName,
+    pendingCsvPreview,
+    confirmCsvColumnMapping,
+    remapLibraryCsvImport,
+    cancelLibraryCsvImport,
+    applyLibraryCsvImport,
     defaultPackMetadataForGroup,
     computePackImportPreview,
     exportChannelPack,
@@ -1031,6 +1128,17 @@ export function useSavedChannels() {
     renameGroup,
     removeGroup,
   };
+}
+
+interface PendingLibraryCsvPreview {
+  parsed: ParsedSavedChannelsCsv;
+  plan: LibraryImportPlan;
+  sourceLabel: string;
+}
+
+function isUnrecognizedCsvFormat(cause: unknown): boolean {
+  const message = cause instanceof Error ? cause.message : String(cause);
+  return /missing required column/i.test(message);
 }
 
 function groupCreatedDescription(group: ChannelGroup, channelCount: number): string {

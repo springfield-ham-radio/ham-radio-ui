@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   channelsForLibraryExport,
+  libraryRadiusFilterAvailable,
   matchesLibraryBandFilter,
   matchesLibraryLinkedFilter,
   matchesLibraryOnAirFilter,
+  matchesLibraryRadiusFilter,
   selectionVisibleOnly,
   uniqueLibraryBandTokens,
 } from '../../app/utils/channel-library-filters.ts';
+import { tripDistanceKm } from '../../app/utils/trip-channels.ts';
 import { parseChannelLibraryFilterSettings } from '../../app/utils/channel-library-filter-settings.ts';
 
 describe('channel-library-filters', () => {
@@ -79,6 +82,37 @@ describe('channel-library-filters', () => {
         libraryIds,
       }),
     ).toEqual([]);
+  });
+
+  it('filters located rows within range and hides unlocated rows while active', () => {
+    const start = { latitude: 30.2672, longitude: -97.7431 };
+    const nearby = { latitude: 30.3072, longitude: -97.7431 };
+    const far = { latitude: 31.5, longitude: -97.7431 };
+    const unlocated = {};
+    const rangeRadiusKm = 25 * 1.609344;
+    const nearbyKm = tripDistanceKm(nearby, start)!;
+    const farKm = tripDistanceKm(far, start)!;
+
+    expect(nearbyKm).toBeLessThanOrEqual(rangeRadiusKm);
+    expect(farKm).toBeGreaterThan(rangeRadiusKm);
+    expect(libraryRadiusFilterAvailable(start, rangeRadiusKm)).toBe(true);
+    expect(libraryRadiusFilterAvailable(undefined, rangeRadiusKm)).toBe(false);
+    expect(libraryRadiusFilterAvailable(start, 0)).toBe(false);
+    expect(libraryRadiusFilterAvailable(start, undefined)).toBe(false);
+
+    expect(matchesLibraryRadiusFilter(nearby, { active: false, start, rangeRadiusKm })).toBe(true);
+    expect(matchesLibraryRadiusFilter(far, { active: false, start, rangeRadiusKm })).toBe(true);
+    expect(matchesLibraryRadiusFilter(unlocated, { active: false, start, rangeRadiusKm })).toBe(true);
+
+    expect(matchesLibraryRadiusFilter(nearby, { active: true, start, rangeRadiusKm })).toBe(true);
+    expect(matchesLibraryRadiusFilter(far, { active: true, start, rangeRadiusKm })).toBe(false);
+    expect(matchesLibraryRadiusFilter(unlocated, { active: true, start, rangeRadiusKm })).toBe(false);
+
+    const boundary = { latitude: start.latitude, longitude: start.longitude };
+    expect(matchesLibraryRadiusFilter(boundary, { active: true, start, rangeRadiusKm: 0.001 })).toBe(true);
+
+    expect(matchesLibraryRadiusFilter(far, { active: true, start: undefined, rangeRadiusKm })).toBe(true);
+    expect(matchesLibraryRadiusFilter(far, { active: true, start, rangeRadiusKm: 0 })).toBe(true);
   });
 });
 

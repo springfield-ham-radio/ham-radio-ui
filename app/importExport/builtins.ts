@@ -43,7 +43,7 @@ export function registerBuiltinImportExport(registry: ImportExportRegistry): voi
   const csvSource: ImportExportDefinition = {
     id: IMPORT_EXPORT_IDS.importChannelsCsv,
     label: 'Import CSV',
-    description: 'HamBench library CSV/TSV, RepeaterBook export, or CHIRP CSV.',
+    description: 'HamBench library CSV/TSV, RepeaterBook export, CHIRP CSV, or a mapped CSV.',
     icon: 'i-lucide-file-up',
     kind: 'source',
     category: 'file',

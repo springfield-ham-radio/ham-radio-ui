@@ -47,9 +47,11 @@ import {
 } from '~/utils/channel-map';
 import {
   libraryBandFilterItems,
+  libraryRadiusFilterAvailable,
   matchesLibraryBandFilter,
   matchesLibraryLinkedFilter,
   matchesLibraryOnAirFilter,
+  matchesLibraryRadiusFilter,
   channelsForLibraryExport,
   selectionVisibleOnly,
   type ChannelLinkedFilter,
@@ -117,6 +119,15 @@ const {
   computePackImportPreview,
   exportChannelPack,
   applyChannelPackImport,
+  csvMappingOpen,
+  csvPreviewOpen,
+  csvImportApplying,
+  pendingCsvText,
+  pendingCsvFileName,
+  pendingCsvPreview,
+  confirmCsvColumnMapping,
+  remapLibraryCsvImport,
+  applyLibraryCsvImport,
 } = useSavedChannels();
 
 const route = useRoute();
@@ -329,6 +340,7 @@ const onAirFilterToggle = computed({
     });
   },
 });
+const withinRange = ref(false);
 const linkedFilter = ref<ChannelLinkedFilter>('all');
 const linkedFilterToggle = requiredToggleGroupModel(
   () => linkedFilter.value,
@@ -509,6 +521,13 @@ const displayChannels = computed<DisplaySavedChannel[]>(() => {
   let rows = filteredChannels.value.filter((channel) => matchesLibraryLinkedFilter(channel, linkedFilter.value));
   rows = rows.filter((channel) => matchesLibraryBandFilter(channel, selectedBandTokens.value));
   rows = rows.filter((channel) => matchesLibraryOnAirFilter(channel, onAirFilter.value));
+  rows = rows.filter((channel) =>
+    matchesLibraryRadiusFilter(channel, {
+      active: withinRange.value,
+      start: distanceStartPoint.value,
+      rangeRadiusKm: mapRangeRadiusKm.value,
+    }),
+  );
 
   if (addToRadioFixtureActive.value) {
     rows = [...addToRadioDevFixture(), ...rows];
@@ -1037,6 +1056,24 @@ watch(distanceUnit, (unit) => {
 
   mapRangeText.value = formatChannelMapRangeDisplay(storedKm, unit);
 });
+
+const withinRangeAvailable = computed(() =>
+  libraryRadiusFilterAvailable(distanceStartPoint.value, mapRangeRadiusKm.value),
+);
+
+watch(withinRangeAvailable, (available) => {
+  if (!available) {
+    withinRange.value = false;
+  }
+});
+
+async function onCsvImportApply(): Promise<void> {
+  try {
+    await applyLibraryCsvImport();
+  } catch {
+    // Toast is shown by the composable.
+  }
+}
 
 watch(showMap, (open) => {
   if (!open) {
@@ -1823,6 +1860,17 @@ async function onPackImportApply(): Promise<void> {
             aria-label="Map range ring radius"
           />
         </UFormField>
+        <UButton
+          v-if="withinRangeAvailable"
+          size="sm"
+          :color="withinRange ? 'primary' : 'neutral'"
+          :variant="withinRange ? 'solid' : 'outline'"
+          :icon="withinRange ? 'i-lucide-check' : undefined"
+          label="Within range"
+          :aria-pressed="withinRange"
+          class="mb-0.5"
+          @click="withinRange = !withinRange"
+        />
         <UFormField label="Linked" class="shrink-0">
           <UToggleGroup
             v-model="linkedFilterToggle"
@@ -2226,6 +2274,25 @@ async function onPackImportApply(): Promise<void> {
       :applying="packApplying"
       :source-url-notice="packImportSourceUrlNotice"
       @apply="onPackImportApply"
+    />
+    <ChannelCsvMappingDialog
+      v-if="pendingCsvText"
+      v-model:open="csvMappingOpen"
+      :text="pendingCsvText"
+      :file-name="pendingCsvFileName"
+      @confirm="confirmCsvColumnMapping"
+    />
+    <ChannelCsvPreviewDialog
+      v-if="pendingCsvPreview"
+      v-model:open="csvPreviewOpen"
+      :plan="pendingCsvPreview.plan"
+      :skipped="pendingCsvPreview.parsed.issues.length"
+      :issues="pendingCsvPreview.parsed.issues"
+      :valid-count="pendingCsvPreview.parsed.channels.length"
+      :source-label="pendingCsvPreview.sourceLabel"
+      :applying="csvImportApplying"
+      @apply="onCsvImportApply"
+      @map-columns="remapLibraryCsvImport"
     />
     </div>
   </AppPage>
