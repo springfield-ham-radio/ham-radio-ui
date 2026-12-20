@@ -1863,8 +1863,9 @@ async function onPackImportApply(): Promise<void> {
         <UButton
           v-if="withinRangeAvailable"
           size="sm"
-          color="neutral"
-          :variant="withinRange ? 'soft' : 'outline'"
+          :color="withinRange ? 'primary' : 'neutral'"
+          :variant="withinRange ? 'solid' : 'outline'"
+          :icon="withinRange ? 'i-lucide-check' : undefined"
           label="Within range"
           :aria-pressed="withinRange"
           class="mb-0.5"
