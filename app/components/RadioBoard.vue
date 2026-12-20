@@ -448,7 +448,7 @@ async function closeRadio(id: string): Promise<void> {
       <UToggleGroup
         v-if="!isPopout"
         v-model="layoutToggle"
-        class="v4-layout-toggle"
+        class="v4-layout-toggle v4-control-8"
         attached
         size="md"
         color="neutral"

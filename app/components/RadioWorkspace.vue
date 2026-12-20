@@ -1749,7 +1749,7 @@ async function onSaveSerialLog(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 min-w-0 flex-col overflow-hidden pb-4">
+  <div class="@container v4-radio-workspace flex h-full min-h-0 min-w-0 flex-col overflow-hidden pb-4">
     <UTabs
       v-model="activeTab"
       color="primary"
@@ -1760,7 +1760,7 @@ async function onSaveSerialLog(): Promise<void> {
       :ui="workspaceTabUi"
     >
       <template #list-trailing>
-        <div class="@container v4-workspace-memory-actions ml-auto flex shrink-0 items-center gap-2 ps-2">
+        <div class="v4-workspace-memory-actions ml-auto flex shrink-0 items-center gap-2 ps-2">
           <span
             v-if="memoryFileLabel"
             class="v4-workspace-filename v4-control-8 hidden max-w-[12rem] truncate border px-2 py-1 text-xs font-semibold sm:inline-flex"

@@ -152,8 +152,9 @@
 }
 
 .v4-shell .v4-unified-header .v4-control-8,
+.v4-shell .v4-unified-header .v4-layout-toggle,
 .v4-shell .v4-pane-header .v4-control-8,
-.v4-shell .v4-workspace-memory-actions .v4-control-8,
+.v4-shell .v4-radio-workspace .v4-workspace-memory-actions .v4-control-8,
 .v4-shell .v4-channels-toolbar .v4-control-8 {
   border-radius: 8px !important;
 }

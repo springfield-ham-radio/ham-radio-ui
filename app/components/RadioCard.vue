@@ -199,7 +199,7 @@ const compactCardAction = computed(
       <DriverTrustBadges v-if="!props.embedded && cardDriverBadges.length > 0" :badges="cardDriverBadges" />
       <UButton
         v-if="showPopout"
-        class="v4-focus-ring v4-touch-target"
+        class="v4-focus-ring v4-touch-target v4-control-8"
         icon="i-lucide-external-link"
         color="neutral"
         variant="ghost"
@@ -208,7 +208,7 @@ const compactCardAction = computed(
         @click="emit('popout')"
       />
       <UButton
-        class="v4-focus-ring v4-touch-target"
+        class="v4-focus-ring v4-touch-target v4-control-8"
         icon="i-lucide-x"
         color="neutral"
         variant="ghost"

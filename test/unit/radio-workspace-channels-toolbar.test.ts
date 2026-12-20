@@ -114,7 +114,9 @@ describe('RadioWorkspace channels toolbar markup', () => {
   const shellCss = readFileSync(join(process.cwd(), 'app/assets/css/v4-shell.css'), 'utf8');
 
   it('uses responsive Open/Save labels in the workspace memory actions row', () => {
-    expect(workspaceSource).toContain('@container v4-workspace-memory-actions');
+    expect(workspaceSource).toContain('@container v4-radio-workspace');
+    expect(workspaceSource).toContain('v4-workspace-memory-actions');
+    expect(workspaceSource).not.toContain('@container v4-workspace-memory-actions');
     expect(workspaceSource).toContain('label="Open"');
     expect(workspaceSource).toContain('label="Save"');
     expect(workspaceSource).toContain('@min-[760px]:inline-flex');
