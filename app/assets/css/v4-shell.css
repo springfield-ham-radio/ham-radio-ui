@@ -213,3 +213,46 @@
   border-width: 0;
   box-shadow: none;
 }
+
+.v4-shell.v4-settings-mode .v4-collapsed-sidebar-expand {
+  display: none;
+}
+
+.v4-preferences-titleband {
+  height: 52px;
+  -webkit-app-region: drag;
+}
+
+.v4-preferences-titleband-label {
+  margin: 0;
+  padding-top: 16px;
+  padding-inline-start: 88px;
+  color: var(--v4-muted);
+}
+
+.v4-preferences-back-row-macos {
+  height: 36px;
+}
+
+.v4-preferences-back-row-desktop {
+  height: 52px;
+}
+
+.v4-preferences-back-button {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.v4-preferences-back-button:hover {
+  background: color-mix(in srgb, var(--v4-muted) 8%, transparent);
+}
+
+.v4-preferences-esc-kbd {
+  border-color: var(--v4-control-border);
+  background: var(--v4-card-bg);
+}
+
+.v4-preferences-nav {
+  background: var(--v4-sidebar-bg);
+}
