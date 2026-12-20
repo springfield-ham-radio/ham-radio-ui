@@ -43,7 +43,7 @@ describe('radio board', () => {
     openIds: [],
     focusedId: undefined,
     hiddenIds: [],
-    soloRestoreIds: undefined,
+    soloRestoreIds: null,
   };
 
   it('should fall back to columns when storage is empty, invalid, or the old stacked layout', () => {
@@ -83,6 +83,20 @@ describe('radio board', () => {
     };
 
     expect(parseRadioBoardSettings(serializeRadioBoardSettings(settings))).toEqual(settings);
+  });
+
+  it('persists solo restore when soloed from all-visible panes', () => {
+    const settings = {
+      arrangement: 'columns' as const,
+      openIds: ['a', 'b'],
+      focusedId: 'a',
+      hiddenIds: ['b'],
+      soloRestoreIds: [] as string[],
+    };
+
+    const raw = serializeRadioBoardSettings(settings);
+    expect(raw).toContain('"soloRestoreIds":[]');
+    expect(parseRadioBoardSettings(raw)).toEqual(settings);
   });
 
   it('restores the last focused radio after restart', () => {

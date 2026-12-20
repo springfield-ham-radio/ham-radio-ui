@@ -22,16 +22,16 @@ export function pruneHiddenIds(hiddenIds: readonly string[], openCardIds: readon
   return hiddenIds.filter((id) => open.has(id));
 }
 
+/** `null` = not in solo-restore mode; `[]` = soloed from all-visible. */
 export function pruneSoloRestoreIds(
-  soloRestoreIds: readonly string[] | undefined,
+  soloRestoreIds: readonly string[] | null | undefined,
   openCardIds: readonly string[],
-): string[] | undefined {
-  if (!soloRestoreIds || soloRestoreIds.length === 0) {
-    return undefined;
+): string[] | null {
+  if (soloRestoreIds === null || soloRestoreIds === undefined) {
+    return null;
   }
 
-  const pruned = pruneHiddenIds(soloRestoreIds, openCardIds);
-  return pruned.length > 0 ? pruned : undefined;
+  return pruneHiddenIds(soloRestoreIds, openCardIds);
 }
 
 /** Keep at least one visible pane; prefer retaining focusedId when possible. */
@@ -136,21 +136,21 @@ export function isSoloedToCard(
 
 export interface SoloEyeToggleResult {
   hiddenIds: string[];
-  soloRestoreIds: string[] | undefined;
+  soloRestoreIds: string[] | null;
 }
 
 /**
- * Option+click eye: solo to this card or restore prior hidden set on second solo click.
+ * Option+click eye / Solo pane: solo to this card or restore prior hidden set on second solo click.
  */
 export function soloEyeToggle(
   cardId: string,
   cardIds: readonly string[],
   hiddenIds: readonly string[],
-  soloRestoreIds: readonly string[] | undefined,
+  soloRestoreIds: readonly string[] | null | undefined,
 ): SoloEyeToggleResult {
-  if (isSoloedToCard(cardId, cardIds, hiddenIds) && soloRestoreIds && soloRestoreIds.length > 0) {
-    const restoredHidden = pruneHiddenIds(soloRestoreIds, cardIds);
-    return { hiddenIds: restoredHidden, soloRestoreIds: undefined };
+  if (isSoloedToCard(cardId, cardIds, hiddenIds) && soloRestoreIds !== null && soloRestoreIds !== undefined) {
+    const restoredHidden = pruneHiddenIds([...soloRestoreIds], cardIds);
+    return { hiddenIds: restoredHidden, soloRestoreIds: null };
   }
 
   const previousHidden = [...hiddenIds];

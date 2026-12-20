@@ -48,7 +48,7 @@ export function useRadioBoard() {
   const cards = useState<RadioBoardCard[]>('radio-board-cards', () => []);
   const arrangement = useState<RadioBoardArrangement>('radio-board-arrangement', () => 'columns');
   const hiddenIds = useState<string[]>('radio-board-hidden-ids', () => []);
-  const soloRestoreIds = useState<string[] | undefined>('radio-board-solo-restore', () => undefined);
+  const soloRestoreIds = useState<string[] | null>('radio-board-solo-restore', () => null);
   const focusedCardId = useState<string | undefined>('radio-board-focus', () => undefined);
   const transferCardId = useState<string | undefined>('radio-transfer-card', () => undefined);
   const hydrated = useState('radio-board-hydrated', () => false);
@@ -160,7 +160,7 @@ export function useRadioBoard() {
       hiddenIds.value = unhideCard(id, hiddenIds.value);
     }
 
-    soloRestoreIds.value = undefined;
+    soloRestoreIds.value = null;
     syncFocusToVisible();
     persist();
   }

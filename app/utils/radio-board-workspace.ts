@@ -22,7 +22,7 @@ export function workspaceSurfaceClass(
   visiblePaneCount: number,
   manyGridColumns: boolean,
 ): string[] {
-  const classes = ['v4-radio-board-surface', '@container v4-radio-workspace'];
+  const classes = ['v4-radio-board-surface'];
 
   if (arrangement === 'grid' && visiblePaneCount >= 3) {
     classes.push('v4-radio-board-grid');

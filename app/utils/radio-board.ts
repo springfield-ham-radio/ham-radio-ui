@@ -33,7 +33,8 @@ export interface RadioBoardSettings {
   /** Card id (saved-radio id or guest clone id) that was focused last on the Radio page. */
   focusedId?: string;
   hiddenIds: string[];
-  soloRestoreIds?: string[];
+  /** `null` = not soloed; `[]` = soloed from all-visible (persisted explicitly). */
+  soloRestoreIds?: string[] | null;
 }
 
 export function defaultRadioBoardSettings(): RadioBoardSettings {
@@ -42,7 +43,7 @@ export function defaultRadioBoardSettings(): RadioBoardSettings {
     openIds: [],
     focusedId: undefined,
     hiddenIds: [],
-    soloRestoreIds: undefined,
+    soloRestoreIds: null,
   };
 }
 
@@ -126,8 +127,11 @@ export function parseRadioBoardSettings(raw: string | null): RadioBoardSettings 
     }
 
     let hiddenIds = parseHiddenIds(record.hiddenIds, openIds);
-    let soloRestoreIds = parseHiddenIds(record.soloRestoreIds, openIds);
-    soloRestoreIds = soloRestoreIds.length > 0 ? soloRestoreIds : undefined;
+    let soloRestoreIds: string[] | null = null;
+
+    if (Array.isArray(record.soloRestoreIds)) {
+      soloRestoreIds = parseHiddenIds(record.soloRestoreIds, openIds);
+    }
 
     const legacyLayout = record.layout;
 
@@ -164,7 +168,7 @@ export function serializeRadioBoardSettings(settings: RadioBoardSettings): strin
     payload.focusedId = settings.focusedId;
   }
 
-  if (settings.soloRestoreIds && settings.soloRestoreIds.length > 0) {
+  if (settings.soloRestoreIds !== null && settings.soloRestoreIds !== undefined) {
     payload.soloRestoreIds = settings.soloRestoreIds;
   }
 

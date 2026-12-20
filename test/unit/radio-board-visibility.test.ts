@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canHideCard,
   migrateSplitToVisibility,
+  pruneSoloRestoreIds,
   reconcileHiddenIds,
   soloEyeToggle,
   visibleCardIds,
@@ -22,12 +23,29 @@ describe('radio board visibility', () => {
   });
 
   it('solo eye toggle restores prior hidden set', () => {
-    const first = soloEyeToggle('b', ['a', 'b', 'c'], ['c'], undefined);
+    const first = soloEyeToggle('b', ['a', 'b', 'c'], ['c'], null);
     expect(visibleCardIds(['a', 'b', 'c'], first.hiddenIds)).toEqual(['b']);
     expect(first.soloRestoreIds).toEqual(['c']);
 
     const restored = soloEyeToggle('b', ['a', 'b', 'c'], first.hiddenIds, first.soloRestoreIds);
     expect(restored.hiddenIds).toEqual(['c']);
+    expect(restored.soloRestoreIds).toBeNull();
     expect(visibleCardIds(['a', 'b', 'c'], restored.hiddenIds)).toEqual(['a', 'b']);
+  });
+
+  it('solo from all-visible saves an empty restore list and second solo click shows all panes', () => {
+    const first = soloEyeToggle('b', ['a', 'b', 'c'], [], null);
+    expect(visibleCardIds(['a', 'b', 'c'], first.hiddenIds)).toEqual(['b']);
+    expect(first.soloRestoreIds).toEqual([]);
+
+    const restored = soloEyeToggle('b', ['a', 'b', 'c'], first.hiddenIds, first.soloRestoreIds);
+    expect(restored.soloRestoreIds).toBeNull();
+    expect(restored.hiddenIds).toEqual([]);
+    expect(visibleCardIds(['a', 'b', 'c'], restored.hiddenIds)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('pruneSoloRestoreIds keeps empty restore lists', () => {
+    expect(pruneSoloRestoreIds([], ['a', 'b'])).toEqual([]);
+    expect(pruneSoloRestoreIds(null, ['a'])).toBeNull();
   });
 });

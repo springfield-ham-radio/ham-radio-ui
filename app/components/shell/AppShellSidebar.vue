@@ -21,8 +21,9 @@ import { openRadioPopoutWindow } from '~/utils/radio-popout-window';
 import { savedRadioModelLabel } from '~/utils/saved-radios';
 import { sidebarOpenRadioShortcutHint } from '~/utils/keyboard-shortcuts-reference';
 import { canHideCard } from '~/utils/radio-board-visibility';
-import { isPaneReorderDrag, pointerDownOnInteractiveControl } from '~/utils/radio-board-pane-drag';
+import { isPaneReorderDrag } from '~/utils/radio-board-pane-drag';
 import type { RadioBoardDragState } from '~/utils/radio-board-pane-drag';
+import { applyPaneReorderAtPoint, SIDEBAR_RADIO_ID_ATTR } from '~/utils/radio-board-pane-reorder';
 
 const router = useRouter();
 const route = useRoute();
@@ -33,6 +34,7 @@ const { capturing: snifferCapturing } = useSnifferLocalCaptureState();
 const {
   cards,
   hiddenIds,
+  soloRestoreIds,
   selectCardFromSidebar,
   toggleCardVisibility,
   soloCard,
@@ -113,10 +115,13 @@ const openRadiosForSidebar = computed(() => {
         rowState,
         visibilityLabel: rowState === 'focused' ? 'Focused' : rowState === 'hidden' ? 'Hidden' : 'Visible',
         canHide: canHideCard(card.id, cards.value.map((entry) => entry.id), hiddenIds.value),
+        soloRestoreActive: soloRestoreIds.value !== null,
       },
     ];
   });
 });
+
+const soloRestoreActive = computed(() => soloRestoreIds.value !== null);
 
 function navigateSection(sectionId: AppSectionId): void {
   void router.push(sectionDefinition(sectionId).path);
@@ -140,31 +145,39 @@ function onEyeClick(cardId: string, event: MouseEvent): void {
 }
 
 function onGripPointerDown(cardId: string, event: PointerEvent): void {
-  if (pointerDownOnInteractiveControl(event.target)) {
+  boardDrag.value = {
+    kind: 'pane-reorder',
+    cardId,
+    targetAttribute: SIDEBAR_RADIO_ID_ATTR,
+  };
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+
+function onGripPointerMove(cardId: string, event: PointerEvent): void {
+  const drag = boardDrag.value;
+
+  if (!isPaneReorderDrag(drag) || drag.cardId !== cardId) {
     return;
   }
 
-  boardDrag.value = { kind: 'pane-reorder', cardId };
-  (event.currentTarget as HTMLElement | undefined)?.setPointerCapture(event.pointerId);
+  applyPaneReorderAtPoint(
+    drag,
+    event.clientX,
+    event.clientY,
+    (draggedId, targetId) => reorderCards(draggedId, targetId, true),
+  );
 }
 
-function onGripPointerUp(cardId: string, event: PointerEvent): void {
+function onGripPointerEnd(cardId: string, event: PointerEvent): void {
   if (!isPaneReorderDrag(boardDrag.value) || boardDrag.value.cardId !== cardId) {
     return;
   }
 
   boardDrag.value = undefined;
-  (event.currentTarget as HTMLElement | undefined)?.releasePointerCapture(event.pointerId);
-}
 
-function onGripPointerEnter(targetCardId: string): void {
-  const drag = boardDrag.value;
-
-  if (!isPaneReorderDrag(drag) || drag.cardId === targetCardId) {
-    return;
+  if (event.currentTarget instanceof HTMLElement && event.currentTarget.hasPointerCapture(event.pointerId)) {
+    event.currentTarget.releasePointerCapture(event.pointerId);
   }
-
-  reorderCards(drag.cardId, targetCardId, true);
 }
 
 function onSidebarRadioKeydown(cardId: string, event: KeyboardEvent): void {
@@ -290,14 +303,16 @@ function showSection(sectionId: AppSectionId): boolean {
                       'v4-sidebar-radio-row-visible': radio.rowState === 'visible',
                       'v4-sidebar-radio-row-hidden': radio.rowState === 'hidden',
                     }"
-                    @pointerenter="onGripPointerEnter(radio.id)"
+                    :data-sidebar-radio-id="radio.id"
                   >
                     <button
                       type="button"
                       class="v4-sidebar-radio-grip v4-focus-ring shrink-0 rounded p-1 text-muted"
                       aria-label="Reorder radio"
                       @pointerdown="onGripPointerDown(radio.id, $event)"
-                      @pointerup="onGripPointerUp(radio.id, $event)"
+                      @pointermove="onGripPointerMove(radio.id, $event)"
+                      @pointerup="onGripPointerEnd(radio.id, $event)"
+                      @pointercancel="onGripPointerEnd(radio.id, $event)"
                     >
                       <UIcon name="i-lucide-grip-vertical" class="size-3.5" />
                     </button>
@@ -338,9 +353,11 @@ function showSection(sectionId: AppSectionId): boolean {
                     </button>
                     <UTooltip
                       :text="
-                        radio.canHide
-                          ? 'Hide pane (⌥-click to solo)'
-                          : 'At least one pane must stay visible'
+                        radio.soloRestoreActive && radio.rowState !== 'hidden'
+                          ? '⌥-click to restore visibility'
+                          : radio.canHide
+                            ? 'Hide pane (⌥-click to solo)'
+                            : 'At least one pane must stay visible'
                       "
                     >
                       <UButton
@@ -349,7 +366,7 @@ function showSection(sectionId: AppSectionId): boolean {
                         color="neutral"
                         variant="ghost"
                         size="sm"
-                        :disabled="!radio.canHide && radio.rowState !== 'hidden'"
+                        :disabled="!radio.canHide && radio.rowState !== 'hidden' && !soloRestoreActive"
                         :aria-label="radio.rowState === 'hidden' ? 'Show pane' : 'Hide pane'"
                         @click.stop="onEyeClick(radio.id, $event)"
                       />

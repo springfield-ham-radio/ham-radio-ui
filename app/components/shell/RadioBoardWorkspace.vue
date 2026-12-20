@@ -4,17 +4,17 @@ import { buildCardConnectionStatus, useCardConnectionLookup } from '~/composable
 import type { SavedRadio } from '~/utils/saved-radios';
 import {
   columnFlexBasisAfterKeyboard,
+  columnFlexBasisAfterPointerDelta,
   type ColumnResizeKey,
 } from '~/utils/radio-board-columns-resize';
-import { isPaneReorderDrag, pointerDownOnInteractiveControl } from '~/utils/radio-board-pane-drag';
+import { isPaneReorderDrag } from '~/utils/radio-board-pane-drag';
 import type { RadioBoardDragState } from '~/utils/radio-board-pane-drag';
+import { applyPaneReorderAtPoint, PANE_REORDER_ID_ATTR } from '~/utils/radio-board-pane-reorder';
 import {
-  WORKSPACE_GUTTER_PX,
   WORKSPACE_PANE_MIN_WIDTH_PX,
   gridUsesThreeColumns,
   workspaceSurfaceClass,
 } from '~/utils/radio-board-workspace';
-import { isCardVisible } from '~/utils/radio-board-visibility';
 import { openRadioPopoutWindow } from '~/utils/radio-popout-window';
 
 const props = defineProps<{
@@ -32,7 +32,6 @@ const emit = defineEmits<{
 const {
   cards,
   arrangement,
-  hiddenIds,
   focusedCardId,
   visibleCount,
   focusCard,
@@ -42,7 +41,6 @@ const {
   isVisible,
 } = useRadioBoard();
 const { radios } = useSavedRadios();
-const { configurations } = useRadio();
 const cardConnectionLookup = useCardConnectionLookup();
 
 const workspaceEl = useTemplateRef<HTMLElement>('workspaceEl');
@@ -50,6 +48,16 @@ const { width: workspaceWidth } = useElementSize(workspaceEl);
 
 const boardDrag = useState<RadioBoardDragState>('radio-board-drag', () => undefined);
 const columnBasisById = useState<Record<string, number>>('radio-board-column-basis', () => ({}));
+
+const columnResize = useState<
+  | {
+      cardId: string;
+      pointerId: number;
+      startX: number;
+      startBasis: number;
+    }
+  | undefined
+>('radio-board-column-resize', () => undefined);
 
 const multiPaneChrome = computed(() => visibleCount.value >= 2 && !props.isPopout);
 
@@ -120,32 +128,78 @@ function separatorKeyHandler(cardId: string, event: KeyboardEvent): void {
   columnBasisById.value = { ...columnBasisById.value, [cardId]: next };
 }
 
-function onHeaderReorderPointerDown(cardId: string, event: PointerEvent): void {
-  if (pointerDownOnInteractiveControl(event.target)) {
+
+function onHeaderReorderPointerDown(cardId: string): void {
+  boardDrag.value = {
+    kind: 'pane-reorder',
+    cardId,
+    targetAttribute: PANE_REORDER_ID_ATTR,
+  };
+}
+
+function onHeaderReorderPointerMove(cardId: string, event: PointerEvent): void {
+  const drag = boardDrag.value;
+
+  if (!isPaneReorderDrag(drag) || drag.cardId !== cardId) {
     return;
   }
 
-  boardDrag.value = { kind: 'pane-reorder', cardId };
-  (event.currentTarget as HTMLElement | undefined)?.setPointerCapture(event.pointerId);
+  applyPaneReorderAtPoint(
+    drag,
+    event.clientX,
+    event.clientY,
+    (draggedId, targetId) => reorderCards(draggedId, targetId, true),
+    workspaceEl.value ?? document,
+  );
 }
 
-function onHeaderReorderPointerUp(cardId: string, event: PointerEvent): void {
+function onHeaderReorderPointerUp(cardId: string): void {
   if (!isPaneReorderDrag(boardDrag.value) || boardDrag.value.cardId !== cardId) {
     return;
   }
 
   boardDrag.value = undefined;
-  (event.currentTarget as HTMLElement | undefined)?.releasePointerCapture(event.pointerId);
 }
 
-function onHeaderReorderPointerEnter(targetCardId: string): void {
-  const drag = boardDrag.value;
+function onSeparatorPointerDown(cardId: string, event: PointerEvent): void {
+  event.preventDefault();
+  const startBasis = columnBasisById.value[cardId] ?? WORKSPACE_PANE_MIN_WIDTH_PX;
+  columnResize.value = {
+    cardId,
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startBasis,
+  };
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
 
-  if (!isPaneReorderDrag(drag) || drag.cardId === targetCardId) {
+function onSeparatorPointerMove(cardId: string, event: PointerEvent): void {
+  const resize = columnResize.value;
+
+  if (!resize || resize.cardId !== cardId || resize.pointerId !== event.pointerId) {
     return;
   }
 
-  reorderCards(drag.cardId, targetCardId, true);
+  const next = columnFlexBasisAfterPointerDelta(
+    resize.startBasis,
+    event.clientX - resize.startX,
+    WORKSPACE_PANE_MIN_WIDTH_PX,
+  );
+  columnBasisById.value = { ...columnBasisById.value, [cardId]: next };
+}
+
+function endColumnResize(event: PointerEvent): void {
+  const resize = columnResize.value;
+
+  if (!resize || resize.pointerId !== event.pointerId) {
+    return;
+  }
+
+  columnResize.value = undefined;
+
+  if (event.currentTarget instanceof HTMLElement && event.currentTarget.hasPointerCapture(event.pointerId)) {
+    event.currentTarget.releasePointerCapture(event.pointerId);
+  }
 }
 
 watch(scrollCardIntoViewId, (id) => {
@@ -166,12 +220,13 @@ const paneChrome = computed(() => !props.isPopout);
 </script>
 
 <template>
-  <div ref="workspaceEl" class="min-h-0 min-w-0 flex-1 overflow-hidden">
+  <div ref="workspaceEl" class="v4-radio-board-workspace-host min-h-0 min-w-0 flex-1 overflow-hidden">
     <div :class="surfaceClass">
       <template v-for="card in cards" :key="card.id">
         <div
           v-show="paneShown(card.id)"
           :data-radio-board-pane="card.id"
+          :data-pane-reorder-id="card.id"
           class="v4-radio-board-pane-cell min-h-0 min-w-0"
           :class="[
             multiPaneChrome && focusedCardId === card.id ? 'v4-radio-board-pane-cell-focused' : 'v4-radio-board-pane-cell-rest',
@@ -179,21 +234,28 @@ const paneChrome = computed(() => !props.isPopout);
           :style="paneWrapperStyle(card.id)"
         >
           <div
-            v-if="showColumnSeparatorBefore(card.id)"
+            v-show="showColumnSeparatorBefore(card.id)"
+            :key="`sep-${card.id}`"
             role="separator"
             aria-orientation="vertical"
             tabindex="0"
             class="v4-radio-board-column-separator"
             :aria-label="`Resize ${radioForCard(card)?.name ?? 'pane'}`"
             @keydown="separatorKeyHandler(card.id, $event)"
+            @pointerdown="onSeparatorPointerDown(card.id, $event)"
+            @pointermove="onSeparatorPointerMove(card.id, $event)"
+            @pointerup="endColumnResize"
+            @pointercancel="endColumnResize"
           />
           <RadioCard
             v-if="radioForCard(card)"
+            :key="`card-${card.id}`"
             :radio="radioForCard(card)!"
             :guest="card.guest !== undefined"
             :focused="focusedCardId === card.id"
             :fill="true"
             embedded
+            :is-popout="isPopout"
             :workspace-pane="paneChrome"
             :multi-pane-focus="multiPaneChrome && focusedCardId === card.id"
             :connection="buildCardConnectionStatus(card.id, cardConnectionLookup)"
@@ -203,9 +265,9 @@ const paneChrome = computed(() => !props.isPopout);
             @solo="emit('solo', card.id)"
             @save-radio="emit('saveRadio', card.id)"
             @popout="void openRadioPopoutWindow(card.id, radioForCard(card)!.name)"
-            @header-reorder-pointerdown="onHeaderReorderPointerDown(card.id, $event)"
-            @header-reorder-pointerup="onHeaderReorderPointerUp(card.id, $event)"
-            @header-reorder-pointerenter="onHeaderReorderPointerEnter(card.id)"
+            @header-reorder-pointerdown="onHeaderReorderPointerDown(card.id)"
+            @header-reorder-pointermove="onHeaderReorderPointerMove(card.id, $event)"
+            @header-reorder-pointerup="onHeaderReorderPointerUp(card.id)"
           />
         </div>
       </template>

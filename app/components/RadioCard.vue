@@ -18,6 +18,7 @@ import { isDevFixtureSerialPort } from '~/utils/add-to-radio-dev-fixture';
 import { cardHeaderBetaBadges } from '~/utils/driver-trust-badge';
 import type { ConnectionStatus } from '~/utils/connection-status';
 import { isEditableShortcutTarget } from '~/utils/app-keyboard-shortcuts';
+import { pointerDownOnInteractiveControl } from '~/utils/radio-board-pane-drag';
 import { RADIO_MODULE_CATALOG_RECORDS_KEY } from '~/composables/useRadioModuleCatalog';
 import type { RadioCatalogRecord } from '~/utils/radio-catalog-db';
 
@@ -34,6 +35,8 @@ const props = defineProps<{
   multiPaneFocus?: boolean;
   /** Live/offline badge for workspace pane headers. */
   connection?: ConnectionStatus;
+  /** Detached browser window for a single radio card. */
+  isPopout?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -44,8 +47,8 @@ const emit = defineEmits<{
   saveRadio: [];
   popout: [];
   headerReorderPointerdown: [event: PointerEvent];
+  headerReorderPointermove: [event: PointerEvent];
   headerReorderPointerup: [event: PointerEvent];
-  headerReorderPointerenter: [];
 }>();
 
 const canSaveRadio = computed(
@@ -151,6 +154,31 @@ function onWorkspaceHeaderKeydown(event: KeyboardEvent): void {
     moveCardInSidebarOrder(cardId.value, 'down');
   }
 }
+
+function onWorkspaceHeaderPointerdown(event: PointerEvent): void {
+  if (!props.workspacePane) {
+    return;
+  }
+
+  if (pointerDownOnInteractiveControl(event.target, cardHeaderEl.value)) {
+    return;
+  }
+
+  cardHeaderEl.value?.setPointerCapture(event.pointerId);
+  emit('headerReorderPointerdown', event);
+}
+
+function onWorkspaceHeaderPointerup(event: PointerEvent): void {
+  if (!props.workspacePane) {
+    return;
+  }
+
+  if (cardHeaderEl.value?.hasPointerCapture(event.pointerId)) {
+    cardHeaderEl.value.releasePointerCapture(event.pointerId);
+  }
+
+  emit('headerReorderPointerup', event);
+}
 </script>
 
 <template>
@@ -161,15 +189,17 @@ function onWorkspaceHeaderKeydown(event: KeyboardEvent): void {
   >
     <header
       ref="cardHeaderEl"
+      tabindex="0"
       class="flex shrink-0 items-center gap-3 border-b border-default px-3 py-2"
       :class="[
         props.embedded ? 'v4-pane-header' : '',
         props.workspacePane && props.multiPaneFocus ? 'v4-pane-header-focused' : '',
         props.workspacePane ? 'v4-pane-header-workspace' : '',
       ]"
-      @pointerdown="props.workspacePane ? emit('headerReorderPointerdown', $event) : undefined"
-      @pointerup="props.workspacePane ? emit('headerReorderPointerup', $event) : undefined"
-      @pointerenter="props.workspacePane ? emit('headerReorderPointerenter') : undefined"
+      @pointerdown="onWorkspaceHeaderPointerdown"
+      @pointermove="props.workspacePane ? emit('headerReorderPointermove', $event) : undefined"
+      @pointerup="onWorkspaceHeaderPointerup"
+      @pointercancel="onWorkspaceHeaderPointerup"
       @keydown="onWorkspaceHeaderKeydown"
     >
       <div
@@ -227,7 +257,7 @@ function onWorkspaceHeaderKeydown(event: KeyboardEvent): void {
         />
       </div>
       <RadioCardSessionControl
-        v-if="!props.embedded || props.workspacePane"
+        v-if="!props.embedded || props.workspacePane || props.isPopout"
         :radio-id="radio.id"
         :radio-model="radio.model"
         :guest="guest"
@@ -270,6 +300,7 @@ function onWorkspaceHeaderKeydown(event: KeyboardEvent): void {
         </UDropdownMenu>
       </template>
       <UButton
+        v-if="!props.isPopout"
         class="v4-focus-ring v4-touch-target v4-control-8"
         icon="i-lucide-x"
         color="neutral"

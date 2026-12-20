@@ -13,3 +13,11 @@ export function columnFlexBasisAfterKeyboard(
   const next = key === 'ArrowLeft' ? currentBasisPx - delta : currentBasisPx + delta;
   return Math.max(minBasisPx, next);
 }
+
+export function columnFlexBasisAfterPointerDelta(
+  startBasisPx: number,
+  deltaX: number,
+  minBasisPx: number,
+): number {
+  return Math.max(minBasisPx, startBasisPx + deltaX);
+}

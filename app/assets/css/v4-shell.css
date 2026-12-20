@@ -233,27 +233,6 @@
   --v4-pane-header-bg: var(--v4-split-pane-header-unfocused);
 }
 
-.v4-shell .v4-split-resize-handle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.v4-shell .v4-split-resize-pill {
-  width: 4px;
-  height: 36px;
-  border-radius: 999px;
-  background: var(--v4-split-handle);
-  transition: background-color 120ms ease;
-}
-
-.v4-shell .v4-split-resize-handle:hover .v4-split-resize-pill,
-.v4-shell .v4-split-resize-handle-active .v4-split-resize-pill {
-  background: var(--v4-accent-tab);
-}
-
 .v4-shell .v4-collapsed-sidebar-expand {
   position: absolute;
   z-index: 20;
@@ -359,12 +338,15 @@
   background: var(--v4-sidebar-bg);
 }
 
+.v4-radio-board-workspace-host {
+  container-type: inline-size;
+  container-name: v4-radio-workspace;
+}
+
 .v4-radio-board-surface {
   box-sizing: border-box;
   min-height: 0;
   height: 100%;
-  container-type: inline-size;
-  container-name: v4-radio-workspace;
 }
 
 .v4-radio-board-columns {
@@ -388,7 +370,7 @@
 
 @container v4-radio-workspace (min-width: 1440px) {
   .v4-radio-board-grid.v4-radio-board-grid-wide {
-    grid-template-columns: repeat(3, minmax(460px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -437,6 +419,11 @@
 :root:not(.dark) .v4-pane-header-focused .v4-status-live {
   background: #dcfce7;
   color: #166534;
+}
+
+.v4-pane-header-focused.v4-pane-header-workspace .v4-control-8 {
+  border-color: var(--header-control-border);
+  background: var(--header-control-bg);
 }
 
 .v4-sidebar-radio-row-focused {

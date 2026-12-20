@@ -393,6 +393,7 @@ const arrangementToggleItems = computed<ToggleGroupItem[]>(() => [
     icon: 'i-lucide-layout-grid',
     'aria-label': 'Grid layout',
     disabled: gridToggleDisabled.value,
+    title: gridToggleDisabled.value ? 'Grid activates with 3+ visible panes' : undefined,
   },
 ]);
 
@@ -447,21 +448,7 @@ async function closeRadio(id: string): Promise<void> {
         >
           {{ paneStatusLabel }}
         </span>
-        <UTooltip v-if="gridToggleDisabled" text="Grid activates with 3+ visible panes">
-          <UToggleGroup
-            v-model="arrangementToggle"
-            class="v4-layout-toggle v4-control-8"
-            attached
-            size="md"
-            color="neutral"
-            variant="outline"
-            active-color="neutral"
-            active-variant="subtle"
-            :items="arrangementToggleItems"
-          />
-        </UTooltip>
         <UToggleGroup
-          v-else
           v-model="arrangementToggle"
           class="v4-layout-toggle v4-control-8"
           attached
