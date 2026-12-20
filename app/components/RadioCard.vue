@@ -157,7 +157,7 @@ const compactCardAction = computed(
           >
             <span
               v-if="paneConnection.state === 'connected'"
-              class="v4-status-live inline-flex items-center gap-1 rounded-full px-1.5 py-px font-bold"
+              class="v4-status-live inline-flex items-center gap-1 rounded-lg px-1.5 py-px font-bold"
             >
               <UIcon name="i-lucide-check-circle" class="size-3" />
               Live

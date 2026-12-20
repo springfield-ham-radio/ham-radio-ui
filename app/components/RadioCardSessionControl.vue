@@ -415,8 +415,8 @@ function onStopSession(): void {
       :disabled="compactAction !== true"
     >
       <UButton
-        color="primary"
-        variant="solid"
+        color="neutral"
+        variant="outline"
         size="sm"
         icon="i-lucide-arrow-left-right"
         :label="compactAction === true ? undefined : switchLabel"
@@ -433,8 +433,8 @@ function onStopSession(): void {
     >
       <UTooltip :text="connectActionLabel ?? 'Connect'" :disabled="compactAction !== true">
         <UButton
-          color="primary"
-          variant="solid"
+          color="neutral"
+          variant="outline"
           size="sm"
           icon="i-lucide-cable"
           :label="compactAction === true ? undefined : connectActionLabel"
@@ -450,8 +450,8 @@ function onStopSession(): void {
       :disabled="compactAction !== true"
     >
       <UButton
-        color="primary"
-        variant="solid"
+        color="neutral"
+        variant="outline"
         size="sm"
         icon="i-lucide-cable"
         :label="compactAction === true ? undefined : connectActionLabel"
@@ -461,6 +461,18 @@ function onStopSession(): void {
         @click="requestConnect"
       />
     </UTooltip>
+
+    <UButton
+      v-if="!menuCaptureOnCard && !switchLabel && showDisconnect"
+      color="success"
+      variant="outline"
+      size="sm"
+      icon="i-lucide-check"
+      :label="compactAction === true ? undefined : 'Connected'"
+      class="v4-session-connected pointer-events-none"
+      aria-disabled="true"
+      tabindex="-1"
+    />
 
     <UTooltip v-if="!menuCaptureOnCard && !switchLabel && showDisconnect" text="Disconnect" :disabled="compactAction !== true">
       <UButton

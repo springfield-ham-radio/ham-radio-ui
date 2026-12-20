@@ -15,7 +15,7 @@ Library channels can be copied into a radio memory image or written to the devic
 - **Do not** apply the UV-5R channel schema’s 136–174 MHz window when `bands` includes `70cm`; schema frequency limits are fallback-only.
 - **Encode limits:** Name length comes from the memory map’s bound `ascii` name field when present; otherwise from schema `name.maxLength`. Tone and frequency checks mirror `memory-map-codec` encode rules (lbcd digit width, `tone` words with `ctcssMin`, `ctcss-index` tables). Kenwood DCS is the channel record’s `dcs-index` field (`dtcs_code`), not the CTCSS index bound as receive/transmit tone. Tone checks run only when a memory map is present. Encode is unchanged; validation reports tones that would be cleared or mis-encoded.
 - **Offset:** Warn when TX and RX differ, both frequencies share the same allocation label, and the magnitude is not `defaultRepeaterOffsetHz` (ARRL table in `channel-edit.ts`). **No** offset warning for cross-band pairs (for example 146 / 446 MHz).
-- **License:** When the license assessment is `active`, transmit privilege uses `transmitPrivilegeWarning`; receive is not checked.
+- **License:** When the license assessment is `active`, transmit privilege uses `transmitPrivilegeWarning`; receive is not checked. Receive-only rows (`frequencyHz <= 0`) and NOAA Weather Radio allocations do not produce privilege warnings.
 - **UI (later PRs):** Add to radio will filter or confirm rows; Write review (#58) will summarize findings but **Write stays enabled**—the operator confirms after reading the summary.
 - **Placement:** Policy and wording stay in ham-radio-ui. Band-window and tone-encode primitives may move to `ham-radio-utils` in a later release; this ADR does not require a utils bump for #61.
 

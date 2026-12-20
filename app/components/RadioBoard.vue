@@ -436,7 +436,7 @@ async function closeRadio(id: string): Promise<void> {
         <span class="truncate text-sm font-semibold text-highlighted">{{ contextRadio.name }}</span>
         <span
           v-if="contextConnection?.state === 'connected'"
-          class="v4-status-live inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+          class="v4-status-live inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold"
         >
           <UIcon name="i-lucide-check-circle" class="size-3" />
           Live
@@ -471,9 +471,9 @@ async function closeRadio(id: string): Promise<void> {
       <UDropdownMenu v-if="!isPopout" :items="addRadioItems">
         <UButton
           icon="i-lucide-plus"
-          color="primary"
+          color="neutral"
+          variant="outline"
           size="md"
-          class="v4-accent-cta"
           :label="compact ? undefined : 'Add radio'"
           aria-label="Add radio"
         />

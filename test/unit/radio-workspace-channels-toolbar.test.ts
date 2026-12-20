@@ -166,11 +166,15 @@ describe('RadioWorkspace channels toolbar markup', () => {
     expect(workspaceSource).not.toMatch(/`Undo \$\{memoryUndoLabel\}`/);
   });
 
-  it('shows warning banner with status role and warnings-only switch', () => {
+  it('shows warning banner with icon, status role, and filter toggle', () => {
     expect(workspaceSource).toContain('v4-channel-warning-banner');
     expect(workspaceSource).toContain('role="status"');
-    expect(workspaceSource).toContain('v-model="warningsOnly"');
+    expect(workspaceSource).toContain('i-lucide-triangle-alert');
+    expect(workspaceSource).toContain('v4-warnings-filter-toggle');
+    expect(workspaceSource).toContain(':aria-pressed="warningsOnly"');
     expect(workspaceSource).toContain('Show only warnings');
     expect(workspaceSource).toContain('Warnings ({{ outOfClassCount }})');
+    expect(shellCss).toContain('.v4-warnings-filter-toggle');
+    expect(shellCss).toContain('v4-accent-outline-cta');
   });
 });

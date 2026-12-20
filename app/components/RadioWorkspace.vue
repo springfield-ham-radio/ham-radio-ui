@@ -1946,12 +1946,12 @@ async function onSaveSerialLog(): Promise<void> {
                 <UTooltip :text="addFromLibraryTooltip">
                   <span class="inline-flex">
                     <UButton
-                      :icon="addFromLibrary.icon"
-                      color="primary"
-                      variant="soft"
-                      size="sm"
-                      class="v4-accent-soft"
-                      label="Add from library"
+                    :icon="addFromLibrary.icon"
+                    color="primary"
+                    variant="soft"
+                    size="sm"
+                    class="v4-accent-soft v4-accent-outline-cta"
+                    label="Add from library"
                       :disabled="!canAddChannel"
                       @click="libraryAddOpen = true"
                     />
@@ -2006,15 +2006,25 @@ async function onSaveSerialLog(): Promise<void> {
             role="status"
             class="v4-channel-warning-banner mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
           >
-            <p class="text-xs text-warning">
-              {{ outOfClassCount }} channel{{ outOfClassCount === 1 ? '' : 's' }} have transmit frequencies outside
-              {{ privilegeAssessment.label }} privileges.
+            <p class="flex min-w-0 items-center gap-2 text-xs text-warning">
+              <UIcon name="i-lucide-triangle-alert" class="size-4 shrink-0" aria-hidden="true" />
+              <span>
+                {{ outOfClassCount }} channel{{ outOfClassCount === 1 ? '' : 's' }} have transmit frequencies outside
+                {{ privilegeAssessment.label }} privileges.
+              </span>
             </p>
-            <label class="flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium">
-              <USwitch v-model="warningsOnly" size="sm" />
+            <UButton
+              size="sm"
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-filter"
+              class="v4-warnings-filter-toggle shrink-0"
+              :aria-pressed="warningsOnly"
+              @click="warningsOnly = !warningsOnly"
+            >
               <span class="@max-[760px]:hidden">Show only warnings</span>
               <span class="hidden tabular-nums @max-[760px]:inline">Warnings ({{ outOfClassCount }})</span>
-            </label>
+            </UButton>
           </div>
           <div
             v-if="selectedCount > 0"
