@@ -1891,6 +1891,7 @@ async function onSaveSerialLog(): Promise<void> {
                     color="primary"
                     variant="soft"
                     size="sm"
+                    class="v4-accent-soft"
                     label="Copy to another radio"
                     :disabled="!canCopyToAnotherRadio"
                     @click="requestCopyToAnotherRadio"
@@ -2232,7 +2233,13 @@ async function onSaveSerialLog(): Promise<void> {
       </template>
       <template #footer="{ close }">
         <UButton color="neutral" variant="outline" label="Cancel" @click="close" />
-        <UButton color="primary" label="Move" :disabled="!canConfirmMove" @click="confirmMoveSelected" />
+        <UButton
+          color="primary"
+          class="v4-accent-cta"
+          label="Move"
+          :disabled="!canConfirmMove"
+          @click="confirmMoveSelected"
+        />
       </template>
     </UModal>
     <UModal

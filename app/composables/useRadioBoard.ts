@@ -9,6 +9,7 @@ import {
   layoutUsesSplit,
   reconcileSplitAssignment,
   type SplitPaneAssignment,
+  type SplitPaneSide,
 } from '~/utils/radio-board-split';
 import {
   focusedCardAfterHydrate,
@@ -19,7 +20,6 @@ import {
   writeRadioBoardSettings,
   type GuestRadio,
   type RadioBoardLayout,
-  type SplitPaneSide,
 } from '~/utils/radio-board';
 
 export interface RadioBoardCard {

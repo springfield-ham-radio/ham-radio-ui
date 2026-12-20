@@ -70,12 +70,14 @@
   color: var(--v4-sidebar-active-text);
 }
 
-.v4-shell .v4-accent-cta {
+.v4-shell .v4-accent-cta,
+.v4-accent-cta {
   background: var(--v4-accent-cta-bg);
   color: var(--v4-accent-cta-text);
 }
 
-.v4-shell .v4-accent-soft {
+.v4-shell .v4-accent-soft,
+.v4-accent-soft {
   background: color-mix(in srgb, var(--v4-accent-cta-bg) 14%, transparent);
   color: var(--v4-accent-tab);
 }
@@ -87,6 +89,12 @@
 }
 
 .v4-shell .v4-layout-toggle [data-state='on'] {
+  background: color-mix(in srgb, var(--v4-accent-cta-bg) 14%, transparent) !important;
+  color: var(--v4-accent-tab) !important;
+}
+
+.v4-shell .v4-fit-filter-active,
+.v4-fit-filter-active {
   background: color-mix(in srgb, var(--v4-accent-cta-bg) 14%, transparent) !important;
   color: var(--v4-accent-tab) !important;
 }

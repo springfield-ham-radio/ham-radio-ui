@@ -1784,9 +1784,9 @@ async function onPackImportApply(): Promise<void> {
           size="sm"
           color="neutral"
           :variant="fitsThisRadio ? 'soft' : 'outline'"
+          :class="['mb-0.5', fitsThisRadio ? 'v4-fit-filter-active' : '']"
           label="Fits this radio"
           :aria-pressed="fitsThisRadio"
-          class="mb-0.5"
           @click="fitsThisRadio = !fitsThisRadio"
         />
         <UFormField label="On-air" class="shrink-0">

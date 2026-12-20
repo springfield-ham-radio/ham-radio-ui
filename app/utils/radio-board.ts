@@ -1,12 +1,11 @@
 import type { DropdownMenuItem } from '@nuxt/ui';
 
+import type { SplitPaneSide } from './radio-board-split';
 import type { SavedRadio } from './saved-radios';
 
 export const RADIO_BOARD_STORAGE_KEY = 'ham-radio-board';
 
 export type RadioBoardLayout = 'single' | 'split';
-
-export type SplitPaneSide = 'left' | 'right';
 
 /** A clone opened from Read from Radio, not stored under Preferences → Radios. */
 export interface GuestRadio {
