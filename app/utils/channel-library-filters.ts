@@ -1,5 +1,8 @@
+import type { GeoPoint } from '@springfield/ham-radio-api';
 import { channelHasLinkedNode } from '~/utils/linked-nodes';
+import { coordinatesFromPair } from '~/utils/saved-channels-db';
 import { adifBandFromFrequencyHz } from '~/utils/station-log-db';
+import { tripDistanceKm } from '~/utils/trip-channels';
 
 /** ADIF band tokens, longest / highest first for stable sort. */
 const BAND_TOKEN_ORDER = [
@@ -151,4 +154,38 @@ export function matchesLibraryLinkedFilter(
   }
 
   return channelHasLinkedNode(channel);
+}
+
+export function libraryRadiusFilterAvailable(
+  start: GeoPoint | undefined,
+  rangeRadiusKm: number | undefined,
+): boolean {
+  return Boolean(start) && typeof rangeRadiusKm === 'number' && rangeRadiusKm > 0;
+}
+
+/**
+ * Keep located rows whose straight-line distance is within the map range ring.
+ * Unlocated rows are hidden while the filter is active. The filter is a no-op
+ * when it is off, or when there is no start point or the range is not positive.
+ */
+export function matchesLibraryRadiusFilter(
+  channel: { latitude?: number; longitude?: number },
+  options: {
+    active: boolean;
+    start?: GeoPoint;
+    rangeRadiusKm?: number;
+  },
+): boolean {
+  if (!options.active || !libraryRadiusFilterAvailable(options.start, options.rangeRadiusKm)) {
+    return true;
+  }
+
+  const point = coordinatesFromPair(channel.latitude, channel.longitude);
+
+  if (point.latitude === undefined || point.longitude === undefined) {
+    return false;
+  }
+
+  const distanceKm = tripDistanceKm(channel, options.start);
+  return distanceKm !== undefined && distanceKm <= options.rangeRadiusKm!;
 }

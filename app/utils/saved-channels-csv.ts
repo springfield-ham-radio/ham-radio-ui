@@ -171,7 +171,7 @@ function normalizeHeader(value: string): string {
   return value.trim().toLowerCase().replaceAll(/[\s-]+/g, '_');
 }
 
-function parseTone(
+export function parseTone(
   typeRaw: string,
   valueRaw: string,
   decimalComma: boolean,

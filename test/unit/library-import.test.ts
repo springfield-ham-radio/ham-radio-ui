@@ -397,5 +397,45 @@ Repeater —,146.3400,146.9400,CTCSS,107.2,CTCSS,107.2,Operator note,repeater,op
     expect(plan.updated).toBe(0);
     expect(plan.unchanged).toBe(1);
     expect(plan.update).toHaveLength(0);
+    expect(plan.diff).toEqual([]);
+  });
+
+  it('returns add and update diff rows, keeps stored name and notes, and never deletes', () => {
+    const parsed = parseRepeaterImportCsv(original);
+    const existing = toSaved(parsed.repeaters[0]!);
+    existing.name = 'Club machine';
+    existing.notes = 'Operator note';
+    const leftover = toSaved(parsed.repeaters[0]!);
+    leftover.id = RadioChannelId('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+    leftover.sourceKey = 'rb:23:99999';
+    leftover.callsign = 'KEEPME';
+
+    const added = toSaved(parseRepeaterImportCsv(original.replace('21812', '30001').replace('WJ1L', 'W1NEW')).repeaters[0]!);
+    const incomingUpdate = toSaved(parseRepeaterImportCsv(retuned).repeaters[0]!);
+    const unchanged = toSaved(parsed.repeaters[0]!);
+    unchanged.name = 'Club machine';
+    unchanged.notes = 'Operator note';
+
+    const addPlan = planLibraryImport([existing, leftover], [added], policyFor(original));
+    expect(addPlan.added).toBe(1);
+    expect(addPlan.diff).toEqual([
+      expect.objectContaining({ kind: 'add', label: 'W1NEW' }),
+    ]);
+    expect(addPlan.diff.some((entry) => entry.kind !== 'add' && entry.kind !== 'update')).toBe(false);
+
+    const updatePlan = planLibraryImport([existing, leftover], [incomingUpdate], policyFor(retuned));
+    expect(updatePlan.updated).toBe(1);
+    expect(updatePlan.update[0]?.name).toBe('Club machine');
+    expect(updatePlan.update[0]?.notes).toBe('Operator note');
+    expect(updatePlan.diff).toEqual([
+      expect.objectContaining({ kind: 'update', label: 'WJ1L' }),
+    ]);
+    expect(updatePlan.diff[0]?.summary).toMatch(/TX tone|frequencies|Updated|use|on-air/);
+
+    const unchangedPlan = planLibraryImport([existing], [unchanged], policyFor(original));
+    expect(unchangedPlan.unchanged).toBe(1);
+    expect(unchangedPlan.diff).toEqual([]);
+    expect(unchangedPlan.insert).toHaveLength(0);
+    expect(unchangedPlan.update).toHaveLength(0);
   });
 });
