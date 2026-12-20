@@ -587,7 +587,7 @@ function mappedCsvHeaders(fileHeaders: readonly string[], map: CsvColumnMap): Se
               />
             </UFormField>
             <template v-else-if="txMode === 'chirp-duplex'">
-              <UFormField label="Shift / Duplex" required help="+, −, split or blank (simplex)">
+              <UFormField label="Shift / Duplex" required>
                 <USelect
                   :model-value="mappedSelectValue(columnMap.duplex)"
                   :items="headerItems"
@@ -633,7 +633,7 @@ function mappedCsvHeaders(fileHeaders: readonly string[], map: CsvColumnMap): Se
                 @update:model-value="setMapped('name', String($event ?? NONE))"
               />
             </UFormField>
-            <UFormField label="TX tone" help="Combined, e.g. 103.5 or D023N">
+            <UFormField label="TX tone">
               <USelect
                 :model-value="mappedSelectValue(columnMap.txTone)"
                 :items="headerItems"

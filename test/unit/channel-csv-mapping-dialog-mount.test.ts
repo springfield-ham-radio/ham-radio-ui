@@ -25,6 +25,7 @@ const stubs = {
           'label',
           {
             'data-label': props.label,
+            'data-hint': props.hint,
             'data-description': props.description,
             'data-help': props.help,
           },
@@ -239,14 +240,16 @@ describe('ChannelCsvMappingDialog mount', () => {
     expect(wrapper.text()).toContain('✓ Maidenhead grid');
   });
 
-  it('renders field helper text below the dropdown with help, not description', async () => {
+  it('does not render help, description, or hint on TX tone or Shift / Duplex', async () => {
     const wrapper = mountDialog('RX,TX,Name\n146.940,146.340,W5KA\n');
     await nextTick();
 
     const txTone = wrapper.find('[data-label="TX tone"]');
-    expect(txTone.attributes('data-help')).toBe('Combined, e.g. 103.5 or D023N');
+    expect(txTone.attributes('data-help')).toBeUndefined();
     expect(txTone.attributes('data-description')).toBeUndefined();
-    expect(helperFollowsSelect(txTone, 'Combined, e.g. 103.5 or D023N')).toBe(true);
+    expect(txTone.attributes('data-hint')).toBeUndefined();
+    expect(txTone.html()).not.toContain('u-form-help');
+    expect(txTone.html()).not.toContain('u-form-description');
 
     const offsetMode = wrapper.findAll('button').find((button) => button.text() === 'Shift + offset');
     expect(offsetMode).toBeDefined();
@@ -254,21 +257,16 @@ describe('ChannelCsvMappingDialog mount', () => {
     await nextTick();
 
     const duplex = wrapper.find('[data-label="Shift / Duplex"]');
-    expect(duplex.attributes('data-help')).toBe('+, −, split or blank (simplex)');
+    expect(duplex.attributes('data-help')).toBeUndefined();
     expect(duplex.attributes('data-description')).toBeUndefined();
-    expect(helperFollowsSelect(duplex, '+, −, split or blank (simplex)')).toBe(true);
+    expect(duplex.attributes('data-hint')).toBeUndefined();
+    expect(duplex.html()).not.toContain('u-form-help');
+    expect(duplex.html()).not.toContain('u-form-description');
 
     const source = readFileSync('app/components/ChannelCsvMappingDialog.vue', 'utf8');
-    expect(source).toContain('help="Combined, e.g. 103.5 or D023N"');
-    expect(source).toContain('help="+, −, split or blank (simplex)"');
-    expect(source).not.toContain('description="Combined, e.g. 103.5 or D023N"');
-    expect(source).not.toContain('hint="+, −, split or blank (simplex)"');
+    expect(source).toContain('<UFormField label="TX tone">');
+    expect(source).toContain('<UFormField label="Shift / Duplex" required>');
+    expect(source).not.toContain('Combined, e.g. 103.5 or D023N');
+    expect(source).not.toContain('split or blank (simplex)');
   });
 });
-
-function helperFollowsSelect(field: ReturnType<ReturnType<typeof mountDialog>['find']>, help: string): boolean {
-  const html = field.html();
-  const selectIndex = html.indexOf('u-select');
-  const helpIndex = html.indexOf('u-form-help');
-  return selectIndex >= 0 && helpIndex > selectIndex && html.includes(help) && !html.includes('u-form-description');
-}
