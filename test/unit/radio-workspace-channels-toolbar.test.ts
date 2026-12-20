@@ -54,6 +54,40 @@ describe('radio-workspace-channels-toolbar utils', () => {
     expect(shouldResetWarningsOnlyFilter({ outOfClassCount: 2, privilegeValue: 'extra' })).toBe(false);
   });
 
+  it('auto-resets warnings-only when the selected license changes', () => {
+    expect(
+      shouldResetWarningsOnlyFilter({
+        outOfClassCount: 3,
+        privilegeValue: 'general',
+        previousPrivilegeValue: 'extra',
+      }),
+    ).toBe(true);
+    expect(
+      shouldResetWarningsOnlyFilter({
+        outOfClassCount: 3,
+        privilegeValue: 'extra',
+        previousPrivilegeValue: 'extra',
+      }),
+    ).toBe(false);
+    expect(
+      shouldResetWarningsOnlyFilter({
+        outOfClassCount: 3,
+        privilegeValue: 'extra',
+        previousPrivilegeValue: undefined,
+      }),
+    ).toBe(false);
+  });
+
+  it('resets stored warnings-only on mount when there are zero warnings', () => {
+    expect(
+      shouldResetWarningsOnlyFilter({
+        outOfClassCount: 0,
+        privilegeValue: 'extra',
+        previousPrivilegeValue: undefined,
+      }),
+    ).toBe(true);
+  });
+
   it('formats undo/redo tooltips per platform', () => {
     expect(memoryUndoTooltipText(true, 'name change')).toBe('Undo name change (⌘Z)');
     expect(memoryRedoTooltipText(true, null)).toBe('Redo (⇧⌘Z)');
@@ -96,6 +130,12 @@ describe('RadioWorkspace channels toolbar markup', () => {
     expect(workspaceSource).toContain('label="Move to slot…"');
     expect(workspaceSource).toContain(':text="copyToAnotherRadioTooltip"');
     expect(workspaceSource).toContain('Open and read another radio first');
+    expect(workspaceSource).toContain('saveSelectedToLibrary');
+    expect(workspaceSource).toContain(':label="saveToLibrary.label"');
+    expect(workspaceSource).toContain('@max-[760px]:hidden');
+    expect(workspaceSource).toContain('label="Save"');
+    expect(workspaceSource).toContain('{ immediate: true }');
+    expect(workspaceSource).toContain('previousPrivilegeValue');
   });
 
   it('wires overflow menu print disable and find duplicates', () => {

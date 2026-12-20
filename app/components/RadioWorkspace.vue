@@ -154,6 +154,7 @@ const saveMemory = entry(IMPORT_EXPORT_IDS.saveMemory);
 const readFromRadio = entry(IMPORT_EXPORT_IDS.readFromRadio);
 const writeToRadio = entry(IMPORT_EXPORT_IDS.writeToRadio);
 const addFromLibrary = entry(IMPORT_EXPORT_IDS.addFromLibrary);
+const saveToLibrary = entry(IMPORT_EXPORT_IDS.saveToLibrary);
 
 interface DisplayChannelRow extends ChannelRow {
   privilegeWarning?: ReturnType<typeof getTransmitPrivilegeWarning>;
@@ -672,6 +673,7 @@ const displayChannelSlotKey = computed(() =>
 const rowSelection = ref<Record<string, boolean>>({});
 const selectionAnchorId = shallowRef<string | undefined>();
 let ignoreNextCheckboxToggle = false;
+const isSavingToLibrary = ref(false);
 
 function clearRowSelection(): void {
   rowSelection.value = {};
@@ -1351,6 +1353,25 @@ async function confirmRadioDuplicateRemoval(): Promise<void> {
   await restartChannelSortableIfAllowed();
 }
 
+async function saveSelectedToLibrary(): Promise<void> {
+  const portableChannels = portableChannelsFromMemory(program.value?.channels ?? [], selectedChannelNumbers.value);
+
+  if (portableChannels.length === 0) {
+    return;
+  }
+
+  isSavingToLibrary.value = true;
+
+  try {
+    await run(saveToLibrary.id, { channels: portableChannels });
+    clearRowSelection();
+  } catch {
+    // Toast is shown by useSavedChannels.
+  } finally {
+    isSavingToLibrary.value = false;
+  }
+}
+
 const currentCardId = computed(() => injectedCardId?.value ?? focusedCardId.value);
 const copyTargets = computed(() => copyTargetsExcludingCard(addTargets.value, currentCardId.value));
 const canCopyToAnotherRadio = computed(
@@ -1540,16 +1561,23 @@ async function confirmMoveSelected(): Promise<void> {
 
 const outOfClassCount = computed(() => displayChannels.value.filter((channel) => channel.privilegeWarning).length);
 
-watch([outOfClassCount, selectedPrivilegeValue], () => {
-  if (
-    shouldResetWarningsOnlyFilter({
-      outOfClassCount: outOfClassCount.value,
-      privilegeValue: selectedPrivilegeValue.value,
-    })
-  ) {
-    warningsOnly.value = false;
-  }
-});
+watch(
+  [outOfClassCount, selectedPrivilegeValue],
+  ([outOfClassCountNow, privilegeValueNow], previous) => {
+    const previousPrivilegeValue = previous?.[1];
+
+    if (
+      shouldResetWarningsOnlyFilter({
+        outOfClassCount: outOfClassCountNow,
+        privilegeValue: privilegeValueNow,
+        previousPrivilegeValue,
+      })
+    ) {
+      warningsOnly.value = false;
+    }
+  },
+  { immediate: true },
+);
 
 const hexMemory = computed(() => {
   if (!memory.value || !activeRadioId.value) {
@@ -2042,6 +2070,28 @@ async function onSaveSerialLog(): Promise<void> {
               </span>
             </UTooltip>
             <UButton
+              :icon="saveToLibrary.icon"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              class="v4-selection-bar-secondary @max-[760px]:hidden"
+              :label="saveToLibrary.label"
+              :disabled="isSavingToLibrary"
+              :loading="isSavingToLibrary"
+              @click="saveSelectedToLibrary"
+            />
+            <UButton
+              :icon="saveToLibrary.icon"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              class="v4-selection-bar-secondary hidden @max-[760px]:inline-flex"
+              label="Save"
+              :disabled="isSavingToLibrary"
+              :loading="isSavingToLibrary"
+              @click="saveSelectedToLibrary"
+            />
+            <UButton
               icon="i-lucide-trash-2"
               color="neutral"
               variant="outline"
@@ -2204,8 +2254,9 @@ async function onSaveSerialLog(): Promise<void> {
             warning filters are active. Drag the handle to reorder channels or drop into a gap to take the first empty
             slot in that gap; dropping between adjacent occupied slots reorders those memory positions. Open a channel to
             set its memory slot directly (an empty slot moves it; an occupied slot inserts and shifts later slots to the
-            first gap). Select channels to move them to another slot, copy them to another open radio, or remove them
-            from this radio. Shift-click selects a range, and Command-click adds or removes one channel. Add a channel
+            first gap). Select channels to save them to the library, move them to another slot, copy them to another open
+            radio, or remove them from this radio. Shift-click selects a range, and Command-click adds or removes one
+            channel. Add a channel
             after the last programmed memory slot (wrapping to the first free slot when the end is full), or choose Add
             from library to copy saved channels into unused slots in that same order. You can also select saved channels
             on the Channels page and choose Add to radio. Click a row to edit the loaded memory. While editing, Replace

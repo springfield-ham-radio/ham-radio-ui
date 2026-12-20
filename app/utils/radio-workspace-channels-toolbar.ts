@@ -58,8 +58,15 @@ export function channelTableEmptyMessage(
 export function shouldResetWarningsOnlyFilter(options: {
   outOfClassCount: number;
   privilegeValue: string | undefined;
+  previousPrivilegeValue?: string | undefined;
 }): boolean {
-  return options.outOfClassCount === 0 || options.privilegeValue === undefined;
+  if (options.outOfClassCount === 0 || options.privilegeValue === undefined) {
+    return true;
+  }
+
+  const previous = options.previousPrivilegeValue;
+
+  return previous !== undefined && previous !== options.privilegeValue;
 }
 
 export function memoryUndoTooltipText(mac: boolean, label?: string | null): string {
