@@ -187,6 +187,69 @@ describe('AppShellSidebar grip reorder', () => {
     wrapper.unmount();
   });
 
+  it('reorders when the pointer moves through the left gutter column (not only over the card)', async () => {
+    const wrapper = mount(AppShellSidebar, {
+      global: {
+        stubs: {
+          NuxtLink: { template: '<a><slot /></a>' },
+          UIcon: true,
+          UButton: true,
+          UTooltip: { template: '<span><slot /></span>' },
+        },
+      },
+      attachTo: document.body,
+    });
+
+    layoutRows([
+      { id: 'radio-a', top: 0 },
+      { id: 'radio-b', top: 48 },
+    ]);
+
+    const grip = wrapper.find('.v4-sidebar-radio-grip').element as HTMLElement;
+    grip.getBoundingClientRect = () => ({
+      left: 0,
+      top: 4,
+      right: 16,
+      bottom: 20,
+      width: 16,
+      height: 16,
+      x: 0,
+      y: 4,
+      toJSON: () => ({}),
+    });
+
+    const gutterX = 8;
+
+    dragGrip(grip, 50, gutterX, 68);
+    expect(reorderCards).toHaveBeenCalledWith('radio-a', 'radio-b', true);
+    expect(cards.value.map((card) => card.id)).toEqual(['radio-b', 'radio-a']);
+
+    reorderCards.mockClear();
+    cards.value = [
+      { id: 'radio-a', savedRadioId: 'saved-a' },
+      { id: 'radio-b', savedRadioId: 'saved-b' },
+    ];
+
+    const gripB = wrapper.findAll('.v4-sidebar-radio-grip')[1]!.element as HTMLElement;
+    gripB.getBoundingClientRect = () => ({
+      left: 0,
+      top: 52,
+      right: 16,
+      bottom: 68,
+      width: 16,
+      height: 16,
+      x: 0,
+      y: 52,
+      toJSON: () => ({}),
+    });
+
+    dragGrip(gripB, 51, gutterX, 20);
+    expect(reorderCards).toHaveBeenCalledWith('radio-b', 'radio-a', false);
+    expect(cards.value.map((card) => card.id)).toEqual(['radio-b', 'radio-a']);
+
+    wrapper.unmount();
+  });
+
   it('reorders open radios when dragging the grip upward onto a higher row', async () => {
     const wrapper = mount(AppShellSidebar, {
       global: {

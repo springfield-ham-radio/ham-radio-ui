@@ -8,9 +8,8 @@ describe('AppShellSidebar open radio row polish', () => {
     const shellCss = readFileSync(join(process.cwd(), 'app/assets/css/v4-shell.css'), 'utf8');
     const openRadiosSection = sidebar.split('aria-label="Open radios"')[1]?.split('</ul>')[0] ?? '';
 
-    expect(sidebar).toContain('class="mt-0.5 flex flex-col gap-0.5"');
+    expect(sidebar).toContain('class="ms-4 mt-0.5 flex flex-col gap-0.5"');
     expect(sidebar).toContain('aria-label="Open radios"');
-    expect(openRadiosSection).not.toContain('ms-4');
     expect(openRadiosSection).not.toContain('border-s');
     expect(openRadiosSection).toContain('v4-sidebar-open-radio-item');
     expect(openRadiosSection).toContain('v4-sidebar-open-radio-branch');
@@ -27,7 +26,8 @@ describe('AppShellSidebar open radio row polish', () => {
     expect(openRadiosSection).toContain('Pop out to window ·');
 
     expect(shellCss).toContain('.v4-sidebar-open-radio-branch');
-    expect(shellCss).toMatch(/\.v4-sidebar-radio-grip[\s\S]*margin-inline-start:\s*-1rem/);
+    expect(shellCss).not.toMatch(/\.v4-sidebar-open-radio-item[\s\S]*margin-inline-start:\s*1rem/);
+    expect(shellCss).not.toMatch(/\.v4-sidebar-radio-grip[\s\S]*margin-inline-start:\s*-1rem/);
     expect(shellCss).toContain('.v4-sidebar-open-radio-row {');
     expect(shellCss).toContain('padding: 7px 8px 7px 10px');
     expect(shellCss).toContain('.v4-sidebar-radio-row-focused');
