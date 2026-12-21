@@ -72,8 +72,12 @@ describe('RadioSettingsForm sticky headers', () => {
     expect(sectionHeader!.className).toContain('border-default');
     expect(sectionHeader!.className).toContain('dark:border-muted');
     expect(sectionHeader!.className).toContain('bg-default');
-    expect(sectionHeader!.className).toContain('z-20');
     expect(sectionHeader!.className).not.toContain('shadow-sm');
+
+    const stickyStack = sectionHeader!.parentElement;
+
+    expect(stickyStack?.className).toContain('z-20');
+    expect(stickyStack?.className).toContain('bg-default');
 
     const audioBar = wrapper.findAll('h3').find((heading) => heading.text() === 'Audio');
 

@@ -558,3 +558,30 @@
 .v4-sidebar-open-radio-status {
   line-height: 1.2;
 }
+
+.v4-settings-profile-bar {
+  background: var(--v4-main-bg);
+}
+
+.v4-shell .v4-settings-profile-slot-selected {
+  border-color: var(--v4-accent-cta-bg, #3b82f6);
+  background: color-mix(in srgb, var(--v4-accent-cta-bg, #3b82f6) 14%, transparent);
+  color: var(--v4-accent-cta-bg, #3b82f6);
+}
+
+.v4-shell.dark .v4-settings-profile-slot-selected {
+  background: color-mix(in srgb, var(--v4-accent-cta-bg, #3b82f6) 22%, transparent);
+  color: #93c5fd;
+}
+
+.v4-settings-profile-active-badge {
+  border-radius: 4px;
+  padding: 0 0.35rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--v4-status-live-fg);
+  background: var(--v4-status-live-bg);
+  border: 1px solid var(--v4-status-live-border);
+}
