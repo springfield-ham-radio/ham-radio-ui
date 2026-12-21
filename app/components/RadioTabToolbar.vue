@@ -61,11 +61,16 @@ watch(tab, healActiveTab);
   <ContentToolbar
     v-if="showToolbar"
     ref="root"
+    variant="radio-subbar"
     :class="scrolled ? headerShadowClass : ''"
   >
     <div v-if="showSubTabs" class="min-w-0 overflow-x-auto">
       <UTabs v-model="tab" v-bind="radioSubTabsProps" :items="tabs" :ui="radioSubTabsUi" />
     </div>
+
+    <template #identity>
+      <slot name="identity" />
+    </template>
 
     <template #end>
       <div

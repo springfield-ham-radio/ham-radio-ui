@@ -35,6 +35,10 @@ const toolbarHelp = computed(() =>
     :tabs="tabs"
     :scrolled="scrolled"
   >
+    <template #identity>
+      <slot name="identity" />
+    </template>
+
     <template #status>
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <p class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted" aria-live="polite">

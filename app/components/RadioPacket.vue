@@ -11,8 +11,8 @@ import {
   packetLinkStatus,
   packetTerminalView,
   packetToolbarStatusLine,
-  renderPacketScrollback,
 } from '~/utils/packet-terminal';
+import type { PacketMonitorRow } from '~/utils/packet-monitor';
 import { useScrolledShadow } from '~/composables/useScrolledShadow';
 
 const props = defineProps<{
@@ -41,16 +41,8 @@ const profile = computed(() => {
 });
 const hostSnapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
 const state = computed(() => (props.cardId ? packet.states.value[props.cardId] : undefined));
-const { settings: timeDisplay } = useTimeFormat();
-const scrollbackText = computed(() => {
-  const lines = state.value?.scrollbackLines;
-
-  if (!lines || lines.length === 0) {
-    return ' ';
-  }
-
-  return renderPacketScrollback(lines, timeDisplay.value);
-});
+const scrollbackLines = computed(() => state.value?.scrollbackLines ?? []);
+const selectedMonitorRow = ref<PacketMonitorRow | undefined>();
 const baseCall = computed(() => identityFor(choiceForRadio(savedRadio.value)).callSign);
 const ssidLocked = computed(() => baseCall.value?.includes('-') === true);
 const myCall = computed(() => packetMyCallLabel(baseCall.value, state.value?.settings.ssid ?? 0));
@@ -245,6 +237,21 @@ watch(pane, () => {
   void nextTick(onScroll);
 });
 
+watch(
+  () => state.value?.visible,
+  (rows) => {
+    const selected = selectedMonitorRow.value;
+
+    if (!selected || !rows?.some((row) => row.id === selected.id)) {
+      selectedMonitorRow.value = undefined;
+    }
+  },
+);
+
+function selectMonitorRow(row: PacketMonitorRow): void {
+  selectedMonitorRow.value = selectedMonitorRow.value?.id === row.id ? undefined : row;
+}
+
 const packetToolbarStatus = computed(() =>
   packetToolbarStatusLine({
     portOpen: portOpen.value,
@@ -299,7 +306,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
       </UFormField>
       </div>
 
-      <div v-show="pane === 'monitor'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+      <div v-show="pane === 'monitor'" class="v4-packet-monitor-wrap flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       <div class="flex shrink-0 flex-wrap items-end gap-2">
         <UFormField label="Callsign" class="w-40">
           <UInput
@@ -328,40 +335,51 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
       </div>
       <div class="min-h-0 flex-1 overflow-auto rounded-xl bg-default shadow-sm ring-1 ring-default">
         <table class="w-full border-collapse text-left text-xs">
-          <thead class="sticky top-0 bg-elevated text-muted">
+          <thead class="sticky top-0 z-[1] bg-elevated text-muted">
             <tr>
               <th class="px-2 py-1 font-medium">Time</th>
               <th class="px-2 py-1 font-medium">From</th>
               <th class="px-2 py-1 font-medium">To</th>
+              <th class="px-2 py-1 font-medium">Type</th>
               <th class="px-2 py-1 font-medium">Path</th>
-              <th class="px-2 py-1 font-medium">Ctl</th>
-              <th class="px-2 py-1 font-medium">N(S)</th>
-              <th class="px-2 py-1 font-medium">N(R)</th>
-              <th class="px-2 py-1 font-medium">P/F</th>
-              <th class="px-2 py-1 font-medium">PID</th>
               <th class="px-2 py-1 font-medium">Info</th>
-              <th class="px-2 py-1 font-medium">Hex</th>
             </tr>
           </thead>
           <tbody class="font-mono">
-            <tr v-for="row in state?.visible ?? []" :key="row.id" class="border-t border-default align-top">
+            <tr
+              v-for="row in state?.visible ?? []"
+              :key="row.id"
+              class="cursor-pointer border-t border-default align-top"
+              :class="selectedMonitorRow?.id === row.id ? 'bg-elevated' : undefined"
+              @click="selectMonitorRow(row)"
+            >
               <td class="px-2 py-1 whitespace-nowrap text-muted"><TimeText variant="time" :value="row.at" :seconds="true" /></td>
               <td class="px-2 py-1 whitespace-nowrap">{{ row.source }}</td>
               <td class="px-2 py-1 whitespace-nowrap">{{ row.destination }}</td>
+              <td class="px-2 py-1 whitespace-nowrap">
+                <span class="v4-packet-frame-pill">{{ row.control }}</span>
+              </td>
               <td class="px-2 py-1 whitespace-nowrap">{{ row.path }}</td>
-              <td class="px-2 py-1">{{ row.control }} <span class="text-muted">{{ row.cr }}</span></td>
-              <td class="px-2 py-1">{{ row.ns }}</td>
-              <td class="px-2 py-1">{{ row.nr }}</td>
-              <td class="px-2 py-1">{{ row.pf }}</td>
-              <td class="px-2 py-1">{{ row.pid }}</td>
               <td class="px-2 py-1 break-all">{{ row.text }}</td>
-              <td class="px-2 py-1 break-all text-muted">{{ row.hex }}</td>
             </tr>
             <tr v-if="(state?.visible.length ?? 0) === 0">
-              <td colspan="11" class="px-2 py-4 text-sm text-muted">No frames yet. KISS traffic from the shared host session is listed here, including frames that are not APRS.</td>
+              <td colspan="6" class="px-2 py-4 text-sm text-muted">No frames yet. KISS traffic from the shared host session is listed here, including frames that are not APRS.</td>
             </tr>
           </tbody>
         </table>
+      </div>
+      <div v-if="selectedMonitorRow" class="v4-packet-frame-inspector px-3 py-2 text-xs">
+        <p class="mb-2 font-medium text-highlighted">Frame inspector</p>
+        <dl class="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1 font-mono">
+          <dt class="text-muted">Ctl</dt>
+          <dd>{{ selectedMonitorRow.control }} {{ selectedMonitorRow.cr }}</dd>
+          <dt class="text-muted">N(S)/N(R)</dt>
+          <dd>{{ selectedMonitorRow.ns || '—' }} / {{ selectedMonitorRow.nr || '—' }}</dd>
+          <dt class="text-muted">P/F · PID</dt>
+          <dd>{{ selectedMonitorRow.pf || '—' }} · {{ selectedMonitorRow.pid || '—' }}</dd>
+          <dt class="text-muted">Hex</dt>
+          <dd class="break-all text-muted">{{ selectedMonitorRow.hex }}</dd>
+        </dl>
       </div>
       </div>
 
@@ -417,7 +435,20 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
       <p class="shrink-0 text-xs text-muted">
         Defaults are paclen 128, maxframe 4, T1 3 s, T3 3 min, N2 10, modulo 8. An unsolicited SABM is ignored while Accept incoming connections is off, so the radio stays silent. SSID and Accept incoming are saved on this radio. Other settings apply on the next link. Leaving this tab sends DISC and stops the timers.
       </p>
-      <pre class="min-h-0 flex-1 overflow-auto whitespace-pre-wrap rounded-xl bg-default p-3 font-mono text-sm shadow-sm ring-1 ring-default">{{ scrollbackText }}</pre>
+      <div class="v4-packet-terminal-stream min-h-0 flex-1 shadow-sm ring-1 ring-default">
+        <div
+          v-for="(line, index) in scrollbackLines"
+          :key="`${line.at}-${index}`"
+          class="v4-packet-terminal-stream__line"
+        >
+          <TimeText variant="time" class="text-muted" :value="line.at" :seconds="true" />
+          <span class="text-muted">rx</span>
+          <span class="min-w-0 break-words">{{ line.text }}</span>
+        </div>
+        <p v-if="scrollbackLines.length === 0" class="px-3 py-4 text-sm text-muted">
+          Connect and call a station to see link traffic here.
+        </p>
+      </div>
       <form class="flex shrink-0 gap-2" @submit.prevent="onSend">
         <UInput v-model="line" class="flex-1 font-mono" placeholder="Line to send" :disabled="!terminal.canSend" />
         <UButton type="submit" label="Send" :disabled="!terminal.canSend" />

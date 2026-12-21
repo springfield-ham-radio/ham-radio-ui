@@ -11,7 +11,6 @@ import {
   aprsHeardDetailPrimary,
   aprsHeardDetailSecondary,
   APRS_STATION_STALE_OPACITY,
-  aprsStationPassesDirectOnlyFilter,
   isAprsStationStale,
 } from '~/utils/aprs-heard';
 import {
@@ -42,6 +41,20 @@ import { useAprsSharedStations } from '~/composables/useAprsShared';
 import { useLandingReady } from '~/composables/useLandingReady';
 import { readAprsStationSettings } from '~/utils/aprs-station-settings';
 import { useScrolledShadow } from '~/composables/useScrolledShadow';
+import { useAprsBeaconActions } from '~/composables/useAprsBeaconActions';
+import {
+  aprsCommentFrequencyHz,
+  aprsRawSegments,
+  formatAprsCoordinates,
+} from '~/utils/aprs-inspector';
+import {
+  aprsHopCount,
+  aprsHeardStatusForRow,
+  aprsRelativeAgeMinutes,
+  aprsStaleBadgeVisible,
+  filterAprsStations,
+  type AprsStationFilterChip,
+} from '~/utils/aprs-station-filter';
 
 const props = defineProps<{
   cardId?: string;
@@ -169,7 +182,17 @@ const activeMode = computed<AprsConnectionMode>(() => {
 const sharedStations = useAprsSharedStations();
 const stations = computed(() => sharedStations.value);
 const aprsNowMs = ref(Date.now());
-const directOnlyFilter = ref(false);
+const stationQuery = ref('');
+const stationFilterChip = ref<AprsStationFilterChip>('all');
+
+const filterChipItems: Array<{ label: string; value: AprsStationFilterChip }> = [
+  { label: 'All', value: 'all' },
+  { label: 'Direct', value: 'direct' },
+  { label: 'Digi', value: 'digi' },
+  { label: 'WX', value: 'wx' },
+];
+
+const { lastBeaconLabel } = useAprsBeaconActions(toRef(props, 'cardId'), mine);
 
 watch(stations, (list) => {
   if (selectedCall.value && !list.some((station) => station.callsign === selectedCall.value)) {
@@ -186,23 +209,30 @@ onBeforeUnmount(() => {
   }
 });
 
-const filteredStations = computed(() => {
-  if (!directOnlyFilter.value) {
-    return stations.value;
-  }
-
-  return stations.value.filter((station) => aprsStationPassesDirectOnlyFilter(station, aprsNowMs.value));
-});
+const filteredStations = computed(() =>
+  filterAprsStations(stations.value, {
+    query: stationQuery.value,
+    chip: stationFilterChip.value,
+    nowMs: aprsNowMs.value,
+  }),
+);
 
 const selected = computed(() => {
   if (!selectedCall.value) {
     return undefined;
   }
 
-  const pool = directOnlyFilter.value ? filteredStations.value : stations.value;
-
-  return pool.find((station) => station.callsign === selectedCall.value);
+  return filteredStations.value.find((station) => station.callsign === selectedCall.value)
+    ?? stations.value.find((station) => station.callsign === selectedCall.value);
 });
+const selectedRawSegments = computed(() =>
+  selected.value ? aprsRawSegments(selected.value.lastPacket.raw) : [],
+);
+const selectedCommentFrequencyHz = computed(() => aprsCommentFrequencyHz(selected.value?.comment?.value));
+const selectedCoordinates = computed(() => (selected.value ? formatAprsCoordinates(selected.value) : undefined));
+const selectedHeardStatus = computed(() =>
+  selected.value ? aprsHeardStatusForRow(selected.value, aprsNowMs.value) : undefined,
+);
 const stationCount = computed(() => filteredStations.value.length);
 const heardDetailPrimary = computed(() => (selected.value ? aprsHeardDetailPrimary(selected.value, aprsNowMs.value) : undefined));
 const heardDetailSecondary = computed(() => (selected.value ? aprsHeardDetailSecondary(selected.value, aprsNowMs.value) : undefined));
@@ -348,7 +378,7 @@ watch(
   { immediate: true },
 );
 
-watch([stations, directOnlyFilter, aprsNowMs], () => {
+watch([stations, stationQuery, stationFilterChip, aprsNowMs], () => {
   const rows = filteredStations.value;
   detailsCall.value = aprsMapDetailsCall(detailsCall.value, {
     type: 'retain',
@@ -436,7 +466,11 @@ function dismissMapDetails(): void {
       v-model:tab="activeTab"
       :tabs="tabs"
       :scrolled="scrolled"
-    />
+    >
+      <template v-if="kissListening && lastBeaconLabel !== 'Last —'" #identity>
+        <RadioStatusPill kind="neutral" :label="lastBeaconLabel" />
+      </template>
+    </AprsConnectionBar>
     <div
       ref="contentPane"
       class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3"
@@ -523,14 +557,26 @@ function dismissMapDetails(): void {
               class="max-h-72 min-h-0 shrink-0 overflow-auto border-b border-default @min-[42rem]:max-h-none @min-[42rem]:w-80 @min-[42rem]:self-stretch @min-[42rem]:border-r @min-[42rem]:border-b-0"
               @scroll.passive="onScroll"
             >
-              <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2">
-                <UCheckbox v-model="directOnlyFilter" label="Direct only" />
+              <div class="flex flex-col gap-2 border-b border-default px-2 py-2">
+                <UInput
+                  v-model="stationQuery"
+                  placeholder="Filter stations…"
+                  icon="i-lucide-search"
+                  size="sm"
+                  class="w-full"
+                  autocapitalize="characters"
+                />
+                <UiSegmented
+                  v-model="stationFilterChip"
+                  :items="filterChipItems"
+                  aria-label="APRS station filters"
+                />
               </div>
               <p v-if="stations.length === 0" class="px-1 py-6 text-sm text-muted">
                 No stations yet.
               </p>
               <p v-else-if="filteredStations.length === 0" class="px-1 py-6 text-sm text-muted">
-                No stations heard direct.
+                No stations match this filter.
               </p>
               <div v-else :style="{ paddingTop: `${stationPadTop}px`, paddingBottom: `${stationPadBottom}px` }">
                 <button
@@ -560,7 +606,9 @@ function dismissMapDetails(): void {
                           {{ aprsHeardBadgeText(filteredStations[row.index]!, aprsNowMs) }}
                         </span>
                       </span>
-                      <TimeText class="shrink-0 text-xs text-muted" :value="filteredStations[row.index]!.lastHeardAt" :seconds="true" />
+                      <span class="shrink-0 text-xs tabular-nums text-muted">
+                        {{ aprsRelativeAgeMinutes(filteredStations[row.index]!.lastHeardAt, aprsNowMs) }}m
+                      </span>
                     </span>
                     <span class="truncate text-xs text-muted">
                       {{ filteredStations[row.index]!.position?.value.label ?? 'No position in the packets decoded so far' }}
@@ -570,11 +618,41 @@ function dismissMapDetails(): void {
               </div>
             </div>
             <div class="min-h-0 flex-1 overflow-auto px-1 py-3 @min-[42rem]:px-4">
-              <h3 class="mb-3 text-sm font-medium text-highlighted">Station details</h3>
+              <div class="mb-3 flex flex-wrap items-center gap-2">
+                <h3 class="text-sm font-medium text-highlighted">Station details</h3>
+                <RadioStatusPill
+                  v-if="selectedHeardStatus === 'direct'"
+                  kind="direct"
+                  label="Direct"
+                />
+                <RadioStatusPill
+                  v-else-if="selectedHeardStatus === 'digipeated'"
+                  kind="hops"
+                  :label="`${aprsHopCount(selected!)} hop${aprsHopCount(selected!) === 1 ? '' : 's'}`"
+                />
+                <RadioStatusPill
+                  v-else-if="selectedHeardStatus === 'internet'"
+                  kind="neutral"
+                  label="Internet"
+                />
+                <RadioStatusPill
+                  v-if="selected && aprsStaleBadgeVisible(selected, aprsNowMs)"
+                  kind="stale"
+                  label="Stale"
+                />
+              </div>
               <p v-if="!selected" class="text-sm text-muted">Select a station after a packet is decoded.</p>
               <dl v-else class="grid max-w-3xl grid-cols-[10rem_1fr] gap-x-3 gap-y-2 text-sm">
                 <dt class="text-muted">Callsign</dt>
                 <dd class="font-mono text-highlighted">{{ selected.callsign }}</dd>
+                <template v-if="selectedCoordinates">
+                  <dt class="text-muted">Coordinates</dt>
+                  <dd>{{ selectedCoordinates }}</dd>
+                </template>
+                <template v-if="selectedCommentFrequencyHz">
+                  <dt class="text-muted">Comment frequency</dt>
+                  <dd class="font-mono tabular-nums">{{ (selectedCommentFrequencyHz / 1_000_000).toFixed(3) }} MHz</dd>
+                </template>
                 <dt class="text-muted">First heard</dt>
                 <dd><TimeText :value="selected.firstHeardAt ?? selected.lastHeardAt" :seconds="true" /></dd>
                 <dt class="text-muted">Last heard</dt>
@@ -651,7 +729,19 @@ function dismissMapDetails(): void {
                   <dd>{{ selected.lastPacket.unsupportedReason }}</dd>
                 </template>
                 <dt class="text-muted">Latest raw</dt>
-                <dd class="font-mono text-xs break-all">{{ selected.lastPacket.raw }}</dd>
+                <dd>
+                  <p class="v4-aprs-inspector-raw break-all">
+                    <span
+                      v-for="(segment, index) in selectedRawSegments"
+                      :key="index"
+                      :class="{
+                        'v4-aprs-inspector-raw__src': segment.tone === 'src',
+                        'v4-aprs-inspector-raw__dst': segment.tone === 'dst',
+                        'v4-aprs-inspector-raw__path': segment.tone === 'path',
+                      }"
+                    >{{ segment.text }}</span>
+                  </p>
+                </dd>
               </dl>
             </div>
           </div>

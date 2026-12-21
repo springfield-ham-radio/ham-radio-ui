@@ -546,7 +546,8 @@ describe('APRS map click-only details wiring', () => {
     expect(radioAprs).toContain('aprsMapDetailsCall');
     expect(radioAprs).toMatch(/function dismissMapDetails\(\)[\s\S]*selectedCall\.value = next\.selectedCall/);
     expect(radioAprs).toMatch(/detailsCall\.value = aprsMapDetailsCall[\s\S]*type: 'retain'/);
-    expect(radioAprs).toContain('Direct only');
+    expect(radioAprs).toContain('filterAprsStations');
+    expect(radioAprs).toContain('UiSegmented');
     expect(radioAprs).not.toContain('APRS_MAP_HEARD_LEGEND_FOOTNOTE');
     expect(radioAprs).toContain('aprsHeardBadgeText');
     expect(radioAprs).toContain(':now-ms="aprsNowMs"');
