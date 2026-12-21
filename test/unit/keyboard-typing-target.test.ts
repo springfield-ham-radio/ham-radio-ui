@@ -24,4 +24,14 @@ describe('keyboard-typing-target', () => {
     dialog.remove();
     expect(isOverlayOpenInDocument()).toBe(false);
   });
+
+  it('ignores non-modal dialogs such as inspectors', () => {
+    const panel = document.createElement('section');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'false');
+    document.body.append(panel);
+
+    expect(isOverlayOpenInDocument()).toBe(false);
+    panel.remove();
+  });
 });

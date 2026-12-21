@@ -15,12 +15,10 @@ const STYLE_LABELS: Record<(typeof STATION_LOG_MAP_STYLE_IDS)[number], string> =
 
 const PAGE_STYLE_IDS = ['theme', 'liberty', 'positron', 'dark', 'fiord'] as const;
 
-export type MapPageStyleMenuId = (typeof PAGE_STYLE_IDS)[number];
-
 export function mapStyleMenuItems(hasCustomStyleUrl: boolean): Array<{ label: string; value: StationLogMapStylePreference }> {
   const ids = hasCustomStyleUrl
     ? [...PAGE_STYLE_IDS, 'bright' as const]
-  : [...PAGE_STYLE_IDS];
+    : [...PAGE_STYLE_IDS];
 
   return ids.map((id) => ({
     label: STYLE_LABELS[id],

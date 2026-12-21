@@ -1,40 +1,37 @@
 <script setup lang="ts">
-import type { MapInspectorAction, MapInspectorModel } from '~/utils/map-inspector';
 import MapLayerShapeIcon from '~/components/MapLayerShapeIcon.vue';
+import type { MapInspectorAction, MapInspectorModel } from '~/utils/map-inspector';
 
 defineProps<{
   model: MapInspectorModel | undefined;
-  open: boolean;
 }>();
 
 const emit = defineEmits<{
   close: [];
   action: [action: MapInspectorAction];
 }>();
+
+const titleId = useId();
 </script>
 
 <template>
-  <div
-    v-if="open && model"
-    class="v4-map-inspector pointer-events-auto absolute bottom-3 start-3 z-[11] max-h-[min(55vh,24rem)] w-[min(100%-5rem,22rem)] overflow-y-auto"
+  <section
+    v-if="model"
+    class="v4-map-inspector v4-map-surface"
     role="dialog"
     aria-modal="false"
-    :aria-labelledby="'map-inspector-title'"
+    :aria-labelledby="titleId"
+    data-test="map-inspector"
   >
-    <button
-      type="button"
-      class="v4-map-inspector__close"
-      aria-label="Close inspector"
-      @click="emit('close')"
-    >
+    <button type="button" class="v4-map-inspector__close" aria-label="Close details" @click="emit('close')">
       <UIcon name="i-lucide-x" class="size-4" />
     </button>
 
     <p class="v4-map-inspector__kicker">
-      <MapLayerShapeIcon :shape="model.shape" :size="12" class="inline-block align-middle" />
-      <span class="ms-1.5">{{ model.kicker.replace(/^◆\s*/, '') }}</span>
+      <MapLayerShapeIcon :shape="model.shape" :size="12" />
+      <span>{{ model.kicker }}</span>
     </p>
-    <h2 id="map-inspector-title" class="v4-map-inspector__title">
+    <h2 :id="titleId" class="v4-map-inspector__title">
       {{ model.title }}
     </h2>
     <p v-if="model.subtitle" class="v4-map-inspector__subtitle">
@@ -44,7 +41,7 @@ const emit = defineEmits<{
     <dl v-if="model.rows.length > 0" class="v4-map-inspector__rows">
       <template v-for="row in model.rows" :key="row.label">
         <dt>{{ row.label }}</dt>
-        <dd class="tabular-nums">{{ row.value }}</dd>
+        <dd>{{ row.value }}</dd>
       </template>
     </dl>
 
@@ -60,5 +57,5 @@ const emit = defineEmits<{
         @click="emit('action', action)"
       />
     </div>
-  </div>
+  </section>
 </template>

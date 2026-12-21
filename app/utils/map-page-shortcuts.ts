@@ -4,7 +4,7 @@ export type MapPageShortcutAction = 'focus-search' | 'close-inspector';
 
 export function mapPageShortcutAction(
   event: KeyboardEvent,
-  options: { overlayOpen: boolean },
+  options: { inspectorOpen: boolean; overlayOpen?: boolean },
 ): MapPageShortcutAction | undefined {
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
     return undefined;
@@ -14,18 +14,13 @@ export function mapPageShortcutAction(
     return undefined;
   }
 
-  const overlayOpen = options.overlayOpen || isOverlayOpenInDocument();
-
-  if (event.key === 'Escape') {
-    if (overlayOpen) {
-      return 'close-inspector';
-    }
-
+  // Open menus, listboxes, and modal dialogs own Escape and `/` while mounted.
+  if (options.overlayOpen ?? isOverlayOpenInDocument()) {
     return undefined;
   }
 
-  if (overlayOpen) {
-    return undefined;
+  if (event.key === 'Escape') {
+    return options.inspectorOpen ? 'close-inspector' : undefined;
   }
 
   if (event.key === '/') {

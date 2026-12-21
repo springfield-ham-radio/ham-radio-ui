@@ -14,12 +14,13 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * True when a dialog, menu, or listbox is mounted (page shortcuts should stand down).
+ * True when a modal dialog, menu, or listbox is mounted (page shortcuts should stand down).
+ * Non-modal panels (`aria-modal="false"`) such as inspectors do not count.
  */
 export function isOverlayOpenInDocument(): boolean {
   if (typeof document === 'undefined') {
     return false;
   }
 
-  return document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]') !== null;
+  return document.querySelector('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"], [role="menu"], [role="listbox"]') !== null;
 }

@@ -101,7 +101,7 @@ function layerChipActionLabel(label: string, enabled: boolean): string {
           :size="14"
         />
         <span>{{ control.label }}</span>
-        <span class="tabular-nums text-muted">{{ counts[control.key] }}</span>
+        <span class="v4-map-layer-chip__count">{{ counts[control.key] }}</span>
       </button>
     </UTooltip>
   </div>

@@ -1,5 +1,3 @@
-import type { HeaderBadge } from '~/utils/header-ui';
-import { formatCount } from '~/utils/format-count';
 import type { MapPageLayerControlKey } from '~/utils/map-page-settings';
 
 export const MAP_PAGE_HELP =
@@ -23,7 +21,7 @@ export function mapTotalPlottedCount(input: {
 }
 
 export function mapPlottedPillLabel(total: number): string {
-  return `${formatCount(total, 'item')} plotted`;
+  return `${total.toLocaleString('en-US')} plotted`;
 }
 
 export function mapNotPlottedItemCount(input: {
@@ -48,14 +46,6 @@ export interface MapNotPlottedItem {
   count: number;
   linkLabel: string;
   to: string;
-}
-
-export function mapPageStatusLine(
-  repeaterCount: number,
-  channelCount: number,
-  contactPlottedCount: number,
-): string {
-  return `${formatCount(repeaterCount, 'repeater')} · ${formatCount(channelCount, 'channel')} · ${formatCount(contactPlottedCount, 'contact')} plotted`;
 }
 
 export function mapNotPlottedItems(input: {
@@ -109,18 +99,6 @@ export function mapNotPlottedItems(input: {
   }
 
   return items;
-}
-
-export function mapNotPlottedBadge(itemCount: number): HeaderBadge | undefined {
-  if (itemCount <= 0) {
-    return undefined;
-  }
-
-  return {
-    label: itemCount > 1 ? `${itemCount} not plotted` : 'Not plotted',
-    color: 'warning',
-    icon: 'i-lucide-map-pin-off',
-  };
 }
 
 export function mapLayerPlottableCounts(input: {

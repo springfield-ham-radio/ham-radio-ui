@@ -10,7 +10,7 @@ export type MapMarkerShape =
   | 'aprs-triangle'
   | 'trip-stop';
 
-export const MAP_SHAPE_BY_LAYER: Record<MapPageLayerControlKey, MapMarkerShape> = {
+const MAP_SHAPE_BY_LAYER: Record<MapPageLayerControlKey, MapMarkerShape> = {
   repeaters: 'repeater-diamond',
   channels: 'channel-ring',
   log: 'contact-square',

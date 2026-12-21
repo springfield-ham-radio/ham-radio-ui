@@ -7,7 +7,6 @@ import { formatFrequencyMHz } from '~/utils/channel-edit';
 import type { ChannelMapFeatureProperties } from '~/utils/channel-map';
 import { formatMapCursorReadout, formatFromHome } from '~/utils/map-geo';
 import type { MapMarkerShape } from '~/utils/map-marker-shapes';
-import { mapLayerShape } from '~/utils/map-marker-shapes';
 import { mapAprsPopupLines, mapStationAntennas } from '~/utils/map-page-layers';
 import type { SavedChannel } from '~/utils/saved-channels-db';
 import { qslStatusLabel, type StationLogMapPoint } from '~/utils/station-log-map';
@@ -57,7 +56,7 @@ function channelKicker(channel: SavedChannel, band?: string): string {
   const shapeLabel = channel.kind === 'repeater' ? 'Repeater' : 'Channel';
   const bandLabel = band?.trim();
 
-  return bandLabel ? `◆ ${shapeLabel} · ${bandLabel}` : `◆ ${shapeLabel}`;
+  return bandLabel ? `${shapeLabel} · ${bandLabel}` : `${shapeLabel}`;
 }
 
 function geoRows(
@@ -157,7 +156,7 @@ export function mapInspectorForContact(
 
   return {
     shape: 'contact-square',
-    kicker: '◆ Contact',
+    kicker: 'Contact',
     title,
     subtitle,
     rows,
@@ -191,7 +190,7 @@ export function mapInspectorForStation(
 
   return {
     shape: station.id === HOME_STATION_ID ? 'station-home-pin' : 'station-other-pin',
-    kicker: station.id === HOME_STATION_ID ? '◆ Station · Home' : '◆ Station',
+    kicker: station.id === HOME_STATION_ID ? 'Station · Home' : 'Station',
     title: station.nickname,
     subtitle: formatStationLocation(station),
     rows,
@@ -225,7 +224,7 @@ export function mapInspectorForAprs(
 
   return {
     shape: 'aprs-triangle',
-    kicker: '◆ APRS',
+    kicker: 'APRS',
     title: station.callsign,
     subtitle: station.comment?.value,
     rows: [
@@ -240,7 +239,7 @@ export function mapInspectorForAprs(
 export function mapInspectorForTripLine(groupName: string): MapInspectorModel {
   return {
     shape: 'trip-stop',
-    kicker: '◆ Trip',
+    kicker: 'Trip',
     title: groupName,
     subtitle: 'Straight-line route',
     rows: [],
@@ -268,7 +267,7 @@ export function mapInspectorForTripStop(
 
   return {
     shape: 'trip-stop',
-    kicker: '◆ Trip stop',
+    kicker: 'Trip stop',
     title: label,
     subtitle: city,
     rows,
@@ -277,9 +276,6 @@ export function mapInspectorForTripStop(
   };
 }
 
-export function mapLayerShapeForLayerKey(layer: Parameters<typeof mapLayerShape>[0]): MapMarkerShape {
-  return mapLayerShape(layer);
-}
 
 export function mapInspectorChannelAsRadio(channel: SavedChannel): RadioChannel {
   return channel as unknown as RadioChannel;

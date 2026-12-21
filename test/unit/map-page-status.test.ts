@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAP_PAGE_HELP,
-  mapNotPlottedBadge,
   mapNotPlottedItemCount,
   mapNotPlottedItems,
   mapPlottedPillLabel,
@@ -27,7 +26,8 @@ describe('map page status', () => {
       stations: 0,
       aprs: 0,
       tripStops: 0,
-    }))).toBe('66 items plotted');
+    }))).toBe('66 plotted');
+    expect(mapPlottedPillLabel(1250)).toBe('1,250 plotted');
   });
 
   it('should count unplottable items for the header badge', () => {
@@ -40,18 +40,6 @@ describe('map page status', () => {
         stationOtherUnlocated: 0,
       }),
     ).toBe(4);
-
-    expect(mapNotPlottedBadge(3)).toEqual({
-      label: '3 not plotted',
-      color: 'warning',
-      icon: 'i-lucide-map-pin-off',
-    });
-
-    expect(mapNotPlottedBadge(1)).toEqual({
-      label: 'Not plotted',
-      color: 'warning',
-      icon: 'i-lucide-map-pin-off',
-    });
   });
 
   it('should build not-plotted list items with deep links', () => {

@@ -1267,7 +1267,9 @@ function applyChannelDeepLinkFromRoute(): void {
   openEdit(channel);
   const nextQuery = { ...route.query };
   delete nextQuery[MAP_PAGE_CHANNEL_QUERY];
-  void navigateTo({ path: route.path, query: nextQuery }, { replace: true });
+  void Promise.resolve(navigateTo({ path: route.path, query: nextQuery }, { replace: true })).catch(() => {
+    // A newer navigation superseded stripping the deep-link query.
+  });
 }
 
 onMounted(() => {
@@ -1275,7 +1277,7 @@ onMounted(() => {
 });
 
 watch(
-  () => route.query[MAP_PAGE_CHANNEL_QUERY],
+  () => [route.query[MAP_PAGE_CHANNEL_QUERY], displayChannels.value.length] as const,
   () => {
     applyChannelDeepLinkFromRoute();
   },

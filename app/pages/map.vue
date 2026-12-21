@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   LngLatBounds,
+  Marker,
   type GeoJSONSource,
   type LngLat,
   type LngLatLike,
@@ -43,7 +44,6 @@ import {
   mapTripFeatures,
   mapTripHasSelectedTripGroups,
   mapTripNeedsStartMessage,
-  mapAprsDismissPopupOnBackgroundClick,
   mapAprsFeatures,
   mapAprsPopupLines,
   storedLibraryGroups,
@@ -56,6 +56,7 @@ import {
   APRS_STATION_SENT_MARKER_COLOR,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
+  aprsStationStalePaintOpacity,
 } from '~/utils/aprs-map';
 import type { AprsStation } from '~/utils/aprs-stations';
 import { HOME_STATION_ID, type RadioStation } from '~/utils/antenna-station';
@@ -102,7 +103,8 @@ import {
   ensureMapPageMarkerImages,
   MAP_MARKER_IMAGE_IDS,
   aprsMarkerColorExpression,
-  channelBandIconColorExpression,
+  MAP_CLUSTER_ICON_PAINT,
+  MAP_SDF_ICON_HALO_PAINT,
   contactMarkerImageExpression,
 } from '~/utils/map-marker-images';
 import type { MapInspectorAction, MapInspectorModel } from '~/utils/map-inspector';
@@ -161,6 +163,25 @@ const APRS_SOURCE_ID = 'map-aprs';
 const APRS_CIRCLE_LAYER_ID = 'map-aprs-circle';
 const APRS_LABEL_LAYER_ID = 'map-aprs-label';
 
+const MAP_INSPECTOR_HIT_LAYER_IDS = [
+  REPEATER_LAYER_IDS.clusterLayerId,
+  REPEATER_LAYER_IDS.unclusteredLayerId,
+  CHANNEL_LAYER_IDS.clusterLayerId,
+  CHANNEL_LAYER_IDS.unclusteredLayerId,
+  CONTACT_LAYER_IDS.clusterLayerId,
+  CONTACT_LAYER_IDS.unclusteredLayerId,
+  STATION_HOME_LAYER_ID,
+  STATION_OTHER_LAYER_ID,
+  TRIP_LINE_LAYER_ID,
+  TRIP_STOP_LAYER_ID,
+  APRS_CIRCLE_LAYER_ID,
+  APRS_LABEL_LAYER_ID,
+];
+
+/** Past the sources' `clusterMaxZoom` (12) so a searched marker is drawn on its own. */
+const MAP_SEARCH_ITEM_ZOOM = 13;
+const MAP_SEARCH_GRID_ZOOM = 9;
+
 const route = useRoute();
 const { settled: onboardingSettled } = useOnboarding();
 const colorMode = useColorMode();
@@ -176,6 +197,7 @@ const { addTargets, addChannels } = useRadio();
 const { radios } = useSavedRadios();
 const { assessmentFor, choiceForRadio } = useOperatorLicense();
 const router = useRouter();
+const toast = useToast();
 const mapQuickSearchRef = useTemplateRef('mapQuickSearch');
 
 const useMapFixture = computed(() => import.meta.dev && route.query.fixture === 'map');
@@ -228,29 +250,6 @@ function watchHeardAprsCards(): void {
 watchHeardAprsCards();
 watch(aprsSnapshots, watchHeardAprsCards);
 
-watch(timeDisplay, () => {
-  if (!selectedAprsCallsign || !inspectorModel.value) {
-    return;
-  }
-
-  const station = aprsByCall.value.get(selectedAprsCallsign);
-
-  if (station) {
-    inspectorModel.value = mapInspectorForAprs(station, inspectorContext.value);
-  }
-});
-
-watch(aprsNowMs, () => {
-  if (!selectedAprsCallsign || !inspectorModel.value) {
-    return;
-  }
-
-  const station = aprsByCall.value.get(selectedAprsCallsign);
-
-  if (station) {
-    inspectorModel.value = mapInspectorForAprs(station, inspectorContext.value);
-  }
-});
 
 const heardAprsStations = computed(() => {
   if (fixture.value) {
@@ -276,7 +275,6 @@ const inspectorChannelId = shallowRef<string | undefined>();
 const inspectorQsoId = shallowRef<string | undefined>();
 const inspectorOpen = computed(() => inspectorModel.value !== undefined);
 const searchQuery = ref('');
-const searchOpen = ref(false);
 const cursorReadout = ref('');
 const addToRadioOpen = ref(false);
 const addToRadioChannels = shallowRef<SavedChannel[]>([]);
@@ -284,47 +282,39 @@ const addToRadioPending = ref(false);
 
 const styleUrl = computed(() => resolveMapStyleUrl(mapStyle.value, colorMode.value, customMapStyleUrl.value));
 
+function emptyFeatureCollection<T extends { features: unknown[] }>(collection: T): T {
+  return { ...collection, features: [] };
+}
+
 const repeaterRows = computed(() =>
   mapRepeaterChannels(channels.value, groupMemberships.value, groups.value, pageSettings.value.groupSelection),
 );
 
-const repeaterFeatureCollection = computed(() => {
-  if (!pageSettings.value.repeaters) {
-    return { type: 'FeatureCollection' as const, features: [] };
-  }
+const allRepeaterFeatures = computed(() =>
+  mapRepeaterFeatures(channels.value, groupMemberships.value, groups.value, pageSettings.value.groupSelection),
+);
 
-  return mapRepeaterFeatures(
-    channels.value,
-    groupMemberships.value,
-    groups.value,
-    pageSettings.value.groupSelection,
-  );
-});
+const repeaterFeatureCollection = computed(() =>
+  pageSettings.value.repeaters ? allRepeaterFeatures.value : emptyFeatureCollection(allRepeaterFeatures.value),
+);
 
 const channelRows = computed(() =>
   mapChannelRows(channels.value, groupMemberships.value, groups.value, pageSettings.value.groupSelection),
 );
 
-const channelFeatureCollection = computed(() => {
-  if (!pageSettings.value.channels) {
-    return { type: 'FeatureCollection' as const, features: [] };
-  }
+const allChannelFeatures = computed(() =>
+  mapChannelFeatures(channels.value, groupMemberships.value, groups.value, pageSettings.value.groupSelection),
+);
 
-  return mapChannelFeatures(
-    channels.value,
-    groupMemberships.value,
-    groups.value,
-    pageSettings.value.groupSelection,
-  );
-});
+const channelFeatureCollection = computed(() =>
+  pageSettings.value.channels ? allChannelFeatures.value : emptyFeatureCollection(allChannelFeatures.value),
+);
 
-const contactFeatureCollection = computed(() => {
-  if (!pageSettings.value.log) {
-    return { type: 'FeatureCollection' as const, features: [] };
-  }
+const allContactFeatures = computed(() => mapQsoFeatures(logQsos.value));
 
-  return mapQsoFeatures(logQsos.value);
-});
+const contactFeatureCollection = computed(() =>
+  pageSettings.value.log ? allContactFeatures.value : emptyFeatureCollection(allContactFeatures.value),
+);
 
 const contactPoints = computed(() => stationLogMapPoints(logQsos.value));
 
@@ -344,13 +334,11 @@ const contactUnmappedMessage = computed(() =>
   mapQsoUnmappedMessage(contactUnmappedCount.value, logQsos.value.length),
 );
 
-const stationFeatureCollection = computed(() => {
-  if (!pageSettings.value.stations) {
-    return { type: 'FeatureCollection' as const, features: [] };
-  }
+const allStationFeatures = computed(() => mapStationFeatures(mapStations.value));
 
-  return mapStationFeatures(mapStations.value);
-});
+const stationFeatureCollection = computed(() =>
+  pageSettings.value.stations ? allStationFeatures.value : emptyFeatureCollection(allStationFeatures.value),
+);
 
 const stationById = computed(() => {
   const byId = new Map<string, RadioStation>();
@@ -400,13 +388,11 @@ const aprsNowMs = ref(Date.now());
 
 let aprsNowTimer: ReturnType<typeof setInterval> | undefined;
 
-const aprsFeatureCollection = computed(() => {
-  if (!pageSettings.value.aprs) {
-    return { type: 'FeatureCollection' as const, features: [] };
-  }
+const allAprsFeatures = computed(() => mapAprsFeatures(heardAprsStations.value, aprsNowMs.value));
 
-  return mapAprsFeatures(heardAprsStations.value, aprsNowMs.value);
-});
+const aprsFeatureCollection = computed(() =>
+  pageSettings.value.aprs ? allAprsFeatures.value : emptyFeatureCollection(allAprsFeatures.value),
+);
 
 const tripNeedsStartMessage = computed(() => {
   if (!pageSettings.value.trips) {
@@ -447,15 +433,15 @@ useLandingReady(
 );
 
 const contactLegend = computed(() => {
-  const items: { key: string; label: string; color: string }[] = [
-    { key: 'none', label: 'No card', color: QSL_MARKER_COLOR.none },
-    { key: 'sent', label: 'Card sent', color: QSL_MARKER_COLOR.sent },
-    { key: 'received', label: 'Card received', color: QSL_MARKER_COLOR.received },
-    { key: 'both', label: 'Both', color: QSL_MARKER_COLOR.both },
+  const items: { key: string; glyph: string; label: string; color: string }[] = [
+    { key: 'received', glyph: '✓', label: 'Received', color: QSL_MARKER_COLOR.received },
+    { key: 'sent', glyph: '↗', label: 'Sent', color: QSL_MARKER_COLOR.sent },
+    { key: 'both', glyph: '✓', label: 'Sent and received', color: QSL_MARKER_COLOR.both },
+    { key: 'none', glyph: '•', label: 'No QSL', color: QSL_MARKER_COLOR.none },
   ];
 
   if (contactPoints.value.some((point) => point.status === 'mixed')) {
-    items.push({ key: 'mixed', label: 'Mixed', color: QSL_MARKER_COLOR.mixed });
+    items.push({ key: 'mixed', glyph: '•', label: 'Mixed', color: QSL_MARKER_COLOR.mixed });
   }
 
   return items;
@@ -530,6 +516,7 @@ const selectedGroupIds = computed({
 });
 
 let selectedAprsCallsign: string | undefined;
+let selectionMarker: Marker | undefined;
 let listenersBound = false;
 let stationNicknamesShown: boolean | undefined;
 let tripLabelsShown: boolean | undefined;
@@ -736,9 +723,19 @@ function ensureTripLayers(instance: MapLibreMap, showSymbols: boolean): void {
         'icon-image': MAP_MARKER_IMAGE_IDS.tripStop,
         'icon-size': 0.85,
         'icon-allow-overlap': true,
+        ...(showSymbols
+          ? {
+              'text-field': ['to-string', ['get', 'stopNumber']],
+              'text-font': ['Noto Sans Regular'],
+              'text-size': 11,
+              'text-allow-overlap': true,
+            }
+          : {}),
       },
       paint: {
         'icon-color': ['get', 'lineColor'],
+        ...MAP_SDF_ICON_HALO_PAINT,
+        'text-color': '#ffffff',
       },
     });
   }
@@ -771,16 +768,15 @@ function ensureContactClusterLayers(
 
     instance.addLayer({
       id: ids.clusterLayerId,
-      type: 'circle',
+      type: 'symbol',
       source: ids.sourceId,
       filter: ['has', 'point_count'],
-      paint: {
-        'circle-color': '#334155',
-        'circle-radius': ['step', ['get', 'point_count'], 14, 10, 18, 25, 22],
-        'circle-stroke-width': 1.5,
-        'circle-stroke-color': '#ffffff',
-        'circle-opacity': 0.92,
+      layout: {
+        'icon-image': MAP_MARKER_IMAGE_IDS.clusterSquare,
+        'icon-size': ['step', ['get', 'point_count'], 1, 10, 1.2, 25, 1.4],
+        'icon-allow-overlap': true,
       },
+      paint: MAP_CLUSTER_ICON_PAINT,
     });
 
     if (showSymbols) {
@@ -793,6 +789,7 @@ function ensureContactClusterLayers(
           'text-field': ['get', 'point_count_abbreviated'],
           'text-font': ['Noto Sans Regular'],
           'text-size': 12,
+          'text-allow-overlap': true,
         },
         paint: {
           'text-color': '#f8fafc',
@@ -821,6 +818,7 @@ function ensureContactClusterLayers(
         'text-field': ['get', 'point_count_abbreviated'],
         'text-font': ['Noto Sans Regular'],
         'text-size': 12,
+        'text-allow-overlap': true,
       },
       paint: {
         'text-color': '#f8fafc',
@@ -851,16 +849,15 @@ function ensureClusterLayers(
 
     instance.addLayer({
       id: ids.clusterLayerId,
-      type: 'circle',
+      type: 'symbol',
       source: ids.sourceId,
       filter: ['has', 'point_count'],
-      paint: {
-        'circle-color': '#334155',
-        'circle-radius': ['step', ['get', 'point_count'], 14, 10, 18, 25, 22],
-        'circle-stroke-width': 1.5,
-        'circle-stroke-color': '#ffffff',
-        'circle-opacity': 0.92,
+      layout: {
+        'icon-image': MAP_MARKER_IMAGE_IDS.clusterSquare,
+        'icon-size': ['step', ['get', 'point_count'], 1, 10, 1.2, 25, 1.4],
+        'icon-allow-overlap': true,
       },
+      paint: MAP_CLUSTER_ICON_PAINT,
     });
 
     if (showSymbols) {
@@ -873,6 +870,7 @@ function ensureClusterLayers(
           'text-field': ['get', 'point_count_abbreviated'],
           'text-font': ['Noto Sans Regular'],
           'text-size': 12,
+          'text-allow-overlap': true,
         },
         paint: {
           'text-color': '#f8fafc',
@@ -891,7 +889,8 @@ function ensureClusterLayers(
         'icon-allow-overlap': true,
       },
       paint: {
-        'icon-color': channelBandIconColorExpression(),
+        'icon-color': ['get', 'bandColor'],
+        ...MAP_SDF_ICON_HALO_PAINT,
       },
     });
   } else if (showSymbols && !instance.getLayer(ids.clusterCountLayerId)) {
@@ -904,6 +903,7 @@ function ensureClusterLayers(
         'text-field': ['get', 'point_count_abbreviated'],
         'text-font': ['Noto Sans Regular'],
         'text-size': 12,
+        'text-allow-overlap': true,
       },
       paint: {
         'text-color': '#f8fafc',
@@ -981,6 +981,8 @@ function ensureAprsLayers(instance: MapLibreMap, showSymbols: boolean): void {
       },
       paint: {
         'icon-color': aprsMarkerColorExpression(),
+        'icon-opacity': aprsStationStalePaintOpacity(),
+        ...MAP_SDF_ICON_HALO_PAINT,
       },
     });
   }
@@ -1082,18 +1084,57 @@ function channelFromFeature(feature: MapGeoJSONFeature): SavedChannel | undefine
   );
 }
 
+function removeSelectionMarker(): void {
+  selectionMarker?.remove();
+  selectionMarker = undefined;
+}
+
+function showSelectionMarker(lngLat: [number, number], label: string): void {
+  const instance = mapInstance();
+
+  if (!instance) {
+    return;
+  }
+
+  if (!selectionMarker) {
+    const element = document.createElement('div');
+    element.className = 'v4-map-selection-marker';
+    element.setAttribute('aria-hidden', 'true');
+    const halo = document.createElement('span');
+    halo.className = 'v4-map-selection-marker__halo';
+    const pill = document.createElement('span');
+    pill.className = 'v4-map-selection-marker__pill';
+    element.append(halo, pill);
+    selectionMarker = new Marker({ element, anchor: 'center' }).setLngLat(lngLat).addTo(instance);
+  } else {
+    selectionMarker.setLngLat(lngLat);
+  }
+
+  const pill = selectionMarker.getElement().querySelector('.v4-map-selection-marker__pill');
+
+  if (pill) {
+    pill.textContent = label;
+  }
+}
+
 function closeInspector(): void {
   inspectorModel.value = undefined;
   inspectorChannelId.value = undefined;
   inspectorQsoId.value = undefined;
   selectedAprsCallsign = undefined;
+  removeSelectionMarker();
 }
 
-function openInspector(model: MapInspectorModel, options?: { channelId?: string; qsoId?: string; aprsCall?: string }): void {
+function openInspector(
+  model: MapInspectorModel,
+  lngLat: [number, number],
+  options?: { channelId?: string; qsoId?: string; aprsCall?: string },
+): void {
   inspectorModel.value = model;
   inspectorChannelId.value = options?.channelId;
   inspectorQsoId.value = options?.qsoId;
   selectedAprsCallsign = options?.aprsCall;
+  showSelectionMarker(lngLat, model.title);
 }
 
 function licenseForAddTarget(targetId: string) {
@@ -1153,25 +1194,30 @@ async function onInspectorAction(action: MapInspectorAction): Promise<void> {
   if (action.id === 'copy') {
     try {
       await navigator.clipboard.writeText(model.copyText);
+      toast.add({ title: 'Copied', description: model.copyText, color: 'neutral', icon: 'i-lucide-copy' });
     } catch {
-      // Clipboard may be unavailable in some webviews.
+      toast.add({ title: 'Could not copy', description: 'Clipboard access is unavailable.', color: 'warning' });
     }
 
     return;
   }
 
-  if (action.id === 'open-channels' && inspectorChannelId.value) {
-    await router.push(mapPageChannelsDeepLink(inspectorChannelId.value));
-    return;
-  }
+  const destination =
+    action.id === 'open-channels' && inspectorChannelId.value
+      ? mapPageChannelsDeepLink(inspectorChannelId.value)
+      : action.id === 'open-log' && inspectorQsoId.value
+        ? mapPageLogDeepLink(inspectorQsoId.value)
+        : action.id === 'edit-station'
+          ? '/preferences?section=stations'
+          : undefined;
 
-  if (action.id === 'open-log' && inspectorQsoId.value) {
-    await router.push(mapPageLogDeepLink(inspectorQsoId.value));
-    return;
-  }
+  if (destination !== undefined) {
+    try {
+      await router.push(destination);
+    } catch {
+      // Navigation was cancelled or superseded; the inspector stays open.
+    }
 
-  if (action.id === 'edit-station') {
-    await router.push('/preferences?section=stations');
     return;
   }
 
@@ -1189,8 +1235,8 @@ async function onInspectorAction(action: MapInspectorAction): Promise<void> {
   }
 }
 
-function openTripInspector(groupName: string): void {
-  openInspector(mapInspectorForTripLine(groupName));
+function openTripInspector(groupName: string, lngLat: [number, number]): void {
+  openInspector(mapInspectorForTripLine(groupName), lngLat);
 }
 
 function openTripStopInspector(
@@ -1205,9 +1251,11 @@ function openTripStopInspector(
       channelRows.value.find((entry) => String(entry.id) === channelId))
     : undefined;
 
-  openInspector(mapInspectorForTripStop(stopLabel, stopCity, channel, inspectorContext.value, latitude, longitude), {
-    channelId,
-  });
+  openInspector(
+    mapInspectorForTripStop(stopLabel, stopCity, channel, inspectorContext.value, latitude, longitude),
+    [longitude, latitude],
+    { channelId },
+  );
 }
 
 function openStationInspector(stationId: string, latitude: number, longitude: number): void {
@@ -1217,7 +1265,7 @@ function openStationInspector(stationId: string, latitude: number, longitude: nu
     return;
   }
 
-  openInspector(mapInspectorForStation(station, inspectorContext.value, latitude, longitude));
+  openInspector(mapInspectorForStation(station, inspectorContext.value, latitude, longitude), [longitude, latitude]);
 }
 
 function openAprsInspector(callsign: string): void {
@@ -1227,33 +1275,9 @@ function openAprsInspector(callsign: string): void {
     return;
   }
 
-  openInspector(mapInspectorForAprs(station, inspectorContext.value), { aprsCall: callsign });
-}
-
-function onMapAprsBackgroundClick(event: MapLayerMouseEvent): void {
-  if (!pageSettings.value.aprs) {
-    return;
-  }
-
-  const instance = mapInstance();
-
-  if (!instance) {
-    return;
-  }
-
-  const layers = [APRS_CIRCLE_LAYER_ID, APRS_LABEL_LAYER_ID].filter((layerId) => instance.getLayer(layerId));
-
-  if (layers.length === 0) {
-    return;
-  }
-
-  const aprsHits = instance.queryRenderedFeatures(event.point, { layers }).length;
-
-  if (!mapAprsDismissPopupOnBackgroundClick(aprsHits, selectedAprsCallsign)) {
-    return;
-  }
-
-  closeInspector();
+  openInspector(mapInspectorForAprs(station, inspectorContext.value), [station.longitude, station.latitude], {
+    aprsCall: callsign,
+  });
 }
 
 function openContactInspector(locationKey: string): void {
@@ -1270,7 +1294,7 @@ function openContactInspector(locationKey: string): void {
   const sorted = [...point.qsos].sort((left, right) => left.theirCallsign.localeCompare(right.theirCallsign));
   const [primaryQso] = sorted;
 
-  openInspector(mapInspectorForContact(point, precisionLabel, inspectorContext.value), {
+  openInspector(mapInspectorForContact(point, precisionLabel, inspectorContext.value), [point.longitude, point.latitude], {
     qsoId: sorted.length === 1 ? primaryQso?.id : undefined,
   });
 }
@@ -1282,6 +1306,7 @@ function openChannelInspector(channel: SavedChannel, latitude: number, longitude
 
   openInspector(
     mapInspectorForChannel(channel, feature?.properties, inspectorContext.value, latitude, longitude),
+    [longitude, latitude],
     { channelId: String(channel.id) },
   );
 }
@@ -1328,29 +1353,12 @@ function bindPointer(instance: MapLibreMap): void {
       return;
     }
 
-    const hitLayers = [
-      REPEATER_LAYER_IDS.unclusteredLayerId,
-      CHANNEL_LAYER_IDS.unclusteredLayerId,
-      CONTACT_LAYER_IDS.unclusteredLayerId,
-      STATION_HOME_LAYER_ID,
-      STATION_OTHER_LAYER_ID,
-      TRIP_LINE_LAYER_ID,
-      TRIP_STOP_LAYER_ID,
-      APRS_CIRCLE_LAYER_ID,
-      APRS_LABEL_LAYER_ID,
-    ].filter((layerId) => instance.getLayer(layerId));
+    const hitLayers = MAP_INSPECTOR_HIT_LAYER_IDS.filter((layerId) => instance.getLayer(layerId));
 
-    if (hitLayers.length === 0) {
-      closeInspector();
-      return;
-    }
-
-    if (instance.queryRenderedFeatures(event.point, { layers: hitLayers }).length === 0) {
+    if (hitLayers.length === 0 || instance.queryRenderedFeatures(event.point, { layers: hitLayers }).length === 0) {
       closeInspector();
     }
   });
-
-  instance.on('click', onMapAprsBackgroundClick);
 
   for (const ids of [REPEATER_LAYER_IDS, CHANNEL_LAYER_IDS, CONTACT_LAYER_IDS]) {
     instance.on('click', ids.clusterLayerId, (event) => {
@@ -1464,7 +1472,7 @@ function bindPointer(instance: MapLibreMap): void {
       return;
     }
 
-    openTripInspector(groupName);
+    openTripInspector(groupName, [event.lngLat.lng, event.lngLat.lat]);
   });
 
   instance.on('mouseenter', TRIP_LINE_LAYER_ID, () => {
@@ -1601,7 +1609,6 @@ function onCenterHome(): void {
 
 function onSearchSelect(entry: MapSearchEntry): void {
   searchQuery.value = '';
-  searchOpen.value = false;
 
   if (entry.layer !== 'grid') {
     pageSettings.value = {
@@ -1621,7 +1628,11 @@ function onSearchSelect(entry: MapSearchEntry): void {
     return;
   }
 
-  instance.easeTo({ center: entry.coordinate, zoom: Math.max(instance.getZoom(), 10), duration: 300 });
+  instance.easeTo({
+    center: entry.coordinate,
+    zoom: Math.max(instance.getZoom(), entry.kind === 'grid' ? MAP_SEARCH_GRID_ZOOM : MAP_SEARCH_ITEM_ZOOM),
+    duration: 300,
+  });
 
   if (entry.kind === 'repeater' || entry.kind === 'channel') {
     const channel =
@@ -1651,7 +1662,7 @@ function onSearchSelect(entry: MapSearchEntry): void {
 }
 
 function onMapKeydown(event: KeyboardEvent): void {
-  const action = mapPageShortcutAction(event, { overlayOpen: inspectorOpen.value });
+  const action = mapPageShortcutAction(event, { inspectorOpen: inspectorOpen.value });
 
   if (action === 'focus-search') {
     event.preventDefault();
@@ -1726,12 +1737,12 @@ const pageSubtitle = computed(() => mapPlottedPillLabel(totalPlottedCount.value)
 
 const layerPlottableCounts = computed(() =>
   mapLayerPlottableCounts({
-    repeaters: repeaterRows.value.length,
-    channels: channelRows.value.length,
-    contacts: contactPoints.value.length,
-    aprs: heardAprsStations.value.length,
-    stations: mapStations.value.length,
-    trips: storedGroups.value.length,
+    repeaters: allRepeaterFeatures.value.features.length,
+    channels: allChannelFeatures.value.features.length,
+    contacts: mapPlottedContactCount(allContactFeatures.value.features),
+    aprs: allAprsFeatures.value.features.length,
+    stations: allStationFeatures.value.features.length,
+    trips: storedTripCount.value,
   }),
 );
 
@@ -1758,7 +1769,7 @@ const notPlottedItems = computed(() =>
 const storedTripCount = computed(() => storedGroups.value.filter((group) => isTripChannelGroup(group)).length);
 
 const tripSelectorLabel = computed(() =>
-  mapTripSelectorLabel(pageSettings.value.groupSelection, storedTripCount.value),
+  mapTripSelectorLabel(pageSettings.value.groupSelection, groupItems.value.length),
 );
 
 const activeLegendLayers = computed((): MapPageLayerControlKey[] =>
@@ -1787,10 +1798,6 @@ const searchIndex = computed(() =>
 
 const searchResults = computed(() => searchMap(searchIndex.value, searchQuery.value));
 
-watch(searchQuery, (value) => {
-  searchOpen.value = value.trim().length > 0;
-});
-
 const inspectorContext = computed(() => ({
   homePoint: homeMapPoint.value,
   distanceUnit: distanceUnit.value,
@@ -1798,6 +1805,21 @@ const inspectorContext = computed(() => ({
   aprsNowMs: aprsNowMs.value,
   antennas: mapAntennas.value,
 }));
+
+watch([timeDisplay, aprsNowMs, aprsByCall], () => {
+  if (!selectedAprsCallsign || !inspectorModel.value) {
+    return;
+  }
+
+  const station = aprsByCall.value.get(selectedAprsCallsign);
+
+  if (!station) {
+    return;
+  }
+
+  inspectorModel.value = mapInspectorForAprs(station, inspectorContext.value);
+  showSelectionMarker([station.longitude, station.latitude], station.callsign);
+});
 
 function flushCameraSave(): void {
   if (!cameraSaveTimer) {
@@ -1857,6 +1879,7 @@ onBeforeUnmount(() => {
   }
 
   window.removeEventListener('keydown', onMapKeydown);
+  removeSelectionMarker();
   flushCameraSave();
 });
 
@@ -1906,7 +1929,6 @@ watch(usingEmptyStyle, () => {
         ref="mapQuickSearch"
         v-model="searchQuery"
         :results="searchResults"
-        :open="searchOpen"
         @select="onSearchSelect"
       />
       <USelectMenu
@@ -1915,14 +1937,17 @@ watch(usingEmptyStyle, () => {
         :items="groupItems"
         value-key="id"
         multiple
-        :placeholder="tripSelectorLabel"
         color="neutral"
         size="sm"
         class="min-w-48 max-w-xs"
         :disabled="groupItems.length === 0"
         :search-input="groupItems.length > 8"
         aria-label="Trip groups"
-      />
+      >
+        <template #default>
+          <span class="truncate">{{ tripSelectorLabel }}</span>
+        </template>
+      </USelectMenu>
     </template>
 
     <div class="flex h-full min-h-0 flex-col">
@@ -1949,105 +1974,114 @@ watch(usingEmptyStyle, () => {
         />
 
         <MapControlRail
-        class="pointer-events-none"
-        :home-disabled="!homeMapPoint"
-        @zoom-in="onZoomIn"
-        @zoom-out="onZoomOut"
-        @fit="onFitClick"
-        @center-home="onCenterHome"
-      >
-        <template #style>
-          <MapStyleMenu />
-        </template>
-      </MapControlRail>
+          :home-disabled="!homeMapPoint"
+          @zoom-in="onZoomIn"
+          @zoom-out="onZoomOut"
+          @fit="onFitClick"
+          @center-home="onCenterHome"
+        >
+          <template #style>
+            <MapStyleMenu variant="rail" />
+          </template>
+        </MapControlRail>
 
-      <div class="pointer-events-none absolute bottom-4 left-4 z-10">
-        <MapLegendPill :active-layers="activeLegendLayers">
-          <div v-if="repeaterLegend.length > 0" class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="font-medium text-muted">Repeaters</span>
-            <span
-              v-for="item in repeaterLegend"
-              :key="`repeater-${item.band}`"
-              class="inline-flex items-center gap-1.5 text-muted"
-            >
-              <span class="size-2.5 rounded-full" :style="{ backgroundColor: item.color }" />
-              {{ item.band }}
-            </span>
-          </div>
-          <div v-if="channelLegend.length > 0" class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="font-medium text-muted">Channels</span>
-            <span
-              v-for="item in channelLegend"
-              :key="`channel-${item.band}`"
-              class="inline-flex items-center gap-1.5 text-muted"
-            >
-              <span class="size-2.5 rounded-full" :style="{ backgroundColor: item.color }" />
-              {{ item.band }}
-            </span>
-          </div>
-          <div v-if="pageSettings.log && contactLegend.length > 0" class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="font-medium text-muted">Contacts</span>
-            <span
-              v-for="item in contactLegend"
-              :key="`contact-${item.key}`"
-              class="inline-flex items-center gap-1.5 text-muted"
-            >
-              <span class="size-2.5 rounded-full" :style="{ backgroundColor: item.color }" />
-              {{ item.label }}
-            </span>
-          </div>
-          <p v-if="pageSettings.log" class="mb-2 text-muted">
-            {{ MAP_QSO_GRID_CENTER_NOTE }}
-          </p>
-          <div v-if="pageSettings.stations" class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="font-medium text-muted">Stations</span>
-            <span class="inline-flex items-center gap-1.5 text-muted">
-              <span class="size-2.5 rounded-full" :style="{ backgroundColor: STATION_PIN_COLOR }" />
-              Home
-            </span>
-            <span class="inline-flex items-center gap-1.5 text-muted">
-              <span class="size-2.5 rounded-full" :style="{ backgroundColor: MAP_STATION_OTHER_PIN_COLOR }" />
-              Other
-            </span>
-          </div>
-          <p v-if="showTripCaption" class="mb-2 text-muted">
-            {{ MAP_TRIP_LINE_CAPTION }}
-          </p>
-          <div v-if="pageSettings.aprs" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="font-medium text-muted">APRS</span>
-            <span class="inline-flex items-center gap-1.5 text-muted">
-              <span class="size-2.5 rounded-full" :style="{ backgroundColor: APRS_STATION_DIRECT_MARKER_COLOR }" />
-              Direct
-            </span>
-            <span class="inline-flex items-center gap-1.5 text-muted">
-              <span class="size-2.5 rounded-full" :style="{ backgroundColor: APRS_STATION_DIGI_MARKER_COLOR }" />
-              Digipeater
-            </span>
-            <span class="inline-flex items-center gap-1.5 text-muted">
-              <span class="size-2.5 rounded-full" :style="{ backgroundColor: APRS_STATION_SENT_MARKER_COLOR }" />
-              Sent
-            </span>
-          </div>
-        </MapLegendPill>
-      </div>
+        <div class="v4-map-bottom-left">
+          <MapLegendPill :active-layers="activeLegendLayers">
+            <p v-if="activeLegendLayers.length === 0" class="text-muted">Turn on a layer to see its legend.</p>
+            <section v-if="repeaterLegend.length > 0" class="flex flex-col gap-1.5">
+              <h3 class="font-semibold text-highlighted">Repeaters</h3>
+              <ul class="flex flex-wrap gap-x-3 gap-y-1">
+                <li v-for="item in repeaterLegend" :key="`repeater-${item.band}`" class="inline-flex items-center gap-1.5 text-toned">
+                  <MapLayerShapeIcon shape="repeater-diamond" :size="12" :style="{ color: item.color }" />
+                  {{ item.band }}
+                </li>
+              </ul>
+            </section>
+            <section v-if="channelLegend.length > 0" class="flex flex-col gap-1.5">
+              <h3 class="font-semibold text-highlighted">Channels</h3>
+              <ul class="flex flex-wrap gap-x-3 gap-y-1">
+                <li v-for="item in channelLegend" :key="`channel-${item.band}`" class="inline-flex items-center gap-1.5 text-toned">
+                  <MapLayerShapeIcon shape="channel-ring" :size="12" :style="{ color: item.color }" />
+                  {{ item.band }}
+                </li>
+              </ul>
+            </section>
+            <section v-if="pageSettings.log && contactLegend.length > 0" class="flex flex-col gap-1.5">
+              <h3 class="font-semibold text-highlighted">Contacts</h3>
+              <ul class="flex flex-wrap gap-x-3 gap-y-1">
+                <li v-for="item in contactLegend" :key="`contact-${item.key}`" class="inline-flex items-center gap-1.5 text-toned">
+                  <MapLayerShapeIcon shape="contact-square" :size="12" :style="{ color: item.color }" />
+                  <span aria-hidden="true">{{ item.glyph }}</span>
+                  {{ item.label }}
+                </li>
+                <li class="inline-flex items-center gap-1.5 text-toned">
+                  <MapLayerShapeIcon shape="cluster-square" :size="12" :style="{ color: '#334155' }" />
+                  Cluster (count)
+                </li>
+              </ul>
+              <p class="text-muted">{{ MAP_QSO_GRID_CENTER_NOTE }}</p>
+            </section>
+            <section v-if="pageSettings.stations" class="flex flex-col gap-1.5">
+              <h3 class="font-semibold text-highlighted">Stations</h3>
+              <ul class="flex flex-wrap gap-x-3 gap-y-1">
+                <li class="inline-flex items-center gap-1.5 text-toned">
+                  <MapLayerShapeIcon shape="station-home-pin" :size="12" :style="{ color: STATION_PIN_COLOR }" />
+                  Home
+                </li>
+                <li class="inline-flex items-center gap-1.5 text-toned">
+                  <MapLayerShapeIcon shape="station-other-pin" :size="12" :style="{ color: MAP_STATION_OTHER_PIN_COLOR }" />
+                  Antenna site
+                </li>
+              </ul>
+            </section>
+            <section v-if="pageSettings.trips" class="flex flex-col gap-1.5">
+              <h3 class="font-semibold text-highlighted">Trips</h3>
+              <ul class="flex flex-wrap gap-x-3 gap-y-1">
+                <li class="inline-flex items-center gap-1.5 text-toned">
+                  <svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true">
+                    <path d="M1 6h16" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2" />
+                  </svg>
+                  Route
+                </li>
+                <li class="inline-flex items-center gap-1.5 text-toned">
+                  <MapLayerShapeIcon shape="trip-stop" :size="12" />
+                  Numbered stop (1, 2, 3…)
+                </li>
+              </ul>
+              <p v-if="showTripCaption" class="text-muted">{{ MAP_TRIP_LINE_CAPTION }}</p>
+            </section>
+            <section v-if="pageSettings.aprs" class="flex flex-col gap-1.5">
+              <h3 class="font-semibold text-highlighted">APRS</h3>
+              <ul class="flex flex-wrap gap-x-3 gap-y-1">
+                <li class="inline-flex items-center gap-1.5 text-toned">
+                  <MapLayerShapeIcon shape="aprs-triangle" :size="12" :style="{ color: APRS_STATION_DIRECT_MARKER_COLOR }" />
+                  Heard direct
+                </li>
+                <li class="inline-flex items-center gap-1.5 text-toned">
+                  <MapLayerShapeIcon shape="aprs-triangle" :size="12" :style="{ color: APRS_STATION_DIGI_MARKER_COLOR }" />
+                  Via digipeater
+                </li>
+                <li class="inline-flex items-center gap-1.5 text-toned">
+                  <MapLayerShapeIcon shape="aprs-triangle" :size="12" :style="{ color: APRS_STATION_SENT_MARKER_COLOR }" />
+                  Sent
+                </li>
+              </ul>
+              <p class="text-muted">Faded markers have not been heard recently.</p>
+            </section>
+          </MapLegendPill>
+          <MapCursorReadout :readout="cursorReadout" />
+        </div>
 
-      <MapFeatureInspector
-        :model="inspectorModel"
-        :open="inspectorOpen"
-        @close="closeInspector"
-        @action="onInspectorAction"
-      />
-
-      <MapCursorReadout v-model="cursorReadout" />
+        <MapFeatureInspector :model="inspectorModel" @close="closeInspector" @action="onInspectorAction" />
 
         <UAlert
           v-if="loadError"
-          class="pointer-events-auto absolute left-4 top-4 z-10 max-w-[min(100%-6rem,28rem)]"
-        color="warning"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        title="Map unavailable"
-        :description="loadError"
+          class="absolute left-3 top-3 z-10 max-w-[min(100%-6rem,28rem)]"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-circle-alert"
+          title="Map unavailable"
+          :description="loadError"
         />
       </section>
     </div>

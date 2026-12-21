@@ -497,14 +497,13 @@ describe('APRS map details card state', () => {
 });
 
 describe('APRS map click-only details wiring', () => {
-  it('dismisses the main Map page APRS popup on a background click', () => {
+  it('closes the Map page inspector on a background click that misses every marker layer', () => {
     const mapPage = readFileSync(new URL('../../app/pages/map.vue', import.meta.url), 'utf8');
 
-    expect(mapPage).toContain('mapAprsDismissPopupOnBackgroundClick');
-    expect(mapPage).toContain('onMapAprsBackgroundClick');
-    expect(mapPage).toContain("instance.on('click', onMapAprsBackgroundClick)");
-    expect(mapPage).toContain('queryRenderedFeatures(event.point, { layers })');
-    expect(mapPage).toMatch(/function onAprsClick[\s\S]*stopPropagation/);
+    expect(mapPage).toContain('MAP_INSPECTOR_HIT_LAYER_IDS');
+    expect(mapPage).toContain('APRS_CIRCLE_LAYER_ID');
+    expect(mapPage).toContain('queryRenderedFeatures(event.point, { layers: hitLayers })');
+    expect(mapPage).not.toContain('new Popup(');
   });
 
   it('uses detailsCall, dismiss, and no hover popup in AprsMap', () => {

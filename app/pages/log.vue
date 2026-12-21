@@ -762,7 +762,9 @@ function applyLogDeepLinkFromRoute(): void {
   openEdit(qso);
   const nextQuery = { ...route.query };
   delete nextQuery[MAP_PAGE_QSO_QUERY];
-  void navigateTo({ path: route.path, query: nextQuery }, { replace: true });
+  void Promise.resolve(navigateTo({ path: route.path, query: nextQuery }, { replace: true })).catch(() => {
+    // A newer navigation superseded stripping the deep-link query.
+  });
 }
 
 watch(

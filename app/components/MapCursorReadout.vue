@@ -1,13 +1,11 @@
 <script setup lang="ts">
-const readout = defineModel<string>({ default: '' });
+defineProps<{
+  readout: string;
+}>();
 </script>
 
 <template>
-  <output
-    v-show="readout"
-    class="v4-map-cursor-readout pointer-events-none absolute bottom-2 start-1/2 z-10 -translate-x-1/2 tabular-nums"
-    aria-live="polite"
-  >
+  <output v-if="readout" class="v4-map-cursor-readout v4-map-surface" data-test="map-cursor-readout">
     {{ readout }}
   </output>
 </template>

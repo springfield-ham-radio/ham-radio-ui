@@ -19,28 +19,6 @@ export const MAP_MARKER_IMAGE_IDS = {
   tripStop: 'map-marker-trip-stop',
 } as const;
 
-export type MapMarkerTintableImageId =
-  | typeof MAP_MARKER_IMAGE_IDS.repeaterDiamond
-  | typeof MAP_MARKER_IMAGE_IDS.channelRing
-  | typeof MAP_MARKER_IMAGE_IDS.clusterSquare
-  | typeof MAP_MARKER_IMAGE_IDS.aprsTriangle
-  | typeof MAP_MARKER_IMAGE_IDS.tripStop;
-
-export function contactMarkerImageId(status: string): string {
-  switch (status) {
-    case 'sent':
-      return MAP_MARKER_IMAGE_IDS.contactSent;
-    case 'received':
-      return MAP_MARKER_IMAGE_IDS.contactReceived;
-    case 'both':
-      return MAP_MARKER_IMAGE_IDS.contactBoth;
-    case 'mixed':
-      return MAP_MARKER_IMAGE_IDS.contactMixed;
-    default:
-      return MAP_MARKER_IMAGE_IDS.contactNone;
-  }
-}
-
 export function contactMarkerImageExpression(): ['match', ...unknown[]] {
   return [
     'match',
@@ -57,87 +35,91 @@ export function contactMarkerImageExpression(): ['match', ...unknown[]] {
   ];
 }
 
-function drawTintableShape(
-  context: CanvasRenderingContext2D,
-  size: number,
-  draw: (ctx: CanvasRenderingContext2D, size: number) => void,
-): void {
-  const center = size / 2;
-  context.clearRect(0, 0, size, size);
-  context.save();
-  context.translate(center, center);
-  draw(context, size);
-  context.restore();
-}
+const SDF_RADIUS = 8;
+const SDF_CUTOFF = 0.25;
 
 function drawDiamond(ctx: CanvasRenderingContext2D, size: number): void {
-  const half = size * 0.34;
-  ctx.beginPath();
-  ctx.moveTo(0, -half);
-  ctx.lineTo(half, 0);
-  ctx.lineTo(0, half);
-  ctx.lineTo(-half, 0);
-  ctx.closePath();
+  const half = size * 0.24;
   ctx.rotate(Math.PI / 4);
-  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(-half, -half, half * 2, half * 2, size * 0.06);
   ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = Math.max(1, size * 0.07);
-  ctx.stroke();
 }
 
 function drawRing(ctx: CanvasRenderingContext2D, size: number): void {
-  const outer = size * 0.34;
-  const inner = size * 0.14;
   ctx.beginPath();
-  ctx.arc(0, 0, outer, 0, Math.PI * 2);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(2, size * 0.1);
+  ctx.arc(0, 0, size * 0.3, 0, Math.PI * 2);
+  ctx.lineWidth = size * 0.1;
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, 0, inner, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffffff';
+  ctx.arc(0, 0, size * 0.11, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = Math.max(1, size * 0.06);
-  ctx.stroke();
 }
 
 function drawClusterSquare(ctx: CanvasRenderingContext2D, size: number): void {
-  const half = size * 0.32;
-  const radius = size * 0.08;
+  const half = size * 0.34;
   ctx.beginPath();
-  ctx.roundRect(-half, -half, half * 2, half * 2, radius);
-  ctx.fillStyle = '#ffffff';
+  ctx.roundRect(-half, -half, half * 2, half * 2, size * 0.1);
   ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = Math.max(1, size * 0.07);
-  ctx.stroke();
 }
 
 function drawTriangle(ctx: CanvasRenderingContext2D, size: number): void {
-  const top = size * 0.34;
+  const reach = size * 0.32;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = size * 0.06;
   ctx.beginPath();
-  ctx.moveTo(0, -top);
-  ctx.lineTo(top * 0.95, top * 0.75);
-  ctx.lineTo(-top * 0.95, top * 0.75);
+  ctx.moveTo(0, -reach);
+  ctx.lineTo(reach, reach * 0.78);
+  ctx.lineTo(-reach, reach * 0.78);
   ctx.closePath();
-  ctx.fillStyle = '#ffffff';
   ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = Math.max(1, size * 0.07);
   ctx.stroke();
 }
 
 function drawTripStop(ctx: CanvasRenderingContext2D, size: number): void {
-  const radius = size * 0.32;
   ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffffff';
+  ctx.arc(0, 0, size * 0.3, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = Math.max(1, size * 0.07);
-  ctx.stroke();
+}
+
+/**
+ * MapLibre tints `sdf` images and draws `icon-halo-*` from a signed distance
+ * field in the alpha channel (edge at 0.75), so a plain antialiased bitmap
+ * renders without a usable halo.
+ */
+export function alphaMaskToSdf(alpha: Uint8ClampedArray, width: number, height: number): Uint8ClampedArray {
+  const output = new Uint8ClampedArray(width * height * 4);
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const inside = (alpha[(y * width + x) * 4 + 3] ?? 0) >= 128;
+      let nearest = SDF_RADIUS;
+
+      for (let dy = -SDF_RADIUS; dy <= SDF_RADIUS; dy += 1) {
+        const sy = y + dy;
+
+        for (let dx = -SDF_RADIUS; dx <= SDF_RADIUS; dx += 1) {
+          const sx = x + dx;
+          const other = sx < 0 || sy < 0 || sx >= width || sy >= height
+            ? false
+            : (alpha[(sy * width + sx) * 4 + 3] ?? 0) >= 128;
+
+          if (other !== inside) {
+            nearest = Math.min(nearest, Math.hypot(dx, dy) - 0.5);
+          }
+        }
+      }
+
+      const signed = inside ? -nearest : nearest;
+      const offset = (y * width + x) * 4;
+      output[offset] = 255;
+      output[offset + 1] = 255;
+      output[offset + 2] = 255;
+      output[offset + 3] = Math.round(255 * (1 - SDF_CUTOFF - signed / SDF_RADIUS));
+    }
+  }
+
+  return output;
 }
 
 function drawContactSquare(
@@ -244,7 +226,7 @@ function drawStationPin(
   context.stroke();
 }
 
-function renderToImageData(
+function renderSdfImageData(
   pixelSize: number,
   draw: (ctx: CanvasRenderingContext2D, size: number) => void,
 ): ImageData | undefined {
@@ -263,9 +245,15 @@ function renderToImageData(
   }
 
   context.scale(dpr, dpr);
-  drawTintableShape(context, pixelSize, draw);
+  context.translate(pixelSize / 2, pixelSize / 2);
+  context.fillStyle = '#ffffff';
+  context.strokeStyle = '#ffffff';
+  draw(context, pixelSize);
 
-  return context.getImageData(0, 0, canvas.width, canvas.height);
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  image.data.set(alphaMaskToSdf(image.data, canvas.width, canvas.height));
+
+  return image;
 }
 
 function renderStationPinImage(
@@ -321,18 +309,18 @@ function renderContactImage(
 
 const MARKER_PIXEL_SIZE = 28;
 
-export function renderMapMarkerImageData(imageId: string): ImageData | undefined {
+function renderMapMarkerImageData(imageId: string): ImageData | undefined {
   switch (imageId) {
     case MAP_MARKER_IMAGE_IDS.repeaterDiamond:
-      return renderToImageData(MARKER_PIXEL_SIZE, drawDiamond);
+      return renderSdfImageData(MARKER_PIXEL_SIZE, drawDiamond);
     case MAP_MARKER_IMAGE_IDS.channelRing:
-      return renderToImageData(MARKER_PIXEL_SIZE, drawRing);
+      return renderSdfImageData(MARKER_PIXEL_SIZE, drawRing);
     case MAP_MARKER_IMAGE_IDS.clusterSquare:
-      return renderToImageData(MARKER_PIXEL_SIZE, drawClusterSquare);
+      return renderSdfImageData(MARKER_PIXEL_SIZE, drawClusterSquare);
     case MAP_MARKER_IMAGE_IDS.aprsTriangle:
-      return renderToImageData(MARKER_PIXEL_SIZE, drawTriangle);
+      return renderSdfImageData(MARKER_PIXEL_SIZE, drawTriangle);
     case MAP_MARKER_IMAGE_IDS.tripStop:
-      return renderToImageData(MARKER_PIXEL_SIZE, drawTripStop);
+      return renderSdfImageData(MARKER_PIXEL_SIZE, drawTripStop);
     case MAP_MARKER_IMAGE_IDS.contactNone:
       return renderContactImage(QSL_MARKER_COLOR.none, 'dot');
     case MAP_MARKER_IMAGE_IDS.contactSent:
@@ -352,7 +340,7 @@ export function renderMapMarkerImageData(imageId: string): ImageData | undefined
   }
 }
 
-export const ALL_MAP_MARKER_IMAGE_IDS = Object.values(MAP_MARKER_IMAGE_IDS);
+const ALL_MAP_MARKER_IMAGE_IDS = Object.values(MAP_MARKER_IMAGE_IDS);
 
 const SDF_MAP_MARKER_IMAGE_IDS = new Set<string>([
   MAP_MARKER_IMAGE_IDS.repeaterDiamond,
@@ -379,9 +367,16 @@ export function ensureMapPageMarkerImages(instance: MapLibreMap): void {
   }
 }
 
-export function channelBandIconColorExpression(): ['get', 'bandColor'] {
-  return ['get', 'bandColor'];
-}
+export const MAP_SDF_ICON_HALO_PAINT = {
+  'icon-halo-color': '#ffffff',
+  'icon-halo-width': 1.5,
+  'icon-halo-blur': 0.25,
+} as const;
+
+export const MAP_CLUSTER_ICON_PAINT = {
+  'icon-color': '#334155',
+  ...MAP_SDF_ICON_HALO_PAINT,
+} as const;
 
 export function aprsMarkerColorExpression(): ['case', ...unknown[]] {
   return [
