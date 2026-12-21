@@ -791,7 +791,7 @@ html.dark .v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-chann
 }
 
 .v4-shell .v4-channel-group-tab-trigger[data-state='active']:hover .v4-channel-group-tab-menu-button,
-.v4-shell .v4-channel-group-tab-trigger[data-state='active']:focus-within .v4-channel-group-tab-menu-button,
+.v4-shell .v4-channel-group-tab-trigger[data-state='active']:focus-visible .v4-channel-group-tab-menu-button,
 .v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-channel-group-tab-menu-button:focus-visible,
 .v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-channel-group-tab-menu-button[data-state='open'],
 .v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-channel-group-tab-menu-button[aria-expanded='true'] {

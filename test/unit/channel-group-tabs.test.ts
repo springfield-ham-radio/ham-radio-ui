@@ -57,7 +57,10 @@ describe('channel group tab menu button visibility', () => {
       ".v4-channel-group-tab-trigger[data-state='active']:hover .v4-channel-group-tab-menu-button",
     );
     expect(css).toContain(
-      ".v4-channel-group-tab-trigger[data-state='active']:focus-within .v4-channel-group-tab-menu-button",
+      ".v4-channel-group-tab-trigger[data-state='active']:focus-visible .v4-channel-group-tab-menu-button",
+    );
+    expect(css).not.toMatch(
+      /\.v4-channel-group-tab-trigger\[data-state='active'\]:focus-within \.v4-channel-group-tab-menu-button/,
     );
     expect(css).toContain('.v4-channel-group-tab-menu-button[data-state=\'open\']');
     expect(css).toContain('.v4-channel-group-tab-menu-button[aria-expanded=\'true\']');
