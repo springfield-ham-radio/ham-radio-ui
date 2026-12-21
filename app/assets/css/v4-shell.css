@@ -70,11 +70,30 @@
   color: var(--v4-sidebar-active-text);
 }
 
+.v4-sidebar-open-radio-row {
+  padding-inline-start: 1.125rem;
+}
+
+.v4-sidebar-open-radio-main {
+  min-width: 0;
+  padding-inline: 0.25rem 0.125rem;
+}
+
+.v4-sidebar-open-radio-eye {
+  width: 1.75rem;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+}
+
 .v4-sidebar-open-radio-trailing {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 0.125rem;
+  margin-inline-start: 0;
+  min-width: 0;
 }
 
 .v4-sidebar-radio-popout-slot {
@@ -442,12 +461,44 @@
 }
 
 .v4-sidebar-radio-grip {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  z-index: 1;
+  margin: 0;
+  transform: translateY(-50%);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
   opacity: 0;
   pointer-events: none;
+}
+
+.v4-sidebar-open-radio-row-dragging {
+  cursor: grabbing;
+  opacity: 0.9;
+  outline: 1px solid color-mix(in srgb, var(--v4-accent-cta-bg, #3b82f6) 45%, transparent);
+  outline-offset: 0;
+}
+
+.v4-pane-header-reorder {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.v4-pane-header-reorder:active {
+  cursor: grabbing;
 }
 
 .v4-sidebar-open-radio-row:hover .v4-sidebar-radio-grip,
 .v4-sidebar-open-radio-row:focus-within .v4-sidebar-radio-grip {
   opacity: 1;
   pointer-events: auto;
+}
+
+.v4-sidebar-open-radio-status {
+  line-height: 1.2;
 }

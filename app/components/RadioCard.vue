@@ -210,6 +210,8 @@ function onWorkspaceHeaderPointerdown(event: PointerEvent): void {
     return;
   }
 
+  event.preventDefault();
+  event.stopPropagation();
   cardHeaderEl.value?.setPointerCapture(event.pointerId);
   emit('headerReorderPointerdown', event);
 }
@@ -242,7 +244,7 @@ function onWorkspaceHeaderPointerup(event: PointerEvent): void {
       :class="[
         props.embedded ? 'v4-pane-header' : '',
         props.workspacePane && props.multiPaneFocus ? 'v4-pane-header-focused' : '',
-        props.workspacePane ? 'v4-pane-header-workspace' : '',
+        props.workspacePane ? 'v4-pane-header-workspace v4-pane-header-reorder' : '',
       ]"
       @pointerdown="onWorkspaceHeaderPointerdown"
       @pointermove="props.workspacePane ? emit('headerReorderPointermove', $event) : undefined"

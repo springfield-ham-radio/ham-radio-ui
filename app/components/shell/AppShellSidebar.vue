@@ -23,7 +23,8 @@ import { sidebarOpenRadioShortcutHint } from '~/utils/keyboard-shortcuts-referen
 import { canHideCard } from '~/utils/radio-board-visibility';
 import { isPaneReorderDrag } from '~/utils/radio-board-pane-drag';
 import type { RadioBoardDragState } from '~/utils/radio-board-pane-drag';
-import { applyPaneReorderAtPoint, SIDEBAR_RADIO_ID_ATTR } from '~/utils/radio-board-pane-reorder';
+import { usePaneReorderDragController } from '~/composables/usePaneReorderDragController';
+import { SIDEBAR_RADIO_ID_ATTR } from '~/utils/radio-board-pane-reorder';
 
 const router = useRouter();
 const route = useRoute();
@@ -44,6 +45,15 @@ const {
   moveCardInSidebarOrder,
 } = useRadioBoard();
 const boardDrag = useState<RadioBoardDragState>('radio-board-drag', () => undefined);
+const { startPaneReorder } = usePaneReorderDragController({
+  boardDrag,
+  onReorder: (draggedId, targetId) => reorderCards(draggedId, targetId, true),
+});
+const sidebarDraggingCardId = computed(() =>
+  isPaneReorderDrag(boardDrag.value) && boardDrag.value.targetAttribute === SIDEBAR_RADIO_ID_ATTR
+    ? boardDrag.value.cardId
+    : undefined,
+);
 const { radios } = useSavedRadios();
 const { configurations, cardMemoryUnsavedCount } = useRadio();
 const cardConnectionLookup = useCardConnectionLookup();
@@ -142,42 +152,6 @@ function onEyeClick(cardId: string, event: MouseEvent): void {
   }
 
   toggleCardVisibility(cardId);
-}
-
-function onGripPointerDown(cardId: string, event: PointerEvent): void {
-  boardDrag.value = {
-    kind: 'pane-reorder',
-    cardId,
-    targetAttribute: SIDEBAR_RADIO_ID_ATTR,
-  };
-  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-}
-
-function onGripPointerMove(cardId: string, event: PointerEvent): void {
-  const drag = boardDrag.value;
-
-  if (!isPaneReorderDrag(drag) || drag.cardId !== cardId) {
-    return;
-  }
-
-  applyPaneReorderAtPoint(
-    drag,
-    event.clientX,
-    event.clientY,
-    (draggedId, targetId) => reorderCards(draggedId, targetId, true),
-  );
-}
-
-function onGripPointerEnd(cardId: string, event: PointerEvent): void {
-  if (!isPaneReorderDrag(boardDrag.value) || boardDrag.value.cardId !== cardId) {
-    return;
-  }
-
-  boardDrag.value = undefined;
-
-  if (event.currentTarget instanceof HTMLElement && event.currentTarget.hasPointerCapture(event.pointerId)) {
-    event.currentTarget.releasePointerCapture(event.pointerId);
-  }
 }
 
 function onSidebarRadioKeydown(cardId: string, event: KeyboardEvent): void {
@@ -297,49 +271,45 @@ function showSection(sectionId: AppSectionId): boolean {
               >
                 <li v-for="radio in openRadiosForSidebar" :key="radio.id">
                   <div
-                    class="v4-sidebar-open-radio-row group relative flex min-h-10 items-center gap-1 rounded-lg px-1.5 py-1"
+                    class="v4-sidebar-open-radio-row group relative flex min-h-10 items-center gap-0.5 rounded-lg py-1 pe-1 ps-0"
                     :class="{
                       'v4-sidebar-radio-row-focused': radio.rowState === 'focused',
                       'v4-sidebar-radio-row-visible': radio.rowState === 'visible',
                       'v4-sidebar-radio-row-hidden': radio.rowState === 'hidden',
+                      'v4-sidebar-open-radio-row-dragging': sidebarDraggingCardId === radio.id,
                     }"
                     :data-sidebar-radio-id="radio.id"
                   >
                     <button
                       type="button"
-                      class="v4-sidebar-radio-grip v4-focus-ring shrink-0 rounded p-1 text-muted"
+                      draggable="false"
+                      class="v4-sidebar-radio-grip v4-no-drag v4-focus-ring shrink-0 rounded p-1 text-muted"
                       aria-label="Reorder radio"
-                      @pointerdown="onGripPointerDown(radio.id, $event)"
-                      @pointermove="onGripPointerMove(radio.id, $event)"
-                      @pointerup="onGripPointerEnd(radio.id, $event)"
-                      @pointercancel="onGripPointerEnd(radio.id, $event)"
+                      @pointerdown="startPaneReorder(radio.id, SIDEBAR_RADIO_ID_ATTR, $event)"
                     >
                       <UIcon name="i-lucide-grip-vertical" class="size-3.5" />
                     </button>
                     <button
                       type="button"
-                      class="v4-focus-ring flex min-w-0 flex-1 items-center gap-2 text-left"
+                      class="v4-focus-ring v4-sidebar-open-radio-main flex min-w-0 flex-1 items-center gap-1 text-left"
                       :aria-current="radio.rowState === 'focused' ? 'true' : undefined"
                       @click="onRadioRowClick(radio.id)"
                       @keydown="onSidebarRadioKeydown(radio.id, $event)"
                     >
-                      <UIcon
-                        :name="radio.rowState === 'hidden' ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                        class="size-4 shrink-0"
-                        :class="radio.rowState === 'hidden' ? 'text-muted' : ''"
-                      />
                       <span class="min-w-0 flex-1">
                         <span class="block truncate text-[13px] font-medium">{{ radio.name }}</span>
-                        <span class="mt-0.5 inline-flex flex-wrap items-center gap-1 text-[11px] font-semibold">
-                          <span v-if="radio.live" class="v4-status-live inline-flex items-center gap-1 rounded-full px-1.5 py-px">
+                        <span
+                          class="v4-sidebar-open-radio-status mt-0.5 flex min-w-0 items-center flex-nowrap gap-1 overflow-hidden text-[11px] font-semibold whitespace-nowrap"
+                        >
+                          <span v-if="radio.live" class="v4-status-live inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-px">
                             <UIcon name="i-lucide-check-circle" class="size-3" />
                             Live
                           </span>
-                          <span v-else class="inline-flex items-center gap-1 text-muted">
+                          <span v-else class="inline-flex shrink-0 items-center gap-1 text-muted">
                             <UIcon name="i-lucide-circle-off" class="size-3" />
                             Offline
                           </span>
-                          <span class="text-muted">· {{ radio.visibilityLabel }}</span>
+                          <span class="truncate text-muted">· {{ radio.visibilityLabel }}</span>
                         </span>
                       </span>
                       <span
@@ -361,11 +331,11 @@ function showSection(sectionId: AppSectionId): boolean {
                       "
                     >
                       <UButton
-                        class="v4-focus-ring v4-touch-target shrink-0"
+                        class="v4-sidebar-open-radio-eye v4-focus-ring shrink-0"
                         :icon="radio.rowState === 'hidden' ? 'i-lucide-eye-off' : 'i-lucide-eye'"
                         color="neutral"
                         variant="ghost"
-                        size="sm"
+                        size="xs"
                         :disabled="!radio.canHide && radio.rowState !== 'hidden' && !soloRestoreActive"
                         :aria-label="radio.rowState === 'hidden' ? 'Show pane' : 'Hide pane'"
                         @click.stop="onEyeClick(radio.id, $event)"

@@ -48,6 +48,22 @@ const radios = ref([savedA, savedB, savedC]);
 const arrangement = ref<RadioBoardArrangement>('columns');
 const hiddenIds = ref<string[]>([]);
 const focusedCardId = ref('a');
+const reorderCards = vi.fn((draggedId: string, targetId: string) => {
+  const next = [
+    { id: 'a', savedRadioId: 'a', catPort: '/dev/a' },
+    { id: 'b', savedRadioId: 'b', catPort: '/dev/b' },
+    { id: 'c', savedRadioId: 'c', catPort: '/dev/c' },
+  ];
+  const order = next.map((card) => card.id);
+  const reordered = order.filter((id) => id !== draggedId);
+  const targetIndex = reordered.indexOf(targetId);
+
+  if (targetIndex >= 0) {
+    reordered.splice(targetIndex, 0, draggedId);
+  }
+
+  cards.value = reordered.map((id) => next.find((card) => card.id === id)!);
+});
 
 const instanceByCardId = new Map<string, number>();
 let instanceSeq = 0;
@@ -102,7 +118,7 @@ describe('RadioBoardWorkspace', () => {
       focusCard: (id: string) => {
         focusedCardId.value = id;
       },
-      reorderCards: vi.fn(),
+      reorderCards,
       scrollCardIntoViewId: ref(undefined),
       clearScrollIntoViewRequest: vi.fn(),
       isVisible: (id: string) => !hiddenIds.value.includes(id),
@@ -124,6 +140,91 @@ describe('RadioBoardWorkspace', () => {
       attachTo: document.body,
     });
   }
+
+  it('reorders panes when the workspace header emits a drag over another pane', async () => {
+    const RadioCardReorderStub = defineComponent({
+      name: 'RadioCard',
+      props: {
+        radio: { type: Object, required: true },
+      },
+      emits: ['headerReorderPointerdown'],
+      setup(props, { emit }) {
+        return () =>
+          h('div', { 'data-pane-reorder-id': props.radio.id }, [
+            h(
+              'header',
+              {
+                class: 'v4-pane-header-workspace',
+                onPointerdown: (event: PointerEvent) => emit('headerReorderPointerdown', event),
+              },
+              props.radio.name,
+            ),
+          ]);
+      },
+    });
+
+    reorderCards.mockClear();
+
+    const wrapper = mount(RadioBoardWorkspace, {
+      props: { isPopout: false },
+      global: { stubs: { RadioCard: RadioCardReorderStub } },
+      attachTo: document.body,
+    });
+
+    await nextTick();
+
+    const paneA = wrapper.element.querySelector('[data-pane-reorder-id="a"]') as HTMLElement;
+    const paneB = wrapper.element.querySelector('[data-pane-reorder-id="b"]') as HTMLElement;
+    const headerA = paneA.querySelector('header') as HTMLElement;
+
+    paneA.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      right: 400,
+      bottom: 300,
+      width: 400,
+      height: 300,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    paneB.getBoundingClientRect = () => ({
+      left: 420,
+      top: 0,
+      right: 820,
+      bottom: 300,
+      width: 400,
+      height: 300,
+      x: 420,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    headerA.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      right: 400,
+      bottom: 40,
+      width: 400,
+      height: 40,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    headerA.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, clientX: 10, clientY: 10 }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 7, clientX: 500, clientY: 40 }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointerup', { bubbles: true, pointerId: 7, clientX: 500, clientY: 40 }),
+    );
+
+    expect(reorderCards).toHaveBeenCalledWith('a', 'b', true);
+
+    wrapper.unmount();
+  });
 
   it('preserves RadioCard instances across columns/grid switch and hiding the first pane', async () => {
     const wrapper = mountWorkspace();

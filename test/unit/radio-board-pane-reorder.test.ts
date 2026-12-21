@@ -48,6 +48,19 @@ function centerOf(element: HTMLElement): { x: number; y: number } {
 }
 
 describe('radio board pane reorder at point', () => {
+  it('prefers bounding-rect hit testing when elementsFromPoint only returns the capture target', () => {
+    const root = mountReorderFixture(SIDEBAR_RADIO_ID_ATTR, ['a', 'b']);
+    const grip = document.createElement('button');
+    grip.className = 'v4-sidebar-radio-grip';
+    root.querySelector(`[${SIDEBAR_RADIO_ID_ATTR}="a"]`)?.prepend(grip);
+    const targetB = root.querySelector(`[${SIDEBAR_RADIO_ID_ATTR}="b"]`) as HTMLElement;
+    const { x, y } = centerOf(targetB);
+
+    document.elementsFromPoint = vi.fn(() => [grip]);
+
+    expect(reorderTargetIdFromPoint(x, y, SIDEBAR_RADIO_ID_ATTR, 'a', root)).toBe('b');
+  });
+
   it('finds reorder targets from elementsFromPoint', () => {
     const root = mountReorderFixture(PANE_REORDER_ID_ATTR, ['a', 'b', 'c']);
     const target = root.querySelector(`[${PANE_REORDER_ID_ATTR}="b"]`) as HTMLElement;

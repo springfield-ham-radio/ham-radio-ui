@@ -10,6 +10,12 @@ export function reorderTargetIdFromPoint(
   draggedId: string,
   root: ParentNode = document,
 ): string | undefined {
+  const fromRects = reorderTargetIdFromBoundingRects(clientX, clientY, attribute, draggedId, root);
+
+  if (fromRects) {
+    return fromRects;
+  }
+
   const fromPoint = elementsAtPoint(clientX, clientY, root);
 
   for (const element of fromPoint) {
@@ -30,7 +36,7 @@ export function reorderTargetIdFromPoint(
     }
   }
 
-  return reorderTargetIdFromBoundingRects(clientX, clientY, attribute, draggedId, root);
+  return undefined;
 }
 
 function elementsAtPoint(clientX: number, clientY: number, root: ParentNode): Element[] {
@@ -45,6 +51,20 @@ function elementsAtPoint(clientX: number, clientY: number, root: ParentNode): El
   return [];
 }
 
+function reorderMarkerRoot(root: ParentNode): HTMLElement | undefined {
+  if (root instanceof HTMLElement) {
+    return root;
+  }
+
+  const doc = root.ownerDocument ?? document;
+
+  if (root === doc) {
+    return doc.body ?? doc.documentElement ?? undefined;
+  }
+
+  return doc.documentElement ?? undefined;
+}
+
 function reorderTargetIdFromBoundingRects(
   clientX: number,
   clientY: number,
@@ -52,7 +72,7 @@ function reorderTargetIdFromBoundingRects(
   draggedId: string,
   root: ParentNode,
 ): string | undefined {
-  const host = root instanceof HTMLElement ? root : root.ownerDocument?.documentElement;
+  const host = reorderMarkerRoot(root);
 
   if (!host) {
     return undefined;

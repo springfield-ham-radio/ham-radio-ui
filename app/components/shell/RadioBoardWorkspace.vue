@@ -7,9 +7,9 @@ import {
   columnFlexBasisAfterPointerDelta,
   type ColumnResizeKey,
 } from '~/utils/radio-board-columns-resize';
-import { isPaneReorderDrag } from '~/utils/radio-board-pane-drag';
 import type { RadioBoardDragState } from '~/utils/radio-board-pane-drag';
-import { applyPaneReorderAtPoint, PANE_REORDER_ID_ATTR } from '~/utils/radio-board-pane-reorder';
+import { usePaneReorderDragController } from '~/composables/usePaneReorderDragController';
+import { PANE_REORDER_ID_ATTR } from '~/utils/radio-board-pane-reorder';
 import {
   WORKSPACE_PANE_MIN_WIDTH_PX,
   gridUsesThreeColumns,
@@ -47,6 +47,11 @@ const workspaceEl = useTemplateRef<HTMLElement>('workspaceEl');
 const { width: workspaceWidth } = useElementSize(workspaceEl);
 
 const boardDrag = useState<RadioBoardDragState>('radio-board-drag', () => undefined);
+const { startPaneReorder } = usePaneReorderDragController({
+  boardDrag,
+  onReorder: (draggedId, targetId) => reorderCards(draggedId, targetId, true),
+  resolveRoot: () => workspaceEl.value ?? document,
+});
 const columnBasisById = useState<Record<string, number>>('radio-board-column-basis', () => ({}));
 
 const columnResize = useState<
@@ -129,36 +134,8 @@ function separatorKeyHandler(cardId: string, event: KeyboardEvent): void {
 }
 
 
-function onHeaderReorderPointerDown(cardId: string): void {
-  boardDrag.value = {
-    kind: 'pane-reorder',
-    cardId,
-    targetAttribute: PANE_REORDER_ID_ATTR,
-  };
-}
-
-function onHeaderReorderPointerMove(cardId: string, event: PointerEvent): void {
-  const drag = boardDrag.value;
-
-  if (!isPaneReorderDrag(drag) || drag.cardId !== cardId) {
-    return;
-  }
-
-  applyPaneReorderAtPoint(
-    drag,
-    event.clientX,
-    event.clientY,
-    (draggedId, targetId) => reorderCards(draggedId, targetId, true),
-    workspaceEl.value ?? document,
-  );
-}
-
-function onHeaderReorderPointerUp(cardId: string): void {
-  if (!isPaneReorderDrag(boardDrag.value) || boardDrag.value.cardId !== cardId) {
-    return;
-  }
-
-  boardDrag.value = undefined;
+function onHeaderReorderPointerDown(cardId: string, event: PointerEvent): void {
+  startPaneReorder(cardId, PANE_REORDER_ID_ATTR, event);
 }
 
 function onSeparatorPointerDown(cardId: string, event: PointerEvent): void {
@@ -265,9 +242,7 @@ const paneChrome = computed(() => !props.isPopout);
             @solo="emit('solo', card.id)"
             @save-radio="emit('saveRadio', card.id)"
             @popout="void openRadioPopoutWindow(card.id, radioForCard(card)!.name)"
-            @header-reorder-pointerdown="onHeaderReorderPointerDown(card.id)"
-            @header-reorder-pointermove="onHeaderReorderPointerMove(card.id, $event)"
-            @header-reorder-pointerup="onHeaderReorderPointerUp(card.id)"
+            @header-reorder-pointerdown="onHeaderReorderPointerDown(card.id, $event)"
           />
         </div>
       </template>
