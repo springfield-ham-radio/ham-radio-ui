@@ -17,13 +17,27 @@ const warningCount = computed(() => partitionChannelFindings(props.findings).war
 const label = computed(() => channelFitBadgeLabel(state.value, warningCount.value));
 const icon = computed(() => channelFitBadgeIcon(state.value));
 const tooltip = computed(() => channelFitTooltip(props.findings));
+const color = computed(() => {
+  switch (state.value) {
+    case 'fits':
+      return 'success' as const;
+    case 'warnings':
+      return 'warning' as const;
+    default:
+      return 'error' as const;
+  }
+});
 </script>
 
 <template>
   <UTooltip :text="tooltip">
-    <span class="v4-channel-table-badge inline-flex items-center gap-1 whitespace-nowrap">
-      <UIcon :name="icon" class="size-3.5 shrink-0" aria-hidden="true" />
-      <span>{{ label }}</span>
-    </span>
+    <UBadge
+      :color="color"
+      variant="subtle"
+      size="sm"
+      :icon="icon"
+      :label="label"
+      class="v4-channel-table-badge whitespace-nowrap"
+    />
   </UTooltip>
 </template>
