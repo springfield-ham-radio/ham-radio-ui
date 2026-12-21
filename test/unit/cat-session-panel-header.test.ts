@@ -20,7 +20,16 @@ const liveRadio: CatLiveRadio = {
     dualBand: true,
     modes: ['FM'],
     powers: ['HIGH'],
-    vfos: [],
+    vfos: [
+      {
+        band: 0,
+        label: 'A',
+        frequencyHz: 146_520_000,
+        mode: 'FM',
+        power: 'High',
+        modes: ['FM'],
+      },
+    ],
     controlBand: 0,
     transmitting: false,
   },
@@ -37,11 +46,12 @@ describe('CatSessionPanel header actions', () => {
     vi.unstubAllGlobals();
   });
 
-  it('should hide Disconnect when showDisconnect is false (card with a radio id)', () => {
+  it('should render VFO cards without a panel-level disconnect control', () => {
     const wrapper = mount(CatSessionPanel, {
       props: {
         radio: liveRadio,
-        showDisconnect: false,
+        bandControlSupported: true,
+        stepHz: 12_500,
       },
       global: {
         stubs: {
@@ -53,26 +63,6 @@ describe('CatSessionPanel header actions', () => {
     });
 
     expect(wrapper.findComponent({ name: 'UButton' }).exists()).toBe(false);
-  });
-
-  it('should use the unplug icon on panel Disconnect', () => {
-    const wrapper = mount(CatSessionPanel, {
-      props: {
-        radio: liveRadio,
-        showDisconnect: true,
-      },
-      global: {
-        stubs: {
-          UAlert: true,
-          UButton: {
-            props: ['icon'],
-            template: '<button data-test="disconnect" :data-icon="icon" />',
-          },
-          CatVfoCard: true,
-        },
-      },
-    });
-
-    expect(wrapper.find('[data-test="disconnect"]').attributes('data-icon')).toBe('i-lucide-unplug');
+    expect(wrapper.findAllComponents({ name: 'CatVfoCard' })).toHaveLength(1);
   });
 });

@@ -3,6 +3,15 @@ import { inject } from 'vue';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { contactAntennaLabel } from '~/utils/antenna-station';
 import { stationLogDraftFromCatVfo } from '~/utils/cat-log-draft';
+import {
+  nudgeFrequencyHz,
+  quickTuneChannels,
+  readCatTuningStep,
+  writeCatTuningStep,
+  type CatTuningStepHz,
+} from '~/utils/cat-tuning';
+import { catShortcutAction } from '~/utils/cat-shortcuts';
+import { formatFrequencyMHz } from '~/utils/channel-edit';
 import type { CatVfo } from '~/utils/kenwood-cat-session';
 import type { RadioConnectionSelection } from '~/composables/useRadioConnectionForm';
 import { resolveProgrammingBaudRate } from '~/utils/radio-baud-rate';
@@ -13,12 +22,16 @@ import {
 } from '~/utils/station-log-db';
 import { myCoordinatesFromSavedStation } from '~/utils/station-log-qso-location';
 import { useCardCatConnectScope } from '~/composables/useCardCatConnect';
+import { useSavedChannels } from '~/composables/useSavedChannels';
+import { serialPortLabel } from '~/utils/serial-port-list';
+import { readSerialPortSettings } from '~/utils/serial-port-settings';
 
 const props = defineProps<{
   savedRadioId?: string;
 }>();
 
 const { configurations, openModulesInstall } = useRadio();
+const { channels: libraryChannels, refresh } = useSavedChannels();
 const { radioById, rememberSavedRadioPort } = useSavedRadios();
 const { cardById, setCatPort } = useRadioBoard();
 const { choiceForRadio, identityFor } = useOperatorLicense();
@@ -35,6 +48,8 @@ const {
   setMode,
   setPower,
   setTransmit,
+  setControlBand,
+  swapVfos,
 } = useCat();
 const { createQso } = useStationLog();
 const openCardDebugCat = inject(openCardDebugCatKey, () => {});
@@ -42,9 +57,9 @@ const openCardDebugCat = inject(openCardDebugCatKey, () => {});
 const connectOpen = ref(false);
 const portOpen = ref(false);
 const editorOpen = ref(false);
-const transmitMicWarningOpen = ref(true);
 const logDefaults = ref<Partial<StationLogQsoInput>>({});
-const cardHasRadioId = computed(() => Boolean(props.savedRadioId));
+const focusedBand = ref<0 | 1 | undefined>();
+const stepHz = ref<CatTuningStepHz>(12_500);
 
 const savedRadio = computed(() => {
   const saved = radioById(props.savedRadioId);
@@ -85,11 +100,53 @@ const visibleLiveRadios = computed(() => {
   return liveRadios.value.filter((radio) => radio.port === port);
 });
 
+const primaryRadio = computed(() => visibleLiveRadios.value[0]);
 const cardConnected = computed(() => visibleLiveRadios.value.length > 0);
+const bandControlSupported = computed(() => primaryRadio.value?.status.dualBand ?? false);
+const controlVfo = computed(() =>
+  primaryRadio.value?.status.vfos.find((vfo) => vfo.band === primaryRadio.value?.status.controlBand),
+);
+const quickTuneRows = computed(() =>
+  quickTuneChannels(libraryChannels.value, controlVfo.value?.frequencyHz ?? 0, 4),
+);
+const catTelemetry = computed(() => {
+  const vfo = controlVfo.value;
+
+  if (!vfo) {
+    return undefined;
+  }
+
+  return `VFO ${vfo.label} ${formatFrequencyMHz(vfo.frequencyHz)} · ${vfo.mode}`;
+});
+const portLabel = computed(() => {
+  const port = primaryRadio.value?.port ?? boundPort.value ?? savedRadio.value?.serialPort;
+
+  return port ? serialPortLabel(port, readSerialPortSettings().portAliases) : undefined;
+});
 
 const { connectFailedForCard, connectError, connectErrorReport } = useCardCatConnectScope(
   () => props.savedRadioId ?? '',
 );
+
+watch(
+  () => props.savedRadioId,
+  (id) => {
+    if (!import.meta.client || !id) {
+      return;
+    }
+
+    stepHz.value = readCatTuningStep(localStorage, id);
+  },
+  { immediate: true },
+);
+
+watch(stepHz, (value) => {
+  if (!import.meta.client || !props.savedRadioId) {
+    return;
+  }
+
+  writeCatTuningStep(localStorage, props.savedRadioId, value);
+});
 
 async function connectSavedRadio(serialPortPath: string): Promise<void> {
   rememberSavedRadioPort(props.savedRadioId, serialPortPath);
@@ -128,12 +185,23 @@ async function onConfirm(selection: RadioConnectionSelection): Promise<void> {
 }
 
 function requestConnect(): void {
+  const savedPort = savedRadio.value?.serialPort?.trim();
+
+  if (props.savedRadioId && savedPort) {
+    void connectSavedRadio(savedPort);
+    return;
+  }
+
   if (props.savedRadioId) {
     portOpen.value = true;
     return;
   }
 
   connectOpen.value = true;
+}
+
+function choosePort(): void {
+  portOpen.value = true;
 }
 
 function onFrequency(port: string, vfo: CatVfo, frequencyHz: number): void {
@@ -150,6 +218,29 @@ function onPower(port: string, vfo: CatVfo, power: string): void {
 
 function onTransmit(port: string, transmit: boolean): void {
   void setTransmit(port, transmit);
+}
+
+function onSetControl(port: string, band: 0 | 1): void {
+  void setControlBand(port, band);
+}
+
+function onSwap(port: string): void {
+  void swapVfos(port);
+}
+
+function onQuickTune(channel: (typeof quickTuneRows.value)[number]): void {
+  const port = primaryRadio.value?.port;
+  const band = primaryRadio.value?.status.controlBand;
+
+  if (!port || band === undefined || channel.receiveFrequency === undefined) {
+    return;
+  }
+
+  void setFrequency(port, band, channel.receiveFrequency);
+
+  if (channel.mode) {
+    void setMode(port, band, channel.mode);
+  }
 }
 
 function openLog(vfo: CatVfo): void {
@@ -187,7 +278,49 @@ async function onSaveContact(payload: StationLogQsoInput & { id?: string }): Pro
   }
 }
 
+function onCatKeydown(event: KeyboardEvent): void {
+  const port = primaryRadio.value?.port;
+  const transmitting = primaryRadio.value?.status.transmitting ?? false;
+  const action = catShortcutAction(event, { transmitting, focusedBand: focusedBand.value });
+
+  if (action === 'ptt-abort' && port) {
+    void setTransmit(port, false);
+    return;
+  }
+
+  if (!port) {
+    return;
+  }
+
+  const band = focusedBand.value ?? primaryRadio.value?.status.controlBand;
+  const vfo = primaryRadio.value?.status.vfos.find((entry) => entry.band === band);
+
+  if (!vfo || (action !== 'step-down' && action !== 'step-up')) {
+    return;
+  }
+
+  void setFrequency(
+    port,
+    vfo.band,
+    nudgeFrequencyHz(vfo.frequencyHz, stepHz.value, action === 'step-down' ? -1 : 1),
+  );
+}
+
+onMounted(() => {
+  if (import.meta.client) {
+    window.addEventListener('keydown', onCatKeydown);
+  }
+
+  if (!props.savedRadioId && libraryChannels.value.length === 0) {
+    void refresh().catch(() => undefined);
+  }
+});
+
 onBeforeUnmount(() => {
+  if (import.meta.client) {
+    window.removeEventListener('keydown', onCatKeydown);
+  }
+
   for (const radio of liveRadios.value) {
     if (radio.status.transmitting) {
       void setTransmit(radio.port, false);
@@ -197,8 +330,33 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- -mx-4 and -mt-2 cancel the workspace tab content padding and UTabs gap. -->
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
+    <ContentToolbar v-if="cardConnected" variant="radio-subbar" class="v4-shell">
+      <template #start>
+        <span v-if="catTelemetry" class="truncate text-sm font-medium tabular-nums text-highlighted">{{ catTelemetry }}</span>
+        <UButton
+          v-if="bandControlSupported"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          label="⇄ Swap A↔B"
+          @click="primaryRadio && onSwap(primaryRadio.port)"
+        />
+      </template>
+      <template #end>
+        <RadioStatusPill v-if="portLabel" kind="cat-active" :label="`● CAT Active · ${portLabel}`" />
+        <UButton
+          v-if="!savedRadioId"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          icon="i-lucide-unplug"
+          label="Disconnect"
+          @click="primaryRadio && disconnectSavedRadio(primaryRadio.port)"
+        />
+      </template>
+    </ContentToolbar>
+
     <div class="min-h-0 flex-1 overflow-y-auto px-4 pt-3">
       <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-4">
         <UAlert
@@ -214,91 +372,49 @@ onBeforeUnmount(() => {
           </template>
         </UAlert>
 
-        <div
-          v-if="savedRadioId && !boundConfig"
-          class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
-        >
-          <p class="text-sm text-muted">
-            Install the driver for {{ savedRadio?.name ?? 'this radio' }} under Preferences → Drivers before connecting.
-          </p>
-          <UButton
-            icon="i-lucide-download"
-            color="primary"
-            label="Install drivers"
-            to="/preferences?section=drivers"
-          />
-        </div>
+        <span v-if="savedRadioId && !boundConfig" class="block text-center text-sm text-muted py-12">
+          Install the driver for {{ savedRadio?.name ?? 'this radio' }} under Preferences → Drivers before connecting.
+          <UButton class="mt-3" icon="i-lucide-download" color="primary" label="Install drivers" to="/preferences?section=drivers" />
+        </span>
 
-        <div
-          v-else-if="savedRadioId && !boundSupportsCat"
-          class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
-        >
-          <p class="text-sm text-muted">
-            {{ savedRadio?.name ?? 'This radio' }} does not support live CAT. Use the Channels tab to import and write memory.
-          </p>
-        </div>
+        <span v-else-if="savedRadioId && !boundSupportsCat" class="block text-center text-sm text-muted py-12">
+          {{ savedRadio?.name ?? 'This radio' }} does not support live CAT. Use the Channels tab to import and write memory.
+        </span>
 
-        <div
-          v-else-if="!savedRadioId && !connected && catConfigs.length === 0"
-          class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
-        >
-          <p class="text-sm text-muted">
-            Live CAT needs a Kenwood module such as TH-F6 or TM-D710A. Clone-only radios such as a Baofeng UV-5R use the Channels tab.
-          </p>
-          <UButton
-            icon="i-lucide-download"
-            color="primary"
-            label="Install radios"
-            @click="openModulesInstall()"
-          />
-        </div>
+        <span v-else-if="!savedRadioId && !connected && catConfigs.length === 0" class="block text-center text-sm text-muted py-12">
+          Live CAT needs a Kenwood module such as TH-F6 or TM-D710A.
+          <UButton class="mt-3" icon="i-lucide-download" color="primary" label="Install radios" @click="openModulesInstall()" />
+        </span>
 
-        <div
+        <RadioOfflineConnect
           v-else-if="!cardConnected"
-          class="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center"
-        >
-          <p class="text-sm text-muted">
-            <template v-if="savedRadioId">
-              Connect {{ savedRadio?.name ?? 'this radio' }} to control VFO, mode, power, and PTT. The saved serial port is selected, and you can choose another.
-            </template>
-            <template v-else>
-              Connect a CAT-capable radio to control VFO, mode, power, and PTT. Open another radio card to use a second cable.
-            </template>
-          </p>
-          <UButton
-            v-if="!savedRadioId"
-            icon="i-lucide-cable"
-            color="primary"
-            label="Connect"
-            :loading="connecting"
-            @click="requestConnect"
-          />
-        </div>
+          :radio-name="savedRadio?.name ?? 'radio'"
+          :loading="connecting"
+          :show-choose-port="Boolean(savedRadioId)"
+          description="Connect to control VFO, mode, power, and PTT."
+          @connect="requestConnect"
+          @choose-port="choosePort"
+        />
 
-        <template v-else>
-          <UAlert
-            v-if="transmitMicWarningOpen"
-            color="warning"
-            variant="subtle"
-            icon="i-lucide-triangle-alert"
-            title="Transmit keys microphone audio"
-            description="CAT TX/RX keys whichever side currently has PTT and sends mic audio, not audio from the DATA port. Hold the transmit button only while you are ready to send."
-            close
-            @update:open="transmitMicWarningOpen = $event"
-          />
-
+        <template v-else-if="primaryRadio">
           <CatSessionPanel
-            v-for="radio in visibleLiveRadios"
-            :key="radio.port"
-            :radio="radio"
-            :show-disconnect="!cardHasRadioId"
+            :radio="primaryRadio"
+            v-model:step-hz="stepHz"
             :privilege="choiceForRadio(savedRadio)"
-            @disconnect="disconnectSavedRadio(radio.port)"
-            @frequency="(vfo, frequencyHz) => onFrequency(radio.port, vfo, frequencyHz)"
-            @mode="(vfo, mode) => onMode(radio.port, vfo, mode)"
-            @power="(vfo, power) => onPower(radio.port, vfo, power)"
-            @transmit="(transmit) => onTransmit(radio.port, transmit)"
+            :band-control-supported="bandControlSupported"
+            @frequency="(vfo, hz) => onFrequency(primaryRadio.port, vfo, hz)"
+            @mode="(vfo, mode) => onMode(primaryRadio.port, vfo, mode)"
+            @power="(vfo, power) => onPower(primaryRadio.port, vfo, power)"
+            @transmit="(tx) => onTransmit(primaryRadio.port, tx)"
             @log="openLog"
+            @set-control="(band) => onSetControl(primaryRadio.port, band)"
+            @focus-band="focusedBand = $event"
+          />
+          <CatQuickTune :channels="quickTuneRows" @tune="onQuickTune" />
+          <CatPrivilegeFooter
+            v-if="controlVfo"
+            :frequency-hz="controlVfo.frequencyHz"
+            :privilege="choiceForRadio(savedRadio)"
           />
         </template>
       </div>
@@ -321,7 +437,7 @@ onBeforeUnmount(() => {
       v-else
       v-model:open="connectOpen"
       title="Connect CAT"
-      description="Plug the programming cable into the computer, choose the serial port, then plug the cable into the radio PC port. A second radio needs its own cable and port; ports already in a CAT session are not listed."
+      description="Choose the serial port for this CAT session."
       confirm-label="Connect"
       :confirm-loading="connecting"
       :filter="radioSupportsLiveCat"

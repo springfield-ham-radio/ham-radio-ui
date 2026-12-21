@@ -40,7 +40,7 @@ export default defineNuxtConfig({
     },
   ],
 
-  css: ['~/assets/css/main.css', '~/assets/css/v4-shell.css', '~/assets/css/v4-map.css'],
+  css: ['~/assets/css/main.css', '~/assets/css/v4-shell.css', '~/assets/css/v4-map.css', '~/assets/css/v4-radio-tabs.css'],
 
   ssr: false,
 

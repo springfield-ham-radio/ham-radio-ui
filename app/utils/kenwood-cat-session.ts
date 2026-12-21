@@ -34,6 +34,10 @@ export interface CatVfo {
   readOnly?: boolean;
   /** Mode names allowed on this band when `bandModes` is set. */
   modes?: string[];
+  /** S-meter units (S1–S9+) when the radio reports `SM`. */
+  signal?: number;
+  /** False when `BY` reports squelch closed. */
+  busy?: boolean;
 }
 
 export interface CatStatus {
@@ -248,6 +252,13 @@ export class KenwoodCatSession {
       await this.selectBand(controlBand);
     }
 
+    if (this.profile.signalMeter) {
+      for (let index = 0; index < vfos.length; index += 1) {
+        const meter = await this.readMeterForBand(vfos[index]!.band);
+        vfos[index] = { ...vfos[index]!, ...meter };
+      }
+    }
+
     this.current = { ...status, controlBand, dualBand: vfos.length > 1, vfos };
     return this.current;
   }
@@ -338,6 +349,17 @@ export class KenwoodCatSession {
     return this.current;
   }
 
+  async setControlBand(band: 0 | 1): Promise<CatStatus> {
+    if (!this.profile.bandControl) {
+      throw new Error('This radio does not support band control');
+    }
+
+    await this.command('BC', [band]);
+    this.selectedBand = band;
+
+    return this.poll();
+  }
+
   async disconnect(): Promise<void> {
     if (this.current?.transmitting) {
       try {
@@ -351,6 +373,24 @@ export class KenwoodCatSession {
     this.selectedBand = 0;
     this.frequencyCommand = this.profile.frequencyCommands[0] ?? 'FQ';
     await this.transport.close();
+  }
+
+  private async readMeterForBand(band: 0 | 1): Promise<Pick<CatVfo, 'signal' | 'busy'>> {
+    const sm = await this.tryCommand('SM', [band]);
+    const by = await this.tryCommand('BY', [band]);
+    const signal = sm ? Number.parseInt(sm.fields[0] ?? '', 10) : Number.NaN;
+    const busyCode = by ? Number.parseInt(by.fields[0] ?? '', 10) : Number.NaN;
+    const result: Pick<CatVfo, 'signal' | 'busy'> = {};
+
+    if (Number.isFinite(signal)) {
+      result.signal = signal;
+    }
+
+    if (Number.isFinite(busyCode)) {
+      result.busy = busyCode !== 0;
+    }
+
+    return result;
   }
 
   private async selectBand(band: 0 | 1): Promise<void> {

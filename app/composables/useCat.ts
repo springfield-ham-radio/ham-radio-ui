@@ -286,6 +286,28 @@ export function useCat() {
     await runCommand(port, (session) => session.setTransmit(transmit));
   }
 
+  async function setControlBand(port: string, band: CatVfo['band']): Promise<void> {
+    await runCommand(port, (session) => session.setControlBand(band));
+  }
+
+  async function swapVfos(port: string): Promise<void> {
+    const radio = liveRadios.value.find((entry) => entry.port === port);
+
+    if (!radio || radio.status.vfos.length < 2) {
+      return;
+    }
+
+    const [a, b] = radio.status.vfos;
+
+    if (!a || !b) {
+      return;
+    }
+
+    await setFrequency(port, a.band, b.frequencyHz);
+    await setFrequency(port, b.band, a.frequencyHz);
+    await poll(port);
+  }
+
   async function runCommand(
     port: string,
     action: (session: KenwoodCatSession) => Promise<CatStatus>,
@@ -429,6 +451,8 @@ export function useCat() {
     setMode,
     setPower,
     setTransmit,
+    setControlBand,
+    swapVfos,
     setDebugLogging,
     clearSerialLog,
     saveSerialLog,

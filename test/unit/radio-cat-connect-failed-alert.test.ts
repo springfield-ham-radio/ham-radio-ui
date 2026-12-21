@@ -5,6 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const stateStore = vi.hoisted(() => new Map<string, Ref<unknown>>());
 
+vi.mock('../../app/composables/useSavedChannels', () => ({
+  useSavedChannels: () => ({
+    channels: ref([]),
+    refresh: vi.fn(),
+  }),
+}));
+
 vi.hoisted(() => {
   vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
     if (!stateStore.has(key)) {
@@ -74,6 +81,8 @@ describe('RadioCat connect failure alert', () => {
       setMode: vi.fn(),
       setPower: vi.fn(),
       setTransmit: vi.fn(),
+      setControlBand: vi.fn(),
+      swapVfos: vi.fn(),
       setDebugLogging: vi.fn(),
       clearSerialLog: vi.fn(),
       saveSerialLog: vi.fn(),
@@ -81,6 +90,8 @@ describe('RadioCat connect failure alert', () => {
     vi.stubGlobal('useDeveloperPanels', () => ({ panels: ref({ catDebug: false }) }));
     vi.stubGlobal('useStationLog', () => ({ createQso: vi.fn() }));
     vi.stubGlobal('useScrolledShadow', () => ({ scrolled: ref(false), onScroll: vi.fn() }));
+    vi.stubGlobal('onMounted', vi.fn());
+    vi.stubGlobal('inject', () => vi.fn());
   });
 
   afterEach(() => {

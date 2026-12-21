@@ -1,0 +1,214 @@
+/* Radio workspace CAT / APRS / Packet tabs (v4) */
+
+.v4-shell .v4-radio-subbar .v4-radio-subbar__inner {
+  display: flex;
+  min-height: 42px;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.v4-shell .v4-radio-subbar .v4-radio-subbar__inner::-webkit-scrollbar {
+  display: none;
+}
+
+.v4-shell .v4-radio-card-frame {
+  border-radius: 8px;
+  border: 1px solid var(--ui-border, #e4e4e7);
+  background: var(--ui-bg, #ffffff);
+}
+
+.v4-shell .v4-radio-status-pill {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  border-radius: 9999px;
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  background: var(--ui-bg-elevated, #f4f4f5);
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ui-text-highlighted, #111113);
+}
+
+.v4-shell .v4-radio-status-pill__glyph {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ui-text-toned, #52525b);
+}
+
+.v4-shell .v4-radio-status-pill--active .v4-radio-status-pill__glyph {
+  color: var(--ui-primary, #3b82f6);
+}
+
+.v4-shell .v4-radio-status-pill--stale .v4-radio-status-pill__glyph {
+  color: var(--ui-warning, #f59e0b);
+}
+
+.v4-shell .v4-vfo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-border, #e4e4e7);
+  background: var(--ui-bg, #ffffff);
+  padding: 12px 14px;
+  outline: none;
+}
+
+.v4-shell .v4-vfo-card:focus-visible {
+  outline: 2px solid var(--ui-primary, #3b82f6);
+  outline-offset: 2px;
+}
+
+.v4-shell .v4-vfo-card--ctrl {
+  border-width: 2px;
+  border-color: var(--ui-primary, #3b82f6);
+}
+
+.v4-shell .v4-vfo-card--ctrl .v4-vfo-card__header {
+  margin: -12px -14px 0;
+  border-radius: 6px 6px 0 0;
+  background: color-mix(in srgb, var(--ui-primary, #3b82f6) 8%, var(--ui-bg, #ffffff));
+  padding: 8px 14px;
+}
+
+.v4-shell .v4-ui-segmented {
+  display: inline-flex;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--ui-border, #e4e4e7);
+}
+
+.v4-shell .v4-ui-segmented__btn {
+  border: none;
+  border-right: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  background: var(--ui-bg, #ffffff);
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-text-toned, #52525b);
+}
+
+.v4-shell .v4-ui-segmented__btn:last-child {
+  border-right: none;
+}
+
+.v4-shell .v4-ui-segmented__btn--on {
+  background: var(--ui-bg-elevated, #f4f4f5);
+  color: var(--ui-text-highlighted, #111113);
+}
+
+.v4-shell .v4-cat-smeter {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.v4-shell .v4-cat-smeter__seg {
+  height: 6px;
+  border-radius: 2px;
+  background: var(--ui-border-muted, var(--ui-border, #e4e4e7));
+}
+
+.v4-shell .v4-cat-smeter__seg--on {
+  background: var(--ui-primary, #3b82f6);
+}
+
+.v4-shell .v4-cat-smeter__seg--on-weak {
+  background: var(--ui-text-toned, #52525b);
+}
+
+.v4-shell .v4-packet-frame-pill {
+  display: inline-flex;
+  border-radius: 4px;
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  background: var(--ui-bg-elevated, #f4f4f5);
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-highlighted, #111113);
+}
+
+.v4-shell .v4-packet-monitor-wrap {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.v4-shell .v4-packet-frame-inspector {
+  flex-shrink: 0;
+  border-top: 1px solid var(--ui-border, #e4e4e7);
+  background: var(--ui-bg-elevated, #f4f4f5);
+  max-height: 40%;
+  overflow: auto;
+}
+
+.v4-shell .v4-packet-terminal-stream {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  border-radius: 8px;
+  border: 1px solid var(--ui-border, #e4e4e7);
+  background: var(--ui-bg, #ffffff);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.v4-shell .v4-packet-terminal-stream__line {
+  display: grid;
+  grid-template-columns: 4.5rem 3rem 1fr;
+  gap: 8px;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+}
+
+.v4-shell .v4-aprs-inspector-raw {
+  border-radius: 6px;
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  background: var(--ui-bg-muted, #f4f4f5);
+  padding: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  word-break: break-all;
+}
+
+.v4-shell .v4-aprs-inspector-raw__src {
+  color: var(--ui-primary, #3b82f6);
+}
+
+.v4-shell .v4-aprs-inspector-raw__dst {
+  color: var(--ui-text-highlighted, #111113);
+}
+
+.v4-shell .v4-aprs-inspector-raw__path {
+  color: var(--ui-text-toned, #52525b);
+}
+
+/* Teleported popovers (not under .v4-shell) */
+.v4-radio-popover {
+  max-width: min(100vw - 2rem, 24rem);
+}
+
+.v4-radio-popover.v4-ax25-settings-popover {
+  max-width: min(100vw - 2rem, 28rem);
+}
+
+.v4-radio-popover .v4-radio-popover__section-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted, #71717a);
+}

@@ -67,8 +67,7 @@ describe('TNC flow control from the radio module', () => {
     expect(bar).not.toContain('readAprsHostFlow');
     expect(bar).not.toContain('writeAprsHostFlow');
     expect(aprs).not.toContain('writeAprsHostFlow');
-    expect(aprs).toContain('<AprsBeacon');
-    expect(aprs).not.toContain('Beacon now');
+    expect(aprs).toContain('beaconNow');
     expect(cardConnection).toContain('aprsStatusBadge');
     expect(cardConnection).toContain('aprsMonitorSilenceHint');
     expect(cardConnection).toContain('aprsConnectionStatusLine');
