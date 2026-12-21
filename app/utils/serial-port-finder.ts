@@ -3,8 +3,6 @@ import { isUnixVirtualSerialCanonical } from '~/utils/serial-path-classify';
 import { usbSerialChipset } from '~/utils/usb-serial-chipset';
 import {
   findSerialPortAlias,
-  isCommonSystemSerialPort,
-  isExcludedCustomSerialPort,
   isMacDialInSerialPort,
   serialPortMatchKey,
   serialPortSelectItems,
@@ -63,19 +61,15 @@ export function serialPortFinderPhysicalPaths(
 }
 
 /**
- * Keys for ports that would appear in a serial selector at baseline time.
+ * Keys for all physical candidate ports at baseline time (including preference-hidden).
  */
 export function serialPortFinderBaselineKeys(
   paths: readonly string[],
   options: SerialPortFinderScanOptions,
 ): Set<string> {
   const physical = serialPortFinderPhysicalPaths(paths, options);
-  const visible = serialPortSelectItems(physical, {
-    ...options.settings,
-    hardwareByPath: options.hardwareByPath ?? {},
-  });
 
-  return new Set(visible.map((port) => serialPortMatchKey(port.value)));
+  return new Set(physical.map((path) => serialPortMatchKey(path)));
 }
 
 /**

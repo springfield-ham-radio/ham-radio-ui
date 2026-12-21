@@ -382,16 +382,6 @@ onBeforeUnmount(() => {
           @click="captureBaseline()"
         />
 
-        <template v-else-if="phase === 'detect'">
-          <UButton
-            label="Check again"
-            color="primary"
-            variant="soft"
-            :loading="pollBusy"
-            @click="runDetectPoll()"
-          />
-        </template>
-
         <template v-else>
           <UButton
             v-if="mode === 'picker' && canUsePort"
