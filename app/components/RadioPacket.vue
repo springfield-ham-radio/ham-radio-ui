@@ -64,6 +64,7 @@ const baseCall = computed(() => identityFor(choiceForRadio(savedRadio.value)).ca
 const ssidLocked = computed(() => baseCall.value?.includes('-') === true);
 const myCall = computed(() => packetMyCallLabel(baseCall.value, state.value?.settings.ssid ?? 0));
 const portOpen = computed(() => hostSnapshot.value?.connected === true);
+const liveStreaming = computed(() => portOpen.value || aprsCard?.kissListening === true);
 const terminal = computed(() => packetTerminalView({
   portOpen: portOpen.value,
   detectPhase: hostSnapshot.value?.detectPhase ?? 'idle',
@@ -374,6 +375,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
     <AprsConnectionBar
       v-model:tab="pane"
+      kiss-pill-end
       :tabs="packetPanes"
       :status="packetToolbarStatus"
       :host-notice="hostNotice"
@@ -381,9 +383,10 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
     >
       <template #after-tabs>
         <RadioStatusPill
-          v-if="pane === 'monitor'"
+          v-if="pane === 'monitor' && (state?.paused || liveStreaming)"
           :kind="state?.paused ? 'warning' : 'cat-active'"
           :label="state?.paused ? 'Paused' : 'Live Stream'"
+          :tone="state?.paused ? 'warning' : 'success'"
         />
       </template>
       <template #identity>
@@ -436,9 +439,9 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
         <div class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-default pb-2">
           <UInput
             :model-value="state?.filterCall ?? ''"
-            placeholder="Filter callsign or payload"
+            placeholder="Filter callsign or payload…"
             aria-label="Filter callsign or payload"
-            class="w-48 font-mono"
+            class="w-64 font-mono"
             size="sm"
             @update:model-value="onFilterCall"
           />
@@ -475,12 +478,12 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
                 v-for="row in state?.visible ?? []"
                 :key="row.id"
                 class="cursor-pointer border-t border-default align-top"
-                :class="selectedMonitorRow?.id === row.id ? 'bg-elevated' : undefined"
+                :class="selectedMonitorRow?.id === row.id ? 'v4-radio-row--selected' : undefined"
                 @click="selectMonitorRow(row)"
               >
                 <td class="px-2 py-1 whitespace-nowrap text-muted"><TimeText variant="time" :value="row.at" :seconds="true" /></td>
                 <td class="px-2 py-1 whitespace-nowrap">
-                  <RadioStatusPill :kind="row.dir" :label="row.dir === 'tx' ? 'TX' : 'RX'" />
+                  <RadioStatusPill :kind="row.dir" :label="row.dir === 'tx' ? 'TX' : 'RX'" :tone="row.dir === 'tx' ? 'primary' : 'neutral'" />
                 </td>
                 <td class="px-2 py-1 whitespace-nowrap">{{ row.source }}</td>
                 <td class="px-2 py-1 whitespace-nowrap">{{ row.destination }}</td>
@@ -495,7 +498,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
                     v-if="packetRowConnectTarget(row)"
                     size="xs"
                     color="neutral"
-                    variant="ghost"
+                    variant="outline"
                     label="Connect →"
                     @click.stop="connectFromRow(row)"
                   />

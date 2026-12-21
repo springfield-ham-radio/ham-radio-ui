@@ -20,7 +20,7 @@ const view = computed(() => {
   return aprsKissStatusPill({
     open: aprs.connection.open,
     connecting: aprs.connecting,
-    kissConfirmed: aprs.hostSnapshot?.kissConfirmed === true,
+    kissConfirmed: aprs.kissConfirmed,
     detectPhase: aprs.hostSnapshot?.detectPhase,
   });
 });

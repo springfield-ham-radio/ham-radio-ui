@@ -8,6 +8,33 @@ import { formatTime } from '~/utils/time-format';
 import type { TimeDisplaySettings } from '~/utils/time-display';
 import type { AprsStation } from '~/utils/aprs-stations';
 
+const APRS_MOBILE_SYMBOLS = new Set(['>', 'k', 'u', 'v', 'j', '<', 'b', 'R', 'U', 'f', 'p', 's', 'Y']);
+
+/** Short station kind from an APRS symbol, or undefined for symbols with no common name. */
+export function aprsSymbolTypeLabel(symbolTable: string, symbolCode: string): string | undefined {
+  if (symbolCode === '&') {
+    return 'IGate';
+  }
+
+  if (symbolCode === '#') {
+    return 'Digi';
+  }
+
+  if (symbolCode === '_') {
+    return 'WX';
+  }
+
+  if (symbolCode === '[') {
+    return 'Portable';
+  }
+
+  if (symbolTable === '/' && APRS_MOBILE_SYMBOLS.has(symbolCode)) {
+    return 'Mobile';
+  }
+
+  return undefined;
+}
+
 export function aprsStationTypeLabel(station: AprsStation): string {
   if (station.weather) {
     return 'WX';
@@ -15,6 +42,13 @@ export function aprsStationTypeLabel(station: AprsStation): string {
 
   if (station.reportedName) {
     return 'Object';
+  }
+
+  const symbol = station.position?.value ?? station.lastPacket.position;
+  const symbolType = symbol ? aprsSymbolTypeLabel(symbol.symbolTable, symbol.symbolCode) : undefined;
+
+  if (symbolType) {
+    return symbolType;
   }
 
   if (station.message) {

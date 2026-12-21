@@ -81,20 +81,23 @@ export function packetFrameBadgeTone(row: PacketMonitorRow): string {
   return 'primary';
 }
 
+/** `FROM → TO` for the frame inspector header; time and size render beside it. */
 export function packetFrameSummary(row: PacketMonitorRow): string {
-  const path = row.path.trim().length > 0 ? ` via ${row.path}` : '';
+  return `${row.source} → ${row.destination}`;
+}
 
-  return `${row.source}>${row.destination}${path} · ${row.control}`;
+export function packetFrameTypeLabel(control: string): string {
+  return `${packetFramePillLabel(control)}-Frame`;
 }
 
 export function packetHexDumpRangeLabel(byteLength: number): string {
   if (byteLength <= 0) {
-    return '0 bytes';
+    return 'No bytes';
   }
 
   const end = Math.max(0, byteLength - 1);
 
-  return `${packetHexDumpOffset(0).trim()}–${packetHexDumpOffset(end).trim()} · ${byteLength} bytes`;
+  return `Offset 0x${packetHexDumpOffset(0)} – 0x${packetHexDumpOffset(end)}`;
 }
 
 export function packetMonitorChipMatches(row: PacketMonitorRow, chip: PacketMonitorChipFilter): boolean {

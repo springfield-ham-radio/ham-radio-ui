@@ -138,9 +138,9 @@ export function useAprs() {
     }
   }
 
-  function receiveText(cardId: string, text: string): void {
+  function receiveText(cardId: string, text: string, receivedAt?: string): void {
     const session = sessionFor(cardId);
-    session.receiveText(text);
+    session.receiveText(text, receivedAt);
     publish(cardId);
   }
 

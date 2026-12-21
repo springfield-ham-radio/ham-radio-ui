@@ -3,6 +3,7 @@ import {
   packetFrameBadgeTone,
   packetFramePillLabel,
   packetFrameSummary,
+  packetFrameTypeLabel,
   packetHexDumpRangeLabel,
   packetMonitorRowSeq,
   packetRowConnectTarget,
@@ -42,6 +43,9 @@ describe('packet-monitor-ui', () => {
   it('summarizes frames and hex ranges', () => {
     expect(packetFrameBadgeTone(row)).toBe('primary');
     expect(packetFrameSummary(row)).toContain('W1AW-1');
-    expect(packetHexDumpRangeLabel(16)).toContain('bytes');
+    expect(packetHexDumpRangeLabel(29)).toBe('Offset 0x0000 – 0x001C');
+    expect(packetHexDumpRangeLabel(0)).toBe('No bytes');
+    expect(packetFrameTypeLabel('I')).toBe('I-Frame');
+    expect(packetFrameTypeLabel('UI')).toBe('UI-Frame');
   });
 });

@@ -6,6 +6,11 @@ export function landingFixtureEnabled(dev: boolean, fixture: unknown): boolean {
   return dev && fixture === 'landing';
 }
 
+/** Landing `tab=` values whose screenshots show a confirmed KISS host session. */
+export function landingKissTab(tab: unknown): boolean {
+  return tab === 'aprs' || tab === 'packet' || tab === 'cat';
+}
+
 /** Current `fixture` query on the client before router state is available. */
 export function devFixtureQueryOnClient(): string | null {
   if (!import.meta.client || !import.meta.dev) {

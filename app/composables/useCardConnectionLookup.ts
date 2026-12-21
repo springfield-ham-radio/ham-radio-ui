@@ -4,6 +4,7 @@ import type { RadioBoardCard } from '~/composables/useRadioBoard';
 import { aprsCardStatus } from '~/utils/aprs-connection';
 import { catConnectFlags, CAT_CONNECTING_CARD_ID_KEY, CAT_FAILED_CONNECT_CARD_ID_KEY } from '~/composables/useCardCatConnect';
 import { catCardConnectionStatus } from '~/utils/radio-card-cat-status';
+import { landingFixtureEnabled, landingKissTab } from '~/utils/landing-fixture-guard';
 import {
   aggregateConnection,
   connectionStateTable,
@@ -22,6 +23,8 @@ export interface CardConnectionLookup {
   aprsHostSnapshots: Readonly<Record<string, AprsHostSnapshot | undefined>>;
   aprsMonitorConnecting: Readonly<Record<string, boolean>>;
   aprsHostConnecting: Readonly<Record<string, boolean>>;
+  /** Dev landing fixture: treat every card as holding a confirmed KISS session. */
+  kissPreview?: boolean;
 }
 
 export interface CardConnectionParts {
@@ -38,6 +41,17 @@ function aprsEntryForCard(cardId: string, lookup: CardConnectionLookup): Connect
   const snapshot = lookup.aprsSnapshots[cardId];
   const hostSnapshot = lookup.aprsHostSnapshots[cardId];
   const hostConnecting = lookup.aprsHostConnecting[cardId] === true;
+
+  if (lookup.kissPreview) {
+    return aprsCardStatus({
+      selectedMode: 'host',
+      passiveOpen: false,
+      hostOpen: true,
+      passiveConnecting: false,
+      hostConnecting: false,
+      host: { kissConfirmed: true, detectPhase: 'waiting-traffic', commandPhase: 'restart-sent' },
+    }).status;
+  }
 
   return aprsCardStatus({
     selectedMode: hostConnecting ? 'host' : 'passive',
@@ -154,6 +168,7 @@ export function useCardConnectionLookup(): ComputedRef<CardConnectionLookup> {
   const host = useAprsHost();
   const connectingCardId = useState<string | undefined>(CAT_CONNECTING_CARD_ID_KEY, () => undefined);
   const failedConnectCardId = useState<string | undefined>(CAT_FAILED_CONNECT_CARD_ID_KEY, () => undefined);
+  const route = useRoute();
 
   return computed(() => ({
     cards: cards.value,
@@ -167,5 +182,6 @@ export function useCardConnectionLookup(): ComputedRef<CardConnectionLookup> {
     aprsHostSnapshots: host.snapshots.value,
     aprsMonitorConnecting: monitor.connecting.value,
     aprsHostConnecting: host.connecting.value,
+    kissPreview: landingFixtureEnabled(import.meta.dev, route.query.fixture) && landingKissTab(route.query.tab),
   }));
 }

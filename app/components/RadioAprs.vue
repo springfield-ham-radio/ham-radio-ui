@@ -145,13 +145,14 @@ function seedLandingAprsPackets(): void {
   }
 
   landingAprsPacketsSeeded.value = true;
-  for (const line of landingDevFixture().aprsPacketText.split('\n')) {
-    if (line.trim()) {
-      receiveText(props.cardId, `${line}\n`);
-    }
+  const seededAt = Date.now();
+
+  for (const line of landingDevFixture().aprsPacketLines) {
+    receiveText(props.cardId, `${line.text}\n`, new Date(seededAt - line.ageSeconds * 1000).toISOString());
   }
   mine.value = 'N0CALL';
   host.setIdentity(props.cardId, 'N0CALL');
+  host.setAckOptIn(props.cardId, true);
 }
 
 watch(
@@ -375,10 +376,15 @@ const filterChipItems = computed<Array<{ label: string; value: AprsStationFilter
   ];
 });
 
+const landingLastBeaconAt = landingFixture.value ? Date.now() - 4 * 60_000 : undefined;
 const { lastBeaconLabel, beaconBlock, beaconSending, beaconNow } = useAprsBeaconActions(
   toRef(props, 'cardId'),
   mine,
-  aprsNowMs,
+  ageNowMs,
+  {
+    settings: () => (landingFixture.value ? landingDevFixture().aprsBeacon : undefined),
+    lastBeaconAt: () => landingLastBeaconAt,
+  },
 );
 
 watch(stations, (list) => {
@@ -655,6 +661,29 @@ watch(kissListening, (open) => {
   }
 });
 
+function stationRowView(station: AprsStation) {
+  const status = aprsHeardStatusForRow(station, aprsNowMs.value);
+  const hopCount = aprsHopCount(station, aprsNowMs.value);
+
+  return {
+    callsign: station.callsign,
+    hops: hopCount > 0 || status === 'digipeated' ? Math.max(1, hopCount) : 0,
+    direct: status === 'direct',
+    stale: aprsStaleBadgeVisible(station, aprsNowMs.value),
+    age: formatAprsAge(station.lastHeardAt, ageNowMs.value),
+    line2: aprsStationRowLine2(station, homePoint.value, distanceUnit.value),
+    summary: aprsStationSummaryLine(station),
+  };
+}
+
+const stationRowViews = computed(() =>
+  stationRows.value.map((row) => {
+    const station = filteredStations.value[row.index];
+
+    return { key: station?.callsign ?? String(row.key), view: station ? stationRowView(station) : undefined };
+  }),
+);
+
 function selectStation(callsign: string | undefined): void {
   if (!callsign) {
     return;
@@ -681,7 +710,7 @@ function dismissMapDetails(): void {
       :tabs="tabs"
       :scrolled="scrolled"
     >
-      <template v-if="profile?.host" #identity>
+      <template v-if="profile?.host || landingFixture" #identity>
         <div class="flex min-w-0 flex-1 items-center gap-2">
           <AprsIdentityPopover
             v-model:open="identityOpen"
@@ -821,44 +850,29 @@ function dismissMapDetails(): void {
               </p>
               <div v-else :style="{ paddingTop: `${stationPadTop}px`, paddingBottom: `${stationPadBottom}px` }">
                 <button
-                  v-for="row in stationRows"
-                  :key="filteredStations[row.index]?.callsign ?? row.key"
+                  v-for="{ key, view } in stationRowViews"
+                  :key="key"
                   type="button"
                   class="flex min-h-[5rem] w-full flex-col justify-center gap-0.5 border-b border-default px-2 py-1 text-left"
-                  :class="selected?.callsign === filteredStations[row.index]?.callsign ? 'v4-radio-row--selected' : ''"
-                  :aria-current="selected?.callsign === filteredStations[row.index]?.callsign ? 'true' : undefined"
-                  @click="selectStation(filteredStations[row.index]?.callsign)"
+                  :class="view && selected?.callsign === view.callsign ? 'v4-radio-row--selected' : ''"
+                  :aria-current="view && selected?.callsign === view.callsign ? 'true' : undefined"
+                  @click="selectStation(view?.callsign)"
                 >
-                  <template v-if="filteredStations[row.index]">
-                    <span class="flex items-baseline justify-between gap-2">
-                      <span class="truncate font-mono text-sm font-medium text-highlighted">{{ filteredStations[row.index]!.callsign }}</span>
-                      <span class="shrink-0 text-xs tabular-nums text-muted">
-                        {{ formatAprsAge(filteredStations[row.index]!.lastHeardAt, ageNowMs) }}
+                  <template v-if="view">
+                    <span class="flex w-full items-center justify-between gap-2">
+                      <span class="flex min-w-0 items-center gap-1.5">
+                        <span class="truncate font-mono text-sm font-semibold text-highlighted">{{ view.callsign }}</span>
+                        <RadioStatusPill v-if="view.hops > 0" kind="hops" :label="aprsHopsLabel(view.hops)" :tone="aprsHopTone(view.hops)" />
+                        <RadioStatusPill v-else-if="view.direct" kind="direct" label="Direct" />
+                        <RadioStatusPill v-if="view.stale" kind="stale" label="Stale" />
                       </span>
+                      <span class="shrink-0 text-xs tabular-nums text-muted">{{ view.age }}</span>
                     </span>
-                    <span class="flex items-center justify-between gap-2 text-xs text-muted">
-                      <span>{{ aprsStationRowLine2(filteredStations[row.index]!, homePoint, distanceUnit).left }}</span>
-                      <span class="shrink-0 tabular-nums">{{ aprsStationRowLine2(filteredStations[row.index]!, homePoint, distanceUnit).right }}</span>
+                    <span class="flex w-full items-center justify-between gap-2 text-xs text-muted">
+                      <span class="truncate">{{ view.line2.left }}</span>
+                      <span class="shrink-0 font-mono tabular-nums">{{ view.line2.right }}</span>
                     </span>
-                    <span class="flex items-center gap-1.5">
-                      <RadioStatusPill
-                        v-if="aprsHopCount(filteredStations[row.index]!, aprsNowMs) > 0 || aprsHeardStatusForRow(filteredStations[row.index]!, aprsNowMs) === 'digipeated'"
-                        kind="hops"
-                        :label="aprsHopsLabel(aprsHopCount(filteredStations[row.index]!, aprsNowMs))"
-                        :tone="aprsHopTone(aprsHopCount(filteredStations[row.index]!, aprsNowMs))"
-                      />
-                      <RadioStatusPill
-                        v-else-if="aprsHeardStatusForRow(filteredStations[row.index]!, aprsNowMs) === 'direct'"
-                        kind="direct"
-                        label="Direct"
-                      />
-                      <RadioStatusPill
-                        v-if="aprsStaleBadgeVisible(filteredStations[row.index]!, aprsNowMs)"
-                        kind="stale"
-                        label="Stale"
-                      />
-                      <span class="min-w-0 truncate text-xs text-muted">{{ aprsStationSummaryLine(filteredStations[row.index]!) }}</span>
-                    </span>
+                    <span class="w-full truncate text-xs text-toned">{{ view.summary }}</span>
                   </template>
                 </button>
               </div>

@@ -3,8 +3,8 @@ import type { PacketMonitorRow } from '~/utils/packet-monitor';
 import { packetHexDumpCopyText, packetHexDumpLines, packetHexDumpOffset } from '~/utils/packet-hex-dump';
 import {
   packetFrameBadgeTone,
-  packetFramePillLabel,
   packetFrameSummary,
+  packetFrameTypeLabel,
   packetHexDumpRangeLabel,
   packetMonitorRowSeq,
 } from '~/utils/packet-monitor-ui';
@@ -46,15 +46,17 @@ async function copyHex(): Promise<void> {
 
 <template>
   <section class="v4-packet-frame-inspector flex shrink-0 flex-col gap-2 px-3 py-2 text-xs" aria-label="Frame inspector">
-    <div class="flex flex-wrap items-start justify-between gap-2">
-      <div class="min-w-0">
-        <p class="font-medium text-highlighted">Frame inspector</p>
-        <p class="mt-0.5 text-muted">{{ summary }}</p>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <p class="text-sm font-semibold text-highlighted">Frame Inspector</p>
+        <span class="v4-packet-frame-pill" :class="`v4-packet-frame-pill--${packetFrameBadgeTone(row)}`">{{ packetFrameTypeLabel(row.control) }}</span>
+        <p class="min-w-0 truncate font-mono tabular-nums text-muted">
+          {{ summary }} · <TimeText variant="time" :value="row.at" :seconds="true" /> · {{ row.frameBytes.length }} bytes
+        </p>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="v4-packet-frame-pill" :class="`v4-packet-frame-pill--${packetFrameBadgeTone(row)}`">{{ packetFramePillLabel(row.control) }}</span>
-        <UButton size="xs" color="neutral" variant="outline" label="Copy Hex" @click="copyHex" />
-        <UButton size="xs" color="neutral" variant="outline" label="Open in Terminal" @click="emit('openTerminal')" />
+        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-copy" label="Copy Hex" @click="copyHex" />
+        <UButton size="xs" color="primary" variant="solid" icon="i-lucide-arrow-up-right" label="Open in Terminal" @click="emit('openTerminal')" />
         <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close frame inspector" @click="emit('close')" />
       </div>
     </div>
@@ -73,7 +75,10 @@ async function copyHex(): Promise<void> {
         <dd class="break-all">{{ row.text || '—' }}</dd>
       </dl>
       <div>
-        <p class="mb-1 text-muted">{{ rangeLabel }}</p>
+        <div class="mb-1 flex items-center justify-between gap-2">
+          <p class="v4-radio-micro-label">Raw AX.25 hex + ASCII</p>
+          <p class="v4-radio-micro-label tabular-nums">{{ rangeLabel }}</p>
+        </div>
         <div class="v4-packet-hex-dump overflow-x-auto font-mono text-[11px] leading-relaxed tabular-nums">
           <div
             v-for="line in dumpLines"

@@ -11,6 +11,8 @@ const props = defineProps<{
   /** Overrides the default APRS COM status line (Packet tab). */
   status?: string;
   help?: string;
+  /** Show the KISS pill in the right-hand group instead of beside the tabs (Packet). */
+  kissPillEnd?: boolean;
 }>();
 
 const tab = defineModel<string>('tab');
@@ -44,11 +46,12 @@ const toolbarStatus = computed(() => props.status ?? aprs?.statusLine);
     hide-status-cluster
   >
     <template #after-tabs>
-      <RadioKissStatusPill :status-line="status" :help="help" :host-notice="hostNotice" />
+      <RadioKissStatusPill v-if="!kissPillEnd" :status-line="status" :help="help" :host-notice="hostNotice" />
       <slot name="after-tabs" />
     </template>
     <template #identity>
       <slot name="identity" />
+      <RadioKissStatusPill v-if="kissPillEnd" :status-line="status" :help="help" :host-notice="hostNotice" />
     </template>
   </RadioTabToolbar>
 </template>

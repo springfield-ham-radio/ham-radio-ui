@@ -20,6 +20,11 @@ export function useAprsBeaconActions(
   cardId: MaybeRefOrGetter<string | undefined>,
   mine: Ref<string>,
   nowMs: Ref<number>,
+  fallback: {
+    /** Used when the card has no saved beacon (dev landing guest card). */
+    settings?: MaybeRefOrGetter<SavedRadioAprsBeacon | undefined>;
+    lastBeaconAt?: MaybeRefOrGetter<number | undefined>;
+  } = {},
 ) {
   const host = useAprsHost();
   const toast = useToast();
@@ -29,10 +34,12 @@ export function useAprsBeaconActions(
 
     return id ? host.snapshots.value[id] : undefined;
   });
-  const settings = computed<SavedRadioAprsBeacon | undefined>(() => radioById(toValue(cardId))?.aprsBeacon);
+  const settings = computed<SavedRadioAprsBeacon | undefined>(
+    () => radioById(toValue(cardId))?.aprsBeacon ?? toValue(fallback.settings),
+  );
   const sending = ref(false);
 
-  const lastBeaconLabel = computed(() => aprsLastBeaconLabel(snapshot.value?.lastBeaconAt, nowMs.value));
+  const lastBeaconLabel = computed(() => aprsLastBeaconLabel(snapshot.value?.lastBeaconAt ?? toValue(fallback.lastBeaconAt), nowMs.value));
 
   /** Why Beacon now is unavailable, or undefined when it can send. */
   const beaconBlock = computed(() => {
