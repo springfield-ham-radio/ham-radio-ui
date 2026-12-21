@@ -1,0 +1,234 @@
+/* Map page (v4) */
+.v4-shell .v4-map-canvas .maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--ui-bg-elevated, #f4f4f5) 82%, transparent);
+  border-radius: 6px;
+  margin: 4px 8px 8px;
+  padding: 2px 6px;
+  font-size: 10px;
+}
+
+.v4-shell .v4-map-overlay-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--ui-bg, #ffffff) 92%, transparent), transparent);
+}
+
+.dark .v4-shell .v4-map-overlay-top,
+html.dark .v4-shell .v4-map-overlay-top {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--ui-bg, #111115) 92%, transparent), transparent);
+}
+
+.v4-shell .v4-map-layer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.v4-shell .v4-map-layer-chip--on {
+  background: color-mix(in srgb, var(--v4-accent-cta-bg, #3b82f6) 14%, var(--ui-bg, #ffffff));
+  border-color: color-mix(in srgb, var(--v4-accent-cta-bg, #3b82f6) 35%, var(--ui-border, #e4e4e7));
+  color: var(--ui-text-highlighted, #111113);
+}
+
+.v4-shell .v4-map-layer-chip--off {
+  background: color-mix(in srgb, var(--ui-bg-elevated, #f4f4f5) 70%, var(--ui-bg, #ffffff));
+  color: var(--ui-text-muted, #71717a);
+}
+
+.v4-shell .v4-map-shape-icon {
+  color: var(--v4-accent-cta-bg, #3b82f6);
+}
+
+.v4-shell .v4-map-shape-icon--hollow {
+  color: var(--ui-text-muted, #71717a);
+}
+
+.v4-shell .v4-map-quick-search {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ui-bg, #ffffff) 94%, transparent);
+}
+
+.v4-shell .v4-map-quick-search-kbd {
+  border-radius: 4px;
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  background: var(--ui-bg-elevated, #f4f4f5);
+  padding: 1px 5px;
+  font-size: 10px;
+  color: var(--ui-text-muted, #71717a);
+}
+
+.v4-shell .v4-map-quick-search-results {
+  border-radius: 8px;
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  background: var(--ui-bg, #ffffff);
+  box-shadow: 0 8px 24px color-mix(in srgb, #000000 12%, transparent);
+}
+
+.v4-shell .v4-map-quick-search-result {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.v4-shell .v4-map-quick-search-result:hover {
+  background: var(--ui-bg-elevated, #f4f4f5);
+}
+
+.v4-shell .v4-map-control-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  background: color-mix(in srgb, var(--ui-bg, #ffffff) 94%, transparent);
+  box-shadow: 0 4px 16px color-mix(in srgb, #000000 8%, transparent);
+}
+
+.v4-shell .v4-map-control-rail__btn {
+  display: flex;
+  height: 34px;
+  width: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--ui-text-highlighted, #111113);
+}
+
+.v4-shell .v4-map-control-rail__btn:hover:not(:disabled) {
+  background: var(--ui-bg-elevated, #f4f4f5);
+}
+
+.v4-shell .v4-map-control-rail__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.v4-shell .v4-map-style-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  justify-content: center;
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: var(--ui-text-muted, #71717a);
+}
+
+.v4-shell .v4-map-style-trigger:hover {
+  background: var(--ui-bg-elevated, #f4f4f5);
+  color: var(--ui-text-highlighted, #111113);
+}
+
+.v4-shell .v4-map-legend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  background: color-mix(in srgb, var(--ui-bg, #ffffff) 94%, transparent);
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.v4-shell .v4-map-legend-popover {
+  max-width: min(100vw - 2rem, 22rem);
+  max-height: min(50vh, 18rem);
+  overflow-y: auto;
+}
+
+.v4-shell .v4-map-cursor-readout {
+  border-radius: 6px;
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  background: color-mix(in srgb, var(--ui-bg, #ffffff) 92%, transparent);
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--ui-text-muted, #71717a);
+}
+
+.v4-shell .v4-map-inspector {
+  border-radius: 12px;
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  background: color-mix(in srgb, var(--ui-bg, #ffffff) 96%, transparent);
+  padding: 12px 14px 14px;
+  box-shadow: 0 8px 28px color-mix(in srgb, #000000 12%, transparent);
+}
+
+.v4-shell .v4-map-inspector__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  height: 28px;
+  width: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--ui-text-muted, #71717a);
+}
+
+.v4-shell .v4-map-inspector__close:hover {
+  background: var(--ui-bg-elevated, #f4f4f5);
+}
+
+.v4-shell .v4-map-inspector__kicker {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted, #71717a);
+}
+
+.v4-shell .v4-map-inspector__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ui-text-highlighted, #111113);
+}
+
+.v4-shell .v4-map-inspector__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ui-text-muted, #71717a);
+}
+
+.v4-shell .v4-map-inspector__rows {
+  margin: 10px 0 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+
+.v4-shell .v4-map-inspector__rows dt {
+  color: var(--ui-text-muted, #71717a);
+}
+
+.v4-shell .v4-map-inspector__rows dd {
+  margin: 0;
+  color: var(--ui-text-highlighted, #111113);
+}
+
+.v4-shell .v4-map-inspector__actions {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v4-shell .v4-map-not-plotted-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

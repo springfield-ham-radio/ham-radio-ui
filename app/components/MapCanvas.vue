@@ -19,9 +19,13 @@ const MAP_LOAD_ERROR = 'The map could not be loaded. Check your connection.';
 const props = withDefaults(
   defineProps<{
     offlineFallback?: boolean;
+    navigationControl?: boolean;
+    attribution?: 'default' | 'compact';
   }>(),
   {
     offlineFallback: false,
+    navigationControl: true,
+    attribution: 'default',
   },
 );
 
@@ -105,8 +109,11 @@ onMounted(() => {
     touchPitch: false,
   });
 
-  instance.addControl(new NavigationControl({ showCompass: false, visualizePitch: false }), 'top-right');
-  instance.addControl(new AttributionControl({ compact: false }), 'bottom-right');
+  if (props.navigationControl) {
+    instance.addControl(new NavigationControl({ showCompass: false, visualizePitch: false }), 'top-right');
+  }
+
+  instance.addControl(new AttributionControl({ compact: props.attribution === 'compact' }), 'bottom-right');
 
   instance.on('load', () => {
     didLoad = true;
@@ -162,7 +169,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div ref="container" class="map-canvas map-canvas__surface" />
+  <div
+    ref="container"
+    class="map-canvas map-canvas__surface"
+    :class="attribution === 'compact' ? 'v4-map-canvas' : undefined"
+  />
 </template>
 
 <style scoped>

@@ -64,6 +64,7 @@ describe('page header rollout mounts', () => {
       selectedStation: ref(undefined),
     }));
     vi.stubGlobal('useSavedRadios', () => ({ radios: ref([]) }));
+    vi.stubGlobal('useRoute', () => ({ query: {} }));
   });
 
   afterEach(() => {

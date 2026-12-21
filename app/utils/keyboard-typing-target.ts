@@ -12,3 +12,14 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 
   return target.isContentEditable;
 }
+
+/**
+ * True when a dialog, menu, or listbox is mounted (page shortcuts should stand down).
+ */
+export function isOverlayOpenInDocument(): boolean {
+  if (typeof document === 'undefined') {
+    return false;
+  }
+
+  return document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]') !== null;
+}

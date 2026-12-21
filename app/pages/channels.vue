@@ -81,6 +81,7 @@ import {
 } from '~/utils/trip-channels';
 import { landingDevFixture, LANDING_STATION_BUCKMAN_ID } from '~/utils/landing-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
+import { MAP_PAGE_HIGHLIGHT_QUERY, parseMapPageHighlightQuery } from '~/utils/map-page-deep-links';
 import { useLandingReady } from '~/composables/useLandingReady';
 import {
   CHANNELS_PAGE_HELP,
@@ -1248,6 +1249,27 @@ function onMapHighlight(channelId: string): void {
     row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 }
+
+function applyChannelHighlightFromRoute(): void {
+  const channelId = parseMapPageHighlightQuery(route.query[MAP_PAGE_HIGHLIGHT_QUERY]);
+
+  if (!channelId) {
+    return;
+  }
+
+  onMapHighlight(channelId);
+}
+
+onMounted(() => {
+  applyChannelHighlightFromRoute();
+});
+
+watch(
+  () => route.query[MAP_PAGE_HIGHLIGHT_QUERY],
+  () => {
+    applyChannelHighlightFromRoute();
+  },
+);
 
 function onChannelRowHover(_event: Event, row: TableRow<DisplaySavedChannel> | null): void {
   hoveredChannelId.value = row ? String(row.original.id) : undefined;

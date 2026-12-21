@@ -345,6 +345,7 @@ import {
   writeStationLogTableSettings,
 } from '~/utils/station-log-table-settings';
 import { logPageShortcutAction } from '~/utils/log-page-shortcuts';
+import { MAP_PAGE_HIGHLIGHT_QUERY, parseMapPageHighlightQuery } from '~/utils/map-page-deep-links';
 import {
   stationLogBandLabel,
   stationLogModeLabel,
@@ -358,6 +359,8 @@ const UCheckbox = resolveComponent('UCheckbox');
 useHead({ title: 'Log' });
 
 const tableSettings = readStationLogTableSettings();
+
+const route = useRoute();
 
 const {
   qsos,
@@ -744,6 +747,27 @@ function scrollSelectedContactsIntoView(): void {
   });
 }
 
+function applyLogHighlightFromRoute(): void {
+  const qsoId = parseMapPageHighlightQuery(route.query[MAP_PAGE_HIGHLIGHT_QUERY]);
+
+  if (!qsoId) {
+    return;
+  }
+
+  if (!qsos.value.some((qso) => qso.id === qsoId)) {
+    return;
+  }
+
+  applyContactSelection([qsoId]);
+}
+
+watch(
+  () => [route.query[MAP_PAGE_HIGHLIGHT_QUERY], qsos.value.length] as const,
+  () => {
+    applyLogHighlightFromRoute();
+  },
+);
+
 function applyContactSelection(ids: readonly string[]): void {
   selectedQsoIds.value = new Set(ids);
 
@@ -982,6 +1006,7 @@ async function onImportAdif(): Promise<void> {
 
 onMounted(() => {
   void refresh();
+  applyLogHighlightFromRoute();
   window.addEventListener('keydown', onLogKeydown);
 });
 

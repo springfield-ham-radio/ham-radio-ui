@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { isTypingTarget } from '../../app/utils/keyboard-typing-target.ts';
+import { isOverlayOpenInDocument, isTypingTarget } from '../../app/utils/keyboard-typing-target.ts';
 
 describe('keyboard-typing-target', () => {
   it('detects inputs, textareas, selects, and contenteditable elements', () => {
@@ -13,5 +13,15 @@ describe('keyboard-typing-target', () => {
     expect(isTypingTarget(editable)).toBe(true);
 
     expect(isTypingTarget(document.createElement('button'))).toBe(false);
+  });
+
+  it('detects open overlays in the document', () => {
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    document.body.append(dialog);
+
+    expect(isOverlayOpenInDocument()).toBe(true);
+    dialog.remove();
+    expect(isOverlayOpenInDocument()).toBe(false);
   });
 });

@@ -1,6 +1,4 @@
-import { APRS_STATION_SENT_MARKER_COLOR } from '~/utils/aprs-map';
-import { channelMapBandColor } from '~/utils/channel-map';
-import { QSL_MARKER_COLOR, STATION_PIN_COLOR } from '~/utils/station-log-map';
+import { formatCount } from '~/utils/format-count';
 
 export const MAP_PAGE_SETTINGS_STORAGE_KEY = 'ham-radio-map';
 
@@ -49,24 +47,26 @@ export const MAP_PAGE_LAYER_CONTROLS = [
 
 export type MapPageLayerControlKey = (typeof MAP_PAGE_LAYER_CONTROLS)[number]['key'];
 
-const MAP_TRIP_CHIP_SWATCH = '#059669';
+export function resetMapPageLayers(settings: MapPageSettings): MapPageSettings {
+  return {
+    ...settings,
+    repeaters: DEFAULT_MAP_PAGE_SETTINGS.repeaters,
+    channels: DEFAULT_MAP_PAGE_SETTINGS.channels,
+    log: DEFAULT_MAP_PAGE_SETTINGS.log,
+    stations: DEFAULT_MAP_PAGE_SETTINGS.stations,
+    trips: DEFAULT_MAP_PAGE_SETTINGS.trips,
+    aprs: DEFAULT_MAP_PAGE_SETTINGS.aprs,
+  };
+}
 
-/** One swatch colour per layer chip (matches the dominant map symbology for that layer). */
-export function mapLayerChipSwatch(key: MapPageLayerControlKey): string {
-  switch (key) {
-    case 'repeaters':
-      return channelMapBandColor('2 Meter');
-    case 'channels':
-      return channelMapBandColor('70 Centimeter');
-    case 'log':
-      return QSL_MARKER_COLOR.sent;
-    case 'aprs':
-      return APRS_STATION_SENT_MARKER_COLOR;
-    case 'stations':
-      return STATION_PIN_COLOR;
-    case 'trips':
-      return MAP_TRIP_CHIP_SWATCH;
+export function mapTripSelectorLabel(selection: MapPageGroupSelection, storedTripCount: number): string {
+  if (selection === MAP_PAGE_ALL_STORED_GROUPS) {
+    return `Trips: All stored (${storedTripCount})`;
   }
+
+  const count = selection.length;
+
+  return count === 1 ? 'Trips: 1 selected' : `Trips: ${count} selected`;
 }
 
 /** The group menu chooses which trip is drawn. It is shown only while Trips is on. */

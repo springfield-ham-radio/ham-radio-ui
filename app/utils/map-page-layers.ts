@@ -695,7 +695,7 @@ export function mapTripFeatures(
       },
     });
 
-    for (const stop of orderedStops) {
+    for (const [index, stop] of orderedStops.entries()) {
       const { label, city } = mapTripStopLabel(stop.channel);
 
       features.push({
@@ -711,6 +711,7 @@ export function mapTripFeatures(
           channelId: String(stop.channel.id),
           stopLabel: label,
           stopCity: city,
+          stopNumber: index + 1,
           lineColor,
         },
       });
