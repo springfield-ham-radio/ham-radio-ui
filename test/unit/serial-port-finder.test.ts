@@ -86,6 +86,37 @@ describe('serial-port-finder helpers', () => {
     expect(listed).toEqual(paths);
   });
 
+  it('does not flag pre-existing hidden system ports as newly plugged', () => {
+    const bluetooth = '/dev/cu.Bluetooth-Incoming-Port';
+    const debugConsole = '/dev/cu.debug-console';
+    const baselinePaths = [bluetooth, debugConsole];
+
+    const baseline = serialPortFinderBaselineKeys(baselinePaths, { settings: defaultSettings });
+    const steady = diffSerialPortFinderPorts({
+      baselineKeys: baseline,
+      currentPaths: baselinePaths,
+      options: { settings: defaultSettings },
+    });
+
+    expect(steady.visibleNewPorts).toEqual([]);
+    expect(steady.hiddenNewPorts).toEqual([]);
+
+    const newlyExcluded = '/dev/cu.BryansNewAdapter';
+    const afterPlug = diffSerialPortFinderPorts({
+      baselineKeys: baseline,
+      currentPaths: [...baselinePaths, newlyExcluded],
+      options: {
+        settings: {
+          ...defaultSettings,
+          excludedPortNames: ['BryansNewAdapter'],
+        },
+      },
+    });
+
+    expect(afterPlug.visibleNewPorts).toEqual([]);
+    expect(afterPlug.hiddenNewPorts).toEqual([newlyExcluded]);
+  });
+
   it('excludes sniffer virtual PTY paths from physical scans and filters common ports in diffs', () => {
     const bluetooth = `/dev/cu.${COMMON_SYSTEM_SERIAL_PORT_NAMES[0]}`;
     const paths = serialPortFinderPhysicalPaths(
