@@ -297,7 +297,17 @@ function showSection(sectionId: AppSectionId): boolean {
                       @keydown="onSidebarRadioKeydown(radio.id, $event)"
                     >
                       <span class="min-w-0 flex-1">
-                        <span class="block truncate text-[13px] font-medium">{{ radio.name }}</span>
+                        <span class="flex min-w-0 items-center gap-1">
+                          <span class="min-w-0 truncate text-[13px] font-medium">{{ radio.name }}</span>
+                          <span
+                            v-if="radio.unsavedCount > 0"
+                            class="v4-sidebar-open-radio-unsaved v4-status-warning inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-px text-[10px] font-bold tabular-nums"
+                            :title="`${radio.unsavedCount} unsaved changes`"
+                          >
+                            <span class="size-1.5 shrink-0 rounded-full bg-current" />
+                            {{ radio.unsavedCount }}
+                          </span>
+                        </span>
                         <span
                           class="v4-sidebar-open-radio-status mt-0.5 flex min-w-0 items-center flex-nowrap gap-1 overflow-hidden text-[11px] font-semibold whitespace-nowrap"
                         >
@@ -311,14 +321,6 @@ function showSection(sectionId: AppSectionId): boolean {
                           </span>
                           <span class="truncate text-muted">· {{ radio.visibilityLabel }}</span>
                         </span>
-                      </span>
-                      <span
-                        v-if="radio.unsavedCount > 0"
-                        class="v4-status-warning inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
-                        :title="`${radio.unsavedCount} unsaved changes`"
-                      >
-                        <span class="size-1.5 rounded-full bg-current" />
-                        {{ radio.unsavedCount }}
                       </span>
                     </button>
                     <UTooltip

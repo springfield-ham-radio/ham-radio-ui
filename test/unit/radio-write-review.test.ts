@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CTCSS, Frequency, type RadioMemoryMap, type RadioProgram, type RadioProgrammedChannel, RadioToneType } from '@springfield/ham-radio-api';
 import { diffRadioPrograms, summarizeWriteReview, writeReviewCapabilityFindings } from '../../app/utils/radio-write-review.ts';
+import { kenwoodSchema, thF6NameMap } from './channel-validation.test.ts';
 
 const memoryMap: RadioMemoryMap = {
   version: '1.0.0',
@@ -558,6 +561,61 @@ describe('diffRadioPrograms', () => {
     expect(mixed.hasErrors).toBe(true);
     expect(mixed.rows).toHaveLength(2);
     expect(mixed.rows[1]?.findings.some((finding) => finding.code === 'transmit-outside-bands')).toBe(true);
+  });
+
+  it('accepts a TM-D710A write image with weather channels and renamed channels 1 and 3', () => {
+    const tmD710Radio = {
+      bands: ['2m', '1.25m', '70cm', '23cm'],
+      memoryMap: thF6NameMap,
+      channelSchema: kenwoodSchema,
+    };
+    const summary = writeReviewCapabilityFindings(
+      program([
+        channel({
+          channelNumber: 0,
+          radioChannel: {
+            name: 'WX REG',
+            receiveFrequency: Frequency(162_400_000),
+            transmitFrequency: Frequency(162_400_000),
+          },
+        }),
+        channel({ channelNumber: 1, radioChannel: { name: 'Renamed1' } }),
+        channel({ channelNumber: 3, radioChannel: { name: 'Renamed3' } }),
+        channel({
+          channelNumber: 8,
+          radioChannel: {
+            name: 'WX 1',
+            receiveFrequency: Frequency(162_550_000),
+            transmitFrequency: Frequency(162_550_000),
+          },
+        }),
+        channel({
+          channelNumber: 9,
+          radioChannel: {
+            name: 'WX 8',
+            receiveFrequency: Frequency(161_650_000),
+            transmitFrequency: Frequency(161_650_000),
+          },
+        }),
+        channel({
+          channelNumber: 10,
+          radioChannel: {
+            name: 'WX 10',
+            receiveFrequency: Frequency(163_275_000),
+            transmitFrequency: Frequency(163_275_000),
+          },
+        }),
+      ]),
+      tmD710Radio,
+    );
+
+    expect(summary.rows).toEqual([]);
+    expect(summary.allFit).toBe(true);
+    expect(summary.hasErrors).toBe(false);
+
+    const review = readFileSync(join(process.cwd(), 'app/components/RadioWriteReview.vue'), 'utf8');
+    expect(review).toContain('v-if="capability.hasErrors"');
+    expect(review).toContain('Write this image even though some channels have validation errors');
   });
 
   it('should run band checks without a memory map and say those checks are limited', () => {

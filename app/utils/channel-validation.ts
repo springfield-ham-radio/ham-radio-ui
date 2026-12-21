@@ -412,6 +412,16 @@ function bandMembershipFindings(
   hz: number,
   windows: readonly AdifBandWindow[],
 ): ChannelValidationFinding[] {
+  const side = field === 'transmitFrequency' ? 'Transmit' : 'Receive';
+
+  if (side === 'Transmit' && hz <= 0) {
+    return [];
+  }
+
+  if (bandNameForFrequency(hz) === 'Weather Radio') {
+    return [];
+  }
+
   if (windows.length === 0 || frequencyInWindows(hz, windows)) {
     return [];
   }
@@ -419,7 +429,6 @@ function bandMembershipFindings(
   const bandList = windows.map((window) => window.label).join(', ');
   const code = field === 'transmitFrequency' ? 'transmit-outside-bands' : 'receive-outside-bands';
   const level = field === 'transmitFrequency' ? 'error' : 'warning';
-  const side = field === 'transmitFrequency' ? 'Transmit' : 'Receive';
 
   return [
     {

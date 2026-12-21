@@ -79,6 +79,10 @@
   padding-inline: 0.25rem 0.125rem;
 }
 
+.v4-sidebar-open-radio-unsaved {
+  line-height: 1;
+}
+
 .v4-sidebar-open-radio-eye {
   width: 1.75rem;
   min-width: 1.75rem;

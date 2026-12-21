@@ -31,6 +31,7 @@ describe('AppShellSidebar keyboard hint markup', () => {
     expect(openRadiosSection).not.toContain(':name="radio.rowState === \'hidden\' ? \'i-lucide-eye-off\' : \'i-lucide-eye\'"');
     expect(openRadiosSection.match(/:icon="radio\.rowState/g)?.length).toBe(1);
     expect(openRadiosSection.match(/:name="radio\.rowState.*i-lucide-eye/g)?.length ?? 0).toBe(0);
+    expect(openRadiosSection).toContain('v4-sidebar-open-radio-unsaved');
     expect(openRadiosSection).toContain('v4-sidebar-open-radio-status');
     expect(openRadiosSection).toContain('flex-nowrap');
     expect(openRadiosSection).toContain('whitespace-nowrap');

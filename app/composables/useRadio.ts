@@ -1496,10 +1496,13 @@ export function useRadio() {
       });
 
       if (baseline.commit && baseline.image) {
+        const history = writtenSession?.memoryHistory;
+
         patchSession(sessionId, {
           radioBaseline: baseline.image,
           radioBaselineProgram: baseline.program,
           backupBaselineStale: false,
+          memoryHistory: history ? markRadioMemoryHistoryClean(history) : history,
         });
         closeProgress(sessionId);
         toast.add({
