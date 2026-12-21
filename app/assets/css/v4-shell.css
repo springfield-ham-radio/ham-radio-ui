@@ -73,6 +73,13 @@
 .v4-sidebar-open-radio-item {
   position: relative;
   min-height: 2.5rem;
+  margin-inline-start: 1rem;
+}
+
+.v4-sidebar-open-radio-branch {
+  min-width: 0;
+  flex: 1;
+  border-inline-start: 1px solid color-mix(in srgb, var(--v4-control-border) 70%, transparent);
 }
 
 .v4-sidebar-open-radio-row {
@@ -513,6 +520,7 @@
   flex-shrink: 0;
   align-self: center;
   margin: 0;
+  margin-inline-start: -1rem;
   padding: 0.125rem 0;
   touch-action: none;
   user-select: none;

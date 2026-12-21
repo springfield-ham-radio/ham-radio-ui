@@ -266,8 +266,7 @@ function showSection(sectionId: AppSectionId): boolean {
 
               <ul
                 v-if="sectionId === 'radio' && openRadiosForSidebar.length > 0"
-                class="ms-4 mt-0.5 flex flex-col gap-0.5 border-s ps-2"
-                style="border-color: color-mix(in srgb, var(--v4-control-border) 70%, transparent)"
+                class="mt-0.5 flex flex-col gap-0.5"
                 aria-label="Open radios"
               >
                 <li v-for="radio in openRadiosForSidebar" :key="radio.id">
@@ -287,14 +286,15 @@ function showSection(sectionId: AppSectionId): boolean {
                     >
                       <UIcon name="i-lucide-grip-vertical" class="size-3.5" />
                     </button>
-                    <div
-                      class="v4-sidebar-open-radio-row flex min-w-0 min-h-10 flex-1 items-stretch gap-1 rounded-lg"
-                      :class="{
-                        'v4-sidebar-radio-row-focused': radio.rowState === 'focused',
-                        'v4-sidebar-radio-row-visible': radio.rowState === 'visible',
-                        'v4-sidebar-radio-row-hidden': radio.rowState === 'hidden',
-                      }"
-                    >
+                    <div class="v4-sidebar-open-radio-branch flex min-w-0 flex-1 items-stretch ps-2">
+                      <div
+                        class="v4-sidebar-open-radio-row flex min-w-0 min-h-10 flex-1 items-stretch gap-1 rounded-lg"
+                        :class="{
+                          'v4-sidebar-radio-row-focused': radio.rowState === 'focused',
+                          'v4-sidebar-radio-row-visible': radio.rowState === 'visible',
+                          'v4-sidebar-radio-row-hidden': radio.rowState === 'hidden',
+                        }"
+                      >
                       <button
                         type="button"
                         class="v4-focus-ring v4-sidebar-open-radio-main min-w-0 flex-1 text-left"
@@ -384,6 +384,7 @@ function showSection(sectionId: AppSectionId): boolean {
                             </div>
                           </div>
                         </div>
+                      </div>
                       </div>
                     </div>
                   </div>
