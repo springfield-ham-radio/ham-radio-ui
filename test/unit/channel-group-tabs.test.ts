@@ -19,23 +19,23 @@ describe('ChannelGroupTabs', () => {
     expect(remove).toHaveBeenCalledTimes(1);
   });
 
-  it('renders sibling menu button with aria attributes for editable toolbar tabs', () => {
+  it('uses UTabs with accessible trailing menu trigger for toolbar group actions', () => {
     const source = readFileSync(new URL('../../app/components/ChannelGroupTabs.vue', import.meta.url), 'utf8');
 
+    expect(source).toContain('<UTabs');
+    expect(source).not.toContain('TabsRoot');
+    expect(source).not.toContain('TabsTrigger');
+    expect(source).toContain('<UContextMenu');
+    expect(source).toContain('role="button"');
+    expect(source).not.toMatch(/<template #trailing[\s\S]*<button/);
     expect(source).toContain('aria-haspopup="menu"');
-    expect(source).toContain(':aria-label="`${group.name} group actions`"');
-    expect(source).toContain('Rename group…');
-    expect(source).toContain('Delete group');
-    expect(source).toContain('<TabsTrigger');
-    expect(source).toContain('type="button"');
-    expect(source).toMatch(/<\/TabsTrigger>[\s\S]*<button[\s\S]*aria-haspopup="menu"/);
-    expect(source).toContain('ContextMenuRoot');
-    expect(source).toContain('onEditableTabKeydown');
-    expect(source).toContain("event.key === 'ContextMenu'");
+    expect(source).toContain(':aria-label="`${(item as ChannelGroupTabItem).group!.name} group actions`"');
+    expect(source).toContain('onTabsKeydownCapture');
+    expect(source).toContain("event.key !== 'ContextMenu'");
     expect(source).toContain("event.key === 'F10'");
-    expect(source).toContain('v-if="activeId === group.id"');
-    expect(source).toContain('v4-channel-group-tab-wrap--active');
+    expect(source).toContain('v4-channel-group-tab-indicator');
     expect(source).toContain('v4-channel-group-tab-count');
+    expect(source).toContain('#trailing');
   });
 
   it('keeps inline UTabs when canEditGroup is not provided', () => {
@@ -43,6 +43,16 @@ describe('ChannelGroupTabs', () => {
 
     expect(source).toContain('v-if="!useToolbarGroupActions"');
     expect(source).toContain('canEditGroup !== undefined');
+  });
+});
+
+describe('channels table zebra striping', () => {
+  it('uses ui background tokens for odd and even rows', () => {
+    const source = readFileSync(new URL('../../app/assets/css/v4-shell.css', import.meta.url), 'utf8');
+
+    expect(source).toContain('--v4-channels-row-odd: var(--ui-bg');
+    expect(source).toContain('--v4-channels-row-even');
+    expect(source).not.toContain('var(--color-default)');
   });
 });
 
