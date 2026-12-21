@@ -62,8 +62,10 @@ import { HOME_STATION_ID, type RadioStation } from '~/utils/antenna-station';
 import {
   MAP_PAGE_ALL_STORED_GROUPS,
   MAP_PAGE_LAYER_CONTROLS,
+  mapTripSelectorLabel,
   mapTripSelectorVisible,
   nextMapPageGroupSelection,
+  resetMapPageLayers,
   DEFAULT_MAP_PAGE_SETTINGS,
   readMapPageSettings,
   writeMapPageSettings,
@@ -78,6 +80,7 @@ import {
   type StationLogMapPoint,
 } from '~/utils/station-log-map';
 import { programLibraryChannelsIntoSlots } from '~/utils/channel-edit';
+import { isTripChannelGroup } from '~/utils/channel-groups';
 import {
   addToRadioRowsWithoutErrors,
   addToRadioValidationRows,
@@ -88,7 +91,6 @@ import { useLandingReady } from '~/composables/useLandingReady';
 import {
   MAP_PAGE_HELP,
   mapLayerPlottableCounts,
-  mapNotPlottedBadge,
   mapNotPlottedItemCount,
   mapNotPlottedItems,
   mapPlottedContactCount,
@@ -1669,6 +1671,16 @@ function onLayerToggle(key: MapPageLayerControlKey, enabled: boolean): void {
     [key]: enabled,
   };
   persistSettings();
+
+  if (!enabled) {
+    closeInspector();
+  }
+}
+
+function onResetLayers(): void {
+  pageSettings.value = resetMapPageLayers(pageSettings.value);
+  persistSettings();
+  closeInspector();
 }
 
 const plottedRepeaterCount = computed(() =>
@@ -1743,7 +1755,11 @@ const notPlottedItems = computed(() =>
   }),
 );
 
-const notPlottedHeaderBadge = computed(() => mapNotPlottedBadge(notPlottedItemCount.value));
+const storedTripCount = computed(() => storedGroups.value.filter((group) => isTripChannelGroup(group)).length);
+
+const tripSelectorLabel = computed(() =>
+  mapTripSelectorLabel(pageSettings.value.groupSelection, storedTripCount.value),
+);
 
 const activeLegendLayers = computed((): MapPageLayerControlKey[] =>
   MAP_PAGE_LAYER_CONTROLS.filter((control) => pageSettings.value[control.key]).map((control) => control.key),
@@ -1879,63 +1895,60 @@ watch(usingEmptyStyle, () => {
 </script>
 
 <template>
-  <AppPage
-    page="map"
-    body="fill"
-    :subtitle="pageSubtitle"
-    :help="MAP_PAGE_HELP"
-    :badge="notPlottedHeaderBadge"
-  >
-    <section class="relative h-full min-h-0" aria-label="Map">
-      <MapCanvas
-        ref="mapCanvas"
-        offline-fallback
-        :navigation-control="false"
-        attribution="compact"
-        v-model:load-error="loadError"
-        v-model:using-empty-style="usingEmptyStyle"
-        class="h-full w-full overflow-hidden"
-        @ready="onMapReady"
-        @style-load="onCanvasStyleLoad"
-        @connectivity-change="onConnectivityChange"
+  <AppPage page="map" body="fill" :help="MAP_PAGE_HELP" class="v4-map-page">
+    <template #badge>
+      <span class="v4-page-subtitle-pill">{{ pageSubtitle }}</span>
+      <MapNotPlottedPopover :item-count="notPlottedItemCount" :items="notPlottedItems" />
+    </template>
+
+    <template #secondary>
+      <MapQuickSearch
+        ref="mapQuickSearch"
+        v-model="searchQuery"
+        :results="searchResults"
+        :open="searchOpen"
+        @select="onSearchSelect"
       />
+      <USelectMenu
+        v-show="mapTripSelectorVisible(pageSettings.trips)"
+        v-model="selectedGroupIds"
+        :items="groupItems"
+        value-key="id"
+        multiple
+        :placeholder="tripSelectorLabel"
+        color="neutral"
+        size="sm"
+        class="min-w-48 max-w-xs"
+        :disabled="groupItems.length === 0"
+        :search-input="groupItems.length > 8"
+        aria-label="Trip groups"
+      />
+    </template>
 
-      <div class="v4-map-overlay-top pointer-events-none absolute inset-x-0 top-0 z-10">
-        <MapQuickSearch
-          ref="mapQuickSearch"
-          v-model="searchQuery"
-          class="pointer-events-auto min-w-48"
-          :results="searchResults"
-          :open="searchOpen"
-          @select="onSearchSelect"
-        />
-        <MapLayerChips
-          class="pointer-events-auto shrink-0"
-          :settings="pageSettings"
-          :counts="layerPlottableCounts"
-          @toggle="onLayerToggle"
-        />
-        <USelectMenu
-          v-show="mapTripSelectorVisible(pageSettings.trips)"
-          v-model="selectedGroupIds"
-          :items="groupItems"
-          value-key="id"
-          multiple
-          placeholder="Trip groups"
-          color="neutral"
-          size="sm"
-          class="pointer-events-auto min-w-40 max-w-xs"
-          :disabled="groupItems.length === 0"
-          :search-input="groupItems.length > 8"
-        />
-        <MapNotPlottedPopover
-          class="pointer-events-auto"
-          :item-count="notPlottedItemCount"
-          :items="notPlottedItems"
-        />
-      </div>
+    <div class="flex h-full min-h-0 flex-col">
+      <ContentToolbar background="canvas" class="v4-map-layer-toolbar" data-test="map-layer-toolbar">
+        <MapLayerChips :settings="pageSettings" :counts="layerPlottableCounts" @toggle="onLayerToggle" />
+        <template #end>
+          <MapStyleMenu />
+          <UButton color="neutral" variant="link" size="sm" label="Reset layers" @click="onResetLayers" />
+        </template>
+      </ContentToolbar>
 
-      <MapControlRail
+      <section class="relative min-h-0 flex-1" aria-label="Map">
+        <MapCanvas
+          ref="mapCanvas"
+          offline-fallback
+          :navigation-control="false"
+          attribution="compact"
+          v-model:load-error="loadError"
+          v-model:using-empty-style="usingEmptyStyle"
+          class="h-full w-full overflow-hidden"
+          @ready="onMapReady"
+          @style-load="onCanvasStyleLoad"
+          @connectivity-change="onConnectivityChange"
+        />
+
+        <MapControlRail
         class="pointer-events-none"
         :home-disabled="!homeMapPoint"
         @zoom-in="onZoomIn"
@@ -2027,16 +2040,17 @@ watch(usingEmptyStyle, () => {
 
       <MapCursorReadout v-model="cursorReadout" />
 
-      <UAlert
-        v-if="loadError"
-        class="pointer-events-auto absolute left-4 top-20 z-10 max-w-[min(100%-6rem,28rem)]"
+        <UAlert
+          v-if="loadError"
+          class="pointer-events-auto absolute left-4 top-4 z-10 max-w-[min(100%-6rem,28rem)]"
         color="warning"
         variant="subtle"
         icon="i-lucide-circle-alert"
         title="Map unavailable"
         :description="loadError"
-      />
-    </section>
+        />
+      </section>
+    </div>
 
     <AddToRadioDialog
       v-model:open="addToRadioOpen"

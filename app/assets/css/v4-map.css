@@ -1,4 +1,8 @@
 /* Map page (v4) */
+.v4-shell .v4-map-page .v4-unified-header {
+  min-height: 56px;
+}
+
 .v4-shell .v4-map-canvas .maplibregl-ctrl-attrib {
   background: color-mix(in srgb, var(--ui-bg-elevated, #f4f4f5) 82%, transparent);
   border-radius: 6px;
@@ -7,25 +11,11 @@
   font-size: 10px;
 }
 
-.v4-shell .v4-map-overlay-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--ui-bg, #ffffff) 92%, transparent), transparent);
-}
-
-.dark .v4-shell .v4-map-overlay-top,
-html.dark .v4-shell .v4-map-overlay-top {
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--ui-bg, #111115) 92%, transparent), transparent);
-}
-
 .v4-shell .v4-map-layer-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border-radius: 9999px;
+  border-radius: 8px;
   border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
   padding: 4px 10px;
   font-size: 12px;
@@ -42,6 +32,7 @@ html.dark .v4-shell .v4-map-overlay-top {
 
 .v4-shell .v4-map-layer-chip--off {
   background: color-mix(in srgb, var(--ui-bg-elevated, #f4f4f5) 70%, var(--ui-bg, #ffffff));
+  border-style: dashed;
   color: var(--ui-text-muted, #71717a);
 }
 

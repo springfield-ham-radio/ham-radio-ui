@@ -81,7 +81,7 @@ import {
 } from '~/utils/trip-channels';
 import { landingDevFixture, LANDING_STATION_BUCKMAN_ID } from '~/utils/landing-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
-import { MAP_PAGE_HIGHLIGHT_QUERY, parseMapPageHighlightQuery } from '~/utils/map-page-deep-links';
+import { MAP_PAGE_CHANNEL_QUERY, parseMapPageDeepLinkId } from '~/utils/map-page-deep-links';
 import { useLandingReady } from '~/composables/useLandingReady';
 import {
   CHANNELS_PAGE_HELP,
@@ -1250,24 +1250,34 @@ function onMapHighlight(channelId: string): void {
   });
 }
 
-function applyChannelHighlightFromRoute(): void {
-  const channelId = parseMapPageHighlightQuery(route.query[MAP_PAGE_HIGHLIGHT_QUERY]);
+function applyChannelDeepLinkFromRoute(): void {
+  const channelId = parseMapPageDeepLinkId(route.query[MAP_PAGE_CHANNEL_QUERY]);
 
   if (!channelId) {
     return;
   }
 
+  const channel = displayChannels.value.find((row) => String(row.id) === channelId);
+
+  if (!channel || isPredefinedChannelId(channel.id)) {
+    return;
+  }
+
   onMapHighlight(channelId);
+  openEdit(channel);
+  const nextQuery = { ...route.query };
+  delete nextQuery[MAP_PAGE_CHANNEL_QUERY];
+  void navigateTo({ path: route.path, query: nextQuery }, { replace: true });
 }
 
 onMounted(() => {
-  applyChannelHighlightFromRoute();
+  applyChannelDeepLinkFromRoute();
 });
 
 watch(
-  () => route.query[MAP_PAGE_HIGHLIGHT_QUERY],
+  () => route.query[MAP_PAGE_CHANNEL_QUERY],
   () => {
-    applyChannelHighlightFromRoute();
+    applyChannelDeepLinkFromRoute();
   },
 );
 

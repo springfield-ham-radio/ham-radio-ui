@@ -1,5 +1,3 @@
-import { formatCount } from '~/utils/format-count';
-
 export const MAP_PAGE_SETTINGS_STORAGE_KEY = 'ham-radio-map';
 
 /** Select every stored library group (not built-in Weather, FRS, or GMRS). */

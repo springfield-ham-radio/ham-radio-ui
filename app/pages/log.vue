@@ -345,7 +345,8 @@ import {
   writeStationLogTableSettings,
 } from '~/utils/station-log-table-settings';
 import { logPageShortcutAction } from '~/utils/log-page-shortcuts';
-import { MAP_PAGE_HIGHLIGHT_QUERY, parseMapPageHighlightQuery } from '~/utils/map-page-deep-links';
+import { MAP_PAGE_QSO_QUERY, parseMapPageDeepLinkId } from '~/utils/map-page-deep-links';
+import { isOverlayOpenInDocument } from '~/utils/keyboard-typing-target';
 import {
   stationLogBandLabel,
   stationLogModeLabel,
@@ -444,9 +445,6 @@ const stationLogMapRef = useTemplateRef('stationLogMapRef');
 
 const overlayOpen = computed(() => editorOpen.value || showStats.value || bulkDeleteOpen.value);
 
-function anyOverlayInDocument(): boolean {
-  return document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]') !== null;
-}
 
 interface DisplayQso extends StationLogQso {
   bandLabel: string;
@@ -747,24 +745,30 @@ function scrollSelectedContactsIntoView(): void {
   });
 }
 
-function applyLogHighlightFromRoute(): void {
-  const qsoId = parseMapPageHighlightQuery(route.query[MAP_PAGE_HIGHLIGHT_QUERY]);
+function applyLogDeepLinkFromRoute(): void {
+  const qsoId = parseMapPageDeepLinkId(route.query[MAP_PAGE_QSO_QUERY]);
 
   if (!qsoId) {
     return;
   }
 
-  if (!qsos.value.some((qso) => qso.id === qsoId)) {
+  const qso = qsos.value.find((entry) => entry.id === qsoId);
+
+  if (!qso) {
     return;
   }
 
   applyContactSelection([qsoId]);
+  openEdit(qso);
+  const nextQuery = { ...route.query };
+  delete nextQuery[MAP_PAGE_QSO_QUERY];
+  void navigateTo({ path: route.path, query: nextQuery }, { replace: true });
 }
 
 watch(
-  () => [route.query[MAP_PAGE_HIGHLIGHT_QUERY], qsos.value.length] as const,
+  () => [route.query[MAP_PAGE_QSO_QUERY], qsos.value.length] as const,
   () => {
-    applyLogHighlightFromRoute();
+    applyLogDeepLinkFromRoute();
   },
 );
 
@@ -816,7 +820,7 @@ function onMapPick(payload: { qsoIds: string[] }): void {
 }
 
 function onLogKeydown(event: KeyboardEvent): void {
-  const action = logPageShortcutAction(event, { overlayOpen: overlayOpen.value || anyOverlayInDocument() });
+  const action = logPageShortcutAction(event, { overlayOpen: overlayOpen.value || isOverlayOpenInDocument() });
 
   if (!action) {
     return;
@@ -1006,11 +1010,16 @@ async function onImportAdif(): Promise<void> {
 
 onMounted(() => {
   void refresh();
-  applyLogHighlightFromRoute();
-  window.addEventListener('keydown', onLogKeydown);
+  applyLogDeepLinkFromRoute();
+
+  if (import.meta.client) {
+    window.addEventListener('keydown', onLogKeydown);
+  }
 });
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', onLogKeydown);
+  if (import.meta.client) {
+    window.removeEventListener('keydown', onLogKeydown);
+  }
 });
 </script>
