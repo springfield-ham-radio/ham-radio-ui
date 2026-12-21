@@ -61,19 +61,19 @@
     "vue-router": "^5.7.5"
   },
   "devDependencies": {
-    "@iconify-json/lucide": "^1.2.165",
+    "@iconify-json/lucide": "^1.2.167",
     "@springfield/radio-module-baofeng": "^3.1.0",
-    "@tauri-apps/cli": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "26.6.12",
     "@types/sortablejs": "^1",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.4.6",
     "happy-dom": "^21.0.4",
-    "oxlint": "1.97.0",
+    "oxlint": "1.98.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "^5.1.2",
-    "vue-tsc": "^3.4.1"
+    "vue-tsc": "^3.4.3"
   },
   "resolutions": {
     "@springfield/ham-radio-api": "^18.10.0",
