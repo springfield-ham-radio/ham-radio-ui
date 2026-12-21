@@ -11,6 +11,8 @@ import {
   aprsMapBounds,
   aprsMapClickResult,
   aprsMapFeatures,
+  aprsMapMarkerShapeLayout,
+  aprsMapMarkerShapePaint,
   aprsMapOwnBeaconFeature,
   aprsMapPopupLines,
   aprsOwnBeaconCirclePaint,
@@ -24,9 +26,11 @@ import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 
 const SOURCE_ID = 'aprs-stations';
 const CIRCLE_ID = 'aprs-stations-circle';
+const SHAPE_ID = 'aprs-stations-shape';
 const LABEL_ID = 'aprs-stations-label';
 const OWN_SOURCE_ID = 'aprs-own-beacon';
 const OWN_CIRCLE_ID = 'aprs-own-beacon-circle';
+const OWN_SHAPE_ID = 'aprs-own-beacon-shape';
 const OWN_LABEL_ID = 'aprs-own-beacon-label';
 
 const props = defineProps<{
@@ -130,7 +134,21 @@ function ensureLayers(instance: MapLibreMap): void {
       id: CIRCLE_ID,
       type: 'circle',
       source: SOURCE_ID,
-      paint: aprsStationCirclePaint(),
+      paint: {
+        ...aprsStationCirclePaint(),
+        'circle-radius': ['case', ['==', ['get', 'selected'], 1], 10, 8],
+        'circle-opacity': 0.35,
+      },
+    });
+  }
+
+  if (!instance.getLayer(SHAPE_ID)) {
+    instance.addLayer({
+      id: SHAPE_ID,
+      type: 'symbol',
+      source: SOURCE_ID,
+      layout: aprsMapMarkerShapeLayout(),
+      paint: aprsMapMarkerShapePaint(),
     });
   }
 
@@ -158,7 +176,20 @@ function ensureOwnLayers(instance: MapLibreMap): void {
       id: OWN_CIRCLE_ID,
       type: 'circle',
       source: OWN_SOURCE_ID,
-      paint: aprsOwnBeaconCirclePaint(),
+      paint: {
+        ...aprsOwnBeaconCirclePaint(),
+        'circle-opacity': 0.35,
+      },
+    });
+  }
+
+  if (!instance.getLayer(OWN_SHAPE_ID)) {
+    instance.addLayer({
+      id: OWN_SHAPE_ID,
+      type: 'symbol',
+      source: OWN_SOURCE_ID,
+      layout: aprsMapMarkerShapeLayout(),
+      paint: aprsMapMarkerShapePaint(),
     });
   }
 
@@ -307,8 +338,8 @@ function onMapClick(event: MapLayerMouseEvent): void {
     return;
   }
 
-  const heardHits = instance.queryRenderedFeatures(event.point, { layers: [CIRCLE_ID, LABEL_ID] });
-  const ownHits = instance.queryRenderedFeatures(event.point, { layers: [OWN_CIRCLE_ID, OWN_LABEL_ID] });
+  const heardHits = instance.queryRenderedFeatures(event.point, { layers: [CIRCLE_ID, SHAPE_ID, LABEL_ID] });
+  const ownHits = instance.queryRenderedFeatures(event.point, { layers: [OWN_CIRCLE_ID, OWN_SHAPE_ID, OWN_LABEL_ID] });
   const heardCallsign = heardHits[0]?.properties?.callsign;
   const click = aprsMapClickResult({
     heardCallsign: typeof heardCallsign === 'string' ? heardCallsign : undefined,
@@ -346,7 +377,7 @@ function unbindPointer(instance: MapLibreMap): void {
   instance.off('movestart', onMoveStart);
   instance.off('click', onMapClick);
 
-  for (const layerId of [CIRCLE_ID, LABEL_ID, OWN_CIRCLE_ID, OWN_LABEL_ID]) {
+  for (const layerId of [CIRCLE_ID, SHAPE_ID, LABEL_ID, OWN_CIRCLE_ID, OWN_SHAPE_ID, OWN_LABEL_ID]) {
     instance.off('mouseenter', layerId, onPointerEnter);
     instance.off('mouseleave', layerId, onPointerLeave);
   }
@@ -378,7 +409,7 @@ function bindPointer(instance: MapLibreMap): void {
   instance.on('movestart', onMoveStart);
   instance.on('click', onMapClick);
 
-  for (const layerId of [CIRCLE_ID, LABEL_ID, OWN_CIRCLE_ID, OWN_LABEL_ID]) {
+  for (const layerId of [CIRCLE_ID, SHAPE_ID, LABEL_ID, OWN_CIRCLE_ID, OWN_SHAPE_ID, OWN_LABEL_ID]) {
     instance.on('mouseenter', layerId, onPointerEnter);
     instance.on('mouseleave', layerId, onPointerLeave);
   }

@@ -10,6 +10,7 @@ import {
   aprsOwnCallsignBlock,
   callsignError,
 } from '~/utils/aprs-message';
+import { aprsMessageRetryBadgeLabel, aprsMessageSendShortcut } from '~/utils/aprs-message-shortcut';
 
 const props = defineProps<{
   cardId?: string;
@@ -163,6 +164,28 @@ watch(
   { immediate: true },
 );
 
+const retryBadge = computed(() =>
+  aprsMessageRetryBadgeLabel(APRS_MESSAGE_ATTEMPTS, APRS_MESSAGE_RETRY_MS / 1000),
+);
+
+function onComposerKeydown(event: KeyboardEvent): void {
+  if (aprsMessageSendShortcut(event)) {
+    void onSend();
+  }
+}
+
+onMounted(() => {
+  if (import.meta.client) {
+    window.addEventListener('keydown', onComposerKeydown);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (import.meta.client) {
+    window.removeEventListener('keydown', onComposerKeydown);
+  }
+});
+
 async function onSend(): Promise<void> {
   if (!props.cardId || sendBlocked.value) {
     return;
@@ -289,10 +312,8 @@ function onCancel(key: string): void {
               <UTextarea v-model="text" class="w-full" :rows="2" :maxlength="APRS_MESSAGE_TEXT_MAX" placeholder="Message text" />
             </UFormField>
             <div class="flex items-center justify-between gap-2">
-              <p class="text-xs text-muted">
-                Send writes this message. Up to {{ APRS_MESSAGE_ATTEMPTS }} tries, {{ APRS_MESSAGE_RETRY_MS / 1000 }} seconds apart, after an AX.25 UI frame.
-                Cancel or Disconnect stops it. From {{ mine || 'the callsign above' }}.
-              </p>
+              <RadioStatusPill kind="neutral" :label="retryBadge" />
+              <span class="text-xs text-muted">⌘↩ send</span>
               <div class="flex shrink-0 items-center gap-2">
                 <button
                   v-if="sendBlocked"

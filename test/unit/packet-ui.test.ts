@@ -223,7 +223,7 @@ describe('Packet monitor and terminal', () => {
     expect(source).not.toContain('Hang up');
     expect(source).toContain('<AprsConnectionBar');
     expect(source).toContain('v-model:tab="pane"');
-    expect(source).toContain("v-show=\"pane === 'monitor'\"");
+    expect(source).toContain("v-show=\"pane === 'monitor' && portOpen\"");
     expect(source).toContain('class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3"');
     expect(source).toContain('useScrolledShadow(contentPane)');
   });

@@ -128,8 +128,26 @@ export interface AprsMapFeatureProperties {
   selected: 0 | 1;
   /** MapLibre paint key: direct, digi, or none. */
   heard: 'direct' | 'digi' | 'none';
+  /** Non-color marker shape glyph (direct ●, digi ◆, other ▲). */
+  markerGlyph: string;
   /** 1 when last heard is older than 24 hours (not applied to the own-beacon layer). */
   stale: 0 | 1;
+}
+
+export function aprsMapMarkerGlyph(heard: 'direct' | 'digi' | 'none', ownBeacon = false): string {
+  if (ownBeacon) {
+    return '◎';
+  }
+
+  if (heard === 'direct') {
+    return '●';
+  }
+
+  if (heard === 'digi') {
+    return '◆';
+  }
+
+  return '▲';
 }
 
 export interface AprsMapFeature {
@@ -215,6 +233,7 @@ export function aprsMapFeatures(
         lastHeardAt: station.position?.heardAt ?? station.lastHeardAt,
         selected: station.callsign === selectedCall ? 1 : 0,
         heard: aprsMapHeardProperty(aprsStationHeardStatus(station, nowMs)),
+        markerGlyph: aprsMapMarkerGlyph(aprsMapHeardProperty(aprsStationHeardStatus(station, nowMs))),
         stale: isAprsStationStale(station.lastHeardAt, nowMs) ? 1 : 0,
       },
     });
@@ -288,8 +307,28 @@ export function aprsMapOwnBeaconFeature(position: AprsMapOwnBeaconPosition | und
       lastHeardAt: '',
       selected: 0,
       heard: 'none',
+      markerGlyph: aprsMapMarkerGlyph('none', true),
       stale: 0,
     },
+  };
+}
+
+export function aprsMapMarkerShapeLayout(): NonNullable<SymbolLayerSpecification['layout']> {
+  return {
+    'text-field': ['get', 'markerGlyph'],
+    'text-font': ['Noto Sans Bold'],
+    'text-size': ['interpolate', ['linear'], ['zoom'], 8, 14, 14, 18],
+    'text-allow-overlap': true,
+    'text-ignore-placement': true,
+  };
+}
+
+export function aprsMapMarkerShapePaint(): NonNullable<SymbolLayerSpecification['paint']> {
+  return {
+    'text-color': '#f8fafc',
+    'text-halo-color': '#0f172a',
+    'text-halo-width': 1.5,
+    'text-opacity': aprsStationStalePaintOpacity(),
   };
 }
 

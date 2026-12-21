@@ -514,8 +514,10 @@ describe('APRS map click-only details wiring', () => {
     expect(aprsMap).toContain("event.key !== 'Escape'");
     expect(aprsMap).toContain('aprsMapClickResult');
     expect(aprsMap).toMatch(/function onMapClick[\s\S]*stopPropagation[\s\S]*emit\('select'/);
-    expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [CIRCLE_ID, LABEL_ID] })');
-    expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [OWN_CIRCLE_ID, OWN_LABEL_ID] })');
+    expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [CIRCLE_ID, SHAPE_ID, LABEL_ID] })');
+    expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [OWN_CIRCLE_ID, OWN_SHAPE_ID, OWN_LABEL_ID] })');
+    expect(aprsMap).toContain('@style-load="onStyleLoad"');
+    expect(aprsMap).toContain('aprsMapMarkerShapeLayout');
     expect(aprsMap).toContain('suppressPopupCloseEmit');
     expect(aprsMap).toMatch(/function closePopup\(\)[\s\S]*suppressPopupCloseEmit = true[\s\S]*popup\.remove/);
     expect(aprsMap).toMatch(/popup\.on\('close'[\s\S]*if \(suppressPopupCloseEmit\)/);
