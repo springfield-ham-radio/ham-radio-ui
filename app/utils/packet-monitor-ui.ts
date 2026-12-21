@@ -1,4 +1,5 @@
 import type { PacketMonitorRow } from '~/utils/packet-monitor';
+import { packetHexDumpOffset } from '~/utils/packet-hex-dump';
 
 export type PacketMonitorChipFilter = 'all' | 'UI' | 'I' | 'S' | 'U';
 
@@ -52,6 +53,48 @@ export function packetRowConnectTarget(row: PacketMonitorRow): string | undefine
   }
 
   return row.destination;
+}
+
+export function packetFrameBadgeTone(row: PacketMonitorRow): string {
+  const control = row.control.toUpperCase();
+
+  if (control === 'UI' || control === 'I' || control.startsWith('I')) {
+    return 'primary';
+  }
+
+  if (row.group === 'S' || control === 'RR' || control === 'UA' || control.startsWith('R')) {
+    return 'success';
+  }
+
+  if (control === 'SABM' || control === 'DISC') {
+    return 'teal';
+  }
+
+  if (control === 'DM' || control === 'FRMR') {
+    return 'warning';
+  }
+
+  if (row.group === 'U') {
+    return 'violet';
+  }
+
+  return 'primary';
+}
+
+export function packetFrameSummary(row: PacketMonitorRow): string {
+  const path = row.path.trim().length > 0 ? ` via ${row.path}` : '';
+
+  return `${row.source}>${row.destination}${path} · ${row.control}`;
+}
+
+export function packetHexDumpRangeLabel(byteLength: number): string {
+  if (byteLength <= 0) {
+    return '0 bytes';
+  }
+
+  const end = Math.max(0, byteLength - 1);
+
+  return `${packetHexDumpOffset(0).trim()}–${packetHexDumpOffset(end).trim()} · ${byteLength} bytes`;
 }
 
 export function packetMonitorChipMatches(row: PacketMonitorRow, chip: PacketMonitorChipFilter): boolean {

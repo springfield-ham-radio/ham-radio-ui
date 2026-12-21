@@ -69,9 +69,13 @@ import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import {
   healLegacyWorkspaceActiveTab,
+  isLandingWorkspaceDeepLink,
   LEGACY_HEX_WORKSPACE_TAB,
+  nextWorkspaceActiveTabForVisibleItems,
+  normalizeWorkspaceQueryTab,
   radioWorkspaceTabs,
 } from '~/utils/radio-workspace-tabs';
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { openCardDebugCatKey } from '~/composables/radio-card-debug-view';
 import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
 import { useRadioWorkspaceChannelFilter } from '~/composables/useRadioWorkspaceChannelFilter';
@@ -235,8 +239,23 @@ const router = useRouter();
 const activeTab = shallowRef('channels');
 const cardDebugPill = ref('serial');
 
-if (import.meta.dev && route.query.fixture === 'packet') {
+if (
+  import.meta.dev
+  && (route.query.fixture === 'packet' || (landingFixtureEnabled(import.meta.dev, route.query.fixture) && route.query.tab === 'packet'))
+) {
   activeTab.value = 'packet';
+} else if (
+  import.meta.dev
+  && landingFixtureEnabled(import.meta.dev, route.query.fixture)
+  && route.query.tab === 'aprs'
+) {
+  activeTab.value = 'aprs';
+} else if (
+  import.meta.dev
+  && landingFixtureEnabled(import.meta.dev, route.query.fixture)
+  && route.query.tab === 'cat'
+) {
+  activeTab.value = 'cat';
 } else if (injectedCardId?.value) {
   const savedTab = radioWorkspaceTabFor(injectedCardId.value);
 
@@ -289,25 +308,22 @@ watch(
   () => items.value.map((item) => item.value),
   (visible) => {
     const current = activeTab.value;
+    const landingDeepLink = isLandingWorkspaceDeepLink(
+      landingFixtureEnabled(import.meta.dev, route.query.fixture),
+      route.path,
+      route.query.tab,
+      current,
+    );
+    const next = nextWorkspaceActiveTabForVisibleItems(visible, current, {
+      legacyHexTab: LEGACY_HEX_WORKSPACE_TAB,
+      keepCurrentWhileLandingDeepLink: landingDeepLink,
+    });
 
-    if (current === LEGACY_HEX_WORKSPACE_TAB || current === 'debug') {
-      if (visible.includes('debug')) {
-        activeTab.value = 'debug';
-
-        if (current === LEGACY_HEX_WORKSPACE_TAB) {
-          cardDebugPill.value = LEGACY_HEX_WORKSPACE_TAB;
-        }
-
-        return;
-      }
-
-      activeTab.value = 'channels';
-      return;
+    if (next === 'debug' && current === LEGACY_HEX_WORKSPACE_TAB) {
+      cardDebugPill.value = LEGACY_HEX_WORKSPACE_TAB;
     }
 
-    if (!visible.some((value) => value === current)) {
-      activeTab.value = 'channels';
-    }
+    activeTab.value = next;
   },
 );
 
@@ -366,7 +382,30 @@ watch(
       activeTab.value = 'aprs';
     }
 
+    if (route.path === '/' && supportsAprs.value && tab === 'packet' && activeTab.value !== 'packet') {
+      activeTab.value = 'packet';
+    }
+
+    if (
+      route.path === '/' &&
+      landingFixtureEnabled(import.meta.dev, route.query.fixture) &&
+      tab === 'aprs' &&
+      supportsAprs.value &&
+      activeTab.value !== 'aprs'
+    ) {
+      activeTab.value = 'aprs';
+    }
+
     if (!supported) {
+      if (
+        landingFixtureEnabled(import.meta.dev, route.query.fixture) &&
+        route.path === '/' &&
+        normalizeWorkspaceQueryTab(tab) === 'cat'
+      ) {
+        activeTab.value = 'cat';
+        return;
+      }
+
       if (activeTab.value === 'cat') {
         activeTab.value = 'channels';
       }

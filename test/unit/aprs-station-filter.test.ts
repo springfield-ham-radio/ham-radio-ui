@@ -42,6 +42,7 @@ describe('filterAprsStations', () => {
 
   it('reports hop count and weather stations', () => {
     expect(aprsHopCount({ ...digi, lastPacket: { ...digi.lastPacket, path: ['WIDE1*', 'WIDE2-1'] } })).toBe(1);
+    expect(aprsHopCount(digi)).toBe(1);
     expect(aprsStationIsWx(wx)).toBe(true);
     expect(aprsStationIsWx(direct)).toBe(false);
   });

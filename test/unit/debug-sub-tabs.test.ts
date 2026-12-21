@@ -78,7 +78,7 @@ describe('debug sub-tabs wiring', () => {
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
     const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
 
-    expect(radioCat).toContain('variant="radio-subbar"');
+    expect(radioCat).toContain('RadioTabToolbar');
     expect(radioCat).not.toContain('catSubTabs');
     expect(workspace).toContain('cardDebugSubTabs');
     expect(workspace).toContain('radioDebug: developerPanels.value.radioDebug');

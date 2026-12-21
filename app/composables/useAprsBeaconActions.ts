@@ -1,14 +1,19 @@
 import { canonicalAx25Call } from '~/utils/aprs-ax25';
 import type { SavedRadioAprsBeacon } from '~/utils/aprs-beacon';
+import { formatAprsAge } from '~/utils/aprs-station-filter';
 
 export function aprsLastBeaconLabel(lastBeaconAt: number | undefined, nowMs: number): string | undefined {
   if (lastBeaconAt === undefined) {
     return undefined;
   }
 
-  const minutes = Math.max(0, Math.round((nowMs - lastBeaconAt) / 60_000));
+  const age = formatAprsAge(new Date(lastBeaconAt).toISOString(), nowMs);
 
-  return minutes === 0 ? 'Last just now' : `Last ${minutes}m ago`;
+  if (age === 'Never') {
+    return 'Never';
+  }
+
+  return `Last ${age} ago`;
 }
 
 export function useAprsBeaconActions(

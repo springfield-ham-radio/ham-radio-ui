@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatSMeterReadout, sMeterSegmentCount } from '~/utils/cat-tuning';
+import { formatSMeterReadout, SMETER_SCALE_LABELS, sMeterSegmentCount, sMeterSegmentTone } from '~/utils/cat-tuning';
 
 const props = defineProps<{
   signal: number | undefined;
@@ -10,6 +10,7 @@ const activeCount = computed(() => sMeterSegmentCount(props.signal));
 const readout = computed(() => formatSMeterReadout(props.signal, props.busy));
 const meterId = useId();
 const reported = computed(() => props.signal !== undefined);
+const scaleEnds = computed(() => [SMETER_SCALE_LABELS[0], SMETER_SCALE_LABELS.at(-1)] as const);
 </script>
 
 <template>
@@ -28,8 +29,13 @@ const reported = computed(() => props.signal !== undefined);
         v-for="index in 13"
         :key="index"
         class="v4-cat-smeter__seg"
-        :class="index <= activeCount ? (index <= 9 ? 'v4-cat-smeter__seg--on-weak' : 'v4-cat-smeter__seg--on') : undefined"
+        :class="sMeterSegmentTone(index, activeCount) ? `v4-cat-smeter__seg--${sMeterSegmentTone(index, activeCount)}` : undefined"
       />
+    </div>
+    <div v-if="reported" class="mt-1 flex justify-between text-[10px] font-medium text-muted">
+      <span>{{ scaleEnds[0] }}</span>
+      <span>S9</span>
+      <span>{{ scaleEnds[1] }}</span>
     </div>
     <p :id="meterId" class="mt-1 text-xs text-muted tabular-nums">{{ readout }}</p>
   </div>

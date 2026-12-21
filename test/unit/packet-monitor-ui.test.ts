@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { packetFramePillLabel, packetMonitorRowSeq, packetRowConnectTarget } from '~/utils/packet-monitor-ui';
+import {
+  packetFrameBadgeTone,
+  packetFramePillLabel,
+  packetFrameSummary,
+  packetHexDumpRangeLabel,
+  packetMonitorRowSeq,
+  packetRowConnectTarget,
+} from '~/utils/packet-monitor-ui';
 import type { PacketMonitorRow } from '~/utils/packet-monitor';
 
 const row: PacketMonitorRow = {
@@ -30,5 +37,11 @@ describe('packet-monitor-ui', () => {
   it('picks connect targets', () => {
     expect(packetRowConnectTarget(row)).toBe('W1AW-1');
     expect(packetRowConnectTarget({ ...row, destination: 'APRS' })).toBeUndefined();
+  });
+
+  it('summarizes frames and hex ranges', () => {
+    expect(packetFrameBadgeTone(row)).toBe('primary');
+    expect(packetFrameSummary(row)).toContain('W1AW-1');
+    expect(packetHexDumpRangeLabel(16)).toContain('bytes');
   });
 });

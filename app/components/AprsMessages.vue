@@ -24,6 +24,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'focus-mine': [];
+  count: [count: number];
 }>();
 
 const route = useRoute();
@@ -134,6 +135,14 @@ function onBack(): void {
   showChat.value = false;
   selectedCall.value = undefined;
 }
+
+watch(
+  conversations,
+  (rows) => {
+    emit('count', rows.length);
+  },
+  { immediate: true },
+);
 
 watch(
   () => [landingFixture.value, conversations.value.length, drafting.value, selectedCall.value] as const,

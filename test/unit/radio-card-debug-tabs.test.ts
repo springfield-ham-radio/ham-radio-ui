@@ -37,10 +37,11 @@ describe('card Debug tab pills', () => {
     });
   }
 
-  it('should not render a toolbar on CAT when there are no CAT sub-tabs', () => {
+  it('renders the CAT control sub-bar without a debug pill strip', () => {
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
 
-    expect(radioCat).not.toContain('RadioTabToolbar');
+    expect(radioCat).toContain('RadioTabToolbar');
+    expect(radioCat).not.toContain('cardDebugSubTabs');
   });
 
   it('shows Serial and Hex Dump pills on non-CAT radios', () => {

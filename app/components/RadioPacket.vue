@@ -14,11 +14,14 @@ import {
 import type { PacketMonitorRow } from '~/utils/packet-monitor';
 import {
   PACKET_MONITOR_CHIP_ITEMS,
+  packetFrameBadgeTone,
   packetFramePillLabel,
   packetMonitorRowSeq,
   packetRowConnectTarget,
   type PacketMonitorChipFilter,
 } from '~/utils/packet-monitor-ui';
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
+import { useLandingReady } from '~/composables/useLandingReady';
 import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
 import { useScrolledShadow } from '~/composables/useScrolledShadow';
 
@@ -38,7 +41,8 @@ const { configurations } = useRadio();
 const { choiceForRadio, identityFor } = useOperatorLicense();
 const route = useRoute();
 const toast = useToast();
-const fixture = computed(() => import.meta.dev && route.query.fixture === 'packet');
+const landingFixture = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
+const fixture = computed(() => import.meta.dev && (route.query.fixture === 'packet' || (landingFixture.value && route.query.tab === 'packet')));
 const pane = ref<'monitor' | 'terminal'>('monitor');
 const peer = ref('');
 const path = ref('');
@@ -76,10 +80,14 @@ const terminal = computed(() => packetTerminalView({
 const callTransmitNote = computed(() =>
   packetCallTransmitNote(state.value?.settings.t1Ms ?? 3000, state.value?.settings.n2 ?? 10),
 );
-const packetPanes = [
-  { label: 'Monitor', value: 'monitor', slot: 'monitor' },
-  { label: 'Terminal', value: 'terminal', slot: 'terminal' },
-];
+const packetPanes = computed(() => {
+  const frames = state.value?.visible.length ?? 0;
+
+  return [
+    { label: 'Monitor', value: 'monitor', slot: 'monitor', badge: frames > 0 ? frames : undefined },
+    { label: 'Terminal', value: 'terminal', slot: 'terminal' },
+  ];
+});
 const ssidItems = Array.from({ length: 16 }, (_, ssid) => ({ label: String(ssid), value: ssid }));
 const monitorChip = computed({
   get: (): PacketMonitorChipFilter => state.value?.filterChip ?? 'all',
@@ -132,6 +140,18 @@ watch(hostSnapshot, (snapshot) => {
     packet.notePort(props.cardId, snapshot);
   }
 });
+
+const landingPacketReady = useState('landing-radio-packet-ready', () => false);
+
+watch(
+  () => [fixture.value, state.value?.visible.length] as const,
+  ([active, count]) => {
+    landingPacketReady.value = Boolean(active && (count ?? 0) >= 3);
+  },
+  { immediate: true },
+);
+
+useLandingReady(() => 'radio-packet', () => landingPacketReady.value);
 
 onMounted(() => {
   if (!fixture.value || !props.cardId) {
@@ -359,6 +379,13 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
       :host-notice="hostNotice"
       :scrolled="scrolled"
     >
+      <template #after-tabs>
+        <RadioStatusPill
+          v-if="pane === 'monitor'"
+          :kind="state?.paused ? 'warning' : 'cat-active'"
+          :label="state?.paused ? 'Paused' : 'Live Stream'"
+        />
+      </template>
       <template #identity>
         <div class="flex min-w-0 items-center gap-2">
           <UPopover :content="{ side: 'bottom', align: 'start' }">
@@ -406,17 +433,17 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
       />
 
       <div v-show="pane === 'monitor'" class="v4-packet-monitor-wrap flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div class="flex shrink-0 flex-wrap items-center gap-2 pb-2">
+        <div class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-default pb-2">
           <UInput
             :model-value="state?.filterCall ?? ''"
-            placeholder="Filter callsign"
-            aria-label="Filter callsign"
-            class="w-40 font-mono"
+            placeholder="Filter callsign or payload"
+            aria-label="Filter callsign or payload"
+            class="w-48 font-mono"
             size="sm"
             @update:model-value="onFilterCall"
           />
           <UiSegmented v-model="monitorChip" :items="PACKET_MONITOR_CHIP_ITEMS" aria-label="AX.25 frame filter" />
-          <span class="text-xs tabular-nums text-muted">{{ frameCounterLabel }}</span>
+          <span class="ms-auto text-xs tabular-nums text-muted">{{ frameCounterLabel }}</span>
           <UButton
             size="xs"
             color="neutral"
@@ -459,7 +486,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
                 <td class="px-2 py-1 whitespace-nowrap">{{ row.destination }}</td>
                 <td class="px-2 py-1 whitespace-nowrap">{{ row.path }}</td>
                 <td class="px-2 py-1 whitespace-nowrap">
-                  <span class="v4-packet-frame-pill">{{ packetFramePillLabel(row.control) }}</span>
+                  <span class="v4-packet-frame-pill" :class="`v4-packet-frame-pill--${packetFrameBadgeTone(row)}`">{{ packetFramePillLabel(row.control) }}</span>
                 </td>
                 <td class="px-2 py-1 whitespace-nowrap">{{ packetMonitorRowSeq(row) }}</td>
                 <td class="max-w-[12rem] px-2 py-1 break-all">{{ row.text }}</td>

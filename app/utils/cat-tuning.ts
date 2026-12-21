@@ -1,6 +1,9 @@
+import { formatFrequencyMHz } from '~/utils/channel-edit';
 import type { SavedChannel } from '~/utils/saved-channels-db';
 import { findBandByFrequency } from '~/utils/transmit-privileges';
 import type { CatVfo } from '~/utils/kenwood-cat-session';
+
+export const CAT_POLL_INTERVAL_MS = 1500;
 
 export const CAT_TUNING_STEPS_HZ = [5_000, 12_500, 25_000] as const;
 
@@ -24,6 +27,46 @@ export function nudgeFrequencyHz(frequencyHz: number, stepHz: number, direction:
 }
 
 const SMETER_LABELS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', '+10', '+20', '+30', '+40'] as const;
+
+export const SMETER_SCALE_LABELS = SMETER_LABELS;
+
+export type SMeterSegmentTone = 'on-primary' | 'on-warning' | 'on-error';
+
+export function sMeterSegmentTone(segmentIndex: number, activeCount: number): SMeterSegmentTone | undefined {
+  if (segmentIndex > activeCount) {
+    return undefined;
+  }
+
+  if (segmentIndex >= 11) {
+    return 'on-error';
+  }
+
+  if (segmentIndex >= 10) {
+    return 'on-warning';
+  }
+
+  return 'on-primary';
+}
+
+export function catVfoChannelSummary(vfo: CatVfo): string {
+  return `VFO ${vfo.label} · ${formatFrequencyMHz(vfo.frequencyHz)} MHz · ${vfo.mode}`;
+}
+
+export function catSubbarStatus(input: {
+  connected: boolean;
+  portLabel?: string;
+  controlSummary?: string;
+}): string {
+  if (!input.connected) {
+    return 'CAT Offline';
+  }
+
+  if (input.controlSummary) {
+    return input.controlSummary;
+  }
+
+  return input.portLabel ? `CAT Active · ${input.portLabel}` : 'CAT Active';
+}
 
 export function sMeterSegmentCount(signal: number | undefined): number {
   if (signal === undefined || !Number.isFinite(signal)) {

@@ -2,6 +2,7 @@
 import type { CatLiveRadio } from '~/composables/useCat';
 import type { CatTuningStepHz } from '~/utils/cat-tuning';
 import type { CatVfo } from '~/utils/kenwood-cat-session';
+import type { SavedChannel } from '~/utils/saved-channels-db';
 import type { RadioPrivilegeChoice } from '~/utils/license-people';
 
 const stepHz = defineModel<CatTuningStepHz>('stepHz', { required: true });
@@ -10,6 +11,8 @@ defineProps<{
   radio: CatLiveRadio;
   privilege?: RadioPrivilegeChoice;
   bandControlSupported: boolean;
+  channels?: readonly SavedChannel[];
+  kissListening?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -39,7 +42,7 @@ const emit = defineEmits<{
         v-for="vfo in radio.status.vfos"
         :key="`${radio.port}-${vfo.band}`"
         v-model:step-hz="stepHz"
-        :show-step-selector="vfo.band === radio.status.controlBand"
+        :kiss-listening="kissListening"
         :vfo="vfo"
         :modes="vfo.modes ?? radio.status.modes"
         :powers="radio.status.powers"

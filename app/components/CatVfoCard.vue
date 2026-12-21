@@ -1,12 +1,8 @@
 <script setup lang="ts">
+import { inject } from 'vue';
 import { formatFrequencyMHz, parseFrequencyMHz } from '~/utils/channel-edit';
-import {
-  CAT_TUNING_STEPS_HZ,
-  CAT_TUNING_STEP_LABELS,
-  catVfoRole,
-  nudgeFrequencyHz,
-  type CatTuningStepHz,
-} from '~/utils/cat-tuning';
+import { catVfoRole, nudgeFrequencyHz, type CatTuningStepHz } from '~/utils/cat-tuning';
+import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
 import type { CatVfo } from '~/utils/kenwood-cat-session';
 import type { RadioPrivilegeChoice } from '~/utils/license-people';
 
@@ -19,7 +15,7 @@ const props = defineProps<{
   disabled: boolean;
   privilege?: RadioPrivilegeChoice;
   bandControlSupported: boolean;
-  showStepSelector?: boolean;
+  kissListening?: boolean;
 }>();
 
 const stepHz = defineModel<CatTuningStepHz>('stepHz', { required: true });
@@ -40,9 +36,10 @@ const frequencyDraft = ref(formatFrequencyMHz(props.vfo.frequencyHz));
 const frequencyDirty = ref(false);
 const editorsDisabled = computed(() => props.disabled || props.vfo.readOnly === true);
 
+const aprsCard = inject(aprsCardConnectionKey, null);
+
 const modeItems = computed(() => props.modes.map((mode) => ({ label: mode, value: mode })));
 const powerItems = computed(() => props.powers.map((power) => ({ label: power, value: power })));
-const stepItems = CAT_TUNING_STEPS_HZ.map((value) => ({ label: CAT_TUNING_STEP_LABELS[value], value }));
 const useModeSegmented = computed(() => props.modes.length > 0 && props.modes.length <= 4);
 const usePowerSegmented = computed(() => props.powers.length > 0 && props.powers.length <= 4);
 
@@ -124,7 +121,12 @@ function onPttUp(): void {
           <span class="text-base font-medium text-muted">MHz</span>
         </p>
       </div>
-      <RadioStatusPill :kind="isControl ? 'ctrl' : 'rx-only'" :label="isControl ? 'TX / CTRL' : 'RX ONLY'" />
+      <div class="flex flex-wrap items-center justify-end gap-1.5">
+        <RadioStatusPill v-if="vfo.busy === false" kind="neutral" label="Squelched" />
+        <RadioStatusPill v-if="transmitting" kind="tx" label="TX" />
+        <RadioKissStatusPill v-if="isControl && aprsCard && kissListening" />
+        <RadioStatusPill :kind="isControl ? 'ctrl' : 'rx-only'" :label="isControl ? 'TX / CTRL' : 'RX ONLY'" />
+      </div>
     </div>
 
     <CatSMeter :signal="vfo.signal" :busy="vfo.busy" />
@@ -160,13 +162,6 @@ function onPttUp(): void {
             @click="nudge(1)"
           />
         </div>
-      </UFormField>
-      <UFormField v-if="showStepSelector" label="Step">
-        <UiSegmented
-          v-model="stepHz"
-          aria-label="Frequency step"
-          :items="stepItems"
-        />
       </UFormField>
     </div>
 

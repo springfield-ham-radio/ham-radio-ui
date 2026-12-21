@@ -1,5 +1,6 @@
 import type { RadioId } from '@springfield/ham-radio-api';
 import { ConsoleTransport, LogLayer } from 'loglayer';
+import { CAT_POLL_INTERVAL_MS } from '~/utils/cat-tuning';
 import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { createCatSerialLog, type CatSerialLogSnapshot } from '~/utils/cat-serial-log';
 import { aprsKissOnHandshakeSupplement } from '~/utils/aprs-connection';
@@ -32,8 +33,6 @@ const logger = new LogLayer({
     }),
   ],
 });
-
-const POLL_INTERVAL_MS = 1500;
 
 interface CatRuntime {
   session: KenwoodCatSession;
@@ -86,7 +85,7 @@ export function useCat() {
     stopPolling(port);
     runtime.pollTimer = setInterval(() => {
       void poll(port);
-    }, POLL_INTERVAL_MS);
+    }, CAT_POLL_INTERVAL_MS);
   }
 
   function stopPolling(port: string): void {
@@ -444,6 +443,15 @@ export function useCat() {
     }
   }
 
+  function seedDevFixture(radio: CatLiveRadio): void {
+    if (!import.meta.dev) {
+      return;
+    }
+
+    const rest = liveRadios.value.filter((entry) => entry.port !== radio.port);
+    liveRadios.value = [...rest, radio];
+  }
+
   return {
     liveRadios,
     connecting,
@@ -467,5 +475,6 @@ export function useCat() {
     setDebugLogging,
     clearSerialLog,
     saveSerialLog,
+    seedDevFixture,
   };
 }

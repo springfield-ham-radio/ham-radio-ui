@@ -127,7 +127,7 @@ describe('APRS shortcuts', () => {
 
   it('formats the last beacon age from a reactive clock', () => {
     expect(aprsLastBeaconLabel(undefined, 0)).toBeUndefined();
-    expect(aprsLastBeaconLabel(1_000, 20_000)).toBe('Last just now');
+    expect(aprsLastBeaconLabel(1_000, 20_000)).toBe('Last 19s ago');
     expect(aprsLastBeaconLabel(0, 5 * 60_000)).toBe('Last 5m ago');
   });
 });

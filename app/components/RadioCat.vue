@@ -4,12 +4,20 @@ import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { contactAntennaLabel } from '~/utils/antenna-station';
 import { stationLogDraftFromCatVfo } from '~/utils/cat-log-draft';
 import {
+  CAT_TUNING_STEPS_HZ,
+  CAT_TUNING_STEP_LABELS,
+  catSubbarStatus,
+  catVfoChannelSummary,
   nudgeFrequencyHz,
   quickTuneChannels,
   readCatTuningStep,
   writeCatTuningStep,
   type CatTuningStepHz,
 } from '~/utils/cat-tuning';
+import { catDevFixtureLiveRadio } from '~/utils/cat-dev-fixture';
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
+import { useLandingReady } from '~/composables/useLandingReady';
+import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
 import { catShortcutAction } from '~/utils/cat-shortcuts';
 import { formatFrequencyMHz } from '~/utils/channel-edit';
 import type { CatVfo } from '~/utils/kenwood-cat-session';
@@ -51,9 +59,14 @@ const {
   setTransmit,
   setControlBand,
   swapVfos,
+  seedDevFixture,
 } = useCat();
 const { createQso } = useStationLog();
 const openCardDebugCat = inject(openCardDebugCatKey, () => {});
+const aprsCard = inject(aprsCardConnectionKey, null);
+const route = useRoute();
+const landingFixture = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
+const stepItems = CAT_TUNING_STEPS_HZ.map((value) => ({ label: CAT_TUNING_STEP_LABELS[value], value }));
 
 const connectOpen = ref(false);
 const portOpen = ref(false);
@@ -118,8 +131,34 @@ const catTelemetry = computed(() => {
     return undefined;
   }
 
-  return `VFO ${vfo.label} ${formatFrequencyMHz(vfo.frequencyHz)} · ${vfo.mode}`;
+  return catVfoChannelSummary(vfo);
 });
+
+const catToolbarStatus = computed(() =>
+  catSubbarStatus({
+    connected: cardConnected.value,
+    portLabel: portLabel.value,
+    controlSummary: catTelemetry.value,
+  }),
+);
+
+const kissListening = computed(() => aprsCard?.kissListening === true);
+const landingCatReady = useState('landing-radio-cat-ready', () => false);
+
+function seedLandingCatDevFixture(): void {
+  if (!landingFixture.value || route.query.tab !== 'cat' || !props.savedRadioId) {
+    return;
+  }
+
+  const port = savedRadio.value?.serialPort;
+
+  if (!port) {
+    return;
+  }
+
+  setCatPort(props.savedRadioId, port);
+  seedDevFixture(catDevFixtureLiveRadio(port));
+}
 const savedPortLabel = computed(() => {
   const port = savedRadio.value?.serialPort?.trim();
 
@@ -313,6 +352,16 @@ function onCatKeydown(event: KeyboardEvent): void {
   );
 }
 
+watch(
+  () => [landingFixture.value, route.query.tab, cardConnected.value] as const,
+  ([landing, tab, connected]) => {
+    landingCatReady.value = Boolean(landing && tab === 'cat' && connected);
+  },
+  { immediate: true },
+);
+
+useLandingReady(() => 'radio-cat', () => landingCatReady.value);
+
 onMounted(() => {
   if (import.meta.client) {
     window.addEventListener('keydown', onCatKeydown);
@@ -321,7 +370,17 @@ onMounted(() => {
   if (libraryChannels.value.length === 0) {
     void refresh().catch(() => undefined);
   }
+
+  seedLandingCatDevFixture();
 });
+
+watch(
+  () => [landingFixture.value, route.query.tab, savedRadio.value?.serialPort, props.savedRadioId] as const,
+  () => {
+    seedLandingCatDevFixture();
+  },
+  { immediate: true },
+);
 
 onBeforeUnmount(() => {
   if (import.meta.client) {
@@ -338,10 +397,14 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
-    <ContentToolbar variant="radio-subbar">
-      <template #start>
-        <span v-if="catTelemetry" class="truncate font-mono text-sm font-medium tabular-nums text-highlighted">{{ catTelemetry }}</span>
-        <span v-else class="truncate text-sm text-muted">{{ savedRadio?.name ?? 'Live CAT' }}</span>
+    <RadioTabToolbar :status="catToolbarStatus">
+      <template #after-tabs>
+        <UiSegmented
+          v-if="cardConnected"
+          v-model="stepHz"
+          aria-label="Frequency step"
+          :items="stepItems"
+        />
         <UButton
           v-if="cardConnected && bandControlSupported"
           color="neutral"
@@ -352,9 +415,8 @@ onBeforeUnmount(() => {
           @click="primaryRadio && onSwap(primaryRadio.port)"
         />
       </template>
-      <template #end>
-        <RadioStatusPill v-if="cardConnected && portLabel" kind="cat-active" :label="`CAT Active · ${portLabel}`" />
-        <RadioStatusPill v-else-if="!cardConnected" kind="offline" label="CAT Offline" />
+      <template #identity>
+        <RadioStatusPill v-if="cardConnected" kind="cat-active" :label="portLabel ? `CAT · ${portLabel}` : 'CAT Active'" />
         <UButton
           v-if="cardConnected && !savedRadioId"
           color="neutral"
@@ -365,7 +427,7 @@ onBeforeUnmount(() => {
           @click="primaryRadio && disconnectSavedRadio(primaryRadio.port)"
         />
       </template>
-    </ContentToolbar>
+    </RadioTabToolbar>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-4 pt-3">
       <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-4">
@@ -413,6 +475,8 @@ onBeforeUnmount(() => {
             v-model:step-hz="stepHz"
             :privilege="choiceForRadio(savedRadio)"
             :band-control-supported="bandControlSupported"
+            :channels="quickTuneRows"
+            :kiss-listening="kissListening"
             @frequency="(vfo, hz) => onFrequency(primaryRadio.port, vfo, hz)"
             @mode="(vfo, mode) => onMode(primaryRadio.port, vfo, mode)"
             @power="(vfo, power) => onPower(primaryRadio.port, vfo, power)"
@@ -421,11 +485,12 @@ onBeforeUnmount(() => {
             @set-control="(band) => onSetControl(primaryRadio.port, band)"
             @focus-band="focusedBand = $event"
           />
-          <CatQuickTune :channels="quickTuneRows" @tune="onQuickTune" />
+          <CatQuickTune :channels="quickTuneRows" :active-frequency-hz="controlVfo?.frequencyHz" @tune="onQuickTune" />
           <CatPrivilegeFooter
             v-if="controlVfo"
             :frequency-hz="controlVfo.frequencyHz"
             :privilege="choiceForRadio(savedRadio)"
+            :channels="quickTuneRows"
           />
         </template>
       </div>

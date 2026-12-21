@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
 import { useFixedVirtualRows } from '~/composables/useFixedVirtualRows';
-import { APRS_PANEL_TABS } from '~/utils/aprs-panels';
+import { aprsPanelTabsWithCounts } from '~/utils/aprs-panels';
 import { canonicalAx25Call, encodeAx25Ui, formatAx25Call } from '~/utils/aprs-ax25';
 import { APRS_MAP_EXAMPLE_TEXT } from '~/utils/aprs-map-example';
 import {
@@ -33,12 +33,19 @@ import { readAprsStationSettings } from '~/utils/aprs-station-settings';
 import { useScrolledShadow } from '~/composables/useScrolledShadow';
 import { useAprsBeaconActions } from '~/composables/useAprsBeaconActions';
 import {
-  aprsRelativeAgeMinutes,
+  aprsHeardStatusForRow,
+  aprsHopCount,
   aprsStaleBadgeVisible,
+  aprsStationFilterCounts,
   filterAprsStations,
+  formatAprsAge,
   type AprsStationFilterChip,
 } from '~/utils/aprs-station-filter';
-import { aprsStationDistanceBearing, aprsStationTypeLabel } from '~/utils/aprs-station-row';
+import {
+  aprsStationRowLine2,
+  aprsStationSummaryLine,
+} from '~/utils/aprs-station-row';
+import { aprsHopsLabel, aprsHopTone } from '~/utils/radio-status-pill';
 import { aprsStationSearchShortcut, aprsStationSearchShortcutLabel } from '~/utils/aprs-search-shortcut';
 import { macKeyboardUi } from '~/utils/runtime-platform';
 import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
@@ -109,7 +116,11 @@ const profile = computed(() => {
 const snapshot = computed(() => (props.cardId ? snapshots.value[props.cardId] : undefined));
 const hostSnapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
 const isConnected = computed(() => snapshot.value?.connected === true || tncPreview.value === 'monitor');
-const kissListening = computed(() => hostSnapshot.value?.connected === true || (tncPreview.value !== undefined && tncPreview.value !== 'monitor'));
+const kissListening = computed(() =>
+  hostSnapshot.value?.connected === true
+  || (tncPreview.value !== undefined && tncPreview.value !== 'monitor')
+  || (landingFixture.value && route.query.tab === 'aprs'),
+);
 const operatorCall = computed(() => identityFor(choiceForRadio(savedRadio.value)).callSign);
 const mine = ref(aprsMyCallField(savedRadio.value?.aprsMyCall, operatorCall.value));
 const mineError = computed(() => callsignError(mine.value));
@@ -134,7 +145,11 @@ function seedLandingAprsPackets(): void {
   }
 
   landingAprsPacketsSeeded.value = true;
-  receiveText(props.cardId, `${landingDevFixture().aprsPacketText}\n`);
+  for (const line of landingDevFixture().aprsPacketText.split('\n')) {
+    if (line.trim()) {
+      receiveText(props.cardId, `${line}\n`);
+    }
+  }
   mine.value = 'N0CALL';
   host.setIdentity(props.cardId, 'N0CALL');
 }
@@ -294,6 +309,10 @@ onMounted(() => {
     aprsNowMs.value = Date.now();
   }, 60_000);
 
+  ageNowTimer = setInterval(() => {
+    ageNowMs.value = Date.now();
+  }, 1_000);
+
   if (examplePackets.value && props.cardId) {
     receiveText(props.cardId, `${APRS_MAP_EXAMPLE_TEXT}\n`);
   }
@@ -336,15 +355,25 @@ const activeMode = computed<AprsConnectionMode>(() => {
 const sharedStations = useAprsSharedStations();
 const stations = computed(() => sharedStations.value);
 const aprsNowMs = ref(Date.now());
+const ageNowMs = ref(Date.now());
 const stationQuery = ref('');
 const stationFilterChip = ref<AprsStationFilterChip>('all');
+const messageCount = ref(0);
 
-const filterChipItems: Array<{ label: string; value: AprsStationFilterChip }> = [
-  { label: 'All', value: 'all' },
-  { label: 'Direct', value: 'direct' },
-  { label: 'Digi', value: 'digi' },
-  { label: 'WX', value: 'wx' },
-];
+const filterCounts = computed(() =>
+  aprsStationFilterCounts(stations.value, { query: stationQuery.value, nowMs: aprsNowMs.value }),
+);
+
+const filterChipItems = computed<Array<{ label: string; value: AprsStationFilterChip }>>(() => {
+  const counts = filterCounts.value;
+
+  return [
+    { label: counts.all > 0 ? `All (${counts.all})` : 'All', value: 'all' },
+    { label: counts.direct > 0 ? `Direct (${counts.direct})` : 'Direct', value: 'direct' },
+    { label: counts.digi > 0 ? `Digi (${counts.digi})` : 'Digi', value: 'digi' },
+    { label: counts.wx > 0 ? `WX (${counts.wx})` : 'WX', value: 'wx' },
+  ];
+});
 
 const { lastBeaconLabel, beaconBlock, beaconSending, beaconNow } = useAprsBeaconActions(
   toRef(props, 'cardId'),
@@ -360,6 +389,7 @@ watch(stations, (list) => {
 });
 
 let aprsNowTimer: ReturnType<typeof setInterval> | undefined;
+let ageNowTimer: ReturnType<typeof setInterval> | undefined;
 
 onBeforeUnmount(() => {
   if (import.meta.client) {
@@ -368,6 +398,10 @@ onBeforeUnmount(() => {
 
   if (aprsNowTimer !== undefined) {
     clearInterval(aprsNowTimer);
+  }
+
+  if (ageNowTimer !== undefined) {
+    clearInterval(ageNowTimer);
   }
 });
 
@@ -391,9 +425,9 @@ const stationCount = computed(() => filteredStations.value.length);
 const { virtualRows: stationRows, paddingTop: stationPadTop, paddingBottom: stationPadBottom } = useFixedVirtualRows(
   stationCount,
   stationScroller,
-  68,
+  80,
 );
-const tabs = computed<TabsItem[]>(() => APRS_PANEL_TABS.map((tab) => ({ ...tab })));
+const tabs = computed<TabsItem[]>(() => aprsPanelTabsWithCounts(stations.value.length, messageCount.value));
 
 watch(activeTab, () => {
   void nextTick(onScroll);
@@ -447,6 +481,15 @@ const mapHelp = computed(() => {
 
 const landingAprsMessagesReady = useState('landing-aprs-messages-ready', () => false);
 const landingAprsMapIdle = useState('landing-aprs-map-idle', () => false);
+const landingAprsStationsReady = useState('landing-aprs-stations-ready', () => false);
+
+watch(
+  () => [landingFixture.value, activeTab.value, filteredStations.value.length, selected.value?.callsign] as const,
+  ([landing, tab, count, callsign]) => {
+    landingAprsStationsReady.value = Boolean(landing && tab === 'stations' && count > 0 && Boolean(callsign));
+  },
+  { immediate: true },
+);
 
 watch(
   () => [landingFixture.value, activeTab.value, heardPlottedCount.value, hasOwnMapBeacon.value] as const,
@@ -463,10 +506,20 @@ watch(
 );
 
 useLandingReady(
-  () => (route.query.aprs === 'messages' ? 'aprs-messages' : 'aprs-map'),
+  () => {
+    if (route.query.tab === 'aprs' && route.query.aprs !== 'map' && route.query.aprs !== 'messages') {
+      return 'aprs-stations';
+    }
+
+    return route.query.aprs === 'messages' ? 'aprs-messages' : 'aprs-map';
+  },
   () => {
     if (!landingFixture.value) {
       return false;
+    }
+
+    if (route.query.tab === 'aprs' && route.query.aprs !== 'map' && route.query.aprs !== 'messages') {
+      return landingAprsStationsReady.value;
     }
 
     if (route.query.aprs === 'messages') {
@@ -541,6 +594,16 @@ watch([stations, stationQuery, stationFilterChip, aprsNowMs], () => {
     rows.map((station) => station.callsign),
   );
 });
+
+watch(
+  () => [landingFixture.value, activeTab.value, filteredStations.value[0]?.callsign] as const,
+  ([landing, tab, firstCall]) => {
+    if (landing && tab === 'stations' && firstCall && !selectedCall.value) {
+      selectStation(firstCall);
+    }
+  },
+  { immediate: true },
+);
 
 const ackCall = computed(() => {
   const call = canonicalAx25Call(mine.value);
@@ -619,7 +682,7 @@ function dismissMapDetails(): void {
       :scrolled="scrolled"
     >
       <template v-if="profile?.host" #identity>
-        <div class="flex min-w-0 items-center gap-2">
+        <div class="flex min-w-0 flex-1 items-center gap-2">
           <AprsIdentityPopover
             v-model:open="identityOpen"
             :mine="mine"
@@ -637,8 +700,8 @@ function dismissMapDetails(): void {
             <UTooltip v-if="activeMode === 'host'" :text="beaconBlock ?? ''" :disabled="!beaconBlock">
               <UButton
                 size="xs"
-                color="neutral"
-                variant="outline"
+                color="primary"
+                variant="solid"
                 label="◉ Beacon now"
                 class="shrink-0"
                 :loading="beaconSending"
@@ -646,6 +709,7 @@ function dismissMapDetails(): void {
                 @click="beaconNow"
               />
             </UTooltip>
+            <div class="min-w-0 flex-1" />
             <RadioStatusPill v-if="lastBeaconLabel" kind="beacon" :label="lastBeaconLabel" />
           </template>
         </div>
@@ -730,7 +794,7 @@ function dismissMapDetails(): void {
           <div class="flex min-h-0 flex-1 flex-col @min-[42rem]:flex-row">
             <div
               ref="stationScroller"
-              class="max-h-72 min-h-0 shrink-0 overflow-auto border-b border-default @min-[42rem]:max-h-none @min-[42rem]:w-80 @min-[42rem]:self-stretch @min-[42rem]:border-r @min-[42rem]:border-b-0"
+              class="max-h-72 min-h-0 shrink-0 overflow-auto border-b border-default @min-[42rem]:max-h-none @min-[42rem]:w-[22rem] @min-[42rem]:self-stretch @min-[42rem]:border-r @min-[42rem]:border-b-0"
               @scroll.passive="onScroll"
             >
               <div class="flex flex-col gap-2 border-b border-default px-2 py-2">
@@ -760,37 +824,55 @@ function dismissMapDetails(): void {
                   v-for="row in stationRows"
                   :key="filteredStations[row.index]?.callsign ?? row.key"
                   type="button"
-                  class="flex min-h-[4.25rem] w-full flex-col justify-center gap-0.5 border-b border-default px-2 py-1 text-left"
-                  :class="selected?.callsign === filteredStations[row.index]?.callsign ? 'bg-elevated' : ''"
+                  class="flex min-h-[5rem] w-full flex-col justify-center gap-0.5 border-b border-default px-2 py-1 text-left"
+                  :class="selected?.callsign === filteredStations[row.index]?.callsign ? 'v4-radio-row--selected' : ''"
                   :aria-current="selected?.callsign === filteredStations[row.index]?.callsign ? 'true' : undefined"
                   @click="selectStation(filteredStations[row.index]?.callsign)"
                 >
                   <template v-if="filteredStations[row.index]">
                     <span class="flex items-baseline justify-between gap-2">
-                      <span class="flex min-w-0 items-baseline gap-1.5">
-                        <span class="truncate font-mono text-sm text-highlighted">{{ filteredStations[row.index]!.callsign }}</span>
-                        <span class="shrink-0 text-[10px] font-medium text-muted">{{ aprsStationTypeLabel(filteredStations[row.index]!) }}</span>
-                        <RadioStatusPill
-                          v-if="aprsStaleBadgeVisible(filteredStations[row.index]!, aprsNowMs)"
-                          kind="stale"
-                          label="Stale"
-                        />
-                      </span>
+                      <span class="truncate font-mono text-sm font-medium text-highlighted">{{ filteredStations[row.index]!.callsign }}</span>
                       <span class="shrink-0 text-xs tabular-nums text-muted">
-                        {{ aprsRelativeAgeMinutes(filteredStations[row.index]!.lastHeardAt, aprsNowMs) }}m
+                        {{ formatAprsAge(filteredStations[row.index]!.lastHeardAt, ageNowMs) }}
                       </span>
                     </span>
-                    <span class="truncate text-xs text-muted">
-                      {{ aprsStationDistanceBearing(filteredStations[row.index]!, homePoint, distanceUnit) ?? filteredStations[row.index]!.position?.value.label ?? 'No position yet' }}
+                    <span class="flex items-center justify-between gap-2 text-xs text-muted">
+                      <span>{{ aprsStationRowLine2(filteredStations[row.index]!, homePoint, distanceUnit).left }}</span>
+                      <span class="shrink-0 tabular-nums">{{ aprsStationRowLine2(filteredStations[row.index]!, homePoint, distanceUnit).right }}</span>
+                    </span>
+                    <span class="flex items-center gap-1.5">
+                      <RadioStatusPill
+                        v-if="aprsHopCount(filteredStations[row.index]!, aprsNowMs) > 0 || aprsHeardStatusForRow(filteredStations[row.index]!, aprsNowMs) === 'digipeated'"
+                        kind="hops"
+                        :label="aprsHopsLabel(aprsHopCount(filteredStations[row.index]!, aprsNowMs))"
+                        :tone="aprsHopTone(aprsHopCount(filteredStations[row.index]!, aprsNowMs))"
+                      />
+                      <RadioStatusPill
+                        v-else-if="aprsHeardStatusForRow(filteredStations[row.index]!, aprsNowMs) === 'direct'"
+                        kind="direct"
+                        label="Direct"
+                      />
+                      <RadioStatusPill
+                        v-if="aprsStaleBadgeVisible(filteredStations[row.index]!, aprsNowMs)"
+                        kind="stale"
+                        label="Stale"
+                      />
+                      <span class="min-w-0 truncate text-xs text-muted">{{ aprsStationSummaryLine(filteredStations[row.index]!) }}</span>
                     </span>
                   </template>
                 </button>
               </div>
             </div>
-            <div class="min-h-0 flex-1 overflow-auto px-1 py-3 @min-[42rem]:px-4">
+            <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-1 py-3 @min-[42rem]:px-4">
               <AprsStationInspector
+                class="min-h-0 flex-1"
                 :station="selected"
                 :now-ms="aprsNowMs"
+                :age-now-ms="ageNowMs"
+                :mine="Boolean(selected && mine.trim().length > 0 && selected.callsign.toUpperCase().startsWith(mine.trim().toUpperCase().split('-')[0] ?? ''))"
+                :mine-call="mine"
+                :home="homePoint"
+                :distance-unit="distanceUnit"
                 :tune-block="tuneBlock"
                 :sending="quickMessageSending"
                 @message="openMessages"
@@ -854,7 +936,7 @@ function dismissMapDetails(): void {
       </div>
 
       <div v-show="activeTab === 'messages'" class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <AprsMessages ref="messagesPanel" :card-id="cardId" :mine="mine" @focus-mine="focusMineCallsign" />
+        <AprsMessages ref="messagesPanel" :card-id="cardId" :mine="mine" @focus-mine="focusMineCallsign" @count="messageCount = $event" />
       </div>
 
     </div>

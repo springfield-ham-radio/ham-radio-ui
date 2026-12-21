@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CAT_POLL_INTERVAL_MS,
+  catSubbarStatus,
+  catVfoChannelSummary,
   formatSMeterReadout,
   nudgeFrequencyHz,
   quickTuneChannels,
   readCatTuningStep,
+  sMeterSegmentTone,
   writeCatTuningStep,
 } from '~/utils/cat-tuning';
 
@@ -29,6 +33,15 @@ describe('cat-tuning', () => {
   it('labels S-meter readout', () => {
     expect(formatSMeterReadout(9, false)).toContain('S9');
     expect(formatSMeterReadout(1, false)).toContain('Squelched');
+  });
+
+  it('exports CAT poll interval and subbar copy', () => {
+    expect(CAT_POLL_INTERVAL_MS).toBe(1500);
+    expect(catSubbarStatus({ connected: true, controlSummary: 'VFO A · 146.520 MHz · FM' })).toContain('VFO A');
+    expect(
+      catVfoChannelSummary({ band: 0, label: 'A', frequencyHz: 146_520_000, mode: 'FM' }),
+    ).toContain('146.520');
+    expect(sMeterSegmentTone(10, 10)).toBe('on-warning');
   });
 
   it('limits quick-tune channels on the control band', () => {

@@ -191,6 +191,39 @@ export function aprsConnectionHeaderHelp(input: AprsConnectionHeaderHelpInput): 
   ].filter(Boolean).join(' ') || undefined;
 }
 
+export type AprsKissStatusPillTone = 'success' | 'warning' | 'neutral' | 'primary';
+
+export interface AprsKissStatusPillView {
+  label: string;
+  tone: AprsKissStatusPillTone;
+}
+
+/** Compact KISS/APRS COM pill label and tone for radio sub-bars. */
+export function aprsKissStatusPill(input: {
+  open: boolean;
+  connecting: boolean;
+  kissConfirmed: boolean;
+  detectPhase?: string;
+}): AprsKissStatusPillView {
+  if (input.connecting) {
+    return { label: 'Connecting…', tone: 'primary' };
+  }
+
+  if (!input.open) {
+    return { label: 'Offline', tone: 'neutral' };
+  }
+
+  if (input.kissConfirmed) {
+    return { label: 'KISS Active', tone: 'success' };
+  }
+
+  if (input.detectPhase === 'failed') {
+    return { label: 'Detect failed', tone: 'warning' };
+  }
+
+  return { label: 'Detecting…', tone: 'warning' };
+}
+
 /**
  * Why Connect is disabled. Undefined when the click can open the port.
  * The Monitor only switch can still change the mode.

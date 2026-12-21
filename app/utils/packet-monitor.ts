@@ -183,7 +183,8 @@ export function filterPacketRows(
     const callOk = query.length === 0
       || row.source.toUpperCase().includes(query)
       || row.destination.toUpperCase().includes(query)
-      || row.path.toUpperCase().includes(query);
+      || row.path.toUpperCase().includes(query)
+      || row.text.toUpperCase().includes(query);
     return typeOk && callOk;
   });
 }
