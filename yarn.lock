@@ -2622,7 +2622,7 @@ __metadata:
   dependencies:
     loglayer: "npm:^9.4.0"
     ts-brand: "npm:^0.2.0"
-  checksum: 10c0/739903d8f09a14a94a5c4a99eea74c67ed64fd83a37c2455864346343c78c7fd737075679a92b3d4e3eb7bf5a7b58aeaa4eec18c00efe49924d7ccecf73ad117
+  checksum: 10c0/908c38d1dcd6d683ec2d7a8ab6766c21d59b3a6e46cc51ab14da4b1168f2758f75d504e8164cf542dc3a4438cc4d2ee35fe7180b7f0483e7e99c6f76f82df498
   languageName: node
   linkType: hard
 
