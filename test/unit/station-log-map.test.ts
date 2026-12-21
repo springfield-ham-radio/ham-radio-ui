@@ -5,7 +5,6 @@ import { maidenheadToLatLon } from '../../app/utils/maidenhead.ts';
 import {
   qslMarkerStatus,
   qslStatusLabel,
-  qslTableLabel,
   locationKeyForQso,
   qsoIdsAtLocationKey,
   selectedLocationKeysForQsoIds,
@@ -47,11 +46,7 @@ describe('stationLogMapLegendItems', () => {
 });
 
 describe('qsl labels', () => {
-  it('uses a short table label and a longer map label', () => {
-    expect(qslTableLabel({ qslSent: false, qslReceived: false })).toBe('—');
-    expect(qslTableLabel({ qslSent: true, qslReceived: false })).toBe('Sent');
-    expect(qslTableLabel({ qslSent: false, qslReceived: true })).toBe('Received');
-    expect(qslTableLabel({ qslSent: true, qslReceived: true })).toBe('Both');
+  it('uses a longer map label', () => {
     expect(qslStatusLabel('none')).toBe('No card');
     expect(qslStatusLabel('both')).toBe('Card sent and received');
     expect(qslStatusLabel('mixed')).toBe('Mixed');

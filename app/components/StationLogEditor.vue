@@ -4,6 +4,7 @@
     :title="title"
     :description="description"
     :ui="{ content: 'max-w-lg' }"
+    :content="{ onOpenAutoFocus: onEditorOpenAutoFocus }"
     @update:open="emit('update:open', $event)"
   >
     <template #body>
@@ -598,12 +599,16 @@ function setStartToNow(): void {
   startTime.value = formatUtcTime(now);
 }
 
-function focusCallsignField(): void {
-  nextTick(() => {
-    const root = callsignField.value?.$el ?? callsignField.value;
-    const input = root instanceof HTMLElement ? root.querySelector('input') : undefined;
-    input?.focus();
-  });
+function onEditorOpenAutoFocus(event: Event): void {
+  const root = callsignField.value?.$el ?? callsignField.value;
+  const input = root instanceof HTMLElement ? root.querySelector('input') : undefined;
+
+  if (!input) {
+    return;
+  }
+
+  event.preventDefault();
+  input.focus();
 }
 
 watch(
@@ -662,8 +667,7 @@ watch(
     isLookingUp.value = false;
     callsignLookupOk.value = false;
     timingOpen.value = false;
-    equipmentOpen.value = !props.qso && Boolean(source.myRig?.trim() || source.myAntenna?.trim());
-    focusCallsignField();
+    equipmentOpen.value = !source.myRig?.trim() && !source.myAntenna?.trim();
   },
 );
 
@@ -836,6 +840,10 @@ function save(): void {
   ) {
     if (startDateError.value || startTimeError.value) {
       timingOpen.value = true;
+    }
+
+    if (txPowerError.value) {
+      equipmentOpen.value = true;
     }
 
     return;

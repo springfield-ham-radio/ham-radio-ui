@@ -6,6 +6,7 @@ import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { importExportContext } from '~/importExport/registry';
 import { useImportExportRunner } from '~/importExport/runner';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+import { isTypingTarget } from '~/utils/keyboard-typing-target';
 import { HOME_STATION_ID } from '~/utils/antenna-station';
 import { formatChannelLocation, sortChannelsByLocation } from '~/utils/channel-location';
 import { addToRadioDevFixture } from '~/utils/add-to-radio-dev-fixture';

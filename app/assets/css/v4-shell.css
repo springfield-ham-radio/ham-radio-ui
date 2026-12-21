@@ -856,6 +856,10 @@ html.dark .v4-shell .v4-log-library-table {
   background-color: var(--ui-bg-elevated, #f4f4f5);
   border-bottom: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
   padding-block: 0.5rem;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
   vertical-align: middle;
 }
 
@@ -1008,8 +1012,4 @@ html.dark .v4-shell .v4-log-pota-pill {
   background: color-mix(in srgb, var(--ui-bg-elevated, #f4f4f5) 92%, transparent);
   border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
   color: var(--ui-text-muted, #71717a);
-}
-
-.v4-shell .v4-log-bulk-bar {
-  /* layout hooks for tests */
 }

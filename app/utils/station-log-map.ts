@@ -202,27 +202,6 @@ export function qslMarkerStatus(qso: { qslSent?: boolean; qslReceived?: boolean 
 }
 
 /**
- * Short label for the station-log table.
- */
-export function qslTableLabel(qso: { qslSent?: boolean; qslReceived?: boolean }): string {
-  const status = qslMarkerStatus(qso);
-
-  if (status === 'sent') {
-    return 'Sent';
-  }
-
-  if (status === 'received') {
-    return 'Received';
-  }
-
-  if (status === 'both') {
-    return 'Both';
-  }
-
-  return '—';
-}
-
-/**
  * Longer label for a map popup.
  */
 export interface StationLogMapLegendItem {

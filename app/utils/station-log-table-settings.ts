@@ -8,7 +8,6 @@ export interface StationLogTableColumnVisibility {
 export interface StationLogTableSettings {
   columnVisibility: StationLogTableColumnVisibility;
   showMap: boolean;
-  showStats: boolean;
   sorting: { id: string; desc: boolean }[];
 }
 
@@ -16,7 +15,6 @@ export function defaultStationLogTableSettings(): StationLogTableSettings {
   return {
     columnVisibility: { radioLabel: false, antennaLabel: false },
     showMap: true,
-    showStats: false,
     sorting: [{ id: 'startedAt', desc: true }],
   };
 }
@@ -65,7 +63,6 @@ export function parseStationLogTableSettings(raw: string | null): StationLogTabl
     return {
       columnVisibility: parseColumnVisibility(value.columnVisibility),
       showMap: typeof value.showMap === 'boolean' ? value.showMap : defaults.showMap,
-      showStats: typeof value.showStats === 'boolean' ? value.showStats : defaults.showStats,
       sorting: parseSorting(value.sorting),
     };
   } catch {

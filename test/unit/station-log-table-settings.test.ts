@@ -16,11 +16,11 @@ describe('station-log-table-settings', () => {
   it('round-trips serialized settings', () => {
     const settings = {
       ...defaultStationLogTableSettings(),
-      showStats: true,
+      showMap: false,
       sorting: [{ id: 'theirCallsign', desc: false }],
     };
     const parsed = parseStationLogTableSettings(serializeStationLogTableSettings(settings));
-    expect(parsed.showStats).toBe(true);
+    expect(parsed.showMap).toBe(false);
     expect(parsed.sorting[0]?.id).toBe('theirCallsign');
   });
 

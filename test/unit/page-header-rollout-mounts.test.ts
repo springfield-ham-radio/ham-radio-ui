@@ -54,7 +54,6 @@ describe('page header rollout mounts', () => {
     vi.stubGlobal('readStationLogTableSettings', () => ({
       columnVisibility: { radioLabel: false, antennaLabel: false },
       showMap: false,
-      showStats: false,
       sorting: [{ id: 'startedAt', desc: true }],
     }));
     vi.stubGlobal('writeStationLogTableSettings', () => {});

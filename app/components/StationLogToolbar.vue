@@ -2,7 +2,7 @@
 import type { StationLogFilters, StationLogQrzFilter, StationLogQslFilter } from '~/utils/station-log-filters';
 import { hasActiveStationLogFilters } from '~/utils/station-log-filters';
 
-const props = defineProps<{
+defineProps<{
   bandOptions: { label: string; value: string }[];
   modeOptions: { label: string; value: string }[];
 }>();
@@ -96,7 +96,7 @@ defineExpose({ focusSearchInput });
 </script>
 
 <template>
-  <div class="v4-log-toolbar flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2" data-test="station-log-toolbar">
+  <div class="v4-log-toolbar flex border-b flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2" data-test="station-log-toolbar">
     <div class="relative w-full min-w-0 sm:w-72 sm:max-w-sm">
       <UInput
         ref="searchField"

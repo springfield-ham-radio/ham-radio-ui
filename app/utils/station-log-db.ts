@@ -479,11 +479,6 @@ export async function updateStationLogQso(qso: StationLogQso): Promise<StationLo
   return updated;
 }
 
-export async function deleteStationLogQso(id: string): Promise<void> {
-  const database = await getStationLogDatabase();
-  await database.execute('DELETE FROM station_log_qsos WHERE id = $1', [id]);
-}
-
 export async function deleteStationLogQsos(ids: readonly string[]): Promise<void> {
   const unique = [...new Set(ids)];
 

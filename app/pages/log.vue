@@ -139,9 +139,6 @@
               sticky
               class="v4-log-library-table max-h-full"
               :ui="{
-                thead: 'v4-log-library-thead',
-                th: 'v4-log-library-th',
-                td: 'v4-log-library-td',
                 empty: 'py-8 text-center text-sm text-muted',
                 tr: 'group cursor-pointer',
               }"
@@ -261,9 +258,9 @@
                       stationLogRowMenuItems({
                         qso: row.original,
                         onDuplicate: () => openDuplicate(row.original),
-                        onMarkQslSent: () => markQslSingle(row.original.id, { sent: true }),
-                        onMarkQslReceived: () => markQslSingle(row.original.id, { received: true }),
-                        onCopyAdif: () => copyQsoAdif(row.original),
+                        onMarkQslSent: () => markQsl([row.original.id], { sent: true }),
+                        onMarkQslReceived: () => markQsl([row.original.id], { received: true }),
+                        onCopyAdif: () => copyRowAdif(row.original),
                         onDelete: () => requestDeleteSingle(row.original.id),
                       })
                     "
@@ -386,7 +383,7 @@ const isExporting = ref(false);
 const isImporting = ref(false);
 const isBulkDeleting = ref(false);
 const showMap = ref(tableSettings.showMap);
-const showStats = ref(tableSettings.showStats);
+const showStats = ref(false);
 const sorting = ref(tableSettings.sorting);
 const columnVisibility = ref<Record<string, boolean>>({
   radioLabel: tableSettings.columnVisibility.radioLabel,
@@ -443,6 +440,10 @@ const bulkDeleteOpen = ref(false);
 const stationLogMapRef = useTemplateRef('stationLogMapRef');
 
 const overlayOpen = computed(() => editorOpen.value || showStats.value || bulkDeleteOpen.value);
+
+function anyOverlayInDocument(): boolean {
+  return document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]') !== null;
+}
 
 interface DisplayQso extends StationLogQso {
   bandLabel: string;
@@ -665,30 +666,29 @@ const bulkQslMenuItems = computed<DropdownMenuItem[][]>(() => [
       label: 'Mark sent',
       icon: 'i-lucide-arrow-up',
       onSelect: () => {
-        void setQsosQsl(selectedRowIds.value, { sent: true });
+        void markQsl(selectedRowIds.value, { sent: true });
       },
     },
     {
       label: 'Mark received',
       icon: 'i-lucide-arrow-down',
       onSelect: () => {
-        void setQsosQsl(selectedRowIds.value, { received: true });
+        void markQsl(selectedRowIds.value, { received: true });
       },
     },
     {
       label: 'Mark both',
       icon: 'i-lucide-check',
       onSelect: () => {
-        void setQsosQsl(selectedRowIds.value, { sent: true, received: true });
+        void markQsl(selectedRowIds.value, { sent: true, received: true });
       },
     },
   ],
 ]);
 
-watch([showMap, showStats, sorting, columnVisibility], () => {
+watch([showMap, sorting, columnVisibility], () => {
   writeStationLogTableSettings({
     showMap: showMap.value,
-    showStats: showStats.value,
     sorting: sorting.value,
     columnVisibility: {
       radioLabel: columnVisibility.value.radioLabel === true,
@@ -792,7 +792,7 @@ function onMapPick(payload: { qsoIds: string[] }): void {
 }
 
 function onLogKeydown(event: KeyboardEvent): void {
-  const action = logPageShortcutAction(event, { overlayOpen: overlayOpen.value });
+  const action = logPageShortcutAction(event, { overlayOpen: overlayOpen.value || anyOverlayInDocument() });
 
   if (!action) {
     return;
@@ -839,28 +839,47 @@ function openDuplicate(qso: StationLogQso): void {
   editorOpen.value = true;
 }
 
-async function markQslSingle(id: string, patch: { sent?: boolean; received?: boolean }): Promise<void> {
-  await setQsosQsl([id], patch);
+async function markQsl(ids: readonly string[], patch: { sent?: boolean; received?: boolean }): Promise<void> {
+  try {
+    await setQsosQsl(ids, patch);
+  } catch {
+    // Toast is shown by the composable.
+  }
 }
 
-function requestDeleteSingle(id: string): void {
-  void removeQsosWithUndo([id]).then(() => {
-    const next = { ...rowSelection.value };
-    delete next[id];
-    rowSelection.value = next;
-    selectedQsoIds.value.delete(id);
-    selectedQsoIds.value = new Set(selectedQsoIds.value);
-  });
+async function copyRowAdif(qso: StationLogQso): Promise<void> {
+  try {
+    await copyQsoAdif(qso);
+  } catch {
+    // Toast is shown by the composable.
+  }
+}
+
+function pruneSelection(ids: readonly string[]): void {
+  const removed = new Set(ids);
+  rowSelection.value = Object.fromEntries(Object.entries(rowSelection.value).filter(([id]) => !removed.has(id)));
+  selectedQsoIds.value = new Set([...selectedQsoIds.value].filter((id) => !removed.has(id)));
+}
+
+async function requestDeleteSingle(id: string): Promise<void> {
+  try {
+    await removeQsosWithUndo([id]);
+    pruneSelection([id]);
+  } catch {
+    // Toast is shown by the composable.
+  }
 }
 
 async function confirmBulkDelete(): Promise<void> {
+  const ids = selectedRowIds.value;
   isBulkDeleting.value = true;
 
   try {
-    await removeQsosWithUndo(selectedRowIds.value);
+    await removeQsosWithUndo(ids);
     bulkDeleteOpen.value = false;
-    clearRowSelection();
-    clearContactSelection();
+    pruneSelection(ids);
+  } catch {
+    // Toast is shown by the composable.
   } finally {
     isBulkDeleting.value = false;
   }
@@ -873,6 +892,8 @@ async function exportBulkAdif(): Promise<void> {
 
   try {
     await exportAdif(subset);
+  } catch {
+    // Toast is shown by the composable.
   } finally {
     isExporting.value = false;
   }
