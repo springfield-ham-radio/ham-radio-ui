@@ -17,7 +17,7 @@ import {
   type ChannelValidationFinding,
 } from '~/utils/channel-validation';
 import { formatFrequencyMHz, programLibraryChannelsIntoSlots } from '~/utils/channel-edit';
-import { ALL_CHANNELS_TAB_ID, isTripChannelGroup } from '~/utils/channel-groups';
+import { ALL_CHANNELS_TAB_ID, isTripChannelGroup, type ChannelGroup } from '~/utils/channel-groups';
 import type { ChannelPackDocument, ChannelPackMetadata } from '~/utils/channel-pack';
 import {
   CHANNEL_PACK_FIXTURE_URL,
@@ -574,19 +574,6 @@ function rowActionMenuItems(channel: SavedChannel): DropdownMenuItem[][] {
     ],
   ];
 }
-
-const groupOverflowMenuItems = computed<DropdownMenuItem[][]>(() => [
-  [
-    {
-      label: 'Remove group',
-      icon: 'i-lucide-folder-minus',
-      color: 'error' as const,
-      onSelect() {
-        removeGroupOpen.value = true;
-      },
-    },
-  ],
-]);
 
 const duplicateSlideoverGroups = computed(() =>
   libraryDuplicateGroups.value.map((group) => ({
@@ -1301,13 +1288,15 @@ function openTripGroup(): void {
   groupNameOpen.value = true;
 }
 
-function openRenameGroup(): void {
-  if (!activeGroup.value) {
-    return;
-  }
-
+function openRenameGroup(group: ChannelGroup): void {
+  activeGroupId.value = group.id;
   groupNameMode.value = 'rename';
   groupNameOpen.value = true;
+}
+
+function requestDeleteGroup(group: ChannelGroup): void {
+  activeGroupId.value = group.id;
+  removeGroupOpen.value = true;
 }
 
 async function confirmGroupName(name: string): Promise<void> {
@@ -1927,17 +1916,17 @@ async function onPackImportApply(): Promise<void> {
             appearance="toolbar"
             :groups="groups"
             :counts="groupTabCounts"
+            :can-edit-group="(group) => !group.builtin"
+            @rename-group="openRenameGroup"
+            @delete-group="requestDeleteGroup"
           />
           <template #end>
             <div
-              v-if="canCheckActivePackUpdates || canEditActiveGroup"
+              v-if="canCheckActivePackUpdates"
               class="flex shrink-0 items-center gap-1.5"
               data-test="channels-group-actions"
             >
-              <UTooltip
-                v-if="canCheckActivePackUpdates"
-                text="Download the pack from this group’s source URL and compare versions"
-              >
+              <UTooltip text="Download the pack from this group’s source URL and compare versions">
                 <UButton
                   icon="i-lucide-refresh-cw"
                   color="neutral"
@@ -1947,26 +1936,6 @@ async function onPackImportApply(): Promise<void> {
                   @click="packUpdateOpen = true"
                 />
               </UTooltip>
-              <UTooltip v-if="canEditActiveGroup" text="Rename this group">
-                <UButton
-                  icon="i-lucide-folder-pen"
-                  color="neutral"
-                  variant="outline"
-                  size="sm"
-                  label="Rename"
-                  @click="openRenameGroup"
-                />
-              </UTooltip>
-              <UDropdownMenu v-if="canEditActiveGroup" :items="groupOverflowMenuItems" :content="{ align: 'end' }">
-                <UButton
-                  icon="i-lucide-ellipsis"
-                  color="neutral"
-                  variant="outline"
-                  size="sm"
-                  square
-                  aria-label="Group actions"
-                />
-              </UDropdownMenu>
             </div>
           </template>
         </ContentToolbar>
