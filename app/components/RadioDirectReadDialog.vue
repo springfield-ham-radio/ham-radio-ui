@@ -258,7 +258,7 @@ async function confirm(): Promise<void> {
           :icon="setupAlert.icon"
           :title="setupAlert.title"
         >
-          <template #description>
+          <template v-if="setupAlert.body" #description>
             <p class="whitespace-pre-line">{{ setupAlert.body }}</p>
           </template>
         </UAlert>

@@ -278,5 +278,6 @@ export function useRadioConnectionForm(options: {
     openModulesInstall,
     loadPorts,
     takeSelection,
+    selectedConfig,
   };
 }

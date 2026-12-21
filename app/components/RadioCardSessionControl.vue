@@ -21,6 +21,7 @@ import {
 } from '~/utils/card-connect-modes';
 import { CAT_SESSION_HELP, catCardConnectionStatus } from '~/utils/radio-card-cat-status';
 import { requestMenuCaptureStopSession, useMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
+import { radioDialogMessage } from '~/utils/radio-dialog-message';
 
 const props = defineProps<{
   radioId: string;
@@ -63,6 +64,7 @@ const boundConfig = computed(() => {
   return configurations.value.find((config) => String(config.id.model) === model);
 });
 const supportsCat = computed(() => (boundConfig.value ? radioSupportsLiveCat(boundConfig.value) : false));
+const catSetupAlert = computed(() => radioDialogMessage(boundConfig.value, 'cat'));
 const aprsProfile = computed(() =>
   aprsReceiveProfile({
     config: boundConfig.value,
@@ -495,6 +497,7 @@ function onStopSession(): void {
       v-model:open="portOpen"
       title="Connect CAT"
       :description="`Connect ${savedRadio?.name ?? 'this radio'}. The saved port is selected; pick another if this cable is on a different adapter.`"
+      :setup-alert="catSetupAlert"
       confirm-label="Connect"
       :confirm-loading="connectingForCard"
       :default-port="savedRadio?.serialPort"

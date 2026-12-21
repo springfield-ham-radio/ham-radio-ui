@@ -31,6 +31,7 @@ import {
   type SavedRadio,
   type SavedRadioDraft,
 } from '~/utils/saved-radios';
+import { radioMemoryPortHint } from '~/utils/radio-dialog-message';
 
 const props = defineProps<{
   open: boolean;
@@ -114,6 +115,8 @@ const selectedConfig = computed(() => {
 
   return configurations.value.find((config) => String(config.id.model) === model.value);
 });
+
+const memorySerialPortDescription = computed(() => radioMemoryPortHint(selectedConfig.value));
 
 const aprsProfile = computed(() =>
   aprsReceiveProfile({
@@ -480,7 +483,7 @@ function save(): void {
 
         <UFormField
           label="Memory serial port"
-          :description="aprsProfile ? 'Read, write, and CAT. Not the APRS COM port.' : 'Used when you connect. You can pick a different port at that time.'"
+          :description="memorySerialPortDescription"
           :error="portError"
           required
         >
