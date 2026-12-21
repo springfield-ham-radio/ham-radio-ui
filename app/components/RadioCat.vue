@@ -25,6 +25,7 @@ import { useCardCatConnectScope } from '~/composables/useCardCatConnect';
 import { useSavedChannels } from '~/composables/useSavedChannels';
 import { serialPortLabel } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
+import { radioDialogMessage } from '~/utils/radio-dialog-message';
 
 const props = defineProps<{
   savedRadioId?: string;
@@ -84,6 +85,7 @@ const boundConfig = computed(() => {
   return configurations.value.find((config) => String(config.id.model) === savedRadio.value?.model);
 });
 const boundSupportsCat = computed(() => (boundConfig.value ? radioSupportsLiveCat(boundConfig.value) : false));
+const catSetupAlert = computed(() => radioDialogMessage(boundConfig.value, 'cat'));
 const boundPort = computed(() => cardById(props.savedRadioId)?.catPort);
 const catConfigs = computed(() => configurations.value.filter((config) => radioSupportsLiveCat(config)));
 const visibleLiveRadios = computed(() => {
@@ -434,6 +436,7 @@ onBeforeUnmount(() => {
       v-model:open="portOpen"
       title="Connect CAT"
       :description="`Connect ${savedRadio?.name ?? 'this radio'}. The saved port is selected; pick another if this cable is on a different adapter.`"
+      :setup-alert="catSetupAlert"
       confirm-label="Connect"
       :confirm-loading="connecting"
       :default-port="savedRadio?.serialPort"

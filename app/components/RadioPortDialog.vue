@@ -220,7 +220,7 @@ watch(
         :title="setupAlert.title"
         class="mb-4"
       >
-        <template #description>
+        <template v-if="setupAlert.body" #description>
           <p class="whitespace-pre-line">{{ setupAlert.body }}</p>
         </template>
       </UAlert>

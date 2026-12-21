@@ -4,6 +4,7 @@ import {
   type RadioConnectionFilter,
   type RadioConnectionSelection,
 } from '~/composables/useRadioConnectionForm';
+import { radioDialogMessage } from '~/utils/radio-dialog-message';
 
 const props = defineProps<{
   open: boolean;
@@ -46,6 +47,7 @@ const {
   openModulesInstall,
   loadPorts,
   takeSelection,
+  selectedConfig,
 } = useRadioConnectionForm({
   isOpen: () => props.open,
   filter: props.filter,
@@ -57,6 +59,8 @@ async function applyFinderPort(path: string): Promise<void> {
   await loadPorts();
   selectedPort.value = path;
 }
+
+const setupAlert = computed(() => radioDialogMessage(selectedConfig.value, 'cat'));
 
 async function confirm(): Promise<void> {
   const selection = await takeSelection();
@@ -134,6 +138,19 @@ async function confirm(): Promise<void> {
             class="w-full"
           />
         </UFormField>
+
+        <UAlert
+          v-if="setupAlert"
+          :color="setupAlert.color"
+          variant="subtle"
+          :icon="setupAlert.icon"
+          :title="setupAlert.title"
+          class="mb-4"
+        >
+          <template v-if="setupAlert.body" #description>
+            <p class="whitespace-pre-line">{{ setupAlert.body }}</p>
+          </template>
+        </UAlert>
 
         <UFormField label="Serial port">
           <div class="flex gap-2">
