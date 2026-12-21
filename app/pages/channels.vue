@@ -1973,15 +1973,19 @@ async function onPackImportApply(): Promise<void> {
       </div>
 
     <div class="flex flex-col gap-2 px-4" data-test="channels-library-toolbar">
-      <div class="flex flex-wrap items-end gap-x-3 gap-y-2">
+      <div
+        class="v4-channels-toolbar-row flex min-h-[34px] flex-wrap items-center gap-x-3 gap-y-2"
+        data-test="channels-toolbar-row-1"
+      >
         <div class="relative w-full min-w-0 sm:w-72 sm:max-w-sm">
           <UInput
             ref="searchField"
             v-model="search"
             icon="i-lucide-search"
-            placeholder="Search by name, frequency, node, or repeater"
+            placeholder="Search name, freq, call sign, node…"
             size="sm"
             class="w-full"
+            :ui="{ base: 'pe-9', trailing: 'pe-1.5' }"
           >
             <template v-if="search.trim().length === 0" #trailing>
               <kbd
@@ -2004,7 +2008,8 @@ async function onPackImportApply(): Promise<void> {
             </template>
           </UInput>
         </div>
-        <UFormField label="Band" class="w-36 shrink-0">
+        <div class="flex shrink-0 items-center gap-1.5">
+          <span class="text-xs text-muted whitespace-nowrap">Band</span>
           <USelectMenu
             v-model="selectedBandTokens"
             :items="libraryBandFilterOptions"
@@ -2013,35 +2018,36 @@ async function onPackImportApply(): Promise<void> {
             placeholder="All bands"
             color="neutral"
             size="sm"
-            class="w-full"
+            class="w-36 min-w-0"
             :disabled="libraryBandFilterOptions.length === 0"
             :search-input="libraryBandFilterOptions.length > 8"
           />
-        </UFormField>
-        <UFormField label="Check fit" class="w-44 shrink-0">
+        </div>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <span class="text-xs text-muted whitespace-nowrap">Check fit</span>
           <USelectMenu
             :model-value="fitCheckRadioId"
             :items="fitCheckItems"
             value-key="value"
             color="neutral"
             size="sm"
-            class="w-full"
+            class="w-44 min-w-0"
             :search-input="fitCheckItems.length > 8"
             @update:model-value="onFitCheckRadio($event as string | undefined)"
           />
-        </UFormField>
+        </div>
         <UButton
           v-if="selectedFitTarget"
           size="sm"
           color="neutral"
           :variant="fitsThisRadio ? 'soft' : 'outline'"
-          :class="['mb-0.5', fitsThisRadio ? 'v4-fit-filter-active' : '']"
+          :class="fitsThisRadio ? 'v4-fit-filter-active' : ''"
           :icon="fitsThisRadio ? 'i-lucide-check' : undefined"
           label="Fits only"
           :aria-pressed="fitsThisRadio"
           @click="fitsThisRadio = !fitsThisRadio"
         />
-        <div class="ml-auto flex shrink-0 items-center gap-1.5 pb-0.5">
+        <div class="ml-auto flex shrink-0 items-center gap-1.5">
           <UButton
             icon="i-lucide-map"
             color="neutral"
@@ -2082,7 +2088,7 @@ async function onPackImportApply(): Promise<void> {
       </div>
 
       <div
-        class="v4-channels-filter-strip flex min-h-[38px] flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-1.5"
+        class="v4-channels-filter-strip flex min-h-[38px] flex-wrap items-center gap-x-3 gap-y-2 px-3 py-1.5"
         data-test="channels-filter-strip"
       >
         <ChannelDistanceFrom
@@ -2092,19 +2098,24 @@ async function onPackImportApply(): Promise<void> {
           :stations="distanceStations"
           @update:start-id="distanceStartChosen = true"
         />
-        <UFormField
-          :label="distanceUnit === 'km' ? 'Range (km)' : 'Range (mi)'"
-          class="w-28 shrink-0"
-        >
+        <div class="flex shrink-0 items-center gap-1.5">
+          <span class="text-xs text-muted whitespace-nowrap">Range</span>
           <UInput
             v-model="mapRangeText"
             placeholder="Off"
             size="sm"
-            class="w-full"
+            class="w-20"
             inputmode="decimal"
-            aria-label="Map range ring radius"
-          />
-        </UFormField>
+            :aria-label="distanceUnit === 'km' ? 'Range in kilometers' : 'Range in miles'"
+            :ui="{ trailing: 'pe-1.5' }"
+          >
+            <template #trailing>
+              <span class="text-xs text-muted whitespace-nowrap select-none">
+                {{ distanceUnit === 'km' ? 'km' : 'mi' }}
+              </span>
+            </template>
+          </UInput>
+        </div>
         <UButton
           v-if="withinRangeAvailable"
           size="sm"
@@ -2115,7 +2126,9 @@ async function onPackImportApply(): Promise<void> {
           :aria-pressed="withinRange"
           @click="withinRange = !withinRange"
         />
-        <UFormField label="On-air" class="shrink-0">
+        <span class="h-4 w-px shrink-0 bg-default/80" aria-hidden="true" />
+        <div class="flex shrink-0 items-center gap-1.5">
+          <span class="text-xs text-muted whitespace-nowrap">On-air</span>
           <UToggleGroup
             v-model="onAirFilterToggle"
             attached
@@ -2123,10 +2136,12 @@ async function onPackImportApply(): Promise<void> {
             color="neutral"
             variant="outline"
             active-variant="subtle"
+            class="v4-channels-segmented"
             :items="onAirFilterItems"
           />
-        </UFormField>
-        <UFormField label="Linked" class="shrink-0">
+        </div>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <span class="text-xs text-muted whitespace-nowrap">Linked</span>
           <UToggleGroup
             v-model="linkedFilterToggle"
             attached
@@ -2134,10 +2149,12 @@ async function onPackImportApply(): Promise<void> {
             color="neutral"
             variant="outline"
             active-variant="subtle"
+            class="v4-channels-segmented"
             :items="linkedFilterItems"
           />
-        </UFormField>
-        <UFormField v-if="isTripGroup" label="Open use" class="shrink-0">
+        </div>
+        <div v-if="isTripGroup" class="flex shrink-0 items-center gap-1.5">
+          <span class="text-xs text-muted whitespace-nowrap">Open use</span>
           <UToggleGroup
             v-model="tripOpenFilterToggle"
             attached
@@ -2145,20 +2162,22 @@ async function onPackImportApply(): Promise<void> {
             color="neutral"
             variant="outline"
             active-variant="subtle"
+            class="v4-channels-segmented"
             :items="tripOpenFilterItems"
           />
-        </UFormField>
-        <span class="ml-auto text-xs font-medium text-muted tabular-nums">{{ filteredCountLabel }}</span>
-        <UButton
-          v-if="hasActiveLibraryFilters"
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          icon="i-lucide-x"
-          label="Reset"
-          aria-label="Reset all filters"
-          @click="resetLibraryFilters"
-        />
+        </div>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <span class="text-xs font-medium text-muted tabular-nums">{{ filteredCountLabel }}</span>
+          <UButton
+            v-if="hasActiveLibraryFilters"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            label="× Reset"
+            aria-label="Reset all filters"
+            @click="resetLibraryFilters"
+          />
+        </div>
       </div>
     </div>
 

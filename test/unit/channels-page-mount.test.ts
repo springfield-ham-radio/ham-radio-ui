@@ -158,29 +158,32 @@ describe('Channels page mount', () => {
       source.indexOf('Could not load channel library'),
     );
 
-    expect(filterRow).toContain('flex flex-wrap items-end');
+    expect(filterRow).toContain('items-center');
     expect(filterRow).not.toContain('flex-nowrap');
-    expect(filterRow).toContain('label="Check fit"');
+    expect(filterRow).toContain('Check fit');
     expect(filterRow).toContain('label="Fits only"');
-    expect(filterStrip).toContain('label="Linked"');
+    expect(filterRow).not.toContain('<UFormField label="Band"');
+    expect(filterStrip).toContain('Linked');
     expect(filterStrip).toContain('v-model="linkedFilterToggle"');
-    expect(filterStrip.indexOf('Range (mi)')).toBeLessThan(filterStrip.indexOf('label="Linked"'));
+    expect(filterStrip).toContain('v4-channels-segmented');
+    expect(filterStrip).not.toContain('Range (mi)');
     expect(filterStrip).toContain('v-if="isTripGroup"');
     expect(filterStrip).toContain('v-model="tripOpenFilterToggle"');
     expect(source).toContain("label: 'Linked', value: 'linked-only'");
     expect(source).toContain("label: 'Open use only', value: 'open-only'");
     expect(filterRow).not.toContain('ChannelLibraryFilterCheckbox');
     expect(filterRow).toContain('placeholder="All bands"');
-    expect(filterStrip).toContain('label="On-air"');
+    expect(filterStrip).toContain('>On-air<');
     expect(source).toContain('writeChannelLibraryFilterSettings');
     expect(filterStrip).toContain('<ChannelDistanceFrom');
-    expect(filterStrip).toContain('Range (mi)');
+    expect(filterStrip).toContain('>Range<');
     expect(filterStrip).toContain('label="Within range"');
-    expect(filterStrip.indexOf('Range (mi)')).toBeLessThan(filterStrip.indexOf('label="Within range"'));
-    expect(filterStrip.indexOf('label="Within range"')).toBeLessThan(filterStrip.indexOf('label="Linked"'));
+    expect(filterStrip).toContain('× Reset');
+    expect(filterStrip.indexOf('>Range<')).toBeLessThan(filterStrip.indexOf('label="Within range"'));
+    expect(filterStrip.indexOf('label="Within range"')).toBeLessThan(filterStrip.indexOf('>Linked<'));
     const withinRangeButton = filterStrip.slice(
       filterStrip.indexOf('v-if="withinRangeAvailable"'),
-      filterStrip.indexOf('label="Linked"'),
+      filterStrip.indexOf('>Linked<'),
     );
     expect(withinRangeButton).toContain(`:color="withinRange ? 'primary' : 'neutral'"`);
     expect(withinRangeButton).toContain(`:variant="withinRange ? 'solid' : 'outline'"`);

@@ -1227,6 +1227,17 @@ export function formatStationSummary(station: RadioStation): string {
   return `${station.nickname} · ${location}`;
 }
 
+/** Compact station label for narrow selects (nickname · grid, no DMS). */
+export function formatStationCompactSelectLabel(station: RadioStation): string {
+  const grid = station.gridsquare?.trim();
+
+  if (grid) {
+    return `${station.nickname} · ${grid}`;
+  }
+
+  return station.nickname;
+}
+
 export function hasStationLocation(station: RadioStation): boolean {
   return Boolean(
     station.gridsquare || (isValidLatitude(station.latitude) && isValidLongitude(station.longitude)),

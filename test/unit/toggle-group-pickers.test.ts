@@ -24,7 +24,8 @@ describe('toggle group pickers', () => {
     expect(filterRow).toContain('v-model="linkedFilterToggle"');
     expect(filterRow).toContain('v-model="tripOpenFilterToggle"');
     expect(filterRow).not.toContain('label="On-air" class="w-32');
-    expect(filterRow).not.toMatch(/label="On-air"[\s\S]*?<USelect/);
+    expect(filterRow).not.toMatch(/<UFormField label="On-air"/);
+    expect(filterRow).toContain('v4-channels-segmented');
   });
 
   it('uses icon toggle group for theme preference', () => {

@@ -601,11 +601,37 @@
 
 .v4-shell .v4-channels-filter-strip {
   background: #f7f7f9;
-  border-color: color-mix(in srgb, var(--color-border) 85%, #000);
+  border: 1px solid var(--ui-border, var(--color-border));
+  border-radius: 0.5rem;
 }
 
 .dark .v4-shell .v4-channels-filter-strip {
   background: #1c1c21;
+  border-color: color-mix(in srgb, var(--color-border) 88%, #fff 12%);
+}
+
+.v4-shell .v4-channels-filter-strip .v4-channels-segmented [data-state='on'],
+.v4-shell .v4-channels-filter-strip .v4-channels-segmented button[aria-pressed='true'] {
+  background: #dbeafe !important;
+  border-color: color-mix(in srgb, #3b82f6 35%, var(--color-border)) !important;
+  color: #1d4ed8 !important;
+  font-weight: 500;
+}
+
+.dark .v4-shell .v4-channels-filter-strip .v4-channels-segmented [data-state='on'],
+.dark .v4-shell .v4-channels-filter-strip .v4-channels-segmented button[aria-pressed='true'] {
+  background: rgba(59, 130, 246, 0.22) !important;
+  border-color: rgba(96, 165, 250, 0.35) !important;
+  color: #dbeafe !important;
+  font-weight: 500;
+}
+
+.v4-shell .v4-channels-filter-strip .v4-channels-segmented [data-state='off'] {
+  color: var(--color-muted);
+}
+
+.v4-shell .v4-channels-filter-strip .v4-channels-segmented [data-state='off']:hover {
+  color: var(--color-highlighted);
 }
 
 .v4-shell .v4-channels-bulk-bar {
