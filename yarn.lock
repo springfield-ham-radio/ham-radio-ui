@@ -1502,9 +1502,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@nuxt/ui@npm:4.13.2":
-  version: 4.13.2
-  resolution: "@nuxt/ui@npm:4.13.2"
+"@nuxt/ui@npm:4.13.3":
+  version: 4.13.3
+  resolution: "@nuxt/ui@npm:4.13.3"
   dependencies:
     "@floating-ui/dom": "npm:^1.8.0"
     "@iconify/vue": "npm:^5.0.5"
@@ -1631,7 +1631,7 @@ __metadata:
       optional: true
     zod:
       optional: true
-  checksum: 10c0/33341868635e459b0a02e96a77aea04baf576c2d121fcd8fe3bc85f234ff13d05d953f4b5b34a4ec16ec01b813288881da71afd85e8e139ce5fc519cd04d0676
+  checksum: 10c0/67979e0800d52d14b173c2ec217b7b4289cfcc8751abc5f34082d64a8f733137d83c09a73b6051b1c8348e18a18cbc623903357deff828d20876d4a45497b721
   languageName: node
   linkType: hard
 
@@ -2639,14 +2639,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-registry@npm:2.3.0":
-  version: 2.3.0
-  resolution: "@springfield/ham-radio-registry@npm:2.3.0"
+"@springfield/ham-radio-registry@npm:2.3.2":
+  version: 2.3.2
+  resolution: "@springfield/ham-radio-registry@npm:2.3.2"
   dependencies:
-    "@springfield/ham-radio-api": "npm:^18.5.1"
-    "@springfield/ham-radio-utils": "npm:^4.19.1"
+    "@springfield/ham-radio-api": "npm:^18.9.1"
+    "@springfield/ham-radio-utils": "npm:^4.25.0"
     loglayer: "npm:^9.4.0"
-  checksum: 10c0/46eb245c209947e6f5b4c89aa9f0a7e52682b4280a3787646706b655cb915e47c8b0975f4cd1f208068db2187868213d4c348692ced5c0fcab57ac967518e8a0
+  checksum: 10c0/de5ca0c048c61da7f1841cc7f3155e3b5ff1891f56ac1120e62f13384260582679eff7f88a26a580653051188d6b3f8629ff1998c916bb7a34d40f5bc619e008
   languageName: node
   linkType: hard
 
@@ -2655,13 +2655,13 @@ __metadata:
   resolution: "@springfield/ham-radio-ui@workspace:."
   dependencies:
     "@iconify-json/lucide": "npm:^1.2.165"
-    "@nuxt/ui": "npm:4.13.2"
+    "@nuxt/ui": "npm:4.13.3"
     "@springfield/ham-radio-api": "npm:^18.10.0"
     "@springfield/ham-radio-driver": "npm:^3.10.1"
-    "@springfield/ham-radio-registry": "npm:2.3.0"
+    "@springfield/ham-radio-registry": "npm:2.3.2"
     "@springfield/ham-radio-utils": "npm:^4.27.0"
     "@springfield/radio-module-baofeng": "npm:^3.1.0"
-    "@tanstack/vue-virtual": "npm:^3.13.60"
+    "@tanstack/vue-virtual": "npm:^3.14.3"
     "@tauri-apps/api": "npm:^2.13.0"
     "@tauri-apps/cli": "npm:^2.13.0"
     "@tauri-apps/plugin-dialog": "npm:^2.9.0"
@@ -2691,12 +2691,12 @@ __metadata:
     vitest: "npm:^5.1.2"
     vue: "npm:^3.5.47"
     vue-echarts: "npm:^8.4.0"
-    vue-router: "npm:^5.7.0"
+    vue-router: "npm:^5.7.5"
     vue-tsc: "npm:^3.4.1"
   languageName: unknown
   linkType: soft
 
-"@springfield/ham-radio-utils@npm:^4.19.1, @springfield/ham-radio-utils@npm:^4.24.0":
+"@springfield/ham-radio-utils@npm:^4.24.0":
   version: 4.26.0
   resolution: "@springfield/ham-radio-utils@npm:4.26.0"
   dependencies:
@@ -2712,7 +2712,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-utils@npm:^4.27.0":
+"@springfield/ham-radio-utils@npm:^4.25.0, @springfield/ham-radio-utils@npm:^4.27.0":
   version: 4.27.0
   resolution: "@springfield/ham-radio-utils@npm:4.27.0"
   dependencies:
@@ -2949,10 +2949,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/virtual-core@npm:3.20.0":
-  version: 3.20.0
-  resolution: "@tanstack/virtual-core@npm:3.20.0"
-  checksum: 10c0/bd541f12df51edf9a664e566211a8a71bbb047a74d8959f39f27fd786398e3f422110f551a126694893a42f38fd59345a27ad5972bf5949bd213a7486d906226
+"@tanstack/virtual-core@npm:3.22.1":
+  version: 3.22.1
+  resolution: "@tanstack/virtual-core@npm:3.22.1"
+  checksum: 10c0/6839455ced53f5ac2f598fbfffea695f050b0ec2903283531ae64e05379a4f7a62209b9c1a27854fd6d372d2ceb919ed08402360104dae74b8be9e33cdf3d7c4
   languageName: node
   linkType: hard
 
@@ -2989,14 +2989,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/vue-virtual@npm:^3.13.60":
-  version: 3.13.60
-  resolution: "@tanstack/vue-virtual@npm:3.13.60"
+"@tanstack/vue-virtual@npm:^3.14.3":
+  version: 3.14.3
+  resolution: "@tanstack/vue-virtual@npm:3.14.3"
   dependencies:
-    "@tanstack/virtual-core": "npm:3.20.0"
+    "@tanstack/virtual-core": "npm:3.22.1"
   peerDependencies:
     vue: ^2.7.0 || ^3.0.0
-  checksum: 10c0/79ee4078f6eecd0cd002794194e8e4848f033e73f292cb7808033bf248a5b00ec87d7b684921f65d3e6ce924d3c52e56ee5ed04153705fc25030e9b37ffa4f46
+  checksum: 10c0/054535d3ae47fe0e4f2786348c6f4b0b54a3bc95a4a6125cc64a3b8081efdbf7147022844efd249ffb93dc0630c49c270cf8191cd8adc41bf793302000d879a0
   languageName: node
   linkType: hard
 
@@ -10718,9 +10718,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-router@npm:^5.7.0":
-  version: 5.7.0
-  resolution: "vue-router@npm:5.7.0"
+"vue-router@npm:^5.7.5":
+  version: 5.7.5
+  resolution: "vue-router@npm:5.7.5"
   dependencies:
     "@vue-macros/common": "npm:^3.1.4"
     "@vue/devtools-api": "npm:^8.2.1"
@@ -10740,10 +10740,10 @@ __metadata:
     unplugin-utils: "npm:^0.3.2"
   peerDependencies:
     "@pinia/colada": ^2.0.2
-    "@vue/compiler-sfc": ^3.5.34 || ^3.6.0-0 || ^4.0.0
+    "@vue/compiler-sfc": ^3.5.34 || ^3.6.0-0 || ^4.0.0-0
     pinia: ^3.0.4 || ^4.0.2
     vite: ^7.3.0 || ^8.0.0
-    vue: ^3.5.34 || ^3.6.0-0 || ^4.0.0
+    vue: ^3.5.34 || ^3.6.0-0 || ^4.0.0-0
   peerDependenciesMeta:
     "@pinia/colada":
       optional: true
@@ -10753,7 +10753,7 @@ __metadata:
       optional: true
     vite:
       optional: true
-  checksum: 10c0/ee0a7d5ea22e16b507369c93b44968c2562e2468c184c53d4a2b39cc39bb163b6d6ad01296563b3d0d9fc8d588a6fdd8e4d858dc801b4bb3dc0ea5edcae43007
+  checksum: 10c0/70b821cd1a4d65c259884d68caa362f1e7f05e39b64aac210d2de315be5e45e5eac0b69c0046ed97fe4c6fa043deed61d45e6c66d89c45841cce3d659ea1670b
   languageName: node
   linkType: hard
 
