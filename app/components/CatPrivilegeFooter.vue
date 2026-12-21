@@ -9,11 +9,10 @@ const props = defineProps<{
 
 const { getTransmitPrivilegeWarning } = useOperatorLicense();
 
+const warning = computed(() => getTransmitPrivilegeWarning(props.frequencyHz, props.privilege));
 const message = computed(() => {
-  const warning = getTransmitPrivilegeWarning(props.frequencyHz, props.privilege);
-
-  if (warning) {
-    return `⚠ ${warning.title}`;
+  if (warning.value) {
+    return `⚠ ${warning.value.title}`;
   }
 
   const band = bandNameForFrequency(props.frequencyHz);
@@ -23,5 +22,5 @@ const message = computed(() => {
 </script>
 
 <template>
-  <p class="text-xs text-muted">{{ message }}</p>
+  <p class="text-xs" :class="warning ? 'font-medium text-warning' : 'text-muted'" role="status">{{ message }}</p>
 </template>

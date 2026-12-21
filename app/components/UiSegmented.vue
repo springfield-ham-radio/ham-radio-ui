@@ -3,6 +3,7 @@ const props = defineProps<{
   modelValue: T;
   items: ReadonlyArray<{ label: string; value: T; disabled?: boolean }>;
   ariaLabel?: string;
+  disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -10,7 +11,7 @@ const emit = defineEmits<{
 }>();
 
 function select(value: T, disabled?: boolean): void {
-  if (disabled || value === props.modelValue) {
+  if (props.disabled || disabled || value === props.modelValue) {
     return;
   }
 
@@ -19,7 +20,12 @@ function select(value: T, disabled?: boolean): void {
 </script>
 
 <template>
-  <div class="v4-ui-segmented" role="radiogroup" :aria-label="ariaLabel">
+  <div
+    class="v4-ui-segmented"
+    role="radiogroup"
+    :aria-label="ariaLabel"
+    :aria-disabled="disabled || undefined"
+  >
     <button
       v-for="item in items"
       :key="String(item.value)"
@@ -28,7 +34,7 @@ function select(value: T, disabled?: boolean): void {
       :class="item.value === modelValue ? 'v4-ui-segmented__btn--on' : undefined"
       role="radio"
       :aria-checked="item.value === modelValue"
-      :disabled="item.disabled"
+      :disabled="disabled || item.disabled"
       @click="select(item.value, item.disabled)"
     >
       {{ item.label }}

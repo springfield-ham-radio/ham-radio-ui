@@ -507,6 +507,7 @@ export function useAprsCardConnection(
     modeMenuVisible,
     connectionStatus,
     connectTooltip,
+    portLabel,
     connectAprs,
     disconnectAprs,
     onMonitorOnly,

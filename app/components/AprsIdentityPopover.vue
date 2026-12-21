@@ -10,8 +10,11 @@ const props = defineProps<{
   ackOptIn: boolean;
   ackDetail?: string;
   beaconIntervalMinutes?: number;
-  beaconIntervalArmed?: boolean;
+  /** Interval edits are saved into the beacon settings, so they need a configured beacon. */
+  beaconConfigured?: boolean;
 }>();
+
+const open = defineModel<boolean>('open', { default: false });
 
 const emit = defineEmits<{
   'update:mine': [value: string];
@@ -20,6 +23,8 @@ const emit = defineEmits<{
   openBeaconSettings: [];
 }>();
 
+const mineInput = useTemplateRef<{ inputRef?: HTMLInputElement }>('mineInput');
+
 const summary = computed(() => {
   const call = props.mine.trim() || 'N0CALL';
   const ack = props.ackOptIn ? 'Auto-ACK On' : 'Auto-ACK Off';
@@ -27,21 +32,51 @@ const summary = computed(() => {
   return `${call} · ${ack}`;
 });
 
-const intervalMinutes = computed({
-  get: () => props.beaconIntervalMinutes ?? APRS_BEACON_INTERVAL_DEFAULT,
-  set: (value: number) => {
-    emit('update:beaconIntervalMinutes', clampBeaconIntervalMinutes(value));
+const intervalDraft = ref(String(props.beaconIntervalMinutes ?? APRS_BEACON_INTERVAL_DEFAULT));
+
+watch(
+  () => props.beaconIntervalMinutes,
+  (minutes) => {
+    intervalDraft.value = String(minutes ?? APRS_BEACON_INTERVAL_DEFAULT);
   },
+);
+
+watch(open, (isOpen) => {
+  if (isOpen) {
+    void nextTick(() => mineInput.value?.inputRef?.focus());
+  }
 });
+
+function commitInterval(): void {
+  const parsed = Number(intervalDraft.value);
+
+  if (!Number.isFinite(parsed) || intervalDraft.value.trim() === '') {
+    intervalDraft.value = String(props.beaconIntervalMinutes ?? APRS_BEACON_INTERVAL_DEFAULT);
+    return;
+  }
+
+  const minutes = clampBeaconIntervalMinutes(parsed);
+  intervalDraft.value = String(minutes);
+
+  if (minutes !== props.beaconIntervalMinutes) {
+    emit('update:beaconIntervalMinutes', minutes);
+  }
+}
+
+function openBeaconSettings(): void {
+  open.value = false;
+  emit('openBeaconSettings');
+}
 </script>
 
 <template>
-  <UPopover :content="{ side: 'bottom', align: 'start' }">
+  <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'start' }">
     <UButton
       size="xs"
       color="neutral"
       variant="outline"
       :label="`${summary} ▾`"
+      :aria-label="`APRS identity: ${summary}`"
       class="max-w-[14rem] shrink-0 font-mono tabular-nums"
     />
     <template #content>
@@ -49,6 +84,7 @@ const intervalMinutes = computed({
         <p class="v4-radio-popover__section-title">My station</p>
         <UFormField label="My callsign" :error="mineError">
           <UInput
+            ref="mineInput"
             :model-value="mine"
             class="w-full font-mono"
             placeholder="N0CALL"
@@ -62,12 +98,19 @@ const intervalMinutes = computed({
           :description="ackDetail"
           @update:model-value="emit('update:ackOptIn', Boolean($event))"
         />
-        <UFormField label="Beacon interval (minutes)">
+        <UFormField
+          label="Beacon interval (minutes)"
+          :hint="beaconConfigured ? undefined : 'Set position first'"
+        >
           <UInput
-            v-model.number="intervalMinutes"
+            v-model="intervalDraft"
             type="number"
+            inputmode="numeric"
             class="w-full tabular-nums"
             :min="10"
+            :disabled="!beaconConfigured"
+            @blur="commitInterval"
+            @keydown.enter.prevent="commitInterval"
           />
         </UFormField>
         <UButton
@@ -76,7 +119,7 @@ const intervalMinutes = computed({
           variant="ghost"
           icon="i-lucide-settings-2"
           label="Beacon position & symbol…"
-          @click="emit('openBeaconSettings')"
+          @click="openBeaconSettings"
         />
       </div>
     </template>

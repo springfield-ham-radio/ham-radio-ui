@@ -10,7 +10,12 @@ import {
   aprsOwnCallsignBlock,
   callsignError,
 } from '~/utils/aprs-message';
-import { aprsMessageRetryBadgeLabel, aprsMessageSendShortcut } from '~/utils/aprs-message-shortcut';
+import {
+  aprsMessageRetryBadgeLabel,
+  aprsMessageSendShortcut,
+  aprsMessageSendShortcutLabel,
+} from '~/utils/aprs-message-shortcut';
+import { macKeyboardUi } from '~/utils/runtime-platform';
 
 const props = defineProps<{
   cardId?: string;
@@ -168,41 +173,52 @@ const retryBadge = computed(() =>
   aprsMessageRetryBadgeLabel(APRS_MESSAGE_ATTEMPTS, APRS_MESSAGE_RETRY_MS / 1000),
 );
 
+const sendShortcutLabel = computed(() => aprsMessageSendShortcutLabel(macKeyboardUi()));
+const sending = ref(false);
+const toast = useToast();
+
 function onComposerKeydown(event: KeyboardEvent): void {
   if (aprsMessageSendShortcut(event)) {
     void onSend();
   }
 }
 
-onMounted(() => {
-  if (import.meta.client) {
-    window.addEventListener('keydown', onComposerKeydown);
-  }
-});
-
-onBeforeUnmount(() => {
-  if (import.meta.client) {
-    window.removeEventListener('keydown', onComposerKeydown);
-  }
-});
-
 async function onSend(): Promise<void> {
-  if (!props.cardId || sendBlocked.value) {
+  if (!props.cardId || sendBlocked.value || sending.value || text.value.trim().length === 0) {
     return;
   }
 
-  const message = await send(props.cardId, {
-    mine: props.mine,
-    to: selectedCall.value ?? '',
-    text: text.value,
-  });
+  sending.value = true;
 
-  if (!message) {
-    return;
+  try {
+    const message = await send(props.cardId, {
+      mine: props.mine,
+      to: selectedCall.value ?? '',
+      text: text.value,
+    });
+
+    if (!message) {
+      return;
+    }
+
+    if (message.status !== 'blocked') {
+      text.value = '';
+    }
+
+    openCall(message.other);
+  } catch (cause) {
+    toast.add({
+      title: 'APRS message not sent',
+      description: cause instanceof Error ? cause.message : String(cause),
+      color: 'error',
+      icon: 'i-lucide-circle-alert',
+    });
+  } finally {
+    sending.value = false;
   }
-
-  openCall(message.other);
 }
+
+defineExpose({ openCall });
 
 function onCancel(key: string): void {
   if (!props.cardId) {
@@ -309,11 +325,18 @@ function onCancel(key: string): void {
 
           <div v-if="selectedCall" class="grid gap-2 border-t border-default pt-3">
             <UFormField label="Message" :description="`${text.length}/${APRS_MESSAGE_TEXT_MAX}`">
-              <UTextarea v-model="text" class="w-full" :rows="2" :maxlength="APRS_MESSAGE_TEXT_MAX" placeholder="Message text" />
+              <UTextarea
+                v-model="text"
+                class="w-full"
+                :rows="2"
+                :maxlength="APRS_MESSAGE_TEXT_MAX"
+                placeholder="Message text"
+                @keydown="onComposerKeydown"
+              />
             </UFormField>
             <div class="flex items-center justify-between gap-2">
               <RadioStatusPill kind="neutral" :label="retryBadge" />
-              <span class="text-xs text-muted">⌘↩ send</span>
+              <span class="text-xs text-muted">{{ sendShortcutLabel }}</span>
               <div class="flex shrink-0 items-center gap-2">
                 <button
                   v-if="sendBlocked"
@@ -328,7 +351,8 @@ function onCancel(key: string): void {
                   color="primary"
                   icon="i-lucide-send"
                   label="Send"
-                  :disabled="!cardId || !!sendBlocked"
+                  :loading="sending"
+                  :disabled="!cardId || !!sendBlocked || text.trim().length === 0"
                   :aria-describedby="sendBlockId"
                   @click="onSend"
                 />

@@ -128,26 +128,95 @@ export interface AprsMapFeatureProperties {
   selected: 0 | 1;
   /** MapLibre paint key: direct, digi, or none. */
   heard: 'direct' | 'digi' | 'none';
-  /** Non-color marker shape glyph (direct ●, digi ◆, other ▲). */
-  markerGlyph: string;
+  /** Non-color marker shape image id (direct circle, digi diamond, other triangle, own ring). */
+  markerIcon: AprsMapMarkerShape;
   /** 1 when last heard is older than 24 hours (not applied to the own-beacon layer). */
   stale: 0 | 1;
 }
 
-export function aprsMapMarkerGlyph(heard: 'direct' | 'digi' | 'none', ownBeacon = false): string {
+export type AprsMapMarkerShape = 'aprs-shape-direct' | 'aprs-shape-digi' | 'aprs-shape-other' | 'aprs-shape-own';
+
+export const APRS_MAP_MARKER_SHAPES: readonly AprsMapMarkerShape[] = [
+  'aprs-shape-direct',
+  'aprs-shape-digi',
+  'aprs-shape-other',
+  'aprs-shape-own',
+];
+
+/** Legend glyph for each marker shape, matching the bitmap drawn on the map. */
+export const APRS_MAP_MARKER_LEGEND_GLYPH: Record<AprsMapMarkerShape, string> = {
+  'aprs-shape-direct': '●',
+  'aprs-shape-digi': '◆',
+  'aprs-shape-other': '▲',
+  'aprs-shape-own': '◎',
+};
+
+export function aprsMapMarkerShape(heard: 'direct' | 'digi' | 'none', ownBeacon = false): AprsMapMarkerShape {
   if (ownBeacon) {
-    return '◎';
+    return 'aprs-shape-own';
   }
 
   if (heard === 'direct') {
-    return '●';
+    return 'aprs-shape-direct';
   }
 
   if (heard === 'digi') {
-    return '◆';
+    return 'aprs-shape-digi';
   }
 
-  return '▲';
+  return 'aprs-shape-other';
+}
+
+/**
+ * RGBA bitmap for a marker shape: white fill with a dark outline so the shape reads on any circle color.
+ * Drawn in code (no font glyphs or canvas) so it works with every basemap style and in tests.
+ */
+export function aprsMapMarkerImage(
+  shape: AprsMapMarkerShape,
+  size = 24,
+): { width: number; height: number; data: Uint8Array } {
+  const data = new Uint8Array(size * size * 4);
+  const center = (size - 1) / 2;
+  const outer = size / 2 - 1;
+  const outline = Math.max(1.5, size / 12);
+  const inside = (x: number, y: number, inset: number): boolean => {
+    const dx = x - center;
+    const dy = y - center;
+    const r = outer - inset;
+
+    if (shape === 'aprs-shape-direct') {
+      return Math.hypot(dx, dy) <= r * 0.75;
+    }
+
+    if (shape === 'aprs-shape-digi') {
+      return Math.abs(dx) + Math.abs(dy) <= r;
+    }
+
+    if (shape === 'aprs-shape-other') {
+      const top = center - r * 0.85;
+      const bottom = center + r * 0.7;
+
+      return y >= top && y <= bottom && Math.abs(dx) <= ((y - top) / (bottom - top)) * r * 0.95;
+    }
+
+    const distance = Math.hypot(dx, dy);
+
+    return distance <= r * 0.8 && distance >= r * 0.8 - (size / 6 - inset);
+  };
+
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const offset = (y * size + x) * 4;
+
+      if (inside(x, y, outline)) {
+        data.set([248, 250, 252, 255], offset);
+      } else if (inside(x, y, 0)) {
+        data.set([15, 23, 42, 255], offset);
+      }
+    }
+  }
+
+  return { width: size, height: size, data };
 }
 
 export interface AprsMapFeature {
@@ -233,7 +302,7 @@ export function aprsMapFeatures(
         lastHeardAt: station.position?.heardAt ?? station.lastHeardAt,
         selected: station.callsign === selectedCall ? 1 : 0,
         heard: aprsMapHeardProperty(aprsStationHeardStatus(station, nowMs)),
-        markerGlyph: aprsMapMarkerGlyph(aprsMapHeardProperty(aprsStationHeardStatus(station, nowMs))),
+        markerIcon: aprsMapMarkerShape(aprsMapHeardProperty(aprsStationHeardStatus(station, nowMs))),
         stale: isAprsStationStale(station.lastHeardAt, nowMs) ? 1 : 0,
       },
     });
@@ -307,7 +376,7 @@ export function aprsMapOwnBeaconFeature(position: AprsMapOwnBeaconPosition | und
       lastHeardAt: '',
       selected: 0,
       heard: 'none',
-      markerGlyph: aprsMapMarkerGlyph('none', true),
+      markerIcon: aprsMapMarkerShape('none', true),
       stale: 0,
     },
   };
@@ -315,20 +384,16 @@ export function aprsMapOwnBeaconFeature(position: AprsMapOwnBeaconPosition | und
 
 export function aprsMapMarkerShapeLayout(): NonNullable<SymbolLayerSpecification['layout']> {
   return {
-    'text-field': ['get', 'markerGlyph'],
-    'text-font': ['Noto Sans Bold'],
-    'text-size': ['interpolate', ['linear'], ['zoom'], 8, 14, 14, 18],
-    'text-allow-overlap': true,
-    'text-ignore-placement': true,
+    'icon-image': ['get', 'markerIcon'],
+    'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.45, 14, 0.6],
+    'icon-allow-overlap': true,
+    'icon-ignore-placement': true,
   };
 }
 
 export function aprsMapMarkerShapePaint(): NonNullable<SymbolLayerSpecification['paint']> {
   return {
-    'text-color': '#f8fafc',
-    'text-halo-color': '#0f172a',
-    'text-halo-width': 1.5,
-    'text-opacity': aprsStationStalePaintOpacity(),
+    'icon-opacity': aprsStationStalePaintOpacity(),
   };
 }
 

@@ -60,20 +60,8 @@ export function packetMonitorChipMatches(row: PacketMonitorRow, chip: PacketMoni
   }
 
   if (chip === 'UI') {
-    return row.control === 'UI' || row.group === 'U' && row.control === 'UI';
+    return row.control === 'UI';
   }
 
-  if (chip === 'I') {
-    return row.group === 'I';
-  }
-
-  if (chip === 'S') {
-    return row.group === 'S';
-  }
-
-  if (chip === 'U') {
-    return row.group === 'U';
-  }
-
-  return true;
+  return row.group === chip;
 }

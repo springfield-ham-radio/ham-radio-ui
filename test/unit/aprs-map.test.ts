@@ -551,7 +551,8 @@ describe('APRS map click-only details wiring', () => {
     expect(radioAprs).toContain('filterAprsStations');
     expect(radioAprs).toContain('UiSegmented');
     expect(radioAprs).not.toContain('APRS_MAP_HEARD_LEGEND_FOOTNOTE');
-    expect(radioAprs).toContain('aprsHeardBadgeText');
+    expect(radioAprs).toContain('aprsStaleBadgeVisible');
+    expect(radioAprs).not.toContain('aprsHeardBadgeText');
     expect(radioAprs).toContain(':now-ms="aprsNowMs"');
   });
 

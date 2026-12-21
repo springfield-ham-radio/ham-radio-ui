@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PacketSettings } from '~/utils/packet-settings';
 
-const props = defineProps<{
+defineProps<{
   settings: PacketSettings;
   cardId?: string;
 }>();
@@ -15,19 +15,30 @@ const moduloItems = [
   { label: '128 (AX.25 2.2)', value: 128 },
 ];
 
-function onNumber(key: 'paclen' | 'maxframe' | 't1Ms' | 'n2', value: string | number): void {
-  emit('update', { [key]: Number(value) });
+/** Commit on change (blur/Enter); per-keystroke updates would clamp partial numbers like "2" of "256". */
+function onNumber(key: 'paclen' | 'maxframe' | 't1Ms' | 'n2', event: Event): void {
+  const input = event.target;
+
+  if (!(input instanceof HTMLInputElement) || input.value.trim() === '') {
+    return;
+  }
+
+  const value = Number(input.value);
+
+  if (Number.isFinite(value)) {
+    emit('update', { [key]: value });
+  }
 }
 </script>
 
 <template>
   <UPopover :content="{ side: 'bottom', align: 'end' }">
-    <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-settings" label="⚙ AX.25 Settings" />
+    <UButton size="xs" color="neutral" variant="outline" label="⚙ AX.25 Settings" />
     <template #content>
-      <div class="v4-radio-popover v4-ax25-settings-popover grid gap-3 p-3">
+      <div class="v4-radio-popover v4-ax25-settings-popover grid w-80 gap-3 p-3">
         <p class="v4-radio-popover__section-title">Link parameters</p>
-        <div class="grid gap-2 @min-[20rem]:grid-cols-2">
-          <UFormField label="Modulo">
+        <div class="grid grid-cols-2 gap-2">
+          <UFormField label="Modulo" class="col-span-2">
             <USelect
               :model-value="settings.modulo"
               :items="moduloItems"
@@ -37,16 +48,16 @@ function onNumber(key: 'paclen' | 'maxframe' | 't1Ms' | 'n2', value: string | nu
             />
           </UFormField>
           <UFormField label="Paclen">
-            <UInput :model-value="settings.paclen" type="number" class="tabular-nums" @update:model-value="onNumber('paclen', $event)" />
+            <UInput :model-value="settings.paclen" type="number" inputmode="numeric" class="w-full tabular-nums" @change="onNumber('paclen', $event)" />
           </UFormField>
           <UFormField label="Maxframe">
-            <UInput :model-value="settings.maxframe" type="number" class="tabular-nums" @update:model-value="onNumber('maxframe', $event)" />
+            <UInput :model-value="settings.maxframe" type="number" inputmode="numeric" class="w-full tabular-nums" @change="onNumber('maxframe', $event)" />
           </UFormField>
           <UFormField label="T1 ms">
-            <UInput :model-value="settings.t1Ms" type="number" class="tabular-nums" @update:model-value="onNumber('t1Ms', $event)" />
+            <UInput :model-value="settings.t1Ms" type="number" inputmode="numeric" class="w-full tabular-nums" @change="onNumber('t1Ms', $event)" />
           </UFormField>
           <UFormField label="N2">
-            <UInput :model-value="settings.n2" type="number" class="tabular-nums" @update:model-value="onNumber('n2', $event)" />
+            <UInput :model-value="settings.n2" type="number" inputmode="numeric" class="w-full tabular-nums" @change="onNumber('n2', $event)" />
           </UFormField>
         </div>
         <USwitch

@@ -31,7 +31,7 @@ const emit = defineEmits<{
   transmit: [transmit: boolean];
   log: [];
   setControl: [];
-  focusBand: [band: 0 | 1];
+  focusBand: [band: 0 | 1 | undefined];
 }>();
 
 const role = computed(() => catVfoRole(props.vfo, props.controlBand));
@@ -42,6 +42,7 @@ const editorsDisabled = computed(() => props.disabled || props.vfo.readOnly === 
 
 const modeItems = computed(() => props.modes.map((mode) => ({ label: mode, value: mode })));
 const powerItems = computed(() => props.powers.map((power) => ({ label: power, value: power })));
+const stepItems = CAT_TUNING_STEPS_HZ.map((value) => ({ label: CAT_TUNING_STEP_LABELS[value], value }));
 const useModeSegmented = computed(() => props.modes.length > 0 && props.modes.length <= 4);
 const usePowerSegmented = computed(() => props.powers.length > 0 && props.powers.length <= 4);
 
@@ -65,6 +66,17 @@ function applyFrequency(): void {
 
   frequencyDirty.value = false;
   emit('frequency', frequencyHz);
+}
+
+function onFocusOut(event: FocusEvent): void {
+  const card = event.currentTarget;
+  const next = event.relatedTarget;
+
+  if (card instanceof HTMLElement && next instanceof Node && card.contains(next)) {
+    return;
+  }
+
+  emit('focusBand', undefined);
 }
 
 function nudge(direction: -1 | 1): void {
@@ -101,7 +113,8 @@ function onPttUp(): void {
     tabindex="0"
     :data-vfo-band="vfo.band"
     :aria-label="`VFO ${vfo.label}`"
-    @focus="emit('focusBand', vfo.band)"
+    @focusin="emit('focusBand', vfo.band)"
+    @focusout="onFocusOut"
   >
     <div class="v4-vfo-card__header flex items-start justify-between gap-2">
       <div>
@@ -111,10 +124,7 @@ function onPttUp(): void {
           <span class="text-base font-medium text-muted">MHz</span>
         </p>
       </div>
-      <RadioStatusPill
-        :kind="isControl ? 'cat-active' : 'neutral'"
-        :label="isControl ? '▲ TX / CTRL' : '○ RX ONLY'"
-      />
+      <RadioStatusPill :kind="isControl ? 'ctrl' : 'rx-only'" :label="isControl ? 'TX / CTRL' : 'RX ONLY'" />
     </div>
 
     <CatSMeter :signal="vfo.signal" :busy="vfo.busy" />
@@ -155,7 +165,7 @@ function onPttUp(): void {
         <UiSegmented
           v-model="stepHz"
           aria-label="Frequency step"
-          :items="CAT_TUNING_STEPS_HZ.map((value) => ({ label: CAT_TUNING_STEP_LABELS[value], value }))"
+          :items="stepItems"
         />
       </UFormField>
     </div>
@@ -166,6 +176,7 @@ function onPttUp(): void {
           v-if="useModeSegmented"
           :model-value="vfo.mode"
           aria-label="Mode"
+          :disabled="editorsDisabled"
           :items="modeItems"
           @update:model-value="emit('mode', $event)"
         />
@@ -183,6 +194,7 @@ function onPttUp(): void {
           v-if="usePowerSegmented"
           :model-value="vfo.power ?? powers[0] ?? ''"
           aria-label="Power"
+          :disabled="editorsDisabled"
           :items="powerItems"
           @update:model-value="emit('power', $event)"
         />
@@ -201,7 +213,7 @@ function onPttUp(): void {
     <div class="flex flex-wrap items-center gap-2">
       <template v-if="isControl">
         <UTooltip text="CAT TX/RX keys the radio microphone, not the DATA port.">
-          <RadioStatusPill kind="stale" label="⚠ Mic audio" />
+          <RadioStatusPill kind="warning" label="Mic audio" tabindex="0" />
         </UTooltip>
         <UButton
           :color="transmitting ? 'error' : 'neutral'"
@@ -219,7 +231,7 @@ function onPttUp(): void {
         color="neutral"
         variant="outline"
         icon="i-lucide-arrow-up"
-        :label="`↑ Set VFO ${vfo.label} as TX / CTRL`"
+        :label="`Set VFO ${vfo.label} as TX / CTRL`"
         :disabled="disabled"
         @click="emit('setControl')"
       />

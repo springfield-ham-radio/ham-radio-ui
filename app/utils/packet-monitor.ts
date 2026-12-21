@@ -7,7 +7,7 @@ import { formatAx25Call } from '~/utils/aprs-ax25';
 import type { TimeDisplaySettings } from '~/utils/time-display';
 import { formatTime } from '~/utils/time-format';
 import { encodeAx25Frame } from '~/utils/packet-ax25';
-import type { PacketMonitorChipFilter } from '~/utils/packet-monitor-ui';
+import { packetMonitorChipMatches, type PacketMonitorChipFilter } from '~/utils/packet-monitor-ui';
 import {
   ax25ControlLabel,
   ax25InfoHex,
@@ -178,7 +178,7 @@ export function filterPacketRows(
 
   return rows.filter((row) => {
     const typeOk = chip
-      ? (chip === 'all' || (chip === 'UI' ? row.control === 'UI' : row.group === chip))
+      ? packetMonitorChipMatches(row, chip)
       : type === 'all' || row.control === type || row.group === type;
     const callOk = query.length === 0
       || row.source.toUpperCase().includes(query)

@@ -19,10 +19,12 @@ export function packetHexDumpLines(payload: Uint8Array, bytesPerLine = 16): Pack
   return lines;
 }
 
-export function packetHexDumpCopyText(lines: readonly PacketHexDumpLine[]): string {
-  return lines.map((line) => `${line.offset.toString(16).padStart(4, '0').toUpperCase()}  ${line.hex.padEnd(bytesPerLineHexWidth())}  ${line.ascii}`).join('\n');
+export function packetHexDumpOffset(offset: number): string {
+  return offset.toString(16).padStart(4, '0').toUpperCase();
 }
 
-function bytesPerLineHexWidth(bytesPerLine = 16): number {
-  return bytesPerLine * 3 - 1;
+export function packetHexDumpCopyText(lines: readonly PacketHexDumpLine[], bytesPerLine = 16): string {
+  const hexWidth = bytesPerLine * 3 - 1;
+
+  return lines.map((line) => `${packetHexDumpOffset(line.offset)}  ${line.hex.padEnd(hexWidth)}  ${line.ascii}`).join('\n');
 }

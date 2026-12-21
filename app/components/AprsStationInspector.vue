@@ -13,17 +13,20 @@ import {
 import { aprsHeardDetailPrimary, aprsHeardDetailSecondary } from '~/utils/aprs-heard';
 import { aprsWeatherLines } from '~/utils/aprs-display';
 import { APRS_MESSAGE_TEXT_MAX } from '~/utils/aprs-message';
+import { aprsHopsLabel } from '~/utils/radio-status-pill';
 import type { AprsStation } from '~/utils/aprs-stations';
 
 const props = defineProps<{
   station?: AprsStation;
   nowMs: number;
-  mine: string;
-  messageTo?: string;
+  /** Undefined when VFO A can be tuned; otherwise the reason shown on the disabled button. */
+  tuneBlock?: string;
+  sending?: boolean;
 }>();
 
 const emit = defineEmits<{
   message: [callsign: string];
+  quickMessage: [callsign: string, text: string];
   showOnMap: [callsign: string];
   logQso: [station: AprsStation];
   tuneFrequency: [frequencyHz: number];
@@ -37,7 +40,8 @@ const heardPrimary = computed(() => (props.station ? aprsHeardDetailPrimary(prop
 const heardSecondary = computed(() => (props.station ? aprsHeardDetailSecondary(props.station, props.nowMs) : undefined));
 const weather = computed(() => (props.station?.weather ? aprsWeatherLines(props.station.weather.value) : []));
 const quickMessage = ref('');
-const quickMessageTarget = computed(() => props.messageTo ?? props.station?.callsign ?? '');
+const quickMessageTarget = computed(() => props.station?.callsign ?? '');
+const toast = useToast();
 
 watch(
   () => props.station?.callsign,
@@ -46,28 +50,28 @@ watch(
   },
 );
 
-async function copyCoordinates(): Promise<void> {
-  if (!coordinates.value || !import.meta.client) {
+async function copyText(text: string | undefined, label: string): Promise<void> {
+  if (!text || !import.meta.client) {
     return;
   }
 
-  await navigator.clipboard.writeText(coordinates.value);
-}
-
-async function copyRaw(): Promise<void> {
-  if (!props.station || !import.meta.client) {
-    return;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.add({ title: `${label} copied`, icon: 'i-lucide-clipboard-check' });
+  } catch {
+    toast.add({ title: `Could not copy ${label.toLowerCase()}`, color: 'error', icon: 'i-lucide-circle-alert' });
   }
-
-  await navigator.clipboard.writeText(props.station.lastPacket.raw);
 }
 
 function submitQuickMessage(): void {
-  if (!quickMessageTarget.value || quickMessage.value.trim().length === 0) {
+  const text = quickMessage.value.trim();
+
+  if (!quickMessageTarget.value || text.length === 0 || props.sending) {
     return;
   }
 
-  emit('message', quickMessageTarget.value);
+  emit('quickMessage', quickMessageTarget.value, text);
+  quickMessage.value = '';
 }
 </script>
 
@@ -75,7 +79,7 @@ function submitQuickMessage(): void {
   <div v-if="!station" class="text-sm text-muted">
     Select a station after a packet is decoded.
   </div>
-  <div v-else class="flex min-h-0 flex-col gap-3">
+  <div v-else class="@container flex min-h-0 flex-col gap-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="truncate font-mono text-base font-medium text-highlighted">{{ station.callsign }}</h3>
       <div class="flex flex-wrap gap-1.5">
@@ -104,10 +108,10 @@ function submitQuickMessage(): void {
       <div class="v4-radio-card-frame p-2 text-xs">
         <p class="mb-1 font-medium text-muted">Heard path</p>
         <div class="flex flex-wrap items-center gap-1">
-          <RadioStatusPill v-if="heardStatus === 'direct'" kind="direct" label="◎ Direct" />
-          <RadioStatusPill v-else-if="heardStatus === 'digipeated'" kind="hops" :label="`↪ ${aprsHopCount(station)} hop${aprsHopCount(station) === 1 ? '' : 's'}`" />
+          <RadioStatusPill v-if="heardStatus === 'direct'" kind="direct" label="Direct" />
+          <RadioStatusPill v-else-if="heardStatus === 'digipeated'" kind="hops" :label="aprsHopsLabel(aprsHopCount(station))" />
           <RadioStatusPill v-else-if="heardStatus === 'internet'" kind="neutral" label="Internet" />
-          <RadioStatusPill v-if="aprsStaleBadgeVisible(station, nowMs)" kind="stale" label="◷ Stale" />
+          <RadioStatusPill v-if="aprsStaleBadgeVisible(station, nowMs)" kind="stale" label="Stale" />
         </div>
         <p v-if="heardPrimary" class="mt-1 text-muted">{{ heardPrimary }}</p>
         <p v-if="heardSecondary" class="text-muted">{{ heardSecondary }}</p>
@@ -117,7 +121,7 @@ function submitQuickMessage(): void {
         <p class="tabular-nums text-highlighted">{{ aprsRelativeAgeMinutes(station.lastHeardAt, nowMs) }}m ago</p>
         <p class="text-muted">{{ station.packetCount }} packets</p>
       </div>
-    </motion.div>
+    </div>
 
     <div v-if="station.comment || station.positionComment || weather.length > 0" class="v4-radio-card-frame p-3 text-sm">
       <p class="mb-2 font-medium text-highlighted">Comment</p>
@@ -125,22 +129,25 @@ function submitQuickMessage(): void {
       <p v-if="station.positionComment" class="text-muted">{{ station.positionComment.value }}</p>
       <p v-for="line in weather" :key="line" class="text-muted">{{ line }}</p>
       <div class="mt-2 flex flex-wrap gap-2">
-        <UButton
-          v-if="commentFrequencyHz"
-          size="xs"
-          color="primary"
-          variant="soft"
-          :label="`Tune VFO A → ${(commentFrequencyHz / 1_000_000).toFixed(3)} MHz`"
-          @click="emit('tuneFrequency', commentFrequencyHz)"
-        />
-        <UButton v-if="coordinates" size="xs" color="neutral" variant="outline" label="Copy coordinates" @click="copyCoordinates" />
+        <UTooltip v-if="commentFrequencyHz" :text="tuneBlock ?? ''" :disabled="!tuneBlock">
+          <UButton
+            size="xs"
+            color="primary"
+            variant="soft"
+            class="tabular-nums"
+            :label="`Tune VFO A → ${(commentFrequencyHz / 1_000_000).toFixed(3)} MHz`"
+            :disabled="Boolean(tuneBlock)"
+            @click="emit('tuneFrequency', commentFrequencyHz)"
+          />
+        </UTooltip>
+        <UButton v-if="coordinates" size="xs" color="neutral" variant="outline" label="Copy coordinates" @click="copyText(coordinates, 'Coordinates')" />
       </div>
-    </motion.div>
+    </div>
 
     <div class="v4-radio-card-frame p-3">
       <div class="mb-2 flex items-center justify-between gap-2">
         <p class="text-sm font-medium text-highlighted">Latest raw AX.25 frame</p>
-        <UButton size="xs" color="neutral" variant="ghost" label="Copy raw" @click="copyRaw" />
+        <UButton size="xs" color="neutral" variant="ghost" label="Copy raw" @click="copyText(station.lastPacket.raw, 'Raw frame')" />
       </div>
       <p class="v4-aprs-inspector-raw break-all">
         <span
@@ -164,7 +171,13 @@ function submitQuickMessage(): void {
         :disabled="!quickMessageTarget"
       />
       <span class="shrink-0 text-xs tabular-nums text-muted">{{ quickMessage.length }}/{{ APRS_MESSAGE_TEXT_MAX }}</span>
-      <UButton type="submit" size="sm" label="Send" :disabled="!quickMessageTarget || quickMessage.trim().length === 0" />
+      <UButton
+        type="submit"
+        size="sm"
+        label="Send"
+        :loading="sending"
+        :disabled="!quickMessageTarget || quickMessage.trim().length === 0"
+      />
     </form>
   </div>
 </template>

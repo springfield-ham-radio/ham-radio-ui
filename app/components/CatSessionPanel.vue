@@ -19,7 +19,7 @@ const emit = defineEmits<{
   transmit: [transmit: boolean];
   log: [vfo: CatVfo];
   setControl: [band: 0 | 1];
-  focusBand: [band: 0 | 1];
+  focusBand: [band: 0 | 1 | undefined];
 }>();
 </script>
 

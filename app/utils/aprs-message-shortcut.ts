@@ -1,21 +1,16 @@
-import { isOverlayOpenInDocument, isTypingTarget } from '~/utils/keyboard-typing-target';
-
+/** ⌘↩ / Ctrl+Enter inside the APRS message composer. Bind on the composer itself, not on window. */
 export function aprsMessageSendShortcut(event: KeyboardEvent): boolean {
-  if (!(event.metaKey || event.ctrlKey) || event.key !== 'Enter') {
+  if (!(event.metaKey || event.ctrlKey) || event.key !== 'Enter' || event.isComposing || event.repeat) {
     return false;
   }
 
-  if (isOverlayOpenInDocument()) {
-    return false;
-  }
+  event.preventDefault();
 
-  if (isTypingTarget(event.target)) {
-    event.preventDefault();
+  return true;
+}
 
-    return true;
-  }
-
-  return false;
+export function aprsMessageSendShortcutLabel(mac: boolean): string {
+  return mac ? '⌘↩ send' : 'Ctrl+Enter send';
 }
 
 export function aprsMessageRetryBadgeLabel(attempts: number, retrySeconds: number): string {

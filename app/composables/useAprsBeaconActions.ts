@@ -1,47 +1,80 @@
 import { canonicalAx25Call } from '~/utils/aprs-ax25';
 import type { SavedRadioAprsBeacon } from '~/utils/aprs-beacon';
 
-export function useAprsBeaconActions(cardId: MaybeRefOrGetter<string | undefined>, mine: Ref<string>) {
+export function aprsLastBeaconLabel(lastBeaconAt: number | undefined, nowMs: number): string | undefined {
+  if (lastBeaconAt === undefined) {
+    return undefined;
+  }
+
+  const minutes = Math.max(0, Math.round((nowMs - lastBeaconAt) / 60_000));
+
+  return minutes === 0 ? 'Last just now' : `Last ${minutes}m ago`;
+}
+
+export function useAprsBeaconActions(
+  cardId: MaybeRefOrGetter<string | undefined>,
+  mine: Ref<string>,
+  nowMs: Ref<number>,
+) {
   const host = useAprsHost();
+  const toast = useToast();
   const { radioById } = useSavedRadios();
   const snapshot = computed(() => {
     const id = toValue(cardId);
 
     return id ? host.snapshots.value[id] : undefined;
   });
+  const settings = computed<SavedRadioAprsBeacon | undefined>(() => radioById(toValue(cardId))?.aprsBeacon);
+  const sending = ref(false);
 
-  const lastBeaconLabel = computed(() => {
-    const at = snapshot.value?.lastBeaconAt;
+  const lastBeaconLabel = computed(() => aprsLastBeaconLabel(snapshot.value?.lastBeaconAt, nowMs.value));
 
-    if (!at) {
-      return 'Last —';
+  /** Why Beacon now is unavailable, or undefined when it can send. */
+  const beaconBlock = computed(() => {
+    if (canonicalAx25Call(mine.value) === undefined) {
+      return 'Set My callsign to beacon.';
     }
 
-    const minutes = Math.max(0, Math.round((Date.now() - at) / 60_000));
+    if (!settings.value) {
+      return 'Set the beacon position and symbol first.';
+    }
 
-    return minutes === 0 ? 'Last just now' : `Last ${minutes}m ago`;
+    return undefined;
   });
 
   async function beaconNow(): Promise<void> {
     const id = toValue(cardId);
+    const beacon = settings.value;
 
-    if (!id || canonicalAx25Call(mine.value) === undefined) {
+    if (!id || !beacon || beaconBlock.value || sending.value) {
       return;
     }
 
-    const radio = radioById(id);
-    const settings: SavedRadioAprsBeacon | undefined = radio?.aprsBeacon;
+    sending.value = true;
 
-    if (!settings) {
-      return;
+    try {
+      const result = await host.sendBeacon(id, { mine: mine.value, settings: beacon });
+
+      if (!result.ok) {
+        toast.add({ title: 'Beacon not sent', description: result.detail, color: 'warning', icon: 'i-lucide-radio-tower' });
+      }
+    } catch (cause) {
+      toast.add({
+        title: 'Beacon not sent',
+        description: cause instanceof Error ? cause.message : String(cause),
+        color: 'error',
+        icon: 'i-lucide-circle-alert',
+      });
+    } finally {
+      sending.value = false;
     }
-
-    await host.sendBeacon(id, { mine: mine.value, settings });
   }
 
   return {
     snapshot,
     lastBeaconLabel,
+    beaconBlock,
+    beaconSending: sending,
     beaconNow,
   };
 }

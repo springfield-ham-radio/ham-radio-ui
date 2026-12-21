@@ -13,3 +13,12 @@ export function runtimePlatform(): string | undefined {
     return undefined;
   }
 }
+
+/** True when shortcut hints should use macOS glyphs (⌘) instead of Ctrl. */
+export function macKeyboardUi(): boolean {
+  if (!import.meta.client) {
+    return false;
+  }
+
+  return runtimePlatform() === 'macos' || (!isTauriRuntime() && navigator.platform.includes('Mac'));
+}

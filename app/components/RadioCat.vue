@@ -118,6 +118,11 @@ const catTelemetry = computed(() => {
 
   return `VFO ${vfo.label} ${formatFrequencyMHz(vfo.frequencyHz)} · ${vfo.mode}`;
 });
+const savedPortLabel = computed(() => {
+  const port = savedRadio.value?.serialPort?.trim();
+
+  return port ? serialPortLabel(port, readSerialPortSettings().portAliases) : undefined;
+});
 const portLabel = computed(() => {
   const port = primaryRadio.value?.port ?? boundPort.value ?? savedRadio.value?.serialPort;
 
@@ -311,7 +316,7 @@ onMounted(() => {
     window.addEventListener('keydown', onCatKeydown);
   }
 
-  if (!props.savedRadioId && libraryChannels.value.length === 0) {
+  if (libraryChannels.value.length === 0) {
     void refresh().catch(() => undefined);
   }
 });
@@ -331,22 +336,25 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
-    <ContentToolbar v-if="cardConnected" variant="radio-subbar" class="v4-shell">
+    <ContentToolbar variant="radio-subbar">
       <template #start>
-        <span v-if="catTelemetry" class="truncate text-sm font-medium tabular-nums text-highlighted">{{ catTelemetry }}</span>
+        <span v-if="catTelemetry" class="truncate font-mono text-sm font-medium tabular-nums text-highlighted">{{ catTelemetry }}</span>
+        <span v-else class="truncate text-sm text-muted">{{ savedRadio?.name ?? 'Live CAT' }}</span>
         <UButton
-          v-if="bandControlSupported"
+          v-if="cardConnected && bandControlSupported"
           color="neutral"
           variant="ghost"
           size="xs"
           label="⇄ Swap A↔B"
+          :disabled="primaryRadio?.busy || primaryRadio?.status.transmitting"
           @click="primaryRadio && onSwap(primaryRadio.port)"
         />
       </template>
       <template #end>
-        <RadioStatusPill v-if="portLabel" kind="cat-active" :label="`● CAT Active · ${portLabel}`" />
+        <RadioStatusPill v-if="cardConnected && portLabel" kind="cat-active" :label="`CAT Active · ${portLabel}`" />
+        <RadioStatusPill v-else-if="!cardConnected" kind="offline" label="CAT Offline" />
         <UButton
-          v-if="!savedRadioId"
+          v-if="cardConnected && !savedRadioId"
           color="neutral"
           variant="ghost"
           size="xs"
@@ -389,6 +397,7 @@ onBeforeUnmount(() => {
         <RadioOfflineConnect
           v-else-if="!cardConnected"
           :radio-name="savedRadio?.name ?? 'radio'"
+          :port-label="savedPortLabel"
           :loading="connecting"
           :show-choose-port="Boolean(savedRadioId)"
           description="Connect to control VFO, mode, power, and PTT."

@@ -11,6 +11,8 @@ import {
   aprsMapBounds,
   aprsMapClickResult,
   aprsMapFeatures,
+  APRS_MAP_MARKER_SHAPES,
+  aprsMapMarkerImage,
   aprsMapMarkerShapeLayout,
   aprsMapMarkerShapePaint,
   aprsMapOwnBeaconFeature,
@@ -137,7 +139,6 @@ function ensureLayers(instance: MapLibreMap): void {
       paint: {
         ...aprsStationCirclePaint(),
         'circle-radius': ['case', ['==', ['get', 'selected'], 1], 10, 8],
-        'circle-opacity': 0.35,
       },
     });
   }
@@ -176,10 +177,7 @@ function ensureOwnLayers(instance: MapLibreMap): void {
       id: OWN_CIRCLE_ID,
       type: 'circle',
       source: OWN_SOURCE_ID,
-      paint: {
-        ...aprsOwnBeaconCirclePaint(),
-        'circle-opacity': 0.35,
-      },
+      paint: aprsOwnBeaconCirclePaint(),
     });
   }
 
@@ -204,7 +202,17 @@ function ensureOwnLayers(instance: MapLibreMap): void {
   }
 }
 
+/** Style changes drop images, so this runs before the shape layers on every style load. */
+function ensureMarkerImages(instance: MapLibreMap): void {
+  for (const shape of APRS_MAP_MARKER_SHAPES) {
+    if (!instance.hasImage(shape)) {
+      instance.addImage(shape, aprsMapMarkerImage(shape, 24), { pixelRatio: 1 });
+    }
+  }
+}
+
 function setData(instance: MapLibreMap): void {
+  ensureMarkerImages(instance);
   ensureLayers(instance);
   ensureOwnLayers(instance);
   geoJsonSource(instance)?.setData(collection.value);

@@ -9,16 +9,19 @@ const props = defineProps<{
 const activeCount = computed(() => sMeterSegmentCount(props.signal));
 const readout = computed(() => formatSMeterReadout(props.signal, props.busy));
 const meterId = useId();
+const reported = computed(() => props.signal !== undefined);
 </script>
 
 <template>
   <div>
     <div
+      v-if="reported"
       class="v4-cat-smeter"
       role="meter"
       :aria-valuemin="0"
       :aria-valuemax="13"
       :aria-valuenow="activeCount"
+      :aria-valuetext="readout"
       :aria-labelledby="meterId"
     >
       <span

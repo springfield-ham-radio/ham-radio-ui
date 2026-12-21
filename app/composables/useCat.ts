@@ -305,6 +305,17 @@ export function useCat() {
 
     await setFrequency(port, a.band, b.frequencyHz);
     await setFrequency(port, b.band, a.frequencyHz);
+
+    if (a.mode !== b.mode) {
+      if ((a.modes ?? radio.status.modes).includes(b.mode)) {
+        await setMode(port, a.band, b.mode);
+      }
+
+      if ((b.modes ?? radio.status.modes).includes(a.mode)) {
+        await setMode(port, b.band, a.mode);
+      }
+    }
+
     await poll(port);
   }
 

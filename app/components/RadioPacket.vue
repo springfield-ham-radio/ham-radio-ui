@@ -37,6 +37,7 @@ const { radioById } = useSavedRadios();
 const { configurations } = useRadio();
 const { choiceForRadio, identityFor } = useOperatorLicense();
 const route = useRoute();
+const toast = useToast();
 const fixture = computed(() => import.meta.dev && route.query.fixture === 'packet');
 const pane = ref<'monitor' | 'terminal'>('monitor');
 const peer = ref('');
@@ -207,14 +208,33 @@ async function onSend(): Promise<void> {
 }
 
 function onLineKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'ArrowUp' || lineHistory.value.length === 0) {
+  if ((event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || lineHistory.value.length === 0 || event.isComposing) {
+    return;
+  }
+
+  if (event.key === 'ArrowDown' && historyPointer.value < 0) {
     return;
   }
 
   event.preventDefault();
-  const nextIndex = historyPointer.value < 0
-    ? lineHistory.value.length - 1
-    : Math.max(0, historyPointer.value - 1);
+
+  if (event.key === 'ArrowUp') {
+    const nextIndex = historyPointer.value < 0
+      ? lineHistory.value.length - 1
+      : Math.max(0, historyPointer.value - 1);
+    historyPointer.value = nextIndex;
+    line.value = lineHistory.value[nextIndex] ?? '';
+    return;
+  }
+
+  const nextIndex = historyPointer.value + 1;
+
+  if (nextIndex >= lineHistory.value.length) {
+    historyPointer.value = -1;
+    line.value = '';
+    return;
+  }
+
   historyPointer.value = nextIndex;
   line.value = lineHistory.value[nextIndex] ?? '';
 }
@@ -244,15 +264,22 @@ function requestPacketConnect(): void {
   void aprsCard?.connectAprs('host');
 }
 
-watch(scrollbackLines, () => {
-  if (!terminalAutoscroll.value || !terminalStream.value) {
-    return;
-  }
+watch(
+  () => [scrollbackLines.value.length, scrollbackLines.value.at(-1)?.at] as const,
+  () => {
+    if (!terminalAutoscroll.value) {
+      return;
+    }
 
-  nextTick(() => {
-    terminalStream.value!.scrollTop = terminalStream.value!.scrollHeight;
-  });
-});
+    void nextTick(() => {
+      const stream = terminalStream.value;
+
+      if (stream) {
+        stream.scrollTop = stream.scrollHeight;
+      }
+    });
+  },
+);
 
 async function onCopy(): Promise<void> {
   if (!props.cardId || !import.meta.client) {
@@ -261,8 +288,15 @@ async function onCopy(): Promise<void> {
 
   const text = packet.copyText(props.cardId);
 
-  if (text.length > 0) {
+  if (text.length === 0) {
+    return;
+  }
+
+  try {
     await navigator.clipboard.writeText(text);
+    toast.add({ title: 'Frames copied', icon: 'i-lucide-clipboard-check' });
+  } catch {
+    toast.add({ title: 'Could not copy frames', color: 'error', icon: 'i-lucide-circle-alert' });
   }
 }
 
@@ -328,9 +362,9 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
       <template #identity>
         <div class="flex min-w-0 items-center gap-2">
           <UPopover :content="{ side: 'bottom', align: 'start' }">
-            <UButton size="xs" color="neutral" variant="outline" :label="`${myCall ?? 'My Call'} ▾`" class="max-w-[10rem] shrink-0 font-mono" />
+            <UButton size="xs" color="neutral" variant="outline" :label="`${myCall ?? 'My Call'} ▾`" class="max-w-[10rem] shrink-0 font-mono tabular-nums" />
             <template #content>
-              <div class="v4-radio-popover p-3">
+              <div class="v4-radio-popover w-56 p-3">
                 <p class="v4-radio-popover__section-title">My call</p>
                 <p class="mb-2 font-mono text-sm text-highlighted">{{ myCall ?? 'No callsign' }}</p>
                 <UFormField v-if="!ssidLocked" label="SSID">
@@ -361,25 +395,36 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
     >
       <RadioOfflineConnect
         v-if="savedRadio && aprsCard && !portOpen && !fixture"
+        compact
         :radio-name="savedRadio.name"
+        :port-label="aprsCard.portLabel"
         :loading="aprsCard.connecting"
-        :description="aprsCard.connectTooltip || 'Connect the KISS host session to monitor AX.25 frames and use the terminal.'"
+        :disabled="Boolean(aprsCard.connectTooltip)"
+        :disabled-reason="aprsCard.connectTooltip"
+        description="Connect the KISS host session to monitor AX.25 frames and use the terminal."
         @connect="requestPacketConnect"
       />
 
-      <div v-show="pane === 'monitor' && portOpen" class="v4-packet-monitor-wrap flex min-h-0 flex-1 flex-col overflow-hidden">
-        <p v-if="callTransmitNote" class="shrink-0 pb-1 text-xs text-muted">{{ callTransmitNote }}</p>
+      <div v-show="pane === 'monitor'" class="v4-packet-monitor-wrap flex min-h-0 flex-1 flex-col overflow-hidden">
         <div class="flex shrink-0 flex-wrap items-center gap-2 pb-2">
           <UInput
             :model-value="state?.filterCall ?? ''"
             placeholder="Filter callsign"
+            aria-label="Filter callsign"
             class="w-40 font-mono"
             size="sm"
             @update:model-value="onFilterCall"
           />
           <UiSegmented v-model="monitorChip" :items="PACKET_MONITOR_CHIP_ITEMS" aria-label="AX.25 frame filter" />
           <span class="text-xs tabular-nums text-muted">{{ frameCounterLabel }}</span>
-          <UButton size="xs" color="neutral" variant="outline" :label="state?.paused ? 'Resume' : '∥ Pause'" @click="props.cardId && packet.togglePause(props.cardId)" />
+          <UButton
+            size="xs"
+            color="neutral"
+            :variant="state?.paused ? 'soft' : 'outline'"
+            :label="state?.paused ? '▶ Resume' : '∥ Pause'"
+            :aria-pressed="state?.paused === true"
+            @click="props.cardId && packet.togglePause(props.cardId)"
+          />
           <UButton size="xs" color="neutral" variant="outline" label="Copy" icon="i-lucide-copy" @click="onCopy" />
           <UButton size="xs" color="neutral" variant="outline" label="× Clear" @click="props.cardId && packet.clearMonitor(props.cardId)" />
         </div>
@@ -408,7 +453,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
               >
                 <td class="px-2 py-1 whitespace-nowrap text-muted"><TimeText variant="time" :value="row.at" :seconds="true" /></td>
                 <td class="px-2 py-1 whitespace-nowrap">
-                  <RadioStatusPill :kind="row.dir === 'tx' ? 'tx' : 'rx'" :label="row.dir === 'tx' ? '↑ TX' : '↓ RX'" />
+                  <RadioStatusPill :kind="row.dir" :label="row.dir === 'tx' ? 'TX' : 'RX'" />
                 </td>
                 <td class="px-2 py-1 whitespace-nowrap">{{ row.source }}</td>
                 <td class="px-2 py-1 whitespace-nowrap">{{ row.destination }}</td>
@@ -439,36 +484,51 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
           v-if="selectedMonitorRow"
           :row="selectedMonitorRow"
           @open-terminal="openInspectorInTerminal"
+          @close="selectedMonitorRow = undefined"
         />
       </div>
 
-      <div v-show="pane === 'terminal' && portOpen" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-        <div class="v4-packet-terminal-bar flex shrink-0 flex-wrap items-center gap-2">
+      <div v-show="pane === 'terminal'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+        <div class="v4-packet-terminal-bar items-center gap-2 overflow-x-auto">
           <ConnectionStatusBadge :status="packetLinkConnection" size="sm" />
-          <UFormField label="Station" class="w-32" :error="peer.length > 0 && !peerReady ? 'Callsign' : undefined">
-            <UInput v-model="peer" placeholder="W1AW-1" class="w-full font-mono" size="sm" :disabled="terminal.canDisconnect" />
-          </UFormField>
-          <UFormField label="Path" class="w-36">
-            <UInput v-model="path" class="w-full font-mono" size="sm" :disabled="terminal.canDisconnect" />
-          </UFormField>
+          <UInput
+            v-model="peer"
+            placeholder="Station (W1AW-1)"
+            aria-label="Station callsign"
+            class="w-36 shrink-0 font-mono"
+            size="xs"
+            :color="peer.length > 0 && !peerReady ? 'error' : undefined"
+            :highlight="peer.length > 0 && !peerReady"
+            :aria-invalid="peer.length > 0 && !peerReady"
+            :disabled="terminal.canDisconnect"
+          />
+          <UInput
+            v-model="path"
+            placeholder="Path (optional)"
+            aria-label="Digipeater path"
+            class="w-36 shrink-0 font-mono"
+            size="xs"
+            :disabled="terminal.canDisconnect"
+          />
           <UTooltip :text="callStationTooltip ?? ''" :disabled="!callStationTooltip">
             <UButton
-              size="sm"
+              size="xs"
               label="Call station"
               icon="i-lucide-link"
+              class="shrink-0"
               :color="portOpen && terminal.canConnect ? 'primary' : 'neutral'"
               :variant="portOpen && terminal.canConnect ? 'solid' : 'outline'"
               :disabled="!portOpen || !terminal.canConnect || !peerReady"
               @click="onLinkConnect"
             />
           </UTooltip>
-          <UButton size="sm" color="neutral" variant="outline" label="Disconnect" :disabled="!terminal.canDisconnect" @click="onLinkDisconnect" />
+          <HelpTooltip v-if="callTransmitNote" :text="callTransmitNote" />
+          <UButton size="xs" color="neutral" variant="outline" label="Disconnect" class="shrink-0" :disabled="!terminal.canDisconnect" @click="onLinkDisconnect" />
+          <div class="min-w-0 flex-1" />
+          <USwitch v-model="terminalAutoscroll" size="xs" label="Autoscroll" class="shrink-0" />
         </div>
         <p v-if="portOpen && terminal.connectBlocked && !terminal.canDisconnect" class="text-xs text-muted">{{ terminal.connectBlocked }}</p>
         <p v-else-if="state?.error" class="text-xs text-error">{{ state.error }}</p>
-        <div class="flex items-center justify-end gap-2 text-xs text-muted">
-          <USwitch v-model="terminalAutoscroll" label="Autoscroll" />
-        </div>
         <div ref="terminalStream" class="v4-packet-terminal-stream min-h-0 flex-1">
           <div
             v-for="(entry, index) in scrollbackLines"
@@ -477,8 +537,8 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
           >
             <TimeText variant="time" class="text-muted tabular-nums" :value="entry.at" :seconds="true" />
             <RadioStatusPill
-              :kind="entry.dir === 'tx' ? 'tx' : entry.dir === 'rx' ? 'rx' : 'neutral'"
-              :label="entry.dir === 'tx' ? '↑ TX' : entry.dir === 'rx' ? '↓ RX' : '—'"
+              :kind="entry.dir === 'status' ? 'neutral' : entry.dir"
+              :label="entry.dir === 'tx' ? 'TX' : entry.dir === 'rx' ? 'RX' : 'Link'"
             />
             <span class="min-w-0 break-words">{{ entry.text }}</span>
           </div>
@@ -490,7 +550,8 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
           <UInput
             v-model="line"
             class="flex-1 font-mono"
-            placeholder="Line to send (Enter)"
+            placeholder="Line to send (Enter · ↑↓ history)"
+            aria-label="Line to send"
             :disabled="!terminal.canSend"
             @keydown="onLineKeydown"
           />
