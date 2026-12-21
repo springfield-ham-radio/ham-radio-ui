@@ -9,6 +9,7 @@ import type { HeaderBadge } from '~/utils/header-ui';
 
 const props = defineProps<{
   title: string;
+  subtitle?: string;
   help?: string | { menu?: string; text?: string; constraint?: string };
   badge?: HeaderBadge;
   connection?: ConnectionStatus;
@@ -34,6 +35,7 @@ const compactSecondaryAction = computed(
       <h1 class="truncate text-base font-semibold tracking-tight text-highlighted">
         {{ title }}
       </h1>
+      <span v-if="subtitle" class="v4-page-subtitle-pill">{{ subtitle }}</span>
       <slot name="breadcrumb" />
       <slot name="help">
         <HelpTooltip

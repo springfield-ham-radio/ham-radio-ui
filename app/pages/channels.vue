@@ -91,6 +91,15 @@ import {
   findLibraryDuplicateGroups,
 } from '~/utils/channel-duplicates';
 import type { DuplicateSlideoverEntry } from '~/components/ChannelDuplicatesSlideover.vue';
+import { formatCombinedChannelTone } from '~/utils/channel-combined-tone';
+import { formatDuplicateGroupSignature } from '~/utils/channel-duplicate-signature';
+import {
+  hasActiveChannelLibraryFilters,
+  isFilteredEmptyState,
+  isLibraryScopeEmpty,
+  type ChannelLibraryToolbarFilters,
+} from '~/utils/channel-library-filter-ui';
+import { DEFAULT_CHANNEL_LIBRARY_FILTER_SETTINGS } from '~/utils/channel-library-filters';
 
 useHead({ title: 'Channels' });
 
@@ -286,7 +295,12 @@ const distanceStartChosen = ref(false);
 const distanceLatitudeText = ref('');
 const distanceLongitudeText = ref('');
 const sorting = ref<{ id: string; desc: boolean }[]>([]);
-const columnVisibility = ref<Record<string, boolean>>({});
+const columnVisibility = ref<Record<string, boolean>>({ txTone: false, rxTone: false });
+
+const channelTableHeaderClass =
+  'h-[38px] px-2 py-0 text-[11px] font-semibold uppercase tracking-wide text-muted whitespace-nowrap';
+const channelTableDataClass = 'text-[13px] align-middle';
+const channelTableNumClass = `${channelTableDataClass} tabular-nums text-end`;
 const table = useTemplateRef<{
   tableApi: {
     getAllColumns: () => Array<{
@@ -329,8 +343,8 @@ const onAirFilter = computed({
 });
 const onAirFilterItems = [
   { label: 'All', value: 'all' as const },
-  { label: 'On air', value: 'on-air' as const },
-  { label: 'Off air', value: 'off-air' as const },
+  { label: 'On-air', value: 'on-air' as const },
+  { label: 'Off-air', value: 'off-air' as const },
 ];
 const onAirFilterToggle = computed({
   get: () => onAirFilter.value,
@@ -350,7 +364,7 @@ const linkedFilterToggle = requiredToggleGroupModel(
 );
 const linkedFilterItems = [
   { label: 'All', value: 'all' as const },
-  { label: 'Linked only', value: 'linked-only' as const },
+  { label: 'Linked', value: 'linked-only' as const },
 ];
 const tripOpenFilterItems = [
   { label: 'All', value: 'all' as const },
@@ -411,8 +425,12 @@ const tableMeta = computed(() => {
 
   return {
     class: {
-      tr: (row: TableRow<DisplaySavedChannel>) =>
-        String(row.original.id) === highlightedChannelId.value ? 'bg-primary/15 dark:bg-primary/25' : '',
+      tr: (row: TableRow<DisplaySavedChannel>) => {
+        const highlight = String(row.original.id) === highlightedChannelId.value;
+        const interactive = builtinGroup.value ? '' : 'cursor-pointer group';
+
+        return [interactive, highlight ? 'bg-primary/15 dark:bg-primary/25' : ''].filter(Boolean).join(' ');
+      },
     },
   };
 });
@@ -435,9 +453,145 @@ const distanceStartPoint = computed(() => {
 });
 const scopedChannels = computed(() => channelsForGroup(activeGroupId.value));
 const libraryDuplicateGroups = computed(() => findLibraryDuplicateGroups(scopedChannels.value));
+const groupTabCounts = computed<Record<string, number>>(() => {
+  const counts: Record<string, number> = {
+    [ALL_CHANNELS_TAB_ID]: channelsPageLibraryChannelCount(
+      channels.value.length,
+      groups.value
+        .filter((group) => group.builtin)
+        .map((group) => predefinedChannelsForGroup(group.id)?.length ?? 0),
+    ),
+  };
+
+  for (const group of groups.value) {
+    counts[group.id] = channelsForGroup(group.id).length;
+  }
+
+  return counts;
+});
+
+const toolbarFiltersState = computed<ChannelLibraryToolbarFilters>(() => ({
+  search: search.value,
+  librarySettings: libraryFilterSettings.value,
+  linkedFilter: linkedFilter.value,
+  withinRange: withinRange.value,
+  fitsThisRadio: fitsThisRadio.value,
+  fitCheckRadioSelected: Boolean(selectedFitTarget.value),
+  tripOpenFilter: tripOpenFilter.value,
+  mapRangeActive: parseChannelMapRangeRadius(mapRangeText.value) !== undefined,
+}));
+
+const hasActiveLibraryFilters = computed(() => hasActiveChannelLibraryFilters(toolbarFiltersState.value));
+
+const filteredCountLabel = computed(
+  () => `${displayChannels.value.length} of ${filteredChannels.value.length}`,
+);
+
+const showFilteredEmpty = computed(() =>
+  isFilteredEmptyState(
+    displayChannels.value.length,
+    filteredChannels.value.length,
+    hasActiveLibraryFilters.value,
+  ),
+);
+
+const showLibraryScopeEmpty = computed(() =>
+  isLibraryScopeEmpty(filteredChannels.value.length) && !hasActiveLibraryFilters.value,
+);
+
+const searchField = useTemplateRef<{ $el?: HTMLElement }>('searchField');
+const deleteSingleChannel = shallowRef<SavedChannel | undefined>();
+const deleteSingleOpen = shallowRef(false);
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+    return true;
+  }
+
+  return target.isContentEditable;
+}
+
+function onGlobalSearchShortcut(event: KeyboardEvent): void {
+  if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) {
+    return;
+  }
+
+  if (isTypingTarget(event.target)) {
+    return;
+  }
+
+  event.preventDefault();
+  const root = searchField.value?.$el ?? searchField.value;
+  const input = root instanceof HTMLElement ? root.querySelector('input') : undefined;
+
+  input?.focus();
+}
+
+function resetLibraryFilters(): void {
+  search.value = '';
+  libraryFilterSettings.value = { ...DEFAULT_CHANNEL_LIBRARY_FILTER_SETTINGS };
+  writeChannelLibraryFilterSettings(libraryFilterSettings.value);
+  linkedFilter.value = 'all';
+  withinRange.value = false;
+  fitsThisRadio.value = false;
+  fitCheckRadioId.value = 'none';
+  tripOpenFilter.value = 'all';
+  mapRangeText.value = '';
+}
+
+function requestDeleteSingle(channel: SavedChannel): void {
+  deleteSingleChannel.value = channel;
+  deleteSingleOpen.value = true;
+}
+
+async function confirmDeleteSingleChannel(): Promise<void> {
+  const channel = deleteSingleChannel.value;
+
+  if (!channel) {
+    return;
+  }
+
+  await removeChannel(channel.id);
+  deleteSingleOpen.value = false;
+  deleteSingleChannel.value = undefined;
+}
+
+function rowActionMenuItems(channel: SavedChannel): DropdownMenuItem[][] {
+  return [
+    [
+      {
+        label: 'Delete',
+        icon: 'i-lucide-trash-2',
+        color: 'error' as const,
+        onSelect() {
+          requestDeleteSingle(channel);
+        },
+      },
+    ],
+  ];
+}
+
+const groupOverflowMenuItems = computed<DropdownMenuItem[][]>(() => [
+  [
+    {
+      label: 'Remove group',
+      icon: 'i-lucide-folder-minus',
+      color: 'error' as const,
+      onSelect() {
+        removeGroupOpen.value = true;
+      },
+    },
+  ],
+]);
+
 const duplicateSlideoverGroups = computed(() =>
   libraryDuplicateGroups.value.map((group) => ({
     key: group.key,
+    signature: formatDuplicateGroupSignature(group.entries[0]!, group.entries.length),
     entries: group.entries.map(
       (channel): DuplicateSlideoverEntry => ({
         id: String(channel.id),
@@ -834,6 +988,7 @@ const columns = computed<TableColumn<DisplaySavedChannel>[]>(() => [
   {
     id: 'name',
     header: 'Name',
+    meta: { class: { th: channelTableHeaderClass, td: `${channelTableDataClass} min-w-0` } },
   },
   ...(selectedFitTarget.value
     ? [
@@ -841,12 +996,14 @@ const columns = computed<TableColumn<DisplaySavedChannel>[]>(() => [
           id: 'fit',
           header: 'Fit',
           enableSorting: false,
+          meta: { class: { th: channelTableHeaderClass, td: channelTableDataClass } },
         } satisfies TableColumn<DisplaySavedChannel>,
       ]
     : []),
   {
     id: 'callsign',
     header: 'Call sign',
+    meta: { class: { th: channelTableHeaderClass, td: channelTableDataClass } },
     cell: ({ row }) => (row.original.kind === 'repeater' ? row.original.callsign ?? '' : ''),
   },
   {
@@ -854,27 +1011,43 @@ const columns = computed<TableColumn<DisplaySavedChannel>[]>(() => [
     accessorFn: (row: DisplaySavedChannel) => formatChannelLocation(row),
     header: 'Location',
     enableSorting: true,
+    meta: { class: { th: channelTableHeaderClass, td: channelTableDataClass } },
     cell: ({ row }) => formatChannelLocation(row.original),
   },
-  { accessorKey: 'band', header: 'Band' },
   {
-    id: 'transmit',
-    header: 'TX',
-    cell: ({ row }) => formatFrequencyMHz(row.original.transmitFrequency),
+    accessorKey: 'band',
+    header: 'Band',
+    meta: { class: { th: channelTableHeaderClass, td: channelTableDataClass } },
   },
   {
     id: 'receive',
-    header: 'RX',
+    header: 'RX (MHz)',
+    meta: { class: { th: `${channelTableHeaderClass} text-end`, td: channelTableNumClass } },
     cell: ({ row }) => formatFrequencyMHz(row.original.receiveFrequency),
+  },
+  {
+    id: 'transmit',
+    header: 'TX (MHz)',
+    meta: { class: { th: `${channelTableHeaderClass} text-end`, td: channelTableNumClass } },
+    cell: ({ row }) => formatFrequencyMHz(row.original.transmitFrequency),
+  },
+  {
+    id: 'tone',
+    header: 'Tone',
+    meta: { class: { th: `${channelTableHeaderClass} text-end`, td: channelTableNumClass } },
+    cell: ({ row }) =>
+      formatCombinedChannelTone(row.original.transmitTone, row.original.receiveTone),
   },
   {
     id: 'txTone',
     header: 'TX Tone',
+    meta: { class: { th: `${channelTableHeaderClass} text-end`, td: channelTableNumClass } },
     cell: ({ row }) => formatSavedTone(row.original.transmitTone),
   },
   {
     id: 'rxTone',
     header: 'RX Tone',
+    meta: { class: { th: `${channelTableHeaderClass} text-end`, td: channelTableNumClass } },
     cell: ({ row }) => formatSavedTone(row.original.receiveTone),
   },
   ...(distanceStartPoint.value
@@ -882,8 +1055,9 @@ const columns = computed<TableColumn<DisplaySavedChannel>[]>(() => [
         {
           id: 'distance',
           accessorFn: (row: DisplaySavedChannel) => row.distanceKm,
-          header: 'Distance',
+          header: 'Dist',
           enableSorting: true,
+          meta: { class: { th: `${channelTableHeaderClass} text-end`, td: channelTableNumClass } },
           cell: ({ row }: { row: { original: DisplaySavedChannel } }) => row.original.distanceLabel,
         },
       ]
@@ -891,18 +1065,20 @@ const columns = computed<TableColumn<DisplaySavedChannel>[]>(() => [
   {
     id: 'use',
     header: 'Use',
+    meta: { class: { th: channelTableHeaderClass, td: channelTableDataClass } },
   },
   {
     id: 'onAir',
     header: 'On-air',
+    meta: { class: { th: channelTableHeaderClass, td: channelTableDataClass } },
   },
   {
     id: 'linked',
     header: 'Linked',
     meta: {
       class: {
-        th: 'min-w-36 whitespace-nowrap',
-        td: 'min-w-36 whitespace-nowrap',
+        th: `${channelTableHeaderClass} min-w-36`,
+        td: `${channelTableDataClass} min-w-36 whitespace-nowrap`,
       },
     },
   },
@@ -911,6 +1087,12 @@ const columns = computed<TableColumn<DisplaySavedChannel>[]>(() => [
     header: '',
     enableHiding: false,
     enableSorting: false,
+    meta: {
+      class: {
+        th: `v4-channel-actions-col ${channelTableHeaderClass}`,
+        td: `v4-channel-actions-col ${channelTableDataClass}`,
+      },
+    },
   },
 ]);
 
@@ -1560,6 +1742,7 @@ const landingChannelsReady = computed(() => {
 useLandingReady(() => 'channels', () => landingChannelsReady.value);
 
 onMounted(() => {
+  window.addEventListener('keydown', onGlobalSearchShortcut);
   void refresh();
 
   if (addToRadioFixtureActive.value) {
@@ -1570,6 +1753,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', onGlobalSearchShortcut);
   unregisterLibraryProvider(libraryPrintProvider);
 });
 
@@ -1736,60 +1920,90 @@ async function onPackImportApply(): Promise<void> {
     </template>
 
     <div class="flex h-full min-h-0 flex-col gap-3">
-      <ContentToolbar background="canvas" data-test="channels-group-toolbar">
-        <ChannelGroupTabs v-model:active-id="activeGroupId" appearance="toolbar" :groups="groups" />
-        <template #end>
-          <div
-            v-if="canCheckActivePackUpdates || canEditActiveGroup"
-            class="flex shrink-0 items-center gap-1.5"
-            data-test="channels-group-actions"
-          >
-            <UTooltip
-              v-if="canCheckActivePackUpdates"
-              text="Download the pack from this group’s source URL and compare versions"
+      <div class="border-b border-default">
+        <ContentToolbar background="canvas" data-test="channels-group-toolbar">
+          <ChannelGroupTabs
+            v-model:active-id="activeGroupId"
+            appearance="toolbar"
+            :groups="groups"
+            :counts="groupTabCounts"
+          />
+          <template #end>
+            <div
+              v-if="canCheckActivePackUpdates || canEditActiveGroup"
+              class="flex shrink-0 items-center gap-1.5"
+              data-test="channels-group-actions"
             >
-              <UButton
-                icon="i-lucide-refresh-cw"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                label="Check for updates"
-                @click="packUpdateOpen = true"
-              />
-            </UTooltip>
-            <UTooltip v-if="canEditActiveGroup" text="Rename this group">
-              <UButton
-                icon="i-lucide-folder-pen"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                label="Rename"
-                @click="openRenameGroup"
-              />
-            </UTooltip>
-            <UTooltip v-if="canEditActiveGroup" text="Remove this group. Channels stay in All.">
-              <UButton
-                icon="i-lucide-folder-minus"
-                color="error"
-                variant="outline"
-                size="sm"
-                label="Remove group"
-                @click="removeGroupOpen = true"
-              />
-            </UTooltip>
-          </div>
-        </template>
-      </ContentToolbar>
+              <UTooltip
+                v-if="canCheckActivePackUpdates"
+                text="Download the pack from this group’s source URL and compare versions"
+              >
+                <UButton
+                  icon="i-lucide-refresh-cw"
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                  label="Check for updates"
+                  @click="packUpdateOpen = true"
+                />
+              </UTooltip>
+              <UTooltip v-if="canEditActiveGroup" text="Rename this group">
+                <UButton
+                  icon="i-lucide-folder-pen"
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                  label="Rename"
+                  @click="openRenameGroup"
+                />
+              </UTooltip>
+              <UDropdownMenu v-if="canEditActiveGroup" :items="groupOverflowMenuItems" :content="{ align: 'end' }">
+                <UButton
+                  icon="i-lucide-ellipsis"
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                  square
+                  aria-label="Group actions"
+                />
+              </UDropdownMenu>
+            </div>
+          </template>
+        </ContentToolbar>
+      </div>
 
-    <div class="flex flex-col gap-1 px-4">
+    <div class="flex flex-col gap-2 px-4" data-test="channels-library-toolbar">
       <div class="flex flex-wrap items-end gap-x-3 gap-y-2">
-        <UInput
-          v-model="search"
-          icon="i-lucide-search"
-          placeholder="Search by name, frequency, node, or repeater"
-          size="sm"
-          class="w-full min-w-0 sm:w-72 sm:max-w-sm"
-        />
+        <div class="relative w-full min-w-0 sm:w-72 sm:max-w-sm">
+          <UInput
+            ref="searchField"
+            v-model="search"
+            icon="i-lucide-search"
+            placeholder="Search by name, frequency, node, or repeater"
+            size="sm"
+            class="w-full"
+          >
+            <template v-if="search.trim().length === 0" #trailing>
+              <kbd
+                class="pointer-events-none hidden rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-muted sm:inline"
+                aria-hidden="true"
+              >
+                /
+              </kbd>
+            </template>
+            <template v-else #trailing>
+              <UButton
+                icon="i-lucide-x"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                square
+                aria-label="Clear search"
+                @click="search = ''"
+              />
+            </template>
+          </UInput>
+        </div>
         <UFormField label="Band" class="w-36 shrink-0">
           <USelectMenu
             v-model="selectedBandTokens"
@@ -1804,7 +2018,7 @@ async function onPackImportApply(): Promise<void> {
             :search-input="libraryBandFilterOptions.length > 8"
           />
         </UFormField>
-        <UFormField label="Check fit for:" class="w-44 shrink-0">
+        <UFormField label="Check fit" class="w-44 shrink-0">
           <USelectMenu
             :model-value="fitCheckRadioId"
             :items="fitCheckItems"
@@ -1822,32 +2036,63 @@ async function onPackImportApply(): Promise<void> {
           color="neutral"
           :variant="fitsThisRadio ? 'soft' : 'outline'"
           :class="['mb-0.5', fitsThisRadio ? 'v4-fit-filter-active' : '']"
-          label="Fits this radio"
+          :icon="fitsThisRadio ? 'i-lucide-check' : undefined"
+          label="Fits only"
           :aria-pressed="fitsThisRadio"
           @click="fitsThisRadio = !fitsThisRadio"
         />
-        <UFormField label="On-air" class="shrink-0">
-          <UToggleGroup
-            v-model="onAirFilterToggle"
-            attached
+        <div class="ml-auto flex shrink-0 items-center gap-1.5 pb-0.5">
+          <UButton
+            icon="i-lucide-map"
+            color="neutral"
+            :variant="showMap ? 'soft' : 'outline'"
             size="sm"
+            label="Map"
+            :aria-pressed="showMap"
+            @click="showMap = !showMap"
+          />
+          <UDropdownMenu :items="columnMenuItems" :content="{ align: 'end' }">
+            <UButton
+              label="Columns"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              trailing-icon="i-lucide-chevron-down"
+              aria-label="Choose visible columns"
+            />
+          </UDropdownMenu>
+          <UButton
+            icon="i-lucide-copy"
             color="neutral"
             variant="outline"
-            active-variant="subtle"
-            :items="onAirFilterItems"
+            size="sm"
+            label="Duplicates"
+            @click="openLibraryDuplicates"
           />
-        </UFormField>
-        <div class="flex flex-wrap items-end gap-x-3 gap-y-2">
-          <ChannelDistanceFrom
-            v-model:start-id="distanceStartId"
-            v-model:latitude-text="distanceLatitudeText"
-            v-model:longitude-text="distanceLongitudeText"
-            :stations="distanceStations"
-            @update:start-id="distanceStartChosen = true"
+          <UButton
+            icon="i-lucide-printer"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            label="Print"
+            :disabled="displayChannels.length === 0"
+            @click="openLibraryPrintDialog"
           />
         </div>
+      </div>
+
+      <div
+        class="v4-channels-filter-strip flex min-h-[38px] flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-1.5"
+        data-test="channels-filter-strip"
+      >
+        <ChannelDistanceFrom
+          v-model:start-id="distanceStartId"
+          v-model:latitude-text="distanceLatitudeText"
+          v-model:longitude-text="distanceLongitudeText"
+          :stations="distanceStations"
+          @update:start-id="distanceStartChosen = true"
+        />
         <UFormField
-          v-if="distanceStartPoint"
           :label="distanceUnit === 'km' ? 'Range (km)' : 'Range (mi)'"
           class="w-28 shrink-0"
         >
@@ -1868,9 +2113,19 @@ async function onPackImportApply(): Promise<void> {
           :icon="withinRange ? 'i-lucide-check' : undefined"
           label="Within range"
           :aria-pressed="withinRange"
-          class="mb-0.5"
           @click="withinRange = !withinRange"
         />
+        <UFormField label="On-air" class="shrink-0">
+          <UToggleGroup
+            v-model="onAirFilterToggle"
+            attached
+            size="sm"
+            color="neutral"
+            variant="outline"
+            active-variant="subtle"
+            :items="onAirFilterItems"
+          />
+        </UFormField>
         <UFormField label="Linked" class="shrink-0">
           <UToggleGroup
             v-model="linkedFilterToggle"
@@ -1893,114 +2148,17 @@ async function onPackImportApply(): Promise<void> {
             :items="tripOpenFilterItems"
           />
         </UFormField>
-        <div class="ml-auto flex shrink-0 items-center gap-1.5 pb-0.5">
-          <UButton
-            icon="i-lucide-map"
-            color="neutral"
-            :variant="showMap ? 'soft' : 'outline'"
-            size="sm"
-            label="Map"
-            :aria-pressed="showMap"
-            @click="showMap = !showMap"
-          />
-          <UDropdownMenu :items="columnMenuItems" :content="{ align: 'end' }">
-            <UButton
-              label="Columns"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              trailing-icon="i-lucide-chevron-down"
-              aria-label="Choose visible columns"
-            />
-          </UDropdownMenu>
-          <UButton
-            icon="i-lucide-printer"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            label="Print"
-            :disabled="displayChannels.length === 0"
-            @click="openLibraryPrintDialog"
-          />
-          <UButton
-            icon="i-lucide-copy"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            label="Find duplicates"
-            @click="openLibraryDuplicates"
-          />
-        </div>
-      </div>
-      <p v-if="distanceStartPoint" class="text-xs text-muted">
-        Straight-line distance. Rows without coordinates show — and stay last when this column is sorted.
-      </p>
-      <div
-        class="grid transition-[grid-template-rows] duration-200 ease-out"
-        :class="hasBulkSelection ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
-        :aria-hidden="!hasBulkSelection"
-      >
-        <div class="min-h-0 overflow-hidden">
-          <div
-            v-show="hasBulkSelection"
-            role="region"
-            aria-live="polite"
-            aria-label="Bulk channel actions"
-            class="mt-1 flex flex-wrap items-center gap-2 rounded-lg border border-default bg-elevated/60 px-3 py-2"
-          >
-            <span class="text-sm font-medium text-highlighted tabular-nums">{{ selectedCountLabel }}</span>
-            <UButton
-              color="neutral"
-              variant="link"
-              size="sm"
-              label="Clear selection"
-              @click="clearRowSelection"
-            />
-            <div class="ml-auto flex flex-wrap items-center gap-1.5">
-              <UTooltip :text="newGroupTooltip">
-                <span class="inline-flex">
-                  <UButton
-                    v-if="!builtinGroup"
-                    icon="i-lucide-folder-plus"
-                    color="neutral"
-                    variant="outline"
-                    size="sm"
-                    label="New group"
-                    @click="openGroupFromSelection"
-                  />
-                </span>
-              </UTooltip>
-              <UTooltip :text="deleteChannelsTooltip">
-                <span class="inline-flex">
-                  <UButton
-                    v-if="!builtinGroup"
-                    icon="i-lucide-trash-2"
-                    color="error"
-                    variant="outline"
-                    size="sm"
-                    label="Delete"
-                    :disabled="isDeletingChannels"
-                    @click="deleteChannelsOpen = true"
-                  />
-                </span>
-              </UTooltip>
-              <UTooltip :text="addToRadioTooltip">
-                <span class="inline-flex">
-                  <UButton
-                    :icon="addToRadio.icon"
-                    color="primary"
-                    variant="soft"
-                    size="sm"
-                    :label="addToRadio.label"
-                    :disabled="!canAddToRadio || isAddingToRadio"
-                    :loading="isAddingToRadio"
-                    @click="requestAddToRadio"
-                  />
-                </span>
-              </UTooltip>
-            </div>
-          </div>
-        </div>
+        <span class="ml-auto text-xs font-medium text-muted tabular-nums">{{ filteredCountLabel }}</span>
+        <UButton
+          v-if="hasActiveLibraryFilters"
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-x"
+          label="Reset"
+          aria-label="Reset all filters"
+          @click="resetLibraryFilters"
+        />
       </div>
     </div>
 
@@ -2053,26 +2211,125 @@ async function onPackImportApply(): Promise<void> {
             :loading="isLoading"
             :sorting-options="{ manualSorting: true, enableSortingRemoval: false }"
             sticky
-            class="max-h-full"
+            class="v4-channels-library-table max-h-full"
             :ui="{
               thead: 'bg-default',
-              th: 'h-8 px-2 py-0 text-sm font-medium bg-default',
-              td: 'h-8 px-2 py-0 text-xs tabular-nums align-middle',
+              th: 'bg-default',
+              td: 'h-[38px]',
               empty: 'py-8 text-center text-sm text-muted',
-              tr: builtinGroup ? '' : 'cursor-pointer',
             }"
-            :empty="emptyMessage"
             @select="onSelectChannel"
             @hover="onChannelRowHover"
           >
+        <template #empty>
+          <div
+            v-if="!isLoading && displayChannels.length === 0 && showFilteredEmpty"
+            class="flex flex-col items-center gap-3 py-8"
+          >
+            <p class="text-sm text-muted">No channels match your active filters</p>
+            <UButton color="primary" variant="soft" label="Reset all filters" @click="resetLibraryFilters" />
+          </div>
+          <div
+            v-else-if="!isLoading && displayChannels.length === 0"
+            class="flex flex-col items-center gap-3 py-8"
+          >
+            <p class="text-sm text-muted">{{ emptyMessage }}</p>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <UButton
+                icon="i-lucide-plus"
+                color="primary"
+                label="Add channel"
+                :disabled="channelCreatePrimaryDisabled"
+                @click="runChannelCreateAction('add-channel')"
+              />
+              <UButton
+                color="neutral"
+                variant="outline"
+                label="Import CSV / Pack"
+                @click="importExportOpen = true"
+              />
+            </div>
+          </div>
+        </template>
+        <template #receive-cell="{ row }">
+          <span class="font-semibold text-highlighted">{{ formatFrequencyMHz(row.original.receiveFrequency) }}</span>
+        </template>
         <template #use-cell="{ row }">
           <UBadge
             v-if="row.original.kind === 'repeater' && row.original.use"
             :color="row.original.use === 'open' ? 'success' : 'error'"
             variant="subtle"
             size="xs"
+            class="v4-channel-table-badge"
             :label="row.original.use === 'open' ? 'Open' : 'Closed'"
           />
+        </template>
+        <template #onAir-cell="{ row }">
+          <span
+            v-if="row.original.kind === 'repeater' && row.original.onAir !== undefined"
+            class="inline-flex items-center gap-1.5 text-[13px]"
+          >
+            <span
+              class="size-2 shrink-0 rounded-full border"
+              :class="
+                row.original.onAir
+                  ? 'border-success bg-success'
+                  : 'border-muted bg-transparent'
+              "
+              aria-hidden="true"
+            />
+            <span>{{ row.original.onAir ? 'On-air' : 'Off-air' }}</span>
+          </span>
+        </template>
+        <template #distance-header="{ column }">
+          <span class="inline-flex items-center justify-end gap-0.5">
+            <button
+              type="button"
+              class="inline-flex items-center gap-0.5"
+              @click="column.toggleSorting(column.getIsSorted() === 'asc')"
+            >
+              Dist
+              <UIcon
+                :name="column.getIsSorted() === 'desc' ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
+                class="size-3.5 text-muted"
+              />
+            </button>
+            <UTooltip
+              text="Straight-line distance. Rows without coordinates show — and stay last when this column is sorted."
+            >
+              <UButton
+                icon="i-lucide-circle-help"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                square
+                class="text-muted"
+                aria-label="Distance column help"
+              />
+            </UTooltip>
+          </span>
+        </template>
+        <template #name-cell="{ row }">
+          <div class="flex min-w-0 items-center gap-1.5">
+            <UIcon
+              v-if="row.original.kind === 'repeater'"
+              name="i-lucide-radio-tower"
+              class="size-5 shrink-0 text-muted"
+              title="Repeater"
+              aria-label="Repeater"
+            />
+            <UIcon
+              v-else
+              name="i-lucide-audio-waveform"
+              class="size-5 shrink-0 text-muted"
+              title="Simplex"
+              aria-label="Simplex"
+            />
+            <span class="truncate">{{ row.original.name || '—' }}</span>
+          </div>
+        </template>
+        <template #fit-cell="{ row }">
+          <ChannelFitBadge :findings="row.original.fitFindings" />
         </template>
         <template #linked-cell="{ row }">
           <div v-if="linkedNodeBadges(row.original).length > 0" class="flex flex-nowrap items-center gap-1">
@@ -2084,60 +2341,20 @@ async function onPackImportApply(): Promise<void> {
               <UBadge
                 :color="badge.color"
                 variant="subtle"
-                size="sm"
+                size="xs"
+                class="v4-channel-table-badge shrink-0"
                 :label="badge.label"
-                class="shrink-0"
                 :ui="{ label: 'whitespace-nowrap' }"
               />
             </UTooltip>
           </div>
         </template>
-        <template #onAir-cell="{ row }">
-          <UTooltip
-            v-if="row.original.kind === 'repeater' && row.original.onAir !== undefined"
-            :text="row.original.onAir ? 'On-air' : 'Off-air'"
-          >
-            <UIcon
-              name="i-lucide-antenna"
-              class="size-4"
-              :class="row.original.onAir ? 'text-success' : 'text-default'"
-              :aria-label="row.original.onAir ? 'On-air' : 'Off-air'"
-            />
-          </UTooltip>
-        </template>
-        <template #distance-header="{ column }">
-          <button
-            type="button"
-            class="inline-flex items-center gap-0.5 font-medium"
-            @click="column.toggleSorting(column.getIsSorted() === 'asc')"
-          >
-            Distance
-            <UIcon
-              :name="column.getIsSorted() === 'desc' ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
-              class="size-3.5 text-muted"
-            />
-          </button>
-        </template>
-        <template #name-cell="{ row }">
-          <div class="flex min-w-0 items-center gap-1.5">
-            <UTooltip v-if="row.original.kind === 'repeater'" text="Repeater">
-              <UBadge
-                color="primary"
-                variant="subtle"
-                size="xs"
-                icon="i-lucide-radio-tower"
-                label="Repeater"
-                class="shrink-0"
-              />
-            </UTooltip>
-            <span class="truncate">{{ row.original.name || '—' }}</span>
-          </div>
-        </template>
-        <template #fit-cell="{ row }">
-          <ChannelFitBadge :findings="row.original.fitFindings" />
-        </template>
         <template #actions-cell="{ row }">
-          <div v-if="!isPredefinedChannelId(row.original.id)" class="flex items-center justify-end gap-0.5" @click.stop>
+          <div
+            v-if="!isPredefinedChannelId(row.original.id)"
+            class="v4-channel-row-actions flex items-center justify-end gap-0.5"
+            @click.stop
+          >
             <UButton
               icon="i-lucide-pencil"
               color="neutral"
@@ -2146,14 +2363,16 @@ async function onPackImportApply(): Promise<void> {
               aria-label="Edit saved channel"
               @click="openEdit(row.original)"
             />
-            <UButton
-              icon="i-lucide-trash-2"
-              color="error"
-              variant="ghost"
-              size="xs"
-              aria-label="Delete saved channel"
-              @click="removeChannel(row.original.id)"
-            />
+            <UDropdownMenu :items="rowActionMenuItems(row.original)" :content="{ align: 'end' }">
+              <UButton
+                icon="i-lucide-ellipsis"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                square
+                aria-label="More actions"
+              />
+            </UDropdownMenu>
           </div>
         </template>
           </UTable>
@@ -2166,6 +2385,65 @@ async function onPackImportApply(): Promise<void> {
         <span class="sr-only">Resize map</span>
       </template>
       </USplitter>
+    </div>
+
+    <div
+      v-if="hasBulkSelection"
+      role="region"
+      aria-live="polite"
+      aria-label="Bulk channel actions"
+      class="v4-channels-bulk-bar pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4"
+    >
+      <div
+        class="pointer-events-auto flex max-w-full flex-wrap items-center gap-2 rounded-full border border-default bg-elevated px-4 py-2 shadow-lg"
+      >
+        <span class="text-sm font-medium text-highlighted tabular-nums">{{ selectedCountLabel }}</span>
+        <span class="hidden h-4 w-px bg-default sm:inline" aria-hidden="true" />
+        <UTooltip :text="addToRadioTooltip">
+          <UButton
+            :icon="addToRadio.icon"
+            color="primary"
+            variant="solid"
+            size="sm"
+            :label="addToRadio.label"
+            :disabled="!canAddToRadio || isAddingToRadio"
+            :loading="isAddingToRadio"
+            @click="requestAddToRadio"
+          />
+        </UTooltip>
+        <UTooltip :text="newGroupTooltip">
+          <UButton
+            v-if="!builtinGroup"
+            icon="i-lucide-folder-plus"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            label="New group"
+            @click="openGroupFromSelection"
+          />
+        </UTooltip>
+        <UTooltip :text="deleteChannelsTooltip">
+          <UButton
+            v-if="!builtinGroup"
+            icon="i-lucide-trash-2"
+            color="error"
+            variant="outline"
+            size="sm"
+            label="Delete"
+            :disabled="isDeletingChannels"
+            @click="deleteChannelsOpen = true"
+          />
+        </UTooltip>
+        <UButton
+          icon="i-lucide-x"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          square
+          aria-label="Clear selection"
+          @click="clearRowSelection"
+        />
+      </div>
     </div>
 
     <SavedChannelEditor v-model:open="editorOpen" :channel="editingChannel" @save="onSave" />
@@ -2203,6 +2481,17 @@ async function onPackImportApply(): Promise<void> {
           :loading="isRemovingDuplicates"
           @click="confirmDuplicateRemoval"
         />
+      </template>
+    </UModal>
+    <UModal
+      v-model:open="deleteSingleOpen"
+      title="Delete channel"
+      :description="deleteSingleChannel ? `Delete “${deleteSingleChannel.name || 'Unnamed channel'}”? This cannot be undone.` : ''"
+      :ui="{ footer: 'justify-end' }"
+    >
+      <template #footer="{ close }">
+        <UButton color="neutral" variant="outline" label="Cancel" @click="close" />
+        <UButton color="error" label="Delete" @click="confirmDeleteSingleChannel" />
       </template>
     </UModal>
     <UModal

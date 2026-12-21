@@ -7,16 +7,27 @@ const props = withDefaults(
   defineProps<{
     groups: ChannelGroup[];
     appearance?: 'inline' | 'toolbar';
+    counts?: Record<string, number>;
   }>(),
   { appearance: 'inline' },
 );
 
 const activeId = defineModel<string>('activeId', { required: true });
 
+function tabLabel(value: string, base: string): string {
+  const count = props.counts?.[value];
+
+  return count === undefined ? base : `${base} ${count}`;
+}
+
 const items = computed<TabsItem[]>(() => [
-  { label: 'All', value: ALL_CHANNELS_TAB_ID, icon: 'i-lucide-library' },
+  {
+    label: tabLabel(ALL_CHANNELS_TAB_ID, 'All'),
+    value: ALL_CHANNELS_TAB_ID,
+    icon: 'i-lucide-library',
+  },
   ...props.groups.map((group) => ({
-    label: group.name,
+    label: tabLabel(group.id, group.name),
     value: group.id,
     icon: group.icon ?? 'i-lucide-folder',
   })),

@@ -15,7 +15,10 @@ describe('toggle group pickers', () => {
 
   it('uses toggle groups for channel library filters', () => {
     const source = readFileSync(new URL('../../app/pages/channels.vue', import.meta.url), 'utf8');
-    const filterRow = source.slice(source.indexOf('flex flex-col gap-1'), source.indexOf('Could not load channel library'));
+    const filterRow = source.slice(
+      source.indexOf('data-test="channels-filter-strip"'),
+      source.indexOf('Could not load channel library'),
+    );
 
     expect(filterRow).toContain('v-model="onAirFilterToggle"');
     expect(filterRow).toContain('v-model="linkedFilterToggle"');

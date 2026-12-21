@@ -149,29 +149,38 @@ describe('Channels page mount', () => {
 
   it('keeps library filters on a wrapping row and a session split create button', () => {
     const source = readFileSync(new URL('../../app/pages/channels.vue', import.meta.url), 'utf8');
-    const filterRow = source.slice(source.indexOf('flex flex-col gap-1'), source.indexOf('Could not load channel library'));
+    const filterRow = source.slice(
+      source.indexOf('data-test="channels-library-toolbar"'),
+      source.indexOf('Could not load channel library'),
+    );
+    const filterStrip = source.slice(
+      source.indexOf('data-test="channels-filter-strip"'),
+      source.indexOf('Could not load channel library'),
+    );
 
     expect(filterRow).toContain('flex flex-wrap items-end');
     expect(filterRow).not.toContain('flex-nowrap');
-    expect(filterRow).toContain('label="Linked"');
-    expect(filterRow).toContain('v-model="linkedFilterToggle"');
-    expect(filterRow.indexOf('Range (mi)')).toBeLessThan(filterRow.indexOf('label="Linked"'));
-    expect(filterRow).toContain('v-if="isTripGroup"');
-    expect(filterRow).toContain('v-model="tripOpenFilterToggle"');
-    expect(source).toContain("label: 'Linked only', value: 'linked-only'");
+    expect(filterRow).toContain('label="Check fit"');
+    expect(filterRow).toContain('label="Fits only"');
+    expect(filterStrip).toContain('label="Linked"');
+    expect(filterStrip).toContain('v-model="linkedFilterToggle"');
+    expect(filterStrip.indexOf('Range (mi)')).toBeLessThan(filterStrip.indexOf('label="Linked"'));
+    expect(filterStrip).toContain('v-if="isTripGroup"');
+    expect(filterStrip).toContain('v-model="tripOpenFilterToggle"');
+    expect(source).toContain("label: 'Linked', value: 'linked-only'");
     expect(source).toContain("label: 'Open use only', value: 'open-only'");
     expect(filterRow).not.toContain('ChannelLibraryFilterCheckbox');
     expect(filterRow).toContain('placeholder="All bands"');
-    expect(filterRow).toContain('label="On-air"');
+    expect(filterStrip).toContain('label="On-air"');
     expect(source).toContain('writeChannelLibraryFilterSettings');
-    expect(filterRow).toContain('<ChannelDistanceFrom');
-    expect(filterRow).toContain('Range (mi)');
-    expect(filterRow).toContain('label="Within range"');
-    expect(filterRow.indexOf('Range (mi)')).toBeLessThan(filterRow.indexOf('label="Within range"'));
-    expect(filterRow.indexOf('label="Within range"')).toBeLessThan(filterRow.indexOf('label="Linked"'));
-    const withinRangeButton = filterRow.slice(
-      filterRow.indexOf('v-if="withinRangeAvailable"'),
-      filterRow.indexOf('label="Linked"'),
+    expect(filterStrip).toContain('<ChannelDistanceFrom');
+    expect(filterStrip).toContain('Range (mi)');
+    expect(filterStrip).toContain('label="Within range"');
+    expect(filterStrip.indexOf('Range (mi)')).toBeLessThan(filterStrip.indexOf('label="Within range"'));
+    expect(filterStrip.indexOf('label="Within range"')).toBeLessThan(filterStrip.indexOf('label="Linked"'));
+    const withinRangeButton = filterStrip.slice(
+      filterStrip.indexOf('v-if="withinRangeAvailable"'),
+      filterStrip.indexOf('label="Linked"'),
     );
     expect(withinRangeButton).toContain(`:color="withinRange ? 'primary' : 'neutral'"`);
     expect(withinRangeButton).toContain(`:variant="withinRange ? 'solid' : 'outline'"`);
@@ -179,7 +188,10 @@ describe('Channels page mount', () => {
     expect(withinRangeButton).toContain(':aria-pressed="withinRange"');
     expect(withinRangeButton).not.toContain(`withinRange ? 'soft'`);
     expect(filterRow.indexOf('label="Map"')).toBeLessThan(filterRow.indexOf('label="Columns"'));
-    expect(filterRow).toContain('Straight-line distance');
+    expect(filterStrip).toContain('filteredCountLabel');
+    expect(source).toContain('resetLibraryFilters');
+    expect(source).toContain('v4-channels-bulk-bar');
+    expect(source).not.toContain('grid-rows-[0fr]');
     expect(source).toContain("useState<ChannelLibraryCreateAction>('channel-library-create-action'");
     expect(source).toContain('aria-label="Choose create action"');
     const createSplitStart = source.lastIndexOf('<UFieldGroup', source.indexOf('aria-label="Create channel or group"'));
@@ -195,7 +207,7 @@ describe('Channels page mount', () => {
     );
     expect(createMenu).not.toContain("type: 'checkbox'");
     expect(source).toContain('aria-label="Bulk channel actions"');
-    expect(source).toContain('Clear selection');
+    expect(source).toContain('aria-label="Clear selection"');
     const headerToolbar = source.slice(source.indexOf('<template #secondary'), source.indexOf('data-test="channels-group-toolbar"'));
     expect(headerToolbar).not.toContain('label="Delete"');
     expect(headerToolbar).not.toContain(':label="addToRadio.label"');
@@ -222,7 +234,7 @@ describe('Channels page mount', () => {
     expect(dialog).toContain('<UModal');
     expect(dialog).not.toContain('read-from-radio');
     expect(dialog).not.toContain('write-to-radio');
-    expect(source).toContain('grid-rows-[0fr]');
-    expect(source).toContain('grid-rows-[1fr]');
+    expect(source).toContain(':counts="groupTabCounts"');
+    expect(source).toContain('No channels match your active filters');
   });
 });

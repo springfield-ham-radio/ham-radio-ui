@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import {
+  channelFitBadgeIcon,
   channelFitBadgeLabel,
   channelFitBadgeState,
   channelFitTooltip,
+  partitionChannelFindings,
   type ChannelValidationFinding,
 } from '~/utils/channel-validation';
 
@@ -11,23 +13,17 @@ const props = defineProps<{
 }>();
 
 const state = computed(() => channelFitBadgeState(props.findings));
-const label = computed(() => channelFitBadgeLabel(state.value));
+const warningCount = computed(() => partitionChannelFindings(props.findings).warnings.length);
+const label = computed(() => channelFitBadgeLabel(state.value, warningCount.value));
+const icon = computed(() => channelFitBadgeIcon(state.value));
 const tooltip = computed(() => channelFitTooltip(props.findings));
-const color = computed(() => {
-  if (state.value === 'fits') {
-    return 'success' as const;
-  }
-
-  if (state.value === 'warnings') {
-    return 'warning' as const;
-  }
-
-  return 'error' as const;
-});
 </script>
 
 <template>
   <UTooltip :text="tooltip">
-    <UBadge :color="color" variant="subtle" size="sm" :label="label" />
+    <span class="v4-channel-table-badge inline-flex items-center gap-1 whitespace-nowrap">
+      <UIcon :name="icon" class="size-3.5 shrink-0" aria-hidden="true" />
+      <span>{{ label }}</span>
+    </span>
   </UTooltip>
 </template>
