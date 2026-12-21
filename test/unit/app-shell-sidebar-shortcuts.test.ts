@@ -8,7 +8,9 @@ describe('AppShellSidebar keyboard hint markup', () => {
     const shellCss = readFileSync(join(process.cwd(), 'app/assets/css/v4-shell.css'), 'utf8');
     const palette = readFileSync(join(process.cwd(), 'app/components/shell/CommandPaletteModal.vue'), 'utf8');
 
+    expect(sidebar).toContain('v4-sidebar-open-radio-item');
     expect(sidebar).toContain('v4-sidebar-open-radio-row');
+    expect(sidebar).toContain('v4-sidebar-open-radio-actions');
     expect(sidebar).toContain('v4-sidebar-open-radio-trailing');
     expect(sidebar).toContain('v4-sidebar-radio-shortcut-hint');
     expect(sidebar).toContain('v4-sidebar-radio-popout-slot');
@@ -16,8 +18,8 @@ describe('AppShellSidebar keyboard hint markup', () => {
     expect(sidebar).toContain('aria-label="Pop out radio"');
 
     expect(shellCss).toContain('.v4-sidebar-open-radio-trailing');
-    expect(shellCss).toContain('.v4-sidebar-open-radio-row:hover .v4-sidebar-radio-popout-slot');
-    expect(shellCss).toContain('.v4-sidebar-open-radio-row:focus-within .v4-sidebar-radio-popout-slot');
+    expect(shellCss).toContain('.v4-sidebar-open-radio-item:hover .v4-sidebar-radio-popout-slot');
+    expect(shellCss).toContain('.v4-sidebar-open-radio-item:focus-within .v4-sidebar-radio-popout-slot');
 
     expect(palette).toContain('navigationShortcutSummaryLines');
     expect(palette).toContain('command-palette-shortcut-hints');
@@ -38,7 +40,8 @@ describe('AppShellSidebar keyboard hint markup', () => {
     expect(openRadiosSection).not.toContain('flex-wrap');
 
     expect(shellCss).toContain('.v4-sidebar-radio-grip');
-    expect(shellCss).toMatch(/\.v4-sidebar-radio-grip[\s\S]*position:\s*absolute/);
+    expect(openRadiosSection).toContain('hiddenOnSidebar');
+    expect(openRadiosSection).not.toContain('visibilityLabel');
     expect(shellCss).toContain('.v4-sidebar-open-radio-status');
     expect(shellCss).toContain('.v4-sidebar-open-radio-row-dragging');
     expect(sidebar).toContain('usePaneReorderDragController');

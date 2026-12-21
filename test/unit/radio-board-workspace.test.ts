@@ -13,6 +13,7 @@ vi.mock('../../app/composables/useCardConnectionLookup.ts', () => ({
 }));
 
 import RadioBoardWorkspace from '../../app/components/shell/RadioBoardWorkspace.vue';
+import { reorderCardIds } from '../../app/utils/radio-board-reorder.ts';
 import type { RadioBoardArrangement } from '../../app/utils/radio-board-visibility.ts';
 import type { SavedRadio } from '../../app/utils/saved-radios.ts';
 
@@ -48,21 +49,16 @@ const radios = ref([savedA, savedB, savedC]);
 const arrangement = ref<RadioBoardArrangement>('columns');
 const hiddenIds = ref<string[]>([]);
 const focusedCardId = ref('a');
-const reorderCards = vi.fn((draggedId: string, targetId: string) => {
-  const next = [
-    { id: 'a', savedRadioId: 'a', catPort: '/dev/a' },
-    { id: 'b', savedRadioId: 'b', catPort: '/dev/b' },
-    { id: 'c', savedRadioId: 'c', catPort: '/dev/c' },
-  ];
-  const order = next.map((card) => card.id);
-  const reordered = order.filter((id) => id !== draggedId);
-  const targetIndex = reordered.indexOf(targetId);
+const reorderCards = vi.fn((draggedId: string, targetId: string, placeAfter: boolean) => {
+  const order = cards.value.map((card) => card.id);
+  const next = reorderCardIds(order, draggedId, targetId, placeAfter);
 
-  if (targetIndex >= 0) {
-    reordered.splice(targetIndex, 0, draggedId);
+  if (!next) {
+    return;
   }
 
-  cards.value = reordered.map((id) => next.find((card) => card.id === id)!);
+  const byId = new Map(cards.value.map((card) => [card.id, card]));
+  cards.value = next.map((id) => byId.get(id)!);
 });
 
 const instanceByCardId = new Map<string, number>();
@@ -141,7 +137,7 @@ describe('RadioBoardWorkspace', () => {
     });
   }
 
-  it('reorders panes when the workspace header emits a drag over another pane', async () => {
+  it('reorders panes when dragging a header right over a later pane', async () => {
     const RadioCardReorderStub = defineComponent({
       name: 'RadioCard',
       props: {
@@ -222,6 +218,93 @@ describe('RadioBoardWorkspace', () => {
     );
 
     expect(reorderCards).toHaveBeenCalledWith('a', 'b', true);
+    expect(cards.value.map((card) => card.id)).toEqual(['b', 'a', 'c']);
+
+    wrapper.unmount();
+  });
+
+  it('reorders panes when dragging a header left over an earlier pane', async () => {
+    const RadioCardReorderStub = defineComponent({
+      name: 'RadioCard',
+      props: {
+        radio: { type: Object, required: true },
+      },
+      emits: ['headerReorderPointerdown'],
+      setup(props, { emit }) {
+        return () =>
+          h('div', { 'data-pane-reorder-id': props.radio.id }, [
+            h(
+              'header',
+              {
+                class: 'v4-pane-header-workspace',
+                onPointerdown: (event: PointerEvent) => emit('headerReorderPointerdown', event),
+              },
+              props.radio.name,
+            ),
+          ]);
+      },
+    });
+
+    reorderCards.mockClear();
+
+    const wrapper = mount(RadioBoardWorkspace, {
+      props: { isPopout: false },
+      global: { stubs: { RadioCard: RadioCardReorderStub } },
+      attachTo: document.body,
+    });
+
+    await nextTick();
+
+    const paneA = wrapper.element.querySelector('[data-pane-reorder-id="a"]') as HTMLElement;
+    const paneB = wrapper.element.querySelector('[data-pane-reorder-id="b"]') as HTMLElement;
+    const headerB = paneB.querySelector('header') as HTMLElement;
+
+    paneA.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      right: 400,
+      bottom: 300,
+      width: 400,
+      height: 300,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    paneB.getBoundingClientRect = () => ({
+      left: 420,
+      top: 0,
+      right: 820,
+      bottom: 300,
+      width: 400,
+      height: 300,
+      x: 420,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    headerB.getBoundingClientRect = () => ({
+      left: 420,
+      top: 0,
+      right: 820,
+      bottom: 40,
+      width: 400,
+      height: 40,
+      x: 420,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    headerB.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerId: 8, clientX: 430, clientY: 10 }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 8, clientX: 200, clientY: 40 }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointerup', { bubbles: true, pointerId: 8, clientX: 200, clientY: 40 }),
+    );
+
+    expect(reorderCards).toHaveBeenCalledWith('b', 'a', false);
+    expect(cards.value.map((card) => card.id)).toEqual(['b', 'a', 'c']);
 
     wrapper.unmount();
   });

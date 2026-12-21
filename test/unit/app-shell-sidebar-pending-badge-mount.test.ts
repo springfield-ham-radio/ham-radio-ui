@@ -106,7 +106,9 @@ describe('AppShellSidebar pending-change badge', () => {
     expect(badge.text()).toContain('2');
     expect(getComputedStyle(badge.element).position).not.toBe('absolute');
 
+    const actions = row.find('.v4-sidebar-open-radio-actions');
     const trailing = row.find('.v4-sidebar-open-radio-trailing');
+    expect(actions.exists()).toBe(true);
     expect(trailing.exists()).toBe(true);
     expect(main.element.contains(badge.element)).toBe(true);
     expect(trailing.element.contains(badge.element)).toBe(false);

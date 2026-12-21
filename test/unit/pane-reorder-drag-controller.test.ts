@@ -38,9 +38,12 @@ describe('usePaneReorderDragController', () => {
 
     expect(reorderTargetIdFromPoint(40, 68, SIDEBAR_RADIO_ID_ATTR, 'radio-a', document)).toBe('radio-b');
 
+    const cardOrder = ref(['radio-a', 'radio-b']);
+
     const { startPaneReorder } = usePaneReorderDragController({
       boardDrag,
       onReorder,
+      resolveCardOrder: () => cardOrder.value,
     });
 
     const down = new PointerEvent('pointerdown', {
@@ -60,7 +63,7 @@ describe('usePaneReorderDragController', () => {
       new PointerEvent('pointerup', { pointerId: 42, clientX: 40, clientY: 68 }),
     );
 
-    expect(onReorder).toHaveBeenCalledWith('radio-a', 'radio-b');
+    expect(onReorder).toHaveBeenCalledWith('radio-a', 'radio-b', true);
     expect(boardDrag.value).toBeUndefined();
   });
 });

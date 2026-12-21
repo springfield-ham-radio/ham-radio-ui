@@ -47,7 +47,8 @@ const {
 const boardDrag = useState<RadioBoardDragState>('radio-board-drag', () => undefined);
 const { startPaneReorder } = usePaneReorderDragController({
   boardDrag,
-  onReorder: (draggedId, targetId) => reorderCards(draggedId, targetId, true),
+  onReorder: (draggedId, targetId, placeAfter) => reorderCards(draggedId, targetId, placeAfter),
+  resolveCardOrder: () => cards.value.map((card) => card.id),
 });
 const sidebarDraggingCardId = computed(() =>
   isPaneReorderDrag(boardDrag.value) && boardDrag.value.targetAttribute === SIDEBAR_RADIO_ID_ATTR
@@ -123,7 +124,7 @@ const openRadiosForSidebar = computed(() => {
         unsavedCount,
         shortcutHint: sidebarOpenRadioShortcutHint(sidebarIndex, macUi.value),
         rowState,
-        visibilityLabel: rowState === 'focused' ? 'Focused' : rowState === 'hidden' ? 'Hidden' : 'Visible',
+        hiddenOnSidebar: !visible,
         canHide: canHideCard(card.id, cards.value.map((entry) => entry.id), hiddenIds.value),
         soloRestoreActive: soloRestoreIds.value !== null,
       },
@@ -271,11 +272,8 @@ function showSection(sectionId: AppSectionId): boolean {
               >
                 <li v-for="radio in openRadiosForSidebar" :key="radio.id">
                   <div
-                    class="v4-sidebar-open-radio-row group relative flex min-h-10 items-center gap-0.5 rounded-lg py-1 pe-1 ps-0"
+                    class="v4-sidebar-open-radio-item group flex min-w-0 items-stretch"
                     :class="{
-                      'v4-sidebar-radio-row-focused': radio.rowState === 'focused',
-                      'v4-sidebar-radio-row-visible': radio.rowState === 'visible',
-                      'v4-sidebar-radio-row-hidden': radio.rowState === 'hidden',
                       'v4-sidebar-open-radio-row-dragging': sidebarDraggingCardId === radio.id,
                     }"
                     :data-sidebar-radio-id="radio.id"
@@ -283,85 +281,109 @@ function showSection(sectionId: AppSectionId): boolean {
                     <button
                       type="button"
                       draggable="false"
-                      class="v4-sidebar-radio-grip v4-no-drag v4-focus-ring shrink-0 rounded p-1 text-muted"
+                      class="v4-sidebar-radio-grip v4-no-drag v4-focus-ring shrink-0 rounded text-muted"
                       aria-label="Reorder radio"
                       @pointerdown="startPaneReorder(radio.id, SIDEBAR_RADIO_ID_ATTR, $event)"
                     >
                       <UIcon name="i-lucide-grip-vertical" class="size-3.5" />
                     </button>
-                    <button
-                      type="button"
-                      class="v4-focus-ring v4-sidebar-open-radio-main flex min-w-0 flex-1 items-center gap-1 text-left"
-                      :aria-current="radio.rowState === 'focused' ? 'true' : undefined"
-                      @click="onRadioRowClick(radio.id)"
-                      @keydown="onSidebarRadioKeydown(radio.id, $event)"
+                    <div
+                      class="v4-sidebar-open-radio-row flex min-w-0 min-h-10 flex-1 items-stretch gap-1 rounded-lg"
+                      :class="{
+                        'v4-sidebar-radio-row-focused': radio.rowState === 'focused',
+                        'v4-sidebar-radio-row-visible': radio.rowState === 'visible',
+                        'v4-sidebar-radio-row-hidden': radio.rowState === 'hidden',
+                      }"
                     >
-                      <span class="min-w-0 flex-1">
-                        <span class="flex min-w-0 items-center gap-1">
-                          <span class="min-w-0 truncate text-[13px] font-medium">{{ radio.name }}</span>
-                          <span
-                            v-if="radio.unsavedCount > 0"
-                            class="v4-sidebar-open-radio-unsaved v4-status-warning inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-px text-[10px] font-bold tabular-nums"
-                            :title="`${radio.unsavedCount} unsaved changes`"
-                          >
-                            <span class="size-1.5 shrink-0 rounded-full bg-current" />
-                            {{ radio.unsavedCount }}
-                          </span>
-                        </span>
-                        <span
-                          class="v4-sidebar-open-radio-status mt-0.5 flex min-w-0 items-center flex-nowrap gap-1 overflow-hidden text-[11px] font-semibold whitespace-nowrap"
-                        >
-                          <span v-if="radio.live" class="v4-status-live inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-px">
-                            <UIcon name="i-lucide-check-circle" class="size-3" />
-                            Live
-                          </span>
-                          <span v-else class="inline-flex shrink-0 items-center gap-1 text-muted">
-                            <UIcon name="i-lucide-circle-off" class="size-3" />
-                            Offline
-                          </span>
-                          <span class="truncate text-muted">· {{ radio.visibilityLabel }}</span>
-                        </span>
-                      </span>
-                    </button>
-                    <UTooltip
-                      :text="
-                        radio.soloRestoreActive && radio.rowState !== 'hidden'
-                          ? '⌥-click to restore visibility'
-                          : radio.canHide
-                            ? 'Hide pane (⌥-click to solo)'
-                            : 'At least one pane must stay visible'
-                      "
-                    >
-                      <UButton
-                        class="v4-sidebar-open-radio-eye v4-focus-ring shrink-0"
-                        :icon="radio.rowState === 'hidden' ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                        color="neutral"
-                        variant="ghost"
-                        size="xs"
-                        :disabled="!radio.canHide && radio.rowState !== 'hidden' && !soloRestoreActive"
-                        :aria-label="radio.rowState === 'hidden' ? 'Show pane' : 'Hide pane'"
-                        @click.stop="onEyeClick(radio.id, $event)"
-                      />
-                    </UTooltip>
-                    <div class="v4-sidebar-open-radio-trailing shrink-0">
-                      <span
-                        v-if="radio.shortcutHint"
-                        class="v4-sidebar-radio-shortcut-hint text-[11px] font-medium tabular-nums text-muted"
+                      <button
+                        type="button"
+                        class="v4-focus-ring v4-sidebar-open-radio-main min-w-0 flex-1 text-left"
+                        :aria-current="radio.rowState === 'focused' ? 'true' : undefined"
+                        @click="onRadioRowClick(radio.id)"
+                        @keydown="onSidebarRadioKeydown(radio.id, $event)"
                       >
-                        {{ radio.shortcutHint }}
-                      </span>
-                      <div class="v4-sidebar-radio-popout-slot">
-                        <UTooltip text="Pop out radio">
-                          <UButton
-                            class="v4-sidebar-radio-popout v4-focus-ring v4-touch-target"
-                            icon="i-lucide-external-link"
-                            color="neutral"
-                            variant="ghost"
-                            size="sm"
-                            aria-label="Pop out radio"
-                            @click.stop="void popoutRadio(radio.id, radio.name)"
-                          />
-                        </UTooltip>
+                        <span class="block min-w-0">
+                          <span class="flex min-w-0 items-center gap-1">
+                            <span class="min-w-0 truncate text-[13px] font-medium">{{ radio.name }}</span>
+                            <span
+                              v-if="radio.unsavedCount > 0"
+                              class="v4-sidebar-open-radio-unsaved v4-status-warning inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-px text-[10px] font-bold tabular-nums"
+                              :title="`${radio.unsavedCount} unsaved changes`"
+                            >
+                              <span class="size-1.5 shrink-0 rounded-full bg-current" />
+                              {{ radio.unsavedCount }}
+                            </span>
+                          </span>
+                          <span
+                            class="v4-sidebar-open-radio-status mt-0.5 flex min-w-0 items-center flex-nowrap gap-1 overflow-hidden text-[11px] font-semibold whitespace-nowrap"
+                          >
+                            <span
+                              v-if="radio.live"
+                              class="v4-status-live inline-flex shrink-0 items-center gap-1 px-1.5 py-px"
+                            >
+                              <UIcon name="i-lucide-check-circle" class="size-3" />
+                              Live
+                            </span>
+                            <span v-else class="inline-flex shrink-0 items-center gap-1 text-muted">
+                              <UIcon name="i-lucide-circle-off" class="size-3" />
+                              Offline
+                            </span>
+                            <span v-if="radio.hiddenOnSidebar" class="shrink-0 text-muted">· Hidden</span>
+                          </span>
+                        </span>
+                      </button>
+                      <div class="v4-sidebar-open-radio-actions shrink-0">
+                        <div class="v4-sidebar-open-radio-actions-line1">
+                          <UTooltip
+                            :text="
+                              radio.soloRestoreActive && radio.rowState !== 'hidden'
+                                ? '⌥-click to restore visibility'
+                                : radio.canHide
+                                  ? 'Hide pane (⌥-click to solo)'
+                                  : 'At least one pane must stay visible'
+                            "
+                          >
+                            <UButton
+                              class="v4-sidebar-open-radio-eye v4-focus-ring"
+                              :icon="radio.rowState === 'hidden' ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                              color="neutral"
+                              variant="ghost"
+                              size="xs"
+                              :disabled="!radio.canHide && radio.rowState !== 'hidden' && !soloRestoreActive"
+                              :aria-label="radio.rowState === 'hidden' ? 'Show pane' : 'Hide pane'"
+                              @click.stop="onEyeClick(radio.id, $event)"
+                            />
+                          </UTooltip>
+                        </div>
+                        <div class="v4-sidebar-open-radio-actions-line2">
+                          <div class="v4-sidebar-open-radio-trailing">
+                            <span
+                              v-if="radio.shortcutHint"
+                              class="v4-sidebar-radio-shortcut-hint font-mono text-[11px] font-medium tabular-nums text-muted"
+                            >
+                              {{ radio.shortcutHint }}
+                            </span>
+                            <div class="v4-sidebar-radio-popout-slot">
+                              <UTooltip
+                                :text="
+                                  radio.shortcutHint
+                                    ? `Pop out to window · ${radio.shortcutHint}`
+                                    : 'Pop out to window'
+                                "
+                              >
+                                <UButton
+                                  class="v4-sidebar-radio-popout v4-focus-ring v4-touch-target"
+                                  icon="i-lucide-external-link"
+                                  color="neutral"
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label="Pop out radio"
+                                  @click.stop="void popoutRadio(radio.id, radio.name)"
+                                />
+                              </UTooltip>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>

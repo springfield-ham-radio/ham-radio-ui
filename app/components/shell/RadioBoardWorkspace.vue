@@ -49,7 +49,8 @@ const { width: workspaceWidth } = useElementSize(workspaceEl);
 const boardDrag = useState<RadioBoardDragState>('radio-board-drag', () => undefined);
 const { startPaneReorder } = usePaneReorderDragController({
   boardDrag,
-  onReorder: (draggedId, targetId) => reorderCards(draggedId, targetId, true),
+  onReorder: (draggedId, targetId, placeAfter) => reorderCards(draggedId, targetId, placeAfter),
+  resolveCardOrder: () => cards.value.map((card) => card.id),
   resolveRoot: () => workspaceEl.value ?? document,
 });
 const columnBasisById = useState<Record<string, number>>('radio-board-column-basis', () => ({}));

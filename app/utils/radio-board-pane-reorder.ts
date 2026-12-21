@@ -1,4 +1,5 @@
 import type { RadioBoardPaneReorderDrag } from '~/utils/radio-board-pane-drag';
+import { reorderPlaceAfter } from '~/utils/radio-board-reorder';
 
 export const PANE_REORDER_ID_ATTR = 'data-pane-reorder-id';
 export const SIDEBAR_RADIO_ID_ATTR = 'data-sidebar-radio-id';
@@ -118,15 +119,32 @@ export function applyPaneReorderAtPoint(
   drag: RadioBoardPaneReorderDrag,
   clientX: number,
   clientY: number,
-  reorder: (draggedId: string, targetId: string) => void,
+  reorder: (draggedId: string, targetId: string, placeAfter: boolean) => void,
   root?: ParentNode,
+  cardOrder?: readonly string[],
 ): void {
   const targetId = reorderTargetIdFromPoint(clientX, clientY, drag.targetAttribute, drag.cardId, root);
 
-  if (!targetId || targetId === drag.lastHoverId) {
+  if (!targetId) {
+    drag.lastHoverId = undefined;
     return;
   }
 
-  drag.lastHoverId = targetId;
-  reorder(drag.cardId, targetId);
+  const placeAfter =
+    cardOrder === undefined
+      ? true
+      : reorderPlaceAfter(cardOrder, drag.cardId, targetId);
+
+  if (placeAfter === undefined) {
+    return;
+  }
+
+  const hoverKey = `${targetId}:${placeAfter ? 'after' : 'before'}`;
+
+  if (hoverKey === drag.lastHoverId) {
+    return;
+  }
+
+  drag.lastHoverId = hoverKey;
+  reorder(drag.cardId, targetId, placeAfter);
 }

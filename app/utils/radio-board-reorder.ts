@@ -1,3 +1,23 @@
+/** True to insert after the target, false to insert before (dragging down/right vs up/left). */
+export function reorderPlaceAfter(
+  cardIds: readonly string[],
+  draggedId: string,
+  targetId: string,
+): boolean | undefined {
+  if (draggedId === targetId) {
+    return undefined;
+  }
+
+  const from = cardIds.indexOf(draggedId);
+  const to = cardIds.indexOf(targetId);
+
+  if (from < 0 || to < 0) {
+    return undefined;
+  }
+
+  return from < to;
+}
+
 export function reorderCardIds(
   cardIds: readonly string[],
   draggedId: string,

@@ -5,7 +5,8 @@ import { applyPaneReorderAtPoint } from '~/utils/radio-board-pane-reorder';
 
 export function usePaneReorderDragController(options: {
   boardDrag: Ref<RadioBoardDragState>;
-  onReorder: (draggedId: string, targetId: string) => void;
+  onReorder: (draggedId: string, targetId: string, placeAfter: boolean) => void;
+  resolveCardOrder: () => readonly string[];
   resolveRoot?: () => ParentNode | undefined;
 }) {
   let captureElement: HTMLElement | undefined;
@@ -27,8 +28,9 @@ export function usePaneReorderDragController(options: {
       drag,
       event.clientX,
       event.clientY,
-      (draggedId, targetId) => options.onReorder(draggedId, targetId),
+      (draggedId, targetId, placeAfter) => options.onReorder(draggedId, targetId, placeAfter),
       options.resolveRoot?.() ?? document,
+      options.resolveCardOrder(),
     );
   }
 

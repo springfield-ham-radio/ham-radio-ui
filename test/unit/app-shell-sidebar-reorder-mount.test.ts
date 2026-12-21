@@ -38,12 +38,12 @@ const radios = ref([
 ]);
 
 describe('AppShellSidebar grip reorder', () => {
-  const reorderCards = vi.fn((draggedId: string, targetId: string) => {
+  const reorderCards = vi.fn((draggedId: string, targetId: string, placeAfter: boolean) => {
     const next = reorderCardIds(
       cards.value.map((card) => card.id),
       draggedId,
       targetId,
-      true,
+      placeAfter,
     );
 
     if (!next) {
@@ -111,7 +111,41 @@ describe('AppShellSidebar grip reorder', () => {
     vi.unstubAllGlobals();
   });
 
-  it('reorders open radios when dragging the grip over another row', async () => {
+  function layoutRows(rowRects: Array<{ id: string; top: number }>): void {
+    const rows = document.querySelectorAll('[data-sidebar-radio-id]');
+
+    for (const { id, top } of rowRects) {
+      const row = [...rows].find((element) => element.getAttribute('data-sidebar-radio-id') === id) as HTMLElement;
+
+      row.getBoundingClientRect = () => ({
+        left: 0,
+        top,
+        right: 200,
+        bottom: top + 40,
+        width: 200,
+        height: 40,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      });
+    }
+  }
+
+  function dragGrip(grip: HTMLElement, pointerId: number, clientX: number, clientY: number): void {
+    grip.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        pointerId,
+        clientX: 8,
+        clientY: 8,
+        buttons: 1,
+      }),
+    );
+    window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId, clientX, clientY }));
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId, clientX, clientY }));
+  }
+
+  it('reorders open radios when dragging the grip downward onto a lower row', async () => {
     const wrapper = mount(AppShellSidebar, {
       global: {
         stubs: {
@@ -128,31 +162,11 @@ describe('AppShellSidebar grip reorder', () => {
     expect(rows.length).toBe(2);
 
     const grip = wrapper.find('.v4-sidebar-radio-grip').element as HTMLElement;
-    const rowA = rows[0] as HTMLElement;
-    const rowB = rows[1] as HTMLElement;
 
-    rowA.getBoundingClientRect = () => ({
-      left: 0,
-      top: 0,
-      right: 200,
-      bottom: 40,
-      width: 200,
-      height: 40,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-    rowB.getBoundingClientRect = () => ({
-      left: 0,
-      top: 48,
-      right: 200,
-      bottom: 88,
-      width: 200,
-      height: 40,
-      x: 0,
-      y: 48,
-      toJSON: () => ({}),
-    });
+    layoutRows([
+      { id: 'radio-a', top: 0 },
+      { id: 'radio-b', top: 48 },
+    ]);
     grip.getBoundingClientRect = () => ({
       left: 0,
       top: 4,
@@ -165,36 +179,126 @@ describe('AppShellSidebar grip reorder', () => {
       toJSON: () => ({}),
     });
 
-    grip.dispatchEvent(
-      new PointerEvent('pointerdown', {
-        bubbles: true,
-        pointerId: 42,
-        clientX: 8,
-        clientY: 8,
-        buttons: 1,
-      }),
-    );
-
-    window.dispatchEvent(
-      new PointerEvent('pointermove', {
-        bubbles: true,
-        pointerId: 42,
-        clientX: 40,
-        clientY: 68,
-      }),
-    );
-
-    window.dispatchEvent(
-      new PointerEvent('pointerup', {
-        bubbles: true,
-        pointerId: 42,
-        clientX: 40,
-        clientY: 68,
-      }),
-    );
+    dragGrip(grip, 42, 40, 68);
 
     expect(reorderCards).toHaveBeenCalledWith('radio-a', 'radio-b', true);
     expect(cards.value.map((card) => card.id)).toEqual(['radio-b', 'radio-a']);
+
+    wrapper.unmount();
+  });
+
+  it('reorders open radios when dragging the grip upward onto a higher row', async () => {
+    const wrapper = mount(AppShellSidebar, {
+      global: {
+        stubs: {
+          NuxtLink: { template: '<a><slot /></a>' },
+          UIcon: true,
+          UButton: true,
+          UTooltip: { template: '<span><slot /></span>' },
+        },
+      },
+      attachTo: document.body,
+    });
+
+    layoutRows([
+      { id: 'radio-a', top: 0 },
+      { id: 'radio-b', top: 48 },
+    ]);
+
+    const grips = wrapper.findAll('.v4-sidebar-radio-grip');
+    const gripB = grips[grips.length - 1]!.element as HTMLElement;
+    gripB.getBoundingClientRect = () => ({
+      left: 0,
+      top: 52,
+      right: 16,
+      bottom: 68,
+      width: 16,
+      height: 16,
+      x: 0,
+      y: 52,
+      toJSON: () => ({}),
+    });
+
+    dragGrip(gripB, 43, 40, 20);
+
+    expect(reorderCards).toHaveBeenCalledWith('radio-b', 'radio-a', false);
+    expect(cards.value.map((card) => card.id)).toEqual(['radio-b', 'radio-a']);
+
+    wrapper.unmount();
+  });
+
+  it('reorders three open radios to the ends of the list', async () => {
+    cards.value = [
+      { id: 'radio-a', savedRadioId: 'saved-a' },
+      { id: 'radio-b', savedRadioId: 'saved-b' },
+      { id: 'radio-c', savedRadioId: 'saved-c' },
+    ];
+    radios.value = [
+      ...radios.value,
+      {
+        id: 'saved-c',
+        name: 'HF',
+        manufacturer: 'Icom',
+        model: 'ic-7300',
+        serialPort: '/dev/c',
+        createdAt: 0,
+        updatedAt: 0,
+      },
+    ];
+
+    const wrapper = mount(AppShellSidebar, {
+      global: {
+        stubs: {
+          NuxtLink: { template: '<a><slot /></a>' },
+          UIcon: true,
+          UButton: true,
+          UTooltip: { template: '<span><slot /></span>' },
+        },
+      },
+      attachTo: document.body,
+    });
+
+    layoutRows([
+      { id: 'radio-a', top: 0 },
+      { id: 'radio-b', top: 48 },
+      { id: 'radio-c', top: 96 },
+    ]);
+
+    const grips = wrapper.findAll('.v4-sidebar-radio-grip');
+    const gripC = grips[grips.length - 1]!.element as HTMLElement;
+    gripC.getBoundingClientRect = () => ({
+      left: 0,
+      top: 100,
+      right: 16,
+      bottom: 116,
+      width: 16,
+      height: 16,
+      x: 0,
+      y: 100,
+      toJSON: () => ({}),
+    });
+    dragGrip(gripC, 44, 40, 20);
+    expect(cards.value.map((card) => card.id)).toEqual(['radio-c', 'radio-a', 'radio-b']);
+
+    layoutRows([
+      { id: 'radio-c', top: 0 },
+      { id: 'radio-a', top: 48 },
+      { id: 'radio-b', top: 96 },
+    ]);
+    const gripA = grips[0]!.element as HTMLElement;
+    gripA.getBoundingClientRect = () => ({
+      left: 0,
+      top: 52,
+      right: 16,
+      bottom: 68,
+      width: 16,
+      height: 16,
+      x: 0,
+      y: 52,
+      toJSON: () => ({}),
+    });
+    dragGrip(gripA, 45, 40, 116);
+    expect(cards.value.map((card) => card.id)).toEqual(['radio-c', 'radio-b', 'radio-a']);
 
     wrapper.unmount();
   });

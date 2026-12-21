@@ -80,8 +80,8 @@ describe('radio board pane reorder at point', () => {
       targetAttribute: PANE_REORDER_ID_ATTR,
     };
 
-    const reorder = vi.fn((draggedId: string, targetId: string) => {
-      const next = reorderCardIds(order, draggedId, targetId, true);
+    const reorder = vi.fn((draggedId: string, targetId: string, placeAfter: boolean) => {
+      const next = reorderCardIds(order, draggedId, targetId, placeAfter);
       if (next) {
         order = next;
       }
@@ -90,13 +90,67 @@ describe('radio board pane reorder at point', () => {
     const targetB = root.querySelector(`[${PANE_REORDER_ID_ATTR}="b"]`) as HTMLElement;
     const { x, y } = centerOf(targetB);
 
-    applyPaneReorderAtPoint(drag, x, y, reorder, root);
-    expect(reorder).toHaveBeenCalledWith('a', 'b');
+    applyPaneReorderAtPoint(drag, x, y, reorder, root, order);
+    expect(reorder).toHaveBeenCalledWith('a', 'b', true);
     expect(order).toEqual(['b', 'a', 'c']);
 
     const targetC = root.querySelector(`[${PANE_REORDER_ID_ATTR}="c"]`) as HTMLElement;
     const centerC = centerOf(targetC);
-    applyPaneReorderAtPoint(drag, centerC.x, centerC.y, reorder, root);
+    applyPaneReorderAtPoint(drag, centerC.x, centerC.y, reorder, root, order);
     expect(order).toEqual(['b', 'c', 'a']);
+  });
+
+  it('reorders upward when the dragged pane is below the target', () => {
+    const root = mountReorderFixture(PANE_REORDER_ID_ATTR, ['a', 'b', 'c']);
+    let order = ['a', 'b', 'c'];
+
+    const drag: RadioBoardPaneReorderDrag = {
+      kind: 'pane-reorder',
+      cardId: 'c',
+      targetAttribute: PANE_REORDER_ID_ATTR,
+    };
+
+    const reorder = vi.fn((draggedId: string, targetId: string, placeAfter: boolean) => {
+      const next = reorderCardIds(order, draggedId, targetId, placeAfter);
+      if (next) {
+        order = next;
+      }
+    });
+
+    const targetA = root.querySelector(`[${PANE_REORDER_ID_ATTR}="a"]`) as HTMLElement;
+    const centerA = centerOf(targetA);
+    applyPaneReorderAtPoint(drag, centerA.x, centerA.y, reorder, root, order);
+
+    expect(reorder).toHaveBeenCalledWith('c', 'a', false);
+    expect(order).toEqual(['c', 'a', 'b']);
+  });
+
+  it('allows swapping back over the same target with a different insert side', () => {
+    const root = mountReorderFixture(SIDEBAR_RADIO_ID_ATTR, ['a', 'b']);
+    let order = ['a', 'b'];
+
+    const drag: RadioBoardPaneReorderDrag = {
+      kind: 'pane-reorder',
+      cardId: 'b',
+      targetAttribute: SIDEBAR_RADIO_ID_ATTR,
+    };
+
+    const reorder = vi.fn((draggedId: string, targetId: string, placeAfter: boolean) => {
+      const next = reorderCardIds(order, draggedId, targetId, placeAfter);
+      if (next) {
+        order = next;
+      }
+    });
+
+    const rowA = root.querySelector(`[${SIDEBAR_RADIO_ID_ATTR}="a"]`) as HTMLElement;
+    const centerA = centerOf(rowA);
+
+    applyPaneReorderAtPoint(drag, centerA.x, centerA.y, reorder, root, order);
+    expect(order).toEqual(['b', 'a']);
+
+    applyPaneReorderAtPoint(drag, centerA.x, centerA.y, reorder, root, order);
+    expect(reorder).toHaveBeenCalledTimes(2);
+    expect(reorder).toHaveBeenLastCalledWith('b', 'a', true);
+    expect(order).toEqual(['a', 'b']);
   });
 });
