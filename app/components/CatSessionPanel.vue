@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CatLiveRadio } from '~/composables/useCat';
-import type { CatTuningStepHz } from '~/utils/cat-tuning';
+import { catVfoChannelHint, type CatTuningStepHz } from '~/utils/cat-tuning';
 import type { CatVfo } from '~/utils/kenwood-cat-session';
 import type { SavedChannel } from '~/utils/saved-channels-db';
 import type { RadioPrivilegeChoice } from '~/utils/license-people';
@@ -44,6 +44,7 @@ const emit = defineEmits<{
         v-model:step-hz="stepHz"
         :kiss-listening="kissListening"
         :vfo="vfo"
+        :channel-hint="catVfoChannelHint(vfo, channels ?? [])"
         :modes="vfo.modes ?? radio.status.modes"
         :powers="radio.status.powers"
         :control-band="radio.status.controlBand"

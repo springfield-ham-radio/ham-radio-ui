@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatFrequencyMHz } from '~/utils/channel-edit';
+import { formatCatFrequencyMHz } from '~/utils/cat-tuning';
 import type { SavedChannel } from '~/utils/saved-channels-db';
 
 const props = defineProps<{
@@ -26,19 +26,20 @@ function isActive(channel: SavedChannel): boolean {
     <div v-if="channels.length === 0" class="text-sm text-muted">No saved channels in this band yet.</div>
     <nav
       v-else
-      class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+      class="grid grid-cols-2 gap-2 md:grid-cols-4"
       aria-label="Quick tune saved channels"
     >
       <button
         v-for="channel in channels"
         :key="String(channel.id)"
         type="button"
-        class="v4-radio-card-frame flex flex-col gap-1 p-2 text-left transition hover:bg-elevated"
-        :class="isActive(channel) ? 'ring-2 ring-primary' : undefined"
+        class="v4-radio-card-frame v4-cat-quick-tune__item flex flex-col gap-1 p-2 text-left transition hover:bg-elevated"
+        :class="isActive(channel) ? 'v4-cat-quick-tune__item--active' : undefined"
+        :aria-current="isActive(channel) ? 'true' : undefined"
         @click="emit('tune', channel)"
       >
         <span class="truncate text-sm font-medium text-highlighted">{{ channel.name || channel.callsign }}</span>
-        <span class="font-mono text-xs tabular-nums" :class="isActive(channel) ? 'text-primary' : 'text-muted'">{{ formatFrequencyMHz(channel.receiveFrequency) }} MHz</span>
+        <span class="font-mono text-xs tabular-nums" :class="isActive(channel) ? 'text-primary' : 'text-muted'">{{ formatCatFrequencyMHz(channel.receiveFrequency) }} MHz</span>
       </button>
     </nav>
   </section>

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { RadioToneType } from '@springfield/ham-radio-api';
+import type { SavedChannel } from '~/utils/saved-channels-db';
 import {
   CAT_POLL_INTERVAL_MS,
   catSubbarStatus,
-  catVfoChannelSummary,
+  catVfoChannelHint,
+  formatCatFrequencyMHz,
   formatSMeterReadout,
   nudgeFrequencyHz,
   quickTuneChannels,
@@ -37,11 +40,34 @@ describe('cat-tuning', () => {
 
   it('exports CAT poll interval and subbar copy', () => {
     expect(CAT_POLL_INTERVAL_MS).toBe(1500);
-    expect(catSubbarStatus({ connected: true, controlSummary: 'VFO A · 146.520 MHz · FM' })).toContain('VFO A');
     expect(
-      catVfoChannelSummary({ band: 0, label: 'A', frequencyHz: 146_520_000, mode: 'FM' }),
-    ).toContain('146.520');
+      catSubbarStatus({
+        connected: true,
+        dualBand: true,
+        pollIntervalMs: CAT_POLL_INTERVAL_MS,
+        controlVfo: { band: 0, label: 'A', frequencyHz: 146_940_000, mode: 'FM' },
+      }),
+    ).toBe('Dual Band · Poll 1.5s · Active TX: VFO A (146.940 MHz)');
+    expect(catSubbarStatus({ connected: true })).toBe('Single Band');
+    expect(formatCatFrequencyMHz(146_940_000)).toBe('146.940');
+    expect(formatCatFrequencyMHz(146_942_500)).toBe('146.9425');
     expect(sMeterSegmentTone(10, 10)).toBe('on-warning');
+  });
+
+  it('describes the saved channel tuned on a VFO', () => {
+    const vfo = { band: 0 as const, label: 'A' as const, frequencyHz: 146_940_000, mode: 'FM' };
+    const channels = [
+      {
+        id: 'w5ka',
+        name: 'W5KA Buckman',
+        receiveFrequency: 146_940_000,
+        transmitFrequency: 146_340_000,
+        transmitTone: { type: RadioToneType.CTCSS, tone: 885 },
+      },
+    ] as unknown as SavedChannel[];
+
+    expect(catVfoChannelHint(vfo, channels)).toBe('W5KA Buckman · -0.600 MHz · 88.5 Hz');
+    expect(catVfoChannelHint({ ...vfo, frequencyHz: 144_390_000 }, channels)).toBeUndefined();
   });
 
   it('limits quick-tune channels on the control band', () => {

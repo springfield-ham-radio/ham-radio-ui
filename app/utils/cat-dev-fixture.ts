@@ -15,33 +15,54 @@ export function catDevFixtureLiveRadio(port: string): CatLiveRadio {
     status: {
       radioIdentity: 'TM-D710',
       dualBand: true,
-      modes: ['FM', 'DV'],
-      powers: ['LOW', 'MID', 'HIGH'],
+      modes: ['FM', 'AM'],
+      powers: ['High', 'Mid', 'Low'],
       controlBand: 0,
       transmitting: false,
       vfos: [
         {
           band: 0,
           label: 'A',
-          frequencyHz: 146_520_000,
+          frequencyHz: 146_940_000,
           mode: 'FM',
-          power: 'HIGH',
-          modes: ['FM', 'DV'],
+          power: 'High',
+          modes: ['FM', 'AM'],
           signal: 7,
           busy: true,
         },
         {
           band: 1,
           label: 'B',
-          frequencyHz: 446_000_000,
+          frequencyHz: 144_390_000,
           mode: 'FM',
-          power: 'MID',
-          modes: ['FM'],
-          signal: 4,
+          power: 'Low',
+          modes: ['FM', 'AM'],
+          signal: 2,
           busy: false,
         },
       ],
     },
     serialLog: createCatSerialLog().snapshot(),
+  };
+}
+
+/**
+ * Which writes the landing CAT seed still needs. Each write changes reactive state the
+ * seed reads, so a seed that always writes re-triggers itself without end.
+ */
+export function catDevFixtureSeedPlan(input: {
+  port: string | undefined;
+  cardCatPort: string | undefined;
+  livePorts: readonly string[];
+}): { bindPort: boolean; seedRadio: boolean } {
+  const port = input.port;
+
+  if (!port) {
+    return { bindPort: false, seedRadio: false };
+  }
+
+  return {
+    bindPort: input.cardCatPort !== port,
+    seedRadio: !input.livePorts.includes(port),
   };
 }

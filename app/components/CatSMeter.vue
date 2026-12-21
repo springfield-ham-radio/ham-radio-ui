@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { formatSMeterReadout, SMETER_SCALE_LABELS, sMeterSegmentCount, sMeterSegmentTone } from '~/utils/cat-tuning';
+import {
+  formatSMeterReadout,
+  SMETER_SCALE_TICKS,
+  sMeterSegmentCount,
+  sMeterSegmentTone,
+  sMeterSegmentZone,
+} from '~/utils/cat-tuning';
 
 const props = defineProps<{
   signal: number | undefined;
@@ -10,7 +16,6 @@ const activeCount = computed(() => sMeterSegmentCount(props.signal));
 const readout = computed(() => formatSMeterReadout(props.signal, props.busy));
 const meterId = useId();
 const reported = computed(() => props.signal !== undefined);
-const scaleEnds = computed(() => [SMETER_SCALE_LABELS[0], SMETER_SCALE_LABELS.at(-1)] as const);
 </script>
 
 <template>
@@ -29,13 +34,14 @@ const scaleEnds = computed(() => [SMETER_SCALE_LABELS[0], SMETER_SCALE_LABELS.at
         v-for="index in 13"
         :key="index"
         class="v4-cat-smeter__seg"
-        :class="sMeterSegmentTone(index, activeCount) ? `v4-cat-smeter__seg--${sMeterSegmentTone(index, activeCount)}` : undefined"
+        :class="[
+          `v4-cat-smeter__seg--zone-${sMeterSegmentZone(index)}`,
+          sMeterSegmentTone(index, activeCount) ? `v4-cat-smeter__seg--${sMeterSegmentTone(index, activeCount)}` : undefined,
+        ]"
       />
     </div>
-    <div v-if="reported" class="mt-1 flex justify-between text-[10px] font-medium text-muted">
-      <span>{{ scaleEnds[0] }}</span>
-      <span>S9</span>
-      <span>{{ scaleEnds[1] }}</span>
+    <div v-if="reported" class="v4-cat-smeter mt-1 text-center font-mono text-[10px] font-medium text-muted tabular-nums" aria-hidden="true">
+      <span v-for="(tick, index) in SMETER_SCALE_TICKS" :key="index">{{ tick }}</span>
     </div>
     <p :id="meterId" class="mt-1 text-xs text-muted tabular-nums">{{ readout }}</p>
   </div>

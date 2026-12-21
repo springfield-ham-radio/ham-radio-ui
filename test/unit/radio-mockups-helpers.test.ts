@@ -13,9 +13,10 @@ import {
 } from '~/utils/aprs-station-row';
 import {
   catSubbarStatus,
-  catVfoChannelSummary,
   sMeterSegmentTone,
+  sMeterSegmentZone,
   SMETER_SCALE_LABELS,
+  SMETER_SCALE_TICKS,
 } from '~/utils/cat-tuning';
 import type { PacketMonitorRow } from '~/utils/packet-monitor';
 import {
@@ -89,22 +90,19 @@ describe('radio mockup helpers', () => {
 
   it('tones packet frames and hex ranges', () => {
     expect(packetFrameBadgeTone(packetRow)).toBe('primary');
-    expect(packetFrameSummary(packetRow)).toContain('N0CALL>APRS');
-    expect(packetHexDumpRangeLabel(packetRow.frameBytes.length)).toContain('bytes');
+    expect(packetFrameSummary(packetRow)).toBe(`${packetRow.source} → ${packetRow.destination}`);
+    expect(packetHexDumpRangeLabel(packetRow.frameBytes.length)).toMatch(/^Offset 0x0000 – 0x[0-9A-F]{4}$/);
   });
 
   it('builds CAT toolbar and meter helpers', () => {
     expect(catSubbarStatus({ connected: false })).toBe('CAT Offline');
-    expect(
-      catVfoChannelSummary({
-        band: 0,
-        label: 'A',
-        frequencyHz: 146_520_000,
-        mode: 'FM',
-      }),
-    ).toContain('146.520');
     expect(sMeterSegmentTone(9, 9)).toBe('on-primary');
-    expect(sMeterSegmentTone(11, 11)).toBe('on-error');
+    expect(sMeterSegmentTone(11, 11)).toBe('on-warning');
+    expect(sMeterSegmentTone(12, 12)).toBe('on-error');
+    expect(sMeterSegmentTone(12, 9)).toBeUndefined();
+    expect([1, 9, 10, 11, 12, 13].map(sMeterSegmentZone)).toEqual(['primary', 'primary', 'warning', 'warning', 'error', 'error']);
     expect(SMETER_SCALE_LABELS.length).toBe(13);
+    expect(SMETER_SCALE_TICKS.length).toBe(13);
+    expect(SMETER_SCALE_TICKS.filter(Boolean)).toEqual(['1', '3', '5', '7', '9', '+20', '+40']);
   });
 });

@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { inject } from 'vue';
 import { formatFrequencyMHz, parseFrequencyMHz } from '~/utils/channel-edit';
-import { catVfoRole, nudgeFrequencyHz, type CatTuningStepHz } from '~/utils/cat-tuning';
-import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
+import { catVfoRole, formatCatFrequencyMHz, nudgeFrequencyHz, type CatTuningStepHz } from '~/utils/cat-tuning';
 import type { CatVfo } from '~/utils/kenwood-cat-session';
 import type { RadioPrivilegeChoice } from '~/utils/license-people';
 
@@ -16,6 +14,8 @@ const props = defineProps<{
   privilege?: RadioPrivilegeChoice;
   bandControlSupported: boolean;
   kissListening?: boolean;
+  /** Matching saved channel name, offset, and tone. */
+  channelHint?: string;
 }>();
 
 const stepHz = defineModel<CatTuningStepHz>('stepHz', { required: true });
@@ -35,8 +35,6 @@ const isControl = computed(() => role.value === 'ctrl');
 const frequencyDraft = ref(formatFrequencyMHz(props.vfo.frequencyHz));
 const frequencyDirty = ref(false);
 const editorsDisabled = computed(() => props.disabled || props.vfo.readOnly === true);
-
-const aprsCard = inject(aprsCardConnectionKey, null);
 
 const modeItems = computed(() => props.modes.map((mode) => ({ label: mode, value: mode })));
 const powerItems = computed(() => props.powers.map((power) => ({ label: power, value: power })));
@@ -113,60 +111,60 @@ function onPttUp(): void {
     @focusin="emit('focusBand', vfo.band)"
     @focusout="onFocusOut"
   >
-    <div class="v4-vfo-card__header flex items-start justify-between gap-2">
-      <div>
-        <p class="text-xs font-medium tracking-wide text-muted uppercase">VFO {{ vfo.label }}</p>
-        <p class="mt-1 font-mono text-3xl font-semibold tabular-nums text-highlighted">
-          {{ formatFrequencyMHz(vfo.frequencyHz) }}
-          <span class="text-base font-medium text-muted">MHz</span>
-        </p>
-      </div>
-      <div class="flex flex-wrap items-center justify-end gap-1.5">
-        <RadioStatusPill v-if="vfo.busy === false" kind="neutral" label="Squelched" />
-        <RadioStatusPill v-if="transmitting" kind="tx" label="TX" />
-        <RadioKissStatusPill v-if="isControl && aprsCard && kissListening" />
+    <div class="v4-vfo-card__header flex items-center justify-between gap-2">
+      <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+        <p class="me-1 text-sm font-semibold text-highlighted">VFO {{ vfo.label }}</p>
         <RadioStatusPill :kind="isControl ? 'ctrl' : 'rx-only'" :label="isControl ? 'TX / CTRL' : 'RX ONLY'" />
+        <RadioStatusPill v-if="transmitting && isControl" kind="tx" label="TX" />
+        <RadioStatusPill v-else-if="vfo.busy === true" kind="cat-active" tone="success" label="RX BUSY" />
+        <RadioStatusPill v-else-if="vfo.busy === false" kind="neutral" label="Squelched" />
+        <RadioStatusPill v-if="!isControl && kissListening" kind="neutral" tone="teal" label="APRS / KISS" />
+      </div>
+      <p v-if="channelHint ?? vfo.mode" class="min-w-0 truncate text-end text-xs text-muted tabular-nums">{{ channelHint ?? vfo.mode }}</p>
+    </div>
+
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <p class="font-mono text-4xl font-semibold tracking-tight tabular-nums text-highlighted">
+        {{ formatCatFrequencyMHz(vfo.frequencyHz) }}
+        <span class="text-base font-medium text-muted">MHz</span>
+      </p>
+      <div class="flex items-center gap-1">
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-lucide-minus"
+          aria-label="Step frequency down"
+          :disabled="editorsDisabled"
+          @click="nudge(-1)"
+        />
+        <UInput
+          v-model="frequencyDraft"
+          inputmode="decimal"
+          aria-label="Frequency (MHz)"
+          class="w-28 font-mono tabular-nums"
+          :disabled="editorsDisabled"
+          @update:model-value="frequencyDirty = true"
+          @blur="applyFrequency"
+          @keydown.enter="applyFrequency"
+        />
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-lucide-plus"
+          aria-label="Step frequency up"
+          :disabled="editorsDisabled"
+          @click="nudge(1)"
+        />
       </div>
     </div>
 
     <CatSMeter :signal="vfo.signal" :busy="vfo.busy" />
 
-    <div class="flex flex-wrap items-end gap-2">
-      <UFormField label="Frequency (MHz)" class="min-w-[10rem] flex-1">
-        <div class="flex items-center gap-1">
-          <UButton
-            color="neutral"
-            variant="outline"
-            size="sm"
-            icon="i-lucide-minus"
-            aria-label="Step frequency down"
-            :disabled="editorsDisabled"
-            @click="nudge(-1)"
-          />
-          <UInput
-            v-model="frequencyDraft"
-            inputmode="decimal"
-            class="w-full min-w-0 font-mono tabular-nums"
-            :disabled="editorsDisabled"
-            @update:model-value="frequencyDirty = true"
-            @blur="applyFrequency"
-            @keydown.enter="applyFrequency"
-          />
-          <UButton
-            color="neutral"
-            variant="outline"
-            size="sm"
-            icon="i-lucide-plus"
-            aria-label="Step frequency up"
-            :disabled="editorsDisabled"
-            @click="nudge(1)"
-          />
-        </div>
-      </UFormField>
-    </div>
-
     <div class="grid gap-3 sm:grid-cols-2">
-      <UFormField label="Mode">
+      <div class="flex flex-col gap-1">
+        <p class="v4-radio-micro-label">Mode</p>
         <UiSegmented
           v-if="useModeSegmented"
           :model-value="vfo.mode"
@@ -179,16 +177,18 @@ function onPttUp(): void {
           v-else
           :model-value="vfo.mode"
           :items="modes"
+          aria-label="Mode"
           :disabled="editorsDisabled || modes.length <= 1"
           class="w-full"
           @update:model-value="emit('mode', String($event ?? vfo.mode))"
         />
-      </UFormField>
-      <UFormField label="Power">
+      </div>
+      <div class="flex flex-col gap-1">
+        <p class="v4-radio-micro-label">TX Power</p>
         <UiSegmented
           v-if="usePowerSegmented"
           :model-value="vfo.power ?? powers[0] ?? ''"
-          aria-label="Power"
+          aria-label="TX Power"
           :disabled="editorsDisabled"
           :items="powerItems"
           @update:model-value="emit('power', $event)"
@@ -198,21 +198,19 @@ function onPttUp(): void {
           :model-value="vfo.power"
           :items="powerItems"
           value-key="value"
+          aria-label="TX Power"
           :disabled="editorsDisabled"
           class="w-full"
           @update:model-value="emit('power', String($event ?? ''))"
         />
-      </UFormField>
+      </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="mt-auto flex flex-wrap items-center gap-2 border-t border-default pt-3">
       <template v-if="isControl">
-        <UTooltip text="CAT TX/RX keys the radio microphone, not the DATA port.">
-          <RadioStatusPill kind="warning" label="Mic audio" tabindex="0" />
-        </UTooltip>
         <UButton
-          :color="transmitting ? 'error' : 'neutral'"
-          :variant="transmitting ? 'solid' : 'outline'"
+          color="error"
+          :variant="transmitting ? 'solid' : 'soft'"
           :label="transmitting ? 'Transmitting' : 'Hold to transmit (PTT)'"
           icon="i-lucide-radio"
           :disabled="disabled"
@@ -220,6 +218,9 @@ function onPttUp(): void {
           @pointerup="onPttUp"
           @pointercancel="onPttUp"
         />
+        <UTooltip text="CAT TX/RX keys the radio microphone, not the DATA port.">
+          <RadioStatusPill kind="warning" tone="warning" label="Mic audio" tabindex="0" />
+        </UTooltip>
       </template>
       <UButton
         v-else-if="bandControlSupported"
@@ -231,8 +232,9 @@ function onPttUp(): void {
         @click="emit('setControl')"
       />
       <UButton
-        color="primary"
-        variant="outline"
+        class="ms-auto"
+        :color="isControl ? 'primary' : 'neutral'"
+        :variant="isControl ? 'solid' : 'outline'"
         icon="i-lucide-notebook-pen"
         label="Log contact"
         :disabled="disabled"

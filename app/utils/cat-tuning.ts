@@ -2,6 +2,8 @@ import { formatFrequencyMHz } from '~/utils/channel-edit';
 import type { SavedChannel } from '~/utils/saved-channels-db';
 import { findBandByFrequency } from '~/utils/transmit-privileges';
 import type { CatVfo } from '~/utils/kenwood-cat-session';
+import { formatChannelFrequencyOffset } from '~/utils/channel-frequency-offset';
+import { formatRadioToneDisplay } from '~/utils/tone-display';
 
 export const CAT_POLL_INTERVAL_MS = 1500;
 
@@ -30,42 +32,82 @@ const SMETER_LABELS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', '+1
 
 export const SMETER_SCALE_LABELS = SMETER_LABELS;
 
-export type SMeterSegmentTone = 'on-primary' | 'on-warning' | 'on-error';
+/** One tick label per S-meter segment; blank segments sit between labelled ones. */
+export const SMETER_SCALE_TICKS = ['1', '', '3', '', '5', '', '7', '', '9', '', '+20', '', '+40'] as const;
+
+export type SMeterSegmentZone = 'primary' | 'warning' | 'error';
+export type SMeterSegmentTone = `on-${SMeterSegmentZone}`;
+
+/** Colour band of a 1-based segment: S1–S9 blue, +10/+20 amber, +30/+40 red. */
+export function sMeterSegmentZone(segmentIndex: number): SMeterSegmentZone {
+  if (segmentIndex >= 12) {
+    return 'error';
+  }
+
+  if (segmentIndex >= 10) {
+    return 'warning';
+  }
+
+  return 'primary';
+}
 
 export function sMeterSegmentTone(segmentIndex: number, activeCount: number): SMeterSegmentTone | undefined {
   if (segmentIndex > activeCount) {
     return undefined;
   }
 
-  if (segmentIndex >= 11) {
-    return 'on-error';
-  }
-
-  if (segmentIndex >= 10) {
-    return 'on-warning';
-  }
-
-  return 'on-primary';
+  return `on-${sMeterSegmentZone(segmentIndex)}`;
 }
 
-export function catVfoChannelSummary(vfo: CatVfo): string {
-  return `VFO ${vfo.label} · ${formatFrequencyMHz(vfo.frequencyHz)} MHz · ${vfo.mode}`;
+/** Saved channel name, offset, and tone for the VFO header when a saved channel matches. */
+export function catVfoChannelHint(vfo: CatVfo, channels: readonly SavedChannel[]): string | undefined {
+  const match = channels.find(
+    (channel) => typeof channel.receiveFrequency === 'number' && Math.abs(channel.receiveFrequency - vfo.frequencyHz) < 1,
+  );
+
+  if (!match) {
+    return undefined;
+  }
+
+  const name = match.name?.trim() || match.callsign?.trim();
+  const offset = typeof match.transmitFrequency === 'number'
+    ? formatChannelFrequencyOffset(match.receiveFrequency, match.transmitFrequency)
+    : undefined;
+  const tone = formatRadioToneDisplay(match.transmitTone, 'pack');
+
+  return [name, offset, tone].filter((part): part is string => Boolean(part)).join(' · ') || undefined;
+}
+
+/** Whole-kHz frequencies read as `146.940`; 12.5 kHz steps keep the fourth decimal. */
+export function formatCatFrequencyMHz(frequencyHz: number | undefined): string {
+  if (frequencyHz === undefined) {
+    return '';
+  }
+
+  return frequencyHz % 1000 === 0 ? (frequencyHz / 1_000_000).toFixed(3) : formatFrequencyMHz(frequencyHz);
 }
 
 export function catSubbarStatus(input: {
   connected: boolean;
-  portLabel?: string;
-  controlSummary?: string;
+  dualBand?: boolean;
+  pollIntervalMs?: number;
+  controlVfo?: CatVfo;
 }): string {
   if (!input.connected) {
     return 'CAT Offline';
   }
 
-  if (input.controlSummary) {
-    return input.controlSummary;
+  const parts = [input.dualBand ? 'Dual Band' : 'Single Band'];
+
+  if (input.pollIntervalMs) {
+    parts.push(`Poll ${input.pollIntervalMs / 1000}s`);
   }
 
-  return input.portLabel ? `CAT Active · ${input.portLabel}` : 'CAT Active';
+  if (input.controlVfo) {
+    parts.push(`Active TX: VFO ${input.controlVfo.label} (${formatCatFrequencyMHz(input.controlVfo.frequencyHz)} MHz)`);
+  }
+
+  return parts.join(' · ');
 }
 
 export function sMeterSegmentCount(signal: number | undefined): number {

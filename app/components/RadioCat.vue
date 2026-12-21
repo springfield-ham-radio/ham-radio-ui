@@ -6,15 +6,15 @@ import { stationLogDraftFromCatVfo } from '~/utils/cat-log-draft';
 import {
   CAT_TUNING_STEPS_HZ,
   CAT_TUNING_STEP_LABELS,
+  CAT_POLL_INTERVAL_MS,
   catSubbarStatus,
-  catVfoChannelSummary,
   nudgeFrequencyHz,
   quickTuneChannels,
   readCatTuningStep,
   writeCatTuningStep,
   type CatTuningStepHz,
 } from '~/utils/cat-tuning';
-import { catDevFixtureLiveRadio } from '~/utils/cat-dev-fixture';
+import { catDevFixtureLiveRadio, catDevFixtureSeedPlan } from '~/utils/cat-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
 import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
@@ -124,21 +124,12 @@ const controlVfo = computed(() =>
 const quickTuneRows = computed(() =>
   quickTuneChannels(libraryChannels.value, controlVfo.value?.frequencyHz ?? 0, 4),
 );
-const catTelemetry = computed(() => {
-  const vfo = controlVfo.value;
-
-  if (!vfo) {
-    return undefined;
-  }
-
-  return catVfoChannelSummary(vfo);
-});
-
 const catToolbarStatus = computed(() =>
   catSubbarStatus({
     connected: cardConnected.value,
-    portLabel: portLabel.value,
-    controlSummary: catTelemetry.value,
+    dualBand: primaryRadio.value?.status.dualBand,
+    pollIntervalMs: CAT_POLL_INTERVAL_MS,
+    controlVfo: controlVfo.value,
   }),
 );
 
@@ -151,13 +142,19 @@ function seedLandingCatDevFixture(): void {
   }
 
   const port = savedRadio.value?.serialPort;
+  const plan = catDevFixtureSeedPlan({
+    port,
+    cardCatPort: boundPort.value,
+    livePorts: liveRadios.value.map((radio) => radio.port),
+  });
 
-  if (!port) {
-    return;
+  if (port && plan.bindPort) {
+    setCatPort(props.savedRadioId, port);
   }
 
-  setCatPort(props.savedRadioId, port);
-  seedDevFixture(catDevFixtureLiveRadio(port));
+  if (port && plan.seedRadio) {
+    seedDevFixture(catDevFixtureLiveRadio(port));
+  }
 }
 const savedPortLabel = computed(() => {
   const port = savedRadio.value?.serialPort?.trim();
@@ -371,11 +368,10 @@ onMounted(() => {
     void refresh().catch(() => undefined);
   }
 
-  seedLandingCatDevFixture();
 });
 
 watch(
-  () => [landingFixture.value, route.query.tab, savedRadio.value?.serialPort, props.savedRadioId] as const,
+  () => [landingFixture.value, route.query.tab, savedRadio.value?.serialPort, props.savedRadioId].join('|'),
   () => {
     seedLandingCatDevFixture();
   },
@@ -397,35 +393,43 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden -mx-4 -mt-2">
-    <RadioTabToolbar :status="catToolbarStatus">
+    <RadioTabToolbar>
       <template #after-tabs>
-        <UiSegmented
-          v-if="cardConnected"
-          v-model="stepHz"
-          aria-label="Frequency step"
-          :items="stepItems"
+        <RadioStatusPill
+          kind="cat-active"
+          :label="cardConnected ? 'CAT Active' : 'CAT Offline'"
+          :tone="cardConnected ? 'success' : 'neutral'"
+          :title="portLabel ? `CAT · ${portLabel}` : undefined"
         />
-        <UButton
-          v-if="cardConnected && bandControlSupported"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          label="⇄ Swap A↔B"
-          :disabled="primaryRadio?.busy || primaryRadio?.status.transmitting"
-          @click="primaryRadio && onSwap(primaryRadio.port)"
-        />
+        <p v-if="cardConnected" class="min-w-0 truncate text-xs text-muted tabular-nums" aria-live="polite">{{ catToolbarStatus }}</p>
       </template>
       <template #identity>
-        <RadioStatusPill v-if="cardConnected" kind="cat-active" :label="portLabel ? `CAT · ${portLabel}` : 'CAT Active'" />
-        <UButton
-          v-if="cardConnected && !savedRadioId"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          icon="i-lucide-unplug"
-          label="Disconnect"
-          @click="primaryRadio && disconnectSavedRadio(primaryRadio.port)"
-        />
+        <div class="flex shrink-0 items-center gap-2">
+          <UButton
+            v-if="cardConnected && bandControlSupported"
+            color="neutral"
+            variant="outline"
+            size="xs"
+            label="⇄ Swap A↔B"
+            :disabled="primaryRadio?.busy || primaryRadio?.status.transmitting"
+            @click="primaryRadio && onSwap(primaryRadio.port)"
+          />
+          <UiSegmented
+            v-if="cardConnected"
+            v-model="stepHz"
+            aria-label="Frequency step"
+            :items="stepItems"
+          />
+          <UButton
+            v-if="cardConnected && !savedRadioId"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            icon="i-lucide-unplug"
+            label="Disconnect"
+            @click="primaryRadio && disconnectSavedRadio(primaryRadio.port)"
+          />
+        </div>
       </template>
     </RadioTabToolbar>
 
@@ -475,7 +479,7 @@ onBeforeUnmount(() => {
             v-model:step-hz="stepHz"
             :privilege="choiceForRadio(savedRadio)"
             :band-control-supported="bandControlSupported"
-            :channels="quickTuneRows"
+            :channels="libraryChannels"
             :kiss-listening="kissListening"
             @frequency="(vfo, hz) => onFrequency(primaryRadio.port, vfo, hz)"
             @mode="(vfo, mode) => onMode(primaryRadio.port, vfo, mode)"
@@ -490,7 +494,6 @@ onBeforeUnmount(() => {
             v-if="controlVfo"
             :frequency-hz="controlVfo.frequencyHz"
             :privilege="choiceForRadio(savedRadio)"
-            :channels="quickTuneRows"
           />
         </template>
       </div>
