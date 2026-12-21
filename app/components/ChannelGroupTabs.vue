@@ -229,6 +229,7 @@ function openMenuFromTrailingKeydown(event: KeyboardEvent): void {
           <template #trailing="{ item }">
             <UDropdownMenu
               v-if="(item as ChannelGroupTabItem).editable && activeId === (item as ChannelGroupTabItem).value"
+              class="v4-channel-group-tab-menu"
               :items="menuItemsForGroup((item as ChannelGroupTabItem).group!)"
               :content="{ align: 'start' }"
             >

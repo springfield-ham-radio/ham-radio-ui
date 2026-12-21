@@ -781,11 +781,21 @@ html.dark .v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-chann
 
 .v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-channel-group-tab-menu-button {
   color: #1d4ed8;
+  opacity: 0;
+  transition: opacity 120ms ease;
 }
 
 .dark .v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-channel-group-tab-menu-button,
 html.dark .v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-channel-group-tab-menu-button {
   color: #dbeafe;
+}
+
+.v4-shell .v4-channel-group-tab-trigger[data-state='active']:hover .v4-channel-group-tab-menu-button,
+.v4-shell .v4-channel-group-tab-trigger[data-state='active']:focus-within .v4-channel-group-tab-menu-button,
+.v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-channel-group-tab-menu-button:focus-visible,
+.v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-channel-group-tab-menu-button[data-state='open'],
+.v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-channel-group-tab-menu-button[aria-expanded='true'] {
+  opacity: 1;
 }
 
 .v4-shell .v4-channel-group-tab-menu-button:hover {

@@ -46,6 +46,25 @@ describe('ChannelGroupTabs', () => {
   });
 });
 
+describe('channel group tab menu button visibility', () => {
+  it('hides the active tab menu trigger at rest and reveals it on hover, focus, or open', () => {
+    const css = readFileSync(new URL('../../app/assets/css/v4-shell.css', import.meta.url), 'utf8');
+
+    expect(css).toMatch(
+      /\.v4-channel-group-tab-trigger\[data-state='active'\] \.v4-channel-group-tab-menu-button[\s\S]*?opacity:\s*0/,
+    );
+    expect(css).toContain(
+      ".v4-channel-group-tab-trigger[data-state='active']:hover .v4-channel-group-tab-menu-button",
+    );
+    expect(css).toContain(
+      ".v4-channel-group-tab-trigger[data-state='active']:focus-within .v4-channel-group-tab-menu-button",
+    );
+    expect(css).toContain('.v4-channel-group-tab-menu-button[data-state=\'open\']');
+    expect(css).toContain('.v4-channel-group-tab-menu-button[aria-expanded=\'true\']');
+    expect(css).toMatch(/\.v4-channel-group-tab-menu-button\[aria-expanded='true'\][\s\S]*?opacity:\s*1/);
+  });
+});
+
 describe('channels table zebra striping', () => {
   it('uses ui background tokens for odd and even rows', () => {
     const source = readFileSync(new URL('../../app/assets/css/v4-shell.css', import.meta.url), 'utf8');
