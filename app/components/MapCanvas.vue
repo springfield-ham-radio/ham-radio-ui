@@ -115,6 +115,13 @@ onMounted(() => {
 
   instance.addControl(new AttributionControl({ compact: props.attribution === 'compact' }), 'bottom-right');
 
+  // Basemap styles can reference POI icons their sprite omits (e.g. `circle-11`); draw nothing for them.
+  instance.setMissingStyleImageResolver((id) => {
+    if (!instance.hasImage(id)) {
+      instance.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
+    }
+  });
+
   instance.on('load', () => {
     didLoad = true;
     mapReady = true;

@@ -85,7 +85,8 @@ async function waitReady(page, token) {
 
 await mkdir(OUT, { recursive: true });
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
+const failures = [];
 
 for (const scheme of ['dark', 'light']) {
   const context = await browser.newContext({
@@ -105,6 +106,16 @@ for (const scheme of ['dark', 'light']) {
   for (const shot of shots) {
     const page = await context.newPage();
     const outPath = `${OUT}/${shot.file}-${scheme}.png`;
+    const problems = [];
+
+    page.on('console', (message) => {
+      if (message.type() === 'error' || message.type() === 'warning') {
+        problems.push(`${message.type()}: ${message.text()}`);
+      }
+    });
+    page.on('pageerror', (error) => {
+      problems.push(`pageerror: ${error.message}`);
+    });
 
     await page.goto(`${BASE}${shot.path}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
     await hideDevOverlays(page);
@@ -116,8 +127,29 @@ for (const scheme of ['dark', 'light']) {
     }
     await page.waitForTimeout(800);
     await hideDevOverlays(page);
+    const toasts = await page.locator('[data-slot="toast"], [role="alert"]').allInnerTexts();
+
+    for (const toast of toasts) {
+      problems.push(`toast: ${toast.replace(/\s+/g, ' ').trim()}`);
+    }
+
+    const overlayCounts = await page.evaluate(() => {
+      const root = document.querySelector('nuxt-error-overlay-badge')?.shadowRoot;
+      return root ? [...root.querySelectorAll('.mb-count')].map((node) => node.textContent?.trim() ?? '').filter(Boolean) : [];
+    });
+
+    for (const count of overlayCounts) {
+      problems.push(`nuxt overlay: ${count}`);
+    }
+
     await page.screenshot({ path: outPath, fullPage: false });
-    console.log('OK', outPath);
+
+    if (problems.length > 0) {
+      failures.push({ outPath, problems });
+      console.log('PROBLEMS', outPath, problems);
+    } else {
+      console.log('OK', outPath);
+    }
     await page.close();
   }
 
@@ -125,3 +157,7 @@ for (const scheme of ['dark', 'light']) {
 }
 
 await browser.close();
+
+if (failures.length > 0) {
+  process.exitCode = 1;
+}

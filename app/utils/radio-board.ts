@@ -4,15 +4,12 @@ import type { SavedRadio } from './saved-radios';
 import {
   focusAfterVisibilityChange,
   migrateSplitToVisibility,
-  pruneHiddenIds,
   pruneSoloRestoreIds,
   reconcileHiddenIds,
   type RadioBoardArrangement,
 } from './radio-board-visibility';
 
 export const RADIO_BOARD_STORAGE_KEY = 'ham-radio-board';
-
-export type { RadioBoardArrangement };
 
 /** @deprecated Legacy layout field — migrated on read. */
 export type RadioBoardLayout = 'single' | 'split';
