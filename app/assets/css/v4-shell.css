@@ -820,3 +820,196 @@ html.dark .v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-chann
 html.dark .v4-shell .v4-channel-group-tab-trigger[data-state='active'] .v4-channel-group-tab-count {
   color: color-mix(in srgb, #dbeafe 80%, var(--ui-text-muted, #a1a1aa));
 }
+
+.v4-shell .v4-log-kpi-strip,
+.v4-shell .v4-log-toolbar {
+  border-color: var(--ui-border-muted, var(--ui-border, #e4e4e7));
+}
+
+.dark .v4-shell .v4-log-kpi-strip,
+html.dark .v4-shell .v4-log-kpi-strip,
+.dark .v4-shell .v4-log-toolbar,
+html.dark .v4-shell .v4-log-toolbar {
+  border-color: var(--ui-border-muted, var(--ui-border, #27272a));
+}
+
+.v4-shell .v4-log-map-toggle-active {
+  color: var(--v4-accent-cta-bg, #3b82f6);
+}
+
+.v4-shell .v4-log-library-table {
+  --v4-log-row-odd: var(--ui-bg, #ffffff);
+  --v4-log-row-even: color-mix(in srgb, var(--ui-bg-elevated, #f4f4f5) 55%, var(--ui-bg, #ffffff));
+  --v4-log-row-hover: var(--ui-bg-elevated, #f4f4f5);
+  --v4-log-row-selected: color-mix(in srgb, var(--v4-accent-cta-bg, #3b82f6) 16%, var(--ui-bg, #ffffff));
+}
+
+.dark .v4-shell .v4-log-library-table,
+html.dark .v4-shell .v4-log-library-table {
+  --v4-log-row-odd: var(--ui-bg, #111115);
+  --v4-log-row-even: color-mix(in srgb, var(--ui-bg-elevated, #1c1c21) 65%, var(--ui-bg, #111115));
+  --v4-log-row-hover: color-mix(in srgb, var(--ui-bg-elevated, #1c1c21) 92%, var(--ui-bg, #111115));
+  --v4-log-row-selected: color-mix(in srgb, var(--v4-accent-cta-bg, #3b82f6) 26%, var(--ui-bg, #111115));
+}
+
+.v4-shell .v4-log-library-table thead th {
+  background-color: var(--ui-bg-elevated, #f4f4f5);
+  border-bottom: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  padding-block: 0.5rem;
+  vertical-align: middle;
+}
+
+.dark .v4-shell .v4-log-library-table thead th,
+html.dark .v4-shell .v4-log-library-table thead th {
+  background-color: var(--ui-bg-elevated, #1c1c21);
+}
+
+.v4-shell .v4-log-library-table tbody td {
+  height: 40px;
+  padding-block: 0.25rem;
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.v4-shell .v4-log-library-table tbody tr:nth-child(odd) td {
+  background-color: var(--v4-log-row-odd);
+}
+
+.v4-shell .v4-log-library-table tbody tr:nth-child(even) td {
+  background-color: var(--v4-log-row-even);
+}
+
+.v4-shell .v4-log-library-table tbody tr:hover td {
+  background-color: var(--v4-log-row-hover);
+}
+
+.v4-shell .v4-log-library-table tbody tr.v4-log-row-selected td {
+  background-color: var(--v4-log-row-selected);
+}
+
+.v4-shell .v4-log-library-table tbody td.v4-log-actions-col,
+.v4-shell .v4-log-library-table thead th.v4-log-actions-col {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  box-shadow: -6px 0 8px -6px color-mix(in srgb, #000 12%, transparent);
+}
+
+.v4-shell .v4-log-library-table thead th.v4-log-actions-col {
+  z-index: 4;
+  background-color: var(--ui-bg-elevated, #f4f4f5);
+}
+
+.dark .v4-shell .v4-log-library-table thead th.v4-log-actions-col,
+html.dark .v4-shell .v4-log-library-table thead th.v4-log-actions-col {
+  background-color: var(--ui-bg-elevated, #1c1c21);
+}
+
+.v4-shell .v4-log-library-table tbody tr:nth-child(odd) td.v4-log-actions-col {
+  background-color: var(--v4-log-row-odd);
+}
+
+.v4-shell .v4-log-library-table tbody tr:nth-child(even) td.v4-log-actions-col {
+  background-color: var(--v4-log-row-even);
+}
+
+.v4-shell .v4-log-library-table tbody tr:hover td.v4-log-actions-col {
+  background-color: var(--v4-log-row-hover);
+}
+
+.v4-shell .v4-log-library-table tbody tr.v4-log-row-selected td.v4-log-actions-col {
+  background-color: var(--v4-log-row-selected);
+}
+
+.v4-shell .v4-log-row-actions {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.v4-shell .v4-log-library-table tbody tr:hover .v4-log-row-actions,
+.v4-shell .v4-log-library-table tbody tr:focus-visible .v4-log-row-actions,
+.v4-shell .v4-log-library-table tbody tr:has(:focus-visible) .v4-log-row-actions,
+.v4-shell .v4-log-library-table tbody tr:has(.v4-log-row-actions [data-state='open']) .v4-log-row-actions,
+.v4-shell .v4-log-library-table tbody tr:has(.v4-log-row-actions [aria-expanded='true']) .v4-log-row-actions {
+  opacity: 1;
+}
+
+.v4-shell .v4-log-band-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.375rem;
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  background: color-mix(in srgb, var(--ui-bg-elevated, #f4f4f5) 70%, transparent);
+  padding: 0.05rem 0.4rem;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.v4-shell .v4-log-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.375rem;
+  border: 1px solid color-mix(in srgb, var(--v4-accent-cta-bg, #3b82f6) 25%, var(--ui-border-muted, #e4e4e7));
+  background: color-mix(in srgb, var(--v4-accent-cta-bg, #3b82f6) 12%, var(--ui-bg, #ffffff));
+  padding: 0.05rem 0.4rem;
+  font-size: 11px;
+  font-weight: 500;
+  color: #1d4ed8;
+}
+
+.dark .v4-shell .v4-log-mode-pill,
+html.dark .v4-shell .v4-log-mode-pill {
+  color: #dbeafe;
+}
+
+.v4-shell .v4-log-pota-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.375rem;
+  border: 1px solid color-mix(in srgb, #10b981 30%, var(--ui-border-muted, #e4e4e7));
+  background: color-mix(in srgb, #10b981 14%, var(--ui-bg, #ffffff));
+  padding: 0.05rem 0.4rem;
+  font-size: 11px;
+  font-weight: 500;
+  color: #047857;
+}
+
+.dark .v4-shell .v4-log-pota-pill,
+html.dark .v4-shell .v4-log-pota-pill {
+  color: #6ee7b7;
+}
+
+.v4-shell .v4-log-status-badge[data-tone='success'] {
+  color: #15803d;
+}
+
+.v4-shell .v4-log-status-badge[data-tone='warning'] {
+  color: #b45309;
+}
+
+.v4-shell .v4-log-status-badge[data-tone='info'] {
+  color: #1d4ed8;
+}
+
+.v4-shell .v4-log-status-badge[data-tone='neutral'] {
+  color: var(--ui-text-muted, #71717a);
+}
+
+.v4-shell .v4-log-map-canvas {
+  border-color: var(--ui-border-muted, var(--ui-border, #e4e4e7));
+}
+
+.v4-shell .v4-log-map-legend {
+  background: color-mix(in srgb, var(--ui-bg-elevated, #f4f4f5) 92%, transparent);
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+}
+
+.v4-shell .v4-log-map-unmapped-pill {
+  background: color-mix(in srgb, var(--ui-bg-elevated, #f4f4f5) 92%, transparent);
+  border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
+  color: var(--ui-text-muted, #71717a);
+}
+
+.v4-shell .v4-log-bulk-bar {
+  /* layout hooks for tests */
+}

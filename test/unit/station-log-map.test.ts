@@ -10,6 +10,7 @@ import {
   qsoIdsAtLocationKey,
   selectedLocationKeysForQsoIds,
   stationLogMapFeatureCollection,
+  stationLogMapLegendItems,
   stationLogMapPoints,
   stationLogUnmappedCount,
   parseCustomMapStyleUrl,
@@ -35,6 +36,13 @@ describe('qslMarkerStatus', () => {
     expect(qslMarkerStatus({ qslSent: true, qslReceived: false })).toBe('sent');
     expect(qslMarkerStatus({ qslSent: false, qslReceived: true })).toBe('received');
     expect(qslMarkerStatus({ qslSent: true, qslReceived: true })).toBe('both');
+  });
+});
+
+describe('stationLogMapLegendItems', () => {
+  it('includes cluster and station entries when requested', () => {
+    const items = stationLogMapLegendItems({ includeCluster: true, includeStation: true });
+    expect(items.map((item) => item.label)).toEqual(['Both', 'Sent', 'Rcvd', 'None', 'Cluster', 'Station']);
   });
 });
 

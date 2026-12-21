@@ -41,13 +41,23 @@ describe('page header rollout mounts', () => {
       isLoading: ref(false),
       error: ref(null),
       search: ref(''),
+      filters: ref({ bands: [], modes: [], qsl: [], qrz: [], potaOnly: false }),
       refresh: vi.fn(),
       createQso: vi.fn(),
       updateQso: vi.fn(),
-      removeQso: vi.fn(),
+      setQsosQsl: vi.fn(),
+      removeQsosWithUndo: vi.fn(),
+      copyQsoAdif: vi.fn(),
       exportAdif: vi.fn(),
       importAdif: vi.fn(),
     }));
+    vi.stubGlobal('readStationLogTableSettings', () => ({
+      columnVisibility: { radioLabel: false, antennaLabel: false },
+      showMap: false,
+      showStats: false,
+      sorting: [{ id: 'startedAt', desc: true }],
+    }));
+    vi.stubGlobal('writeStationLogTableSettings', () => {});
     vi.stubGlobal('useStationAntennas', () => ({
       antennas: ref([]),
       stations: ref([]),
@@ -61,12 +71,12 @@ describe('page header rollout mounts', () => {
     vi.unstubAllGlobals();
   });
 
-  it('should render the Log header above the sidebar band', () => {
+  it('should render the Log header above the KPI strip', () => {
     const wrapper = mount(LogPage, {
       global: {
         components: { AppPage, AppUnifiedPageHeader },
         stubs: {
-          StationLogSummary: { template: '<aside data-test="log-sidebar" />' },
+          StationLogKpiStrip: { template: '<div data-test="log-kpi-strip" />' },
           StationLogMap: true,
           StationLogEditor: true,
           UInput: true,
@@ -76,16 +86,20 @@ describe('page header rollout mounts', () => {
           UButton: true,
           UTooltip: { template: '<div><slot /></div>' },
           UIcon: true,
+          StationLogToolbar: true,
+          StationLogStatsDrawer: true,
+          StationLogBulkBar: true,
+          UDropdownMenu: true,
         },
       },
     });
 
     const header = wrapper.findComponent(AppUnifiedPageHeader);
-    const sidebar = wrapper.find('[data-test="log-sidebar"]');
+    const kpiStrip = wrapper.find('[data-test="log-kpi-strip"]');
 
     expect(header.exists()).toBe(true);
-    expect(sidebar.exists()).toBe(true);
-    expect(header.element.compareDocumentPosition(sidebar.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    expect(kpiStrip.exists()).toBe(true);
+    expect(header.element.compareDocumentPosition(kpiStrip.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
   });

@@ -503,18 +503,6 @@ const searchField = useTemplateRef<{ $el?: HTMLElement }>('searchField');
 const deleteSingleChannel = shallowRef<SavedChannel | undefined>();
 const deleteSingleOpen = shallowRef(false);
 
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-
-  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
-    return true;
-  }
-
-  return target.isContentEditable;
-}
-
 function onGlobalSearchShortcut(event: KeyboardEvent): void {
   if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) {
     return;

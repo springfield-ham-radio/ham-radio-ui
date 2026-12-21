@@ -8,33 +8,33 @@
     :scrolled="scrolled"
   >
     <template #secondary="{ compact }">
-      <UTooltip text="Export ADIF">
+      <UDropdownMenu :items="adifMenuItems" :content="{ align: 'end' }">
         <UButton
-          icon="i-lucide-file-down"
           color="neutral"
           variant="outline"
           size="md"
-          aria-label="Export station log to ADIF"
-          :loading="isExporting"
-          @click="onExportAdif"
+          :label="compact ? undefined : 'ADIF'"
+          trailing-icon="i-lucide-chevron-down"
+          aria-label="ADIF import and export"
+          :loading="isExporting || isImporting"
         />
-      </UTooltip>
-      <UTooltip text="Import ADIF">
-        <UButton
-          icon="i-lucide-file-up"
-          color="neutral"
-          variant="outline"
-          size="md"
-          aria-label="Import station log from ADIF"
-          :loading="isImporting"
-          @click="onImportAdif"
-        />
-      </UTooltip>
+      </UDropdownMenu>
+      <UButton
+        icon="i-lucide-bar-chart-3"
+        color="neutral"
+        :variant="showStats ? 'soft' : 'outline'"
+        size="md"
+        :label="compact ? undefined : 'Stats'"
+        aria-label="Statistics"
+        :aria-pressed="showStats"
+        @click="showStats = !showStats"
+      />
       <UButton
         icon="i-lucide-map"
         color="neutral"
         :variant="showMap ? 'soft' : 'outline'"
         size="md"
+        :class="showMap ? 'v4-log-map-toggle-active' : ''"
         :label="compact ? undefined : 'Map'"
         aria-label="Map"
         :aria-pressed="showMap"
@@ -42,167 +42,325 @@
       />
     </template>
     <template #primary="{ compact }">
-      <UButton
-        icon="i-lucide-plus"
-        color="primary"
-        size="md"
-        :label="compact ? undefined : 'Add contact'"
-        aria-label="Add contact"
-        @click="openCreate"
-      />
+      <span class="inline-flex items-center gap-1.5">
+        <UButton
+          icon="i-lucide-plus"
+          color="primary"
+          size="md"
+          :label="compact ? undefined : 'Log contact'"
+          aria-label="Log contact"
+          @click="openCreate"
+        />
+        <kbd
+          v-if="!compact"
+          class="pointer-events-none hidden rounded border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-muted lg:inline"
+          aria-hidden="true"
+        >
+          N
+        </kbd>
+      </span>
     </template>
 
-    <div class="flex h-full min-h-0">
-      <StationLogSummary :summary="summary" :scoped-to-search="search.trim().length > 0" />
-      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 py-3">
-        <UInput
-          v-model="search"
-          icon="i-lucide-search"
-          placeholder="Search by callsign, name, band, radio, antenna, notes, or park"
-          size="sm"
-          class="w-full max-w-sm"
-        />
+    <div class="flex h-full min-h-0 flex-col">
+      <StationLogKpiStrip
+        :summary="summary"
+        :quick-pills="quickFilterPills"
+        :filters="filters"
+        @toggle-quick-filter="onToggleQuickFilter"
+      />
 
-        <UAlert
-          v-if="error"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-circle-alert"
-          title="Could not load station log"
-          :description="error"
-        />
-
-        <USplitter
-          :key="showMap ? 'map' : 'table'"
-          orientation="vertical"
-          :items="splitterItems"
-          :auto-save-id="showMap ? 'ham-radio-station-log' : undefined"
-          class="min-h-0 w-full flex-1"
-          :ui="{ handle: 'h-3' }"
-        >
-          <template #map>
-            <StationLogMap
-              ref="stationLogMapRef"
-              class="h-full min-h-0"
-              :qsos="filteredQsos"
-              :stations="stations"
-              :selected-qso-ids="[...selectedQsoIds]"
-              @pick="onMapPick"
+      <StationLogToolbar
+        ref="logToolbarRef"
+        v-model:search="search"
+        v-model:filters="filters"
+        :band-options="bandFilterOptions"
+        :mode-options="modeFilterOptions"
+        @clear="resetLogFilters"
+      >
+        <template #trailing>
+          <UDropdownMenu :items="columnMenuItems" :content="{ align: 'end' }">
+            <UButton
+              label="Columns"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              trailing-icon="i-lucide-chevron-down"
+              aria-label="Choose visible columns"
             />
-          </template>
-          <template #contacts>
-            <div
-              ref="contactsScroll"
-              class="h-full min-h-0 w-full overflow-auto"
-              @scroll.passive="onScroll"
+          </UDropdownMenu>
+        </template>
+      </StationLogToolbar>
+
+      <UAlert
+        v-if="error"
+        class="mx-4"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-circle-alert"
+        title="Could not load station log"
+        :description="error"
+      />
+
+      <USplitter
+        :key="showMap ? 'map' : 'table'"
+        orientation="vertical"
+        :items="splitterItems"
+        :auto-save-id="showMap ? 'ham-radio-station-log' : undefined"
+        class="min-h-0 w-full flex-1"
+        :ui="{ handle: 'h-3' }"
+      >
+        <template #map>
+          <StationLogMap
+            ref="stationLogMapRef"
+            class="h-full min-h-0 px-4 pb-3"
+            :qsos="filteredQsos"
+            :stations="stations"
+            :selected-qso-ids="[...selectedQsoIds]"
+            @pick="onMapPick"
+          />
+        </template>
+        <template #contacts>
+          <div
+            ref="contactsScroll"
+            class="h-full min-h-0 w-full overflow-auto px-4 pb-3"
+            @scroll.passive="onScroll"
+          >
+            <UTable
+              ref="logTable"
+              v-model:row-selection="rowSelection"
+              v-model:sorting="sorting"
+              v-model:column-visibility="columnVisibility"
+              :data="displayQsos"
+              :columns="columns"
+              :meta="tableMeta"
+              :get-row-id="(row) => row.id"
+              :sorting-options="{ manualSorting: true, enableSortingRemoval: false }"
+              :loading="isLoading"
+              sticky
+              class="v4-log-library-table max-h-full"
+              :ui="{
+                thead: 'v4-log-library-thead',
+                th: 'v4-log-library-th',
+                td: 'v4-log-library-td',
+                empty: 'py-8 text-center text-sm text-muted',
+                tr: 'group cursor-pointer',
+              }"
+              @select="onSelectContact"
             >
-              <UTable
-                v-model:sorting="sorting"
-                :data="displayQsos"
-                :columns="columns"
-                :meta="tableMeta"
-                :get-row-id="(row) => row.id"
-                :sorting-options="{ enableSortingRemoval: false }"
-                :loading="isLoading"
-                sticky
-                class="max-h-full"
-                :ui="{
-                  thead: 'bg-default',
-                  th: 'h-8 px-2 py-0 text-sm font-medium bg-default',
-                  td: 'h-8 px-2 py-0 text-xs tabular-nums align-middle',
-                  empty: 'py-8 text-center text-sm text-muted',
-                  tr: 'cursor-pointer',
-                }"
-                empty="No contacts yet. Add one here, or import an ADIF file."
-                @select="onSelectContact"
-              >
-                <template #startedAt-header="{ column }">
-                  <button
-                    type="button"
-                    class="inline-flex items-center gap-0.5 font-medium"
-                    @click="column.toggleSorting()"
-                  >
-                    Time
-                    <UIcon
-                      :name="column.getIsSorted() === 'asc' ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-                      class="size-3.5 text-muted"
-                    />
-                  </button>
-                </template>
-                <template #startedAt-cell="{ row }">
-                  <TimeText :value="row.original.startedAt" />
-                </template>
-                <template #theirCallsign-cell="{ row }">
-                  <span :data-qso-row-id="row.original.id">{{ row.original.theirCallsign }}</span>
-                </template>
-                <template #qrzStatus-cell="{ row }">
-                  <UIcon
-                    v-if="row.original.qrzStatus === 'Y'"
-                    name="i-lucide-check"
-                    class="size-3.5 text-success"
-                    aria-label="Uploaded to QRZ"
-                  />
-                  <span v-else-if="row.original.qrzStatus === 'M'" title="Modified since QRZ upload">M</span>
-                  <span v-else>—</span>
-                </template>
-                <template #notesLabel-cell="{ row }">
-                  <span class="block max-w-48 truncate" :title="row.original.comment">
-                    {{ row.original.notesLabel }}
-                  </span>
-                </template>
-                <template #actions-cell="{ row }">
-                  <div class="flex items-center justify-end gap-0.5" @click.stop>
+              <template #empty>
+                <div
+                  v-if="!isLoading && displayQsos.length === 0 && qsos.length > 0"
+                  class="flex flex-col items-center gap-3 py-8"
+                >
+                  <p class="text-sm text-muted">No contacts match your active filters</p>
+                  <UButton color="primary" variant="soft" label="Clear filters" @click="resetLogFilters" />
+                </div>
+                <div v-else-if="!isLoading && qsos.length === 0" class="flex flex-col items-center gap-3 py-8">
+                  <p class="text-sm text-muted">No contacts yet</p>
+                  <div class="flex flex-wrap items-center justify-center gap-2">
+                    <UButton icon="i-lucide-plus" color="primary" label="Log contact" @click="openCreate" />
                     <UButton
-                      icon="i-lucide-pencil"
+                      color="neutral"
+                      variant="outline"
+                      label="Import ADIF"
+                      :loading="isImporting"
+                      @click="onImportAdif"
+                    />
+                  </div>
+                </div>
+              </template>
+
+              <template #startedAt-header="{ column }">
+                <StationLogSortableHeader label="Time UTC" :column="column" />
+              </template>
+              <template #startedAt-cell="{ row }">
+                <TimeText :value="row.original.startedAt" class="text-[13px] tabular-nums" />
+              </template>
+
+              <template #theirCallsign-header="{ column }">
+                <StationLogSortableHeader label="Callsign" :column="column" />
+              </template>
+              <template #theirCallsign-cell="{ row }">
+                <div class="min-w-0" :data-qso-row-id="row.original.id">
+                  <span class="block font-mono text-[13px] font-semibold text-highlighted">
+                    {{ row.original.theirCallsign }}
+                  </span>
+                  <span v-if="row.original.theirName" class="block truncate text-[11px] text-muted">
+                    {{ row.original.theirName }}
+                  </span>
+                </div>
+              </template>
+
+              <template #bandLabel-header="{ column }">
+                <StationLogSortableHeader label="Band" :column="column" />
+              </template>
+              <template #bandLabel-cell="{ row }">
+                <span v-if="row.original.bandLabel === '—'" class="text-muted">—</span>
+                <span v-else class="v4-log-band-pill">{{ row.original.bandLabel }}</span>
+              </template>
+
+              <template #modeLabel-header="{ column }">
+                <StationLogSortableHeader label="Mode" :column="column" />
+              </template>
+              <template #modeLabel-cell="{ row }">
+                <span v-if="row.original.modeLabel === '—'" class="text-muted">—</span>
+                <span v-else class="v4-log-mode-pill">{{ row.original.modeLabel }}</span>
+              </template>
+
+              <template #frequencyLabel-header="{ column }">
+                <StationLogSortableHeader label="Freq MHz" :column="column" />
+              </template>
+              <template #frequencyLabel-cell="{ row }">
+                <span class="text-[13px] tabular-nums">{{ row.original.frequencyLabel }}</span>
+              </template>
+
+              <template #rstLabel-cell="{ row }">
+                <span class="text-[13px] tabular-nums">{{ row.original.rstLabel }}</span>
+              </template>
+
+              <template #potaLabel-header="{ column }">
+                <StationLogSortableHeader label="POTA" :column="column" />
+              </template>
+              <template #potaLabel-cell="{ row }">
+                <span v-if="row.original.potaLabel === '—'" class="text-muted">—</span>
+                <span v-else class="v4-log-pota-pill">{{ row.original.potaLabel }}</span>
+              </template>
+
+              <template #qrz-cell="{ row }">
+                <span class="v4-log-status-badge inline-flex items-center gap-1 text-xs" :data-tone="row.original.qrzBadge.tone">
+                  <UIcon :name="row.original.qrzBadge.icon" class="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{{ row.original.qrzBadge.label }}</span>
+                </span>
+              </template>
+
+              <template #qsl-cell="{ row }">
+                <span class="v4-log-status-badge inline-flex items-center gap-1 text-xs" :data-tone="row.original.qslBadge.tone">
+                  <UIcon :name="row.original.qslBadge.icon" class="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{{ row.original.qslBadge.label }}</span>
+                </span>
+              </template>
+
+              <template #notesLabel-cell="{ row }">
+                <span class="block max-w-[12rem] truncate text-xs" :title="row.original.comment">
+                  {{ row.original.notesLabel }}
+                </span>
+              </template>
+
+              <template #actions-cell="{ row }">
+                <div class="v4-log-row-actions flex items-center justify-end gap-0.5" @click.stop>
+                  <UButton
+                    icon="i-lucide-pencil"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    :aria-label="`Edit ${row.original.theirCallsign}`"
+                    @click="openEdit(row.original)"
+                  />
+                  <UDropdownMenu
+                    :items="
+                      stationLogRowMenuItems({
+                        qso: row.original,
+                        onDuplicate: () => openDuplicate(row.original),
+                        onMarkQslSent: () => markQslSingle(row.original.id, { sent: true }),
+                        onMarkQslReceived: () => markQslSingle(row.original.id, { received: true }),
+                        onCopyAdif: () => copyQsoAdif(row.original),
+                        onDelete: () => requestDeleteSingle(row.original.id),
+                      })
+                    "
+                    :content="{ align: 'end' }"
+                  >
+                    <UButton
+                      icon="i-lucide-ellipsis"
                       color="neutral"
                       variant="ghost"
                       size="xs"
-                      :aria-label="`Edit ${row.original.theirCallsign}`"
-                      @click="openEdit(row.original)"
+                      :aria-label="`${row.original.theirCallsign} contact actions`"
                     />
-                    <UButton
-                      icon="i-lucide-trash-2"
-                      color="error"
-                      variant="ghost"
-                      size="xs"
-                      aria-label="Delete contact"
-                      @click="removeQso(row.original.id)"
-                    />
-                  </div>
-                </template>
-              </UTable>
-            </div>
-          </template>
-          <template #resize-handle>
-            <div
-              class="pointer-events-none absolute inset-x-4 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-accented group-hover:bg-primary group-data-[state=drag]:bg-primary"
-            />
-            <span class="sr-only">Resize map</span>
-          </template>
-        </USplitter>
+                  </UDropdownMenu>
+                </div>
+              </template>
+            </UTable>
+          </div>
+        </template>
+        <template #resize-handle>
+          <div
+            class="pointer-events-none absolute inset-x-4 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-accented group-hover:bg-primary group-data-[state=drag]:bg-primary"
+          />
+          <span class="sr-only">Resize map</span>
+        </template>
+      </USplitter>
 
-        <StationLogEditor v-model:open="editorOpen" :qso="editingQso" :defaults="logDefaults" @save="onSave" />
-      </div>
+      <StationLogEditor
+        v-model:open="editorOpen"
+        :qso="editingQso"
+        :defaults="logDefaults"
+        :template="editorTemplate"
+        @save="onSave"
+      />
+
+      <StationLogStatsDrawer v-model:open="showStats" :summary="summary" :scoped-to-filters="filtersOrSearchActive" />
+
+      <StationLogBulkBar
+        v-if="hasBulkSelection"
+        :selected-label="selectedCountLabel"
+        :qsl-menu-items="bulkQslMenuItems"
+        :deleting="isBulkDeleting"
+        @export-adif="exportBulkAdif"
+        @delete="bulkDeleteOpen = true"
+        @dismiss="clearRowSelection"
+      />
+
+      <UModal
+        v-model:open="bulkDeleteOpen"
+        title="Delete contacts"
+        :description="bulkDeleteDescription"
+        :ui="{ footer: 'justify-end' }"
+      >
+        <template #footer="{ close }">
+          <UButton color="neutral" variant="outline" label="Cancel" @click="close" />
+          <UButton color="error" label="Delete" :loading="isBulkDeleting" @click="confirmBulkDelete" />
+        </template>
+      </UModal>
     </div>
   </AppPage>
 </template>
 
 <script setup lang="ts">
-import type { SplitterItem, TableColumn, TableRow } from '@nuxt/ui';
+import type { DropdownMenuItem, SplitterItem, TableColumn, TableRow } from '@nuxt/ui';
+import { h, resolveComponent } from 'vue';
 import { contactAntennaLabel } from '~/utils/antenna-station';
 import { myCoordinatesFromSavedStation } from '~/utils/station-log-qso-location';
 import { formatFrequencyMHz } from '~/utils/channel-edit';
 import type { StationLogQso, StationLogQsoInput } from '~/utils/station-log-db';
-import { locationKeyForQso, qslTableLabel } from '~/utils/station-log-map';
+import { locationKeyForQso } from '~/utils/station-log-map';
+import { stationLogQrzBadge, stationLogQslBadge } from '~/utils/station-log-badges';
+import { duplicateStationLogQsoInput } from '~/utils/station-log-duplicate';
+import {
+  DEFAULT_STATION_LOG_FILTERS,
+  hasActiveStationLogFilters,
+  sortStationLogDisplayRows,
+  stationLogQuickFilterPills,
+  type StationLogQuickFilterPill,
+} from '~/utils/station-log-filters';
+import { stationLogRowMenuItems } from '~/utils/station-log-row-menu';
+import {
+  readStationLogTableSettings,
+  writeStationLogTableSettings,
+} from '~/utils/station-log-table-settings';
+import { logPageShortcutAction } from '~/utils/log-page-shortcuts';
 import {
   stationLogBandLabel,
+  stationLogModeLabel,
   stationLogPotaRef,
-  stationLogQrzStatus,
   summarizeStationLog,
 } from '~/utils/station-log-summary';
 import { LOG_PAGE_HELP, logPageStatusLine } from '~/utils/log-page-status';
 
+const UCheckbox = resolveComponent('UCheckbox');
+
 useHead({ title: 'Log' });
+
+const tableSettings = readStationLogTableSettings();
 
 const {
   qsos,
@@ -210,10 +368,13 @@ const {
   isLoading,
   error,
   search,
+  filters,
   refresh,
   createQso,
   updateQso,
-  removeQso,
+  setQsosQsl,
+  removeQsosWithUndo,
+  copyQsoAdif,
   exportAdif,
   importAdif,
 } = useStationLog();
@@ -223,23 +384,47 @@ const { radios } = useSavedRadios();
 
 const isExporting = ref(false);
 const isImporting = ref(false);
-const showMap = ref(true);
+const isBulkDeleting = ref(false);
+const showMap = ref(tableSettings.showMap);
+const showStats = ref(tableSettings.showStats);
+const sorting = ref(tableSettings.sorting);
+const columnVisibility = ref<Record<string, boolean>>({
+  radioLabel: tableSettings.columnVisibility.radioLabel,
+  antennaLabel: tableSettings.columnVisibility.antennaLabel,
+});
 
 const contactsScroll = useTemplateRef<HTMLElement>('contactsScroll');
+const logToolbarRef = useTemplateRef('logToolbarRef');
+const logTable = useTemplateRef('logTable');
 const { scrolled, onScroll } = useScrolledShadow(contactsScroll);
+
+const filtersOrSearchActive = computed(
+  () => hasActiveStationLogFilters(filters.value) || search.value.trim().length > 0,
+);
 
 const logPageSubtitle = computed(() =>
   logPageStatusLine({
     totalCount: qsos.value.length,
     visibleCount: filteredQsos.value.length,
     searchActive: search.value.trim().length > 0,
+    filtersActive: hasActiveStationLogFilters(filters.value),
     loading: isLoading.value,
     error: error.value ?? undefined,
   }),
 );
 
+const summary = computed(() => summarizeStationLog(filteredQsos.value));
+const quickFilterPills = computed(() => stationLogQuickFilterPills(qsos.value));
+
 const mapPanes: SplitterItem[] = [
-  { id: 'map', slot: 'map', defaultSize: 42, minSize: 18, maxSize: 85, class: 'h-full min-h-0 w-full flex-col overflow-hidden' },
+  {
+    id: 'map',
+    slot: 'map',
+    defaultSize: 42,
+    minSize: 18,
+    maxSize: 85,
+    class: 'h-full min-h-0 w-full flex-col overflow-hidden',
+  },
   { id: 'contacts', slot: 'contacts', defaultSize: 58, minSize: 15, class: 'h-full min-h-0 w-full flex-col' },
 ];
 
@@ -251,50 +436,71 @@ const splitterItems = computed(() => (showMap.value ? mapPanes : tablePanes));
 
 const editorOpen = ref(false);
 const editingQso = ref<StationLogQso | undefined>();
-const sorting = ref([{ id: 'startedAt', desc: true }]);
+const editorTemplate = ref<Partial<StationLogQsoInput> | undefined>();
 const selectedQsoIds = ref<Set<string>>(new Set());
+const rowSelection = ref<Record<string, boolean>>({});
+const bulkDeleteOpen = ref(false);
 const stationLogMapRef = useTemplateRef('stationLogMapRef');
 
-const tableMeta = computed(() => {
-  void selectedQsoIds.value;
-
-  return {
-    class: {
-      tr: (row: TableRow<DisplayQso>) =>
-        selectedQsoIds.value.has(row.original.id) ? 'bg-primary/15 dark:bg-primary/25' : '',
-    },
-  };
-});
+const overlayOpen = computed(() => editorOpen.value || showStats.value || bulkDeleteOpen.value);
 
 interface DisplayQso extends StationLogQso {
   bandLabel: string;
   modeLabel: string;
   frequencyLabel: string;
   rstLabel: string;
-  nameLabel: string;
   potaLabel: string;
-  qrzStatus?: 'Y' | 'M';
   notesLabel: string;
   radioLabel: string;
   antennaLabel: string;
+  qrzBadge: ReturnType<typeof stationLogQrzBadge>;
+  qslBadge: ReturnType<typeof stationLogQslBadge>;
 }
 
-const summary = computed(() => summarizeStationLog(filteredQsos.value));
-
 const displayQsos = computed<DisplayQso[]>(() => {
-  return filteredQsos.value.map((qso) => ({
+  const rows = filteredQsos.value.map((qso) => ({
     ...qso,
     bandLabel: stationLogBandLabel(qso),
     modeLabel: qso.submode ? `${qso.mode}/${qso.submode}` : qso.mode,
     frequencyLabel: qso.frequencyHz !== undefined ? formatFrequencyMHz(qso.frequencyHz) : '—',
     rstLabel: [qso.rstSent, qso.rstReceived].filter(Boolean).join(' / ') || '—',
-    nameLabel: qso.theirName || '—',
     potaLabel: stationLogPotaRef(qso) || '—',
-    qrzStatus: stationLogQrzStatus(qso),
     notesLabel: qso.comment || '—',
     radioLabel: qso.myRig || '—',
     antennaLabel: qso.myAntenna || '—',
+    qrzBadge: stationLogQrzBadge(qso),
+    qslBadge: stationLogQslBadge(qso),
   }));
+
+  return sortStationLogDisplayRows(rows, sorting.value);
+});
+
+const bandFilterOptions = computed(() => {
+  const bands = new Set<string>();
+
+  for (const qso of qsos.value) {
+    const band = stationLogBandLabel(qso);
+
+    if (band !== '—') {
+      bands.add(band);
+    }
+  }
+
+  return [...bands].sort().map((value) => ({ label: value, value }));
+});
+
+const modeFilterOptions = computed(() => {
+  const modes = new Set<string>();
+
+  for (const qso of qsos.value) {
+    const mode = stationLogModeLabel(qso);
+
+    if (mode !== '—') {
+      modes.add(mode);
+    }
+  }
+
+  return [...modes].sort().map((value) => ({ label: value, value }));
 });
 
 const logDefaults = computed<Partial<StationLogQsoInput>>(() => {
@@ -314,85 +520,215 @@ const logDefaults = computed<Partial<StationLogQsoInput>>(() => {
   };
 });
 
-const columns: TableColumn<DisplayQso>[] = [
+const selectedRowIds = computed(() =>
+  Object.entries(rowSelection.value)
+    .filter(([, selected]) => selected)
+    .map(([id]) => id),
+);
+
+const selectedCount = computed(() => selectedRowIds.value.length);
+const hasBulkSelection = computed(() => selectedCount.value > 0);
+const selectedCountLabel = computed(() =>
+  selectedCount.value === 1 ? '1 selected' : `${selectedCount.value} selected`,
+);
+
+const bulkDeleteDescription = computed(() => {
+  if (selectedCount.value === 1) {
+    return 'Delete this contact from the station log?';
+  }
+
+  return `Delete ${selectedCount.value} contacts from the station log?`;
+});
+
+const tableMeta = computed(() => {
+  void selectedQsoIds.value;
+  void rowSelection.value;
+
+  return {
+    class: {
+      tr: (row: TableRow<DisplayQso>) => {
+        const selected = row.getIsSelected() || selectedQsoIds.value.has(row.original.id);
+
+        return selected ? 'v4-log-row-selected' : '';
+      },
+    },
+  };
+});
+
+const columns = computed<TableColumn<DisplayQso>[]>(() => [
   {
-    accessorKey: 'startedAt',
-    header: 'Time',
-  },
-  {
-    accessorKey: 'theirCallsign',
-    header: 'Call',
+    id: 'select',
+    enableHiding: false,
     enableSorting: false,
+    header: ({ table }) =>
+      h(UCheckbox, {
+        modelValue: table.getIsSomePageRowsSelected() ? 'indeterminate' : table.getIsAllPageRowsSelected(),
+        'onUpdate:modelValue': (value: boolean | 'indeterminate') => {
+          table.toggleAllPageRowsSelected(!!value);
+        },
+        'aria-label': 'Select all contacts',
+        onClick: (event: Event) => {
+          event.stopPropagation();
+        },
+      }),
+    cell: ({ row }) =>
+      h(UCheckbox, {
+        modelValue: row.getIsSelected(),
+        'onUpdate:modelValue': (value: boolean | 'indeterminate') => {
+          row.toggleSelected(!!value);
+        },
+        'aria-label': `Select ${row.original.theirCallsign}`,
+        onClick: (event: Event) => {
+          event.stopPropagation();
+        },
+      }),
   },
-  {
-    accessorKey: 'bandLabel',
-    header: 'Band',
-    enableSorting: false,
-  },
-  {
-    accessorKey: 'modeLabel',
-    header: 'Mode',
-    enableSorting: false,
-  },
-  {
-    accessorKey: 'frequencyLabel',
-    header: 'Freq',
-    enableSorting: false,
-  },
-  {
-    accessorKey: 'rstLabel',
-    header: 'RST',
-    enableSorting: false,
-  },
-  {
-    accessorKey: 'nameLabel',
-    header: 'Name',
-    enableSorting: false,
-  },
-  {
-    accessorKey: 'potaLabel',
-    header: 'POTA',
-    enableSorting: false,
-  },
-  {
-    accessorKey: 'qrzStatus',
-    header: 'QRZ',
-    enableSorting: false,
-  },
-  {
-    accessorKey: 'notesLabel',
-    header: 'Notes',
-    enableSorting: false,
-  },
-  {
-    accessorKey: 'radioLabel',
-    header: 'Radio',
-    enableSorting: false,
-  },
-  {
-    accessorKey: 'antennaLabel',
-    header: 'Antenna',
-    enableSorting: false,
-  },
-  {
-    id: 'qsl',
-    header: 'Card',
-    enableSorting: false,
-    cell: ({ row }) => qslTableLabel(row.original),
-  },
+  { accessorKey: 'startedAt', header: 'Time UTC' },
+  { accessorKey: 'theirCallsign', header: 'Callsign' },
+  { accessorKey: 'bandLabel', header: 'Band' },
+  { accessorKey: 'modeLabel', header: 'Mode' },
+  { accessorKey: 'frequencyLabel', header: 'Freq MHz' },
+  { accessorKey: 'rstLabel', header: 'RST S/R', enableSorting: false },
+  { accessorKey: 'potaLabel', header: 'POTA' },
+  { id: 'qrz', header: 'QRZ', enableSorting: false },
+  { id: 'qsl', header: 'QSL', enableSorting: false },
+  { accessorKey: 'notesLabel', header: 'Notes', enableSorting: false },
+  { accessorKey: 'radioLabel', header: 'Radio', enableSorting: false },
+  { accessorKey: 'antennaLabel', header: 'Antenna', enableSorting: false },
   {
     id: 'actions',
     header: '',
     enableSorting: false,
+    enableHiding: false,
+    meta: {
+      class: {
+        th: 'v4-log-actions-col',
+        td: 'v4-log-actions-col',
+      },
+    },
   },
-];
+]);
 
-function selectionMatches(ids: readonly string[]): boolean {
-  if (ids.length !== selectedQsoIds.value.size) {
-    return false;
+const columnMenuItems = computed(() => {
+  const api = logTable.value?.tableApi;
+  void columnVisibility.value;
+
+  if (!api) {
+    return [];
   }
 
-  return ids.every((id) => selectedQsoIds.value.has(id));
+  return api
+    .getAllColumns()
+    .filter((column) => column.getCanHide())
+    .map((column) => ({
+      label: typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id,
+      type: 'checkbox' as const,
+      checked: column.getIsVisible(),
+      onUpdateChecked(checked: boolean) {
+        api.getColumn(column.id)?.toggleVisibility(checked);
+      },
+      onSelect(event: Event) {
+        event.preventDefault();
+      },
+    }));
+});
+
+const adifMenuItems = computed<DropdownMenuItem[][]>(() => [
+  [
+    {
+      label: 'Import ADIF…',
+      icon: 'i-lucide-file-up',
+      onSelect: () => {
+        void onImportAdif();
+      },
+    },
+    {
+      label: 'Export all ADIF',
+      icon: 'i-lucide-file-down',
+      onSelect: () => {
+        void onExportAdif();
+      },
+    },
+    {
+      label: 'Export filtered ADIF',
+      icon: 'i-lucide-file-down',
+      onSelect: () => {
+        void onExportFilteredAdif();
+      },
+    },
+  ],
+]);
+
+const bulkQslMenuItems = computed<DropdownMenuItem[][]>(() => [
+  [
+    {
+      label: 'Mark sent',
+      icon: 'i-lucide-arrow-up',
+      onSelect: () => {
+        void setQsosQsl(selectedRowIds.value, { sent: true });
+      },
+    },
+    {
+      label: 'Mark received',
+      icon: 'i-lucide-arrow-down',
+      onSelect: () => {
+        void setQsosQsl(selectedRowIds.value, { received: true });
+      },
+    },
+    {
+      label: 'Mark both',
+      icon: 'i-lucide-check',
+      onSelect: () => {
+        void setQsosQsl(selectedRowIds.value, { sent: true, received: true });
+      },
+    },
+  ],
+]);
+
+watch([showMap, showStats, sorting, columnVisibility], () => {
+  writeStationLogTableSettings({
+    showMap: showMap.value,
+    showStats: showStats.value,
+    sorting: sorting.value,
+    columnVisibility: {
+      radioLabel: columnVisibility.value.radioLabel === true,
+      antennaLabel: columnVisibility.value.antennaLabel === true,
+    },
+  });
+}, { deep: true });
+
+function resetLogFilters(): void {
+  search.value = '';
+  filters.value = { ...DEFAULT_STATION_LOG_FILTERS };
+}
+
+function onToggleQuickFilter(pill: StationLogQuickFilterPill): void {
+  if (pill.kind === 'band') {
+    const bands = new Set(filters.value.bands);
+
+    if (bands.has(pill.value)) {
+      bands.delete(pill.value);
+    } else {
+      bands.add(pill.value);
+    }
+
+    filters.value = { ...filters.value, bands: [...bands] };
+    return;
+  }
+
+  const modes = new Set(filters.value.modes);
+
+  if (modes.has(pill.value)) {
+    modes.delete(pill.value);
+  } else {
+    modes.add(pill.value);
+  }
+
+  filters.value = { ...filters.value, modes: [...modes] };
+}
+
+function clearRowSelection(): void {
+  rowSelection.value = {};
 }
 
 function clearContactSelection(): void {
@@ -430,7 +766,7 @@ function applyContactSelection(ids: readonly string[]): void {
 }
 
 function toggleContactSelection(ids: readonly string[]): void {
-  if (ids.length > 0 && selectionMatches(ids)) {
+  if (ids.length > 0 && ids.every((id) => selectedQsoIds.value.has(id)) && selectedQsoIds.value.size === ids.length) {
     clearContactSelection();
     return;
   }
@@ -441,7 +777,10 @@ function toggleContactSelection(ids: readonly string[]): void {
 function onSelectContact(event: Event, row: TableRow<DisplayQso>): void {
   const target = event.target;
 
-  if (target instanceof Element && target.closest('button, a, input, [role="checkbox"]')) {
+  if (
+    target instanceof Element &&
+    target.closest('button, a, input, [role="checkbox"], [role="menuitem"], .v4-log-row-actions')
+  ) {
     return;
   }
 
@@ -453,19 +792,90 @@ function onMapPick(payload: { qsoIds: string[] }): void {
 }
 
 function onLogKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
+  const action = logPageShortcutAction(event, { overlayOpen: overlayOpen.value });
+
+  if (!action) {
+    return;
+  }
+
+  event.preventDefault();
+
+  if (action === 'clear-selection') {
     clearContactSelection();
+    clearRowSelection();
+    return;
+  }
+
+  if (action === 'focus-search') {
+    logToolbarRef.value?.focusSearchInput();
+    return;
+  }
+
+  if (action === 'new-contact') {
+    openCreate();
+    return;
+  }
+
+  if (action === 'toggle-map') {
+    showMap.value = !showMap.value;
   }
 }
 
 function openCreate(): void {
   editingQso.value = undefined;
+  editorTemplate.value = undefined;
   editorOpen.value = true;
 }
 
 function openEdit(qso: StationLogQso): void {
   editingQso.value = qso;
+  editorTemplate.value = undefined;
   editorOpen.value = true;
+}
+
+function openDuplicate(qso: StationLogQso): void {
+  editingQso.value = undefined;
+  editorTemplate.value = duplicateStationLogQsoInput(qso);
+  editorOpen.value = true;
+}
+
+async function markQslSingle(id: string, patch: { sent?: boolean; received?: boolean }): Promise<void> {
+  await setQsosQsl([id], patch);
+}
+
+function requestDeleteSingle(id: string): void {
+  void removeQsosWithUndo([id]).then(() => {
+    const next = { ...rowSelection.value };
+    delete next[id];
+    rowSelection.value = next;
+    selectedQsoIds.value.delete(id);
+    selectedQsoIds.value = new Set(selectedQsoIds.value);
+  });
+}
+
+async function confirmBulkDelete(): Promise<void> {
+  isBulkDeleting.value = true;
+
+  try {
+    await removeQsosWithUndo(selectedRowIds.value);
+    bulkDeleteOpen.value = false;
+    clearRowSelection();
+    clearContactSelection();
+  } finally {
+    isBulkDeleting.value = false;
+  }
+}
+
+async function exportBulkAdif(): Promise<void> {
+  const ids = new Set(selectedRowIds.value);
+  const subset = qsos.value.filter((qso) => ids.has(qso.id));
+  isExporting.value = true;
+
+  try {
+    await exportAdif(subset);
+  } finally {
+    isExporting.value = false;
+  }
 }
 
 async function onSave(payload: StationLogQsoInput & { id?: string }): Promise<void> {
@@ -507,6 +917,7 @@ async function onSave(payload: StationLogQsoInput & { id?: string }): Promise<vo
     }
 
     editorOpen.value = false;
+    editorTemplate.value = undefined;
   } catch {
     // Toast is shown by the composable.
   }
@@ -517,6 +928,18 @@ async function onExportAdif(): Promise<void> {
 
   try {
     await exportAdif();
+  } catch {
+    // Toast is shown by the composable.
+  } finally {
+    isExporting.value = false;
+  }
+}
+
+async function onExportFilteredAdif(): Promise<void> {
+  isExporting.value = true;
+
+  try {
+    await exportAdif(filteredQsos.value);
   } catch {
     // Toast is shown by the composable.
   } finally {
