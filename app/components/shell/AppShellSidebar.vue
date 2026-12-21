@@ -266,7 +266,7 @@ function showSection(sectionId: AppSectionId): boolean {
 
               <ul
                 v-if="sectionId === 'radio' && openRadiosForSidebar.length > 0"
-                class="ms-4 mt-0.5 flex flex-col gap-0.5"
+                class="mt-0.5 flex flex-col gap-0.5"
                 aria-label="Open radios"
               >
                 <li v-for="radio in openRadiosForSidebar" :key="radio.id">
