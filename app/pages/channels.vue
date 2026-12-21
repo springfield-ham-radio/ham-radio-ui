@@ -298,7 +298,7 @@ const sorting = ref<{ id: string; desc: boolean }[]>([]);
 const columnVisibility = ref<Record<string, boolean>>({ txTone: false, rxTone: false });
 
 const channelTableHeaderClass =
-  'h-[38px] px-2 py-0 text-[11px] font-semibold uppercase tracking-wide text-muted whitespace-nowrap';
+  'px-2 py-2 text-xs font-semibold tracking-normal text-highlighted whitespace-nowrap';
 const channelTableDataClass = 'text-[13px] align-middle';
 const channelTableNumClass = `${channelTableDataClass} tabular-nums text-end`;
 const table = useTemplateRef<{
@@ -429,7 +429,7 @@ const tableMeta = computed(() => {
         const highlight = String(row.original.id) === highlightedChannelId.value;
         const interactive = builtinGroup.value ? '' : 'cursor-pointer group';
 
-        return [interactive, highlight ? 'bg-primary/15 dark:bg-primary/25' : ''].filter(Boolean).join(' ');
+        return [interactive, highlight ? 'v4-channels-row-highlight' : ''].filter(Boolean).join(' ');
       },
     },
   };
@@ -1040,13 +1040,13 @@ const columns = computed<TableColumn<DisplaySavedChannel>[]>(() => [
   },
   {
     id: 'txTone',
-    header: 'TX Tone',
+    header: 'TX tone',
     meta: { class: { th: `${channelTableHeaderClass} text-end`, td: channelTableNumClass } },
     cell: ({ row }) => formatSavedTone(row.original.transmitTone),
   },
   {
     id: 'rxTone',
-    header: 'RX Tone',
+    header: 'RX tone',
     meta: { class: { th: `${channelTableHeaderClass} text-end`, td: channelTableNumClass } },
     cell: ({ row }) => formatSavedTone(row.original.receiveTone),
   },
@@ -2232,9 +2232,9 @@ async function onPackImportApply(): Promise<void> {
             sticky
             class="v4-channels-library-table max-h-full"
             :ui="{
-              thead: 'bg-default',
-              th: 'bg-default',
-              td: 'h-[38px]',
+              thead: 'v4-channels-library-thead bg-elevated border-b border-default',
+              th: 'v4-channels-library-th bg-elevated border-b border-default',
+              td: 'py-1.5',
               empty: 'py-8 text-center text-sm text-muted',
             }"
             @select="onSelectChannel"
@@ -2304,7 +2304,7 @@ async function onPackImportApply(): Promise<void> {
           <span class="inline-flex items-center justify-end gap-0.5">
             <button
               type="button"
-              class="inline-flex items-center gap-0.5"
+              class="inline-flex items-center gap-0.5 text-xs font-semibold text-highlighted"
               @click="column.toggleSorting(column.getIsSorted() === 'asc')"
             >
               Dist
