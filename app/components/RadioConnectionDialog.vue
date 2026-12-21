@@ -53,6 +53,11 @@ const {
   omitUnavailablePorts: () => props.omitUnavailablePorts ?? false,
 });
 
+async function applyFinderPort(path: string): Promise<void> {
+  await loadPorts();
+  selectedPort.value = path;
+}
+
 async function confirm(): Promise<void> {
   const selection = await takeSelection();
 
@@ -150,6 +155,11 @@ async function confirm(): Promise<void> {
                 @click="loadPorts"
               />
             </UTooltip>
+            <SerialPortFinderOpenButton
+              mode="picker"
+              :disabled="loadingPorts"
+              @port-selected="applyFinderPort"
+            />
           </div>
           <SerialPortProlificHint :path="selectedPort" :hardware-by-path="portHardwareByPath" />
         </UFormField>

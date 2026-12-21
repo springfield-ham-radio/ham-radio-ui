@@ -138,6 +138,11 @@ function reset(): void {
   portError.value = undefined;
 }
 
+async function applyFinderPort(path: string): Promise<void> {
+  await loadPorts();
+  serialPort.value = path;
+}
+
 async function loadPorts(): Promise<void> {
   loadingPorts.value = true;
 
@@ -278,6 +283,11 @@ async function confirm(): Promise<void> {
                 @click="loadPorts"
               />
             </UTooltip>
+            <SerialPortFinderOpenButton
+              mode="picker"
+              :disabled="loadingPorts"
+              @port-selected="applyFinderPort"
+            />
           </div>
           <SerialPortProlificHint :path="serialPort" :hardware-by-path="portHardwareByPath" />
         </UFormField>

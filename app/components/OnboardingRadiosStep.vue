@@ -202,6 +202,11 @@ async function confirmRemove(): Promise<void> {
   cancelRemove();
 }
 
+async function applyFinderPort(path: string, apply: (port: string) => void): Promise<void> {
+  await loadPorts();
+  apply(path);
+}
+
 async function loadPorts(): Promise<void> {
   if (!isTauriRuntime()) {
     ports.value = [];
@@ -394,17 +399,25 @@ defineExpose({ continueRadios });
               radio and saves it when that driver finishes.
             </p>
           </div>
-          <UTooltip text="Refresh serial ports">
-            <UButton
-              icon="i-lucide-refresh-cw"
-              color="neutral"
-              variant="outline"
+          <div class="flex shrink-0 items-center gap-2">
+            <UTooltip text="Refresh serial ports">
+              <UButton
+                icon="i-lucide-refresh-cw"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                :loading="loadingPorts"
+                aria-label="Refresh serial ports"
+                @click="loadPorts"
+              />
+            </UTooltip>
+            <SerialPortFinderOpenButton
+              mode="picker"
               size="sm"
-              :loading="loadingPorts"
-              aria-label="Refresh serial ports"
-              @click="loadPorts"
+              :disabled="loadingPorts"
+              @port-selected="async () => loadPorts()"
             />
-          </UTooltip>
+          </div>
         </div>
 
         <UAlert
@@ -487,6 +500,11 @@ defineExpose({ continueRadios });
                     aria-label="Serial port"
                     @update:model-value="patchPending(radio.id, { serialPort: String($event ?? '') })"
                   />
+                  <SerialPortFinderOpenButton
+                    mode="picker"
+                    size="xs"
+                    @port-selected="(path) => applyFinderPort(path, (port) => patchPending(radio.id, { serialPort: port }))"
+                  />
                   <span v-if="portIsUnplugged(pendingFor(radio.id)?.serialPort)" class="text-xs text-muted">Unplugged</span>
                 </div>
                 <div v-for="saved in radio.saved" :key="saved.id" class="mt-2 ml-7 flex flex-wrap items-center gap-2">
@@ -506,6 +524,11 @@ defineExpose({ continueRadios });
                     class="w-48"
                     aria-label="Serial port"
                     @update:model-value="updateSaved(saved.id, { serialPort: String($event ?? '') })"
+                  />
+                  <SerialPortFinderOpenButton
+                    mode="picker"
+                    size="xs"
+                    @port-selected="(path) => applyFinderPort(path, (port) => updateSaved(saved.id, { serialPort: port }))"
                   />
                   <span v-if="saved.baudRate !== undefined" class="text-xs text-muted">{{ saved.baudRate }} baud</span>
                   <span v-if="portIsUnplugged(saved.serialPort)" class="text-xs text-muted">Unplugged</span>

@@ -305,6 +305,18 @@ watch(
   },
 );
 
+async function applyFinderPortToMemory(path: string): Promise<void> {
+  await loadPorts();
+  serialPort.value = path;
+  portError.value = undefined;
+}
+
+async function applyFinderPortToAprs(path: string): Promise<void> {
+  await loadPorts();
+  aprsSerialPort.value = path;
+  aprsPortError.value = undefined;
+}
+
 async function loadPorts(): Promise<void> {
   loadingPorts.value = true;
 
@@ -491,6 +503,11 @@ function save(): void {
                 @click="loadPorts"
               />
             </UTooltip>
+            <SerialPortFinderOpenButton
+              mode="picker"
+              :disabled="loadingPorts"
+              @port-selected="applyFinderPortToMemory"
+            />
           </div>
           <SerialPortProlificHint :path="serialPort" :hardware-by-path="portHardwareByPath" />
         </UFormField>
@@ -543,6 +560,11 @@ function save(): void {
                   @click="loadPorts"
                 />
               </UTooltip>
+              <SerialPortFinderOpenButton
+                mode="picker"
+                :disabled="loadingPorts"
+                @port-selected="applyFinderPortToAprs"
+              />
             </div>
           </UFormField>
         </template>
