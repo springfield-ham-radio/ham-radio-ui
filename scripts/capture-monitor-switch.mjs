@@ -29,6 +29,35 @@ async function waitMonitorSwitchSettled(page) {
   );
 }
 
+async function keyboardFocusMonitorSwitch(page) {
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  });
+  await page.locator('header.v4-pane-header').first().focus();
+  await page.waitForTimeout(50);
+
+  for (let tab = 0; tab < 12; tab += 1) {
+    await page.keyboard.press('Tab');
+    const onSwitch = await page.evaluate(
+      () => document.activeElement?.getAttribute('data-test') === 'monitor-only',
+    );
+    if (onSwitch) {
+      const visible = await page.evaluate(() => {
+        const el = document.activeElement;
+        return el instanceof HTMLElement && el.matches(':focus-visible');
+      });
+      if (!visible) {
+        throw new Error('Monitor switch focused but :focus-visible is false after keyboard Tab');
+      }
+      return;
+    }
+  }
+
+  throw new Error('Monitor switch not reached via keyboard Tab');
+}
+
 async function setMonitorSwitch(page, checked) {
   const sw = page.locator('[data-test="monitor-only"]');
   const state = await sw.getAttribute('data-state');
@@ -65,7 +94,8 @@ const shots = [
     path: '/?fixture=landing&session=cat&tab=aprs',
     async prepare(page) {
       await setMonitorSwitch(page, true);
-      await page.locator('[data-test="monitor-only"]').focus();
+      await page.locator('[data-test="monitor-rx-only-hint"]').waitFor({ state: 'visible', timeout: 30_000 });
+      await keyboardFocusMonitorSwitch(page);
     },
   },
   {
@@ -73,7 +103,7 @@ const shots = [
     path: '/?fixture=landing&session=cat&tab=aprs',
     async prepare(page) {
       await setMonitorSwitch(page, false);
-      await page.locator('[data-test="monitor-only"]').focus();
+      await keyboardFocusMonitorSwitch(page);
     },
   },
 ];
