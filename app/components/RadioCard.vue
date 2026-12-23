@@ -248,7 +248,7 @@ function onWorkspaceHeaderPointerup(event: PointerEvent): void {
     <header
       ref="cardHeaderEl"
       tabindex="0"
-      class="flex shrink-0 items-center gap-3 border-b border-default px-3 py-2"
+      class="box-border flex h-11 min-h-11 shrink-0 items-center gap-3 border-b border-default px-3"
       :class="[
         props.embedded ? 'v4-pane-header' : '',
         props.workspacePane && props.multiPaneFocus ? 'v4-pane-header-focused' : '',

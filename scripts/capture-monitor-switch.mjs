@@ -1,0 +1,113 @@
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const BASE = process.env.HBENCH_CAPTURE_BASE ?? 'http://127.0.0.1:3456';
+const OUT = process.env.MONITOR_SWITCH_CAPTURE_OUT ?? '/cursor/stores/self/monitor-switch-captures';
+
+mkdirSync(OUT, { recursive: true });
+
+const shots = [
+  {
+    file: 'after-monitor-header-cat-live-off',
+    path: '/?fixture=landing&session=cat&tab=aprs',
+    async prepare(page) {
+      await page.locator('[data-test="monitor-only"]').waitFor({ state: 'visible', timeout: 90_000 });
+      const sw = page.locator('[data-test="monitor-only"]');
+      if ((await sw.getAttribute('data-state')) === 'checked') {
+        await sw.click();
+      }
+      await page.waitForSelector('[data-test="session-chip"]', { timeout: 90_000 });
+    },
+  },
+  {
+    file: 'after-monitor-switch-on-rx-hint',
+    path: '/?fixture=landing&session=cat&tab=aprs',
+    async prepare(page) {
+      await page.locator('[data-test="monitor-only"]').waitFor({ state: 'visible', timeout: 90_000 });
+      const sw = page.locator('[data-test="monitor-only"]');
+      if ((await sw.getAttribute('data-state')) !== 'checked') {
+        await sw.click();
+      }
+      await page.locator('[data-test="monitor-rx-only-hint"]').waitFor({ state: 'visible', timeout: 30_000 });
+    },
+  },
+  {
+    file: 'after-monitor-switch-focused',
+    path: '/?fixture=landing&session=cat&tab=aprs',
+    async prepare(page) {
+      await page.locator('[data-test="monitor-only"]').waitFor({ state: 'visible', timeout: 90_000 });
+      await page.locator('[data-test="monitor-only"]').focus();
+    },
+  },
+];
+
+async function landingReady(page) {
+  try {
+    await page.waitForFunction(
+      (ready) => document.documentElement.getAttribute('data-landing-ready') === ready,
+      'true',
+      { timeout: 90_000 },
+    );
+  } catch {
+    await page.waitForSelector('.v4-session-actions', { timeout: 90_000 });
+    await page.waitForTimeout(5_000);
+  }
+}
+
+async function clipHeader(page) {
+  return page.locator('header.v4-pane-header').first().evaluate((header) => {
+    const rect = header.getBoundingClientRect();
+    return {
+      x: Math.max(0, rect.x - 8),
+      y: Math.max(0, rect.y - 6),
+      width: rect.width + 16,
+      height: rect.height + 14,
+    };
+  });
+}
+
+async function assertNoHeaderScrollbar(page, label) {
+  const scroll = await page.locator('header.v4-pane-header').first().evaluate((header) => ({
+    sw: header.scrollWidth,
+    cw: header.clientWidth,
+    sh: header.scrollHeight,
+    ch: header.clientHeight,
+    ox: getComputedStyle(header).overflowX,
+  }));
+  if (scroll.sw > scroll.cw + 1 || scroll.sh > scroll.ch + 1) {
+    throw new Error(`${label}: header overflow ${JSON.stringify(scroll)}`);
+  }
+}
+
+const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
+
+for (const scheme of ['dark', 'light']) {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 2,
+    colorScheme: scheme,
+  });
+
+  for (const shot of shots) {
+    const page = await context.newPage();
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(`${BASE}${shot.path}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+    await landingReady(page);
+    if (scheme === 'dark') {
+      await page.evaluate(() => document.documentElement.classList.add('dark'));
+    } else {
+      await page.evaluate(() => document.documentElement.classList.remove('dark'));
+    }
+    await shot.prepare(page);
+    await assertNoHeaderScrollbar(page, shot.file);
+    const clip = await clipHeader(page);
+    const outPath = `${OUT}/${shot.file}-${scheme}.png`;
+    await page.screenshot({ path: outPath, clip });
+    console.log(`wrote ${outPath}`);
+    await page.close();
+  }
+
+  await context.close();
+}
+
+await browser.close();

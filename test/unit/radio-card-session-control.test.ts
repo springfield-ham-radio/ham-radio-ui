@@ -33,6 +33,7 @@ const error = ref<string | null>(null);
 
 const monitorConnect = vi.fn();
 const hostConnect = vi.fn();
+const requestedAprsModes = ref<Record<string, 'passive' | 'host'>>({ 'radio-a': 'passive' });
 
 describe('RadioCardSessionControl', () => {
   const catPorts = ref<Record<string, string>>({});
@@ -78,7 +79,10 @@ describe('RadioCardSessionControl', () => {
       liveRadios.value = [{ port } as never];
     });
 
-    setSelectedMode = vi.fn();
+    requestedAprsModes.value = { 'radio-a': 'passive' };
+    setSelectedMode = vi.fn((id: string, mode: 'passive' | 'host') => {
+      requestedAprsModes.value = { ...requestedAprsModes.value, [id]: mode };
+    });
 
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
@@ -149,7 +153,7 @@ describe('RadioCardSessionControl', () => {
       disconnect: vi.fn(),
     }));
     vi.stubGlobal('useAprsTncMode', () => ({
-      requestedModes: ref({ 'radio-a': 'passive' }),
+      requestedModes: requestedAprsModes,
       setSelectedMode,
     }));
     vi.stubGlobal('useRoute', () => ({ query: {} }));
@@ -218,7 +222,11 @@ describe('RadioCardSessionControl', () => {
           }),
           HelpTooltip: true,
           UButton: buttonStub,
-          UTooltip: { template: '<span><slot /></span>' },
+          UTooltip: defineComponent({
+            name: 'UTooltip',
+            props: ['text', 'disabled'],
+            template: '<span><slot /></span>',
+          }),
           USwitch: switchStub,
           UDropdownMenu: defineComponent({
             name: 'UDropdownMenu',
@@ -284,6 +292,26 @@ describe('RadioCardSessionControl', () => {
 
     await toggle.setValue(false);
     expect(setSelectedMode).toHaveBeenCalledWith('radio-a', 'host');
+  });
+
+  it('should show the RX only hint only while Monitor only is on', async () => {
+    const wrapper = mountControl('radio-a', 'aprs');
+
+    expect(wrapper.find('[data-test="monitor-rx-only-hint"]').exists()).toBe(true);
+
+    await wrapper.find('[data-test="monitor-only"]').setValue(false);
+    await nextTick();
+
+    expect(wrapper.find('[data-test="monitor-rx-only-hint"]').exists()).toBe(false);
+  });
+
+  it('should explain receive-only mode on the Monitor only switch tooltip', () => {
+    const wrapper = mountControl('radio-a', 'aprs');
+    const tooltip = wrapper
+      .findAllComponents({ name: 'UTooltip' })
+      .find((entry) => entry.props('text') === 'Receive only · writes nothing to the radio');
+
+    expect(tooltip).toBeTruthy();
   });
 
   it('should start the host path when picking APRS from the connect menu', async () => {

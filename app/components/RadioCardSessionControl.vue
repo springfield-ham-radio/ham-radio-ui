@@ -213,6 +213,17 @@ const sessionAction = computed(() => {
   });
 });
 
+const monitorOnlyOn = computed(() => aprs.selectedMode === 'passive');
+
+const MONITOR_ONLY_SWITCH_UI = {
+  base:
+    'w-8 h-[18px] border border-[#7c7c88] bg-[#e3e3e9] dark:border-[#8a8a98] dark:bg-[#3a3a44] data-[state=checked]:bg-[#1d4ed8] data-[state=checked]:border-[#1d4ed8] dark:data-[state=checked]:bg-[#2563eb] dark:data-[state=checked]:border-[#60a5fa] hover:bg-[#d6d6de] hover:border-[#5c5c68] dark:hover:bg-[#46464f] dark:hover:border-[#a1a1ad] data-[state=checked]:hover:bg-[#1e40af] data-[state=checked]:hover:border-[#1e40af] dark:data-[state=checked]:hover:bg-[#3b82f6] dark:data-[state=checked]:hover:border-[#3b82f6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d4ed8] dark:focus-visible:outline-[#60a5fa]',
+  thumb: 'size-3.5 bg-white ring-1 ring-[#7c7c88] dark:bg-[#f4f4f6] dark:ring-0',
+  icon: 'text-[#1d4ed8] dark:text-[#2563eb]',
+} as const;
+
+const MONITOR_ONLY_TOOLTIP = 'Receive only · writes nothing to the radio';
+
 const showMonitorOnly = computed(() => {
   if (menuCaptureOnCard.value || cloneOnly.value || aprsLive.value || (catLive.value && portsShared.value)) {
     return false;
@@ -507,7 +518,7 @@ watch(
 </script>
 
 <template>
-  <div class="v4-session-actions flex shrink-0 items-center gap-2">
+  <div class="v4-session-actions flex min-w-0 max-w-full shrink items-center gap-2">
     <RadioSessionChip
       v-for="chip in sessionChips"
       :key="chip.session"
@@ -515,15 +526,28 @@ watch(
       @disconnect="onChipDisconnect(chip.session)"
     />
 
-    <USwitch
-      v-if="showMonitorOnly"
-      :model-value="aprs.selectedMode === 'passive'"
-      label="Monitor only"
-      :disabled="aprs.connecting"
-      class="shrink-0"
-      data-test="monitor-only"
-      @update:model-value="aprs.onMonitorOnly"
-    />
+    <template v-if="showMonitorOnly">
+      <UTooltip :text="MONITOR_ONLY_TOOLTIP" data-test="monitor-only-tooltip">
+        <div class="flex shrink-0 items-center gap-2">
+          <USwitch
+            :model-value="monitorOnlyOn"
+            checked-icon="i-lucide-check"
+            label="Monitor only"
+            :disabled="aprs.connecting"
+            class="shrink-0"
+            :ui="MONITOR_ONLY_SWITCH_UI"
+            data-test="monitor-only"
+            @update:model-value="aprs.onMonitorOnly"
+          />
+          <span
+            v-if="monitorOnlyOn"
+            class="shrink-0 text-xs text-muted"
+            data-test="monitor-rx-only-hint"
+          >RX only</span>
+        </div>
+      </UTooltip>
+      <span class="mx-1 h-5 w-px shrink-0 bg-[#c4c4ce] dark:bg-[#4a4a56]" aria-hidden="true" />
+    </template>
 
     <UDropdownMenu
       v-if="sessionAction && (sessionAction.kind === 'disconnect-menu' || sessionAction.kind === 'connect-menu')"

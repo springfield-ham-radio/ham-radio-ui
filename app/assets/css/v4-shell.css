@@ -634,7 +634,9 @@
 
 .v4-shell .v4-pane-header {
   background: var(--v4-pane-header-bg);
-  height: 44px;
+  box-sizing: border-box;
+  min-height: 44px;
+  overflow-x: clip;
 }
 
 .v4-shell .v4-unified-header {
