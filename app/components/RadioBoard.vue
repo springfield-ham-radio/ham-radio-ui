@@ -39,6 +39,7 @@ const {
   cards,
   arrangement,
   focusedCardId,
+  focusCard,
   visibleCount,
   hydrate,
   openCard,
