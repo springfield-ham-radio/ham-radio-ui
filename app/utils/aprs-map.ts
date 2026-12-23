@@ -21,7 +21,7 @@ import {
 import { expireDayLabel } from '~/utils/aprs-station-ui';
 import { aprsStationType } from '~/utils/aprs-station-row';
 import type { AprsStationType } from '~/utils/aprs-type-filter';
-import type { AprsStation } from '~/utils/aprs-stations';
+import { aprsEntryDisplayName, type AprsStation } from '~/utils/aprs-stations';
 import { alphaMaskToSdf } from '~/utils/map-marker-images';
 
 /**
@@ -153,10 +153,10 @@ export function aprsOwnBeaconThemeOutlinePaint(outlineColor: string): NonNullabl
   };
 }
 
-/** Callsign label under the station marker. */
+/** Entry label under the station marker (callsign or object name). */
 export function aprsStationLabelLayout(): NonNullable<SymbolLayerSpecification['layout']> {
   return {
-    'text-field': ['get', 'callsign'],
+    'text-field': ['get', 'label'],
     'text-font': ['Noto Sans Bold'],
     'text-size': [
       'interpolate',
@@ -205,6 +205,7 @@ export type AprsMapMarkerShape =
   | 'aprs-type-wx'
   | 'aprs-type-digi'
   | 'aprs-type-igate'
+  | 'aprs-type-object'
   | 'aprs-type-other'
   | 'aprs-shape-own';
 
@@ -214,6 +215,7 @@ export const APRS_MAP_MARKER_SHAPES: readonly AprsMapMarkerShape[] = [
   'aprs-type-wx',
   'aprs-type-digi',
   'aprs-type-igate',
+  'aprs-type-object',
   'aprs-type-other',
   'aprs-shape-own',
 ];
@@ -232,6 +234,7 @@ export const APRS_MAP_TYPE_MARKER_SHAPES: readonly AprsMapMarkerShape[] = [
   'aprs-type-wx',
   'aprs-type-digi',
   'aprs-type-igate',
+  'aprs-type-object',
   'aprs-type-other',
 ] as const;
 
@@ -273,6 +276,13 @@ export function aprsMapMarkerShapeInside(shape: AprsMapMarkerShape, x: number, y
     const half = r * 0.78;
 
     return Math.abs(dx) <= half && Math.abs(dy) <= half;
+  }
+
+  if (shape === 'aprs-type-object') {
+    const pole = Math.abs(dx) <= r * 0.12 && dy >= -r * 0.85 && dy <= r * 0.9;
+    const flag = dx >= -r * 0.05 && dx <= r * 0.88 && dy >= -r * 0.88 && dy <= -r * 0.15 && dy + dx * 0.45 >= -r * 0.55;
+
+    return pole || flag;
   }
 
   if (shape === 'aprs-type-other') {
@@ -378,11 +388,7 @@ export function isPlottableAprsPosition(position: { latitude: number; longitude:
   );
 }
 
-/**
- * One point per callsign that has its own decoded position.
- *
- * A later packet updates that point. An object position on the station is not plotted.
- */
+/** One point per entry that has a plottable decoded position (stations and object/item entries). */
 export function aprsMapFeatures(
   stations: readonly AprsStation[],
   selectedCall?: string,
@@ -407,7 +413,7 @@ export function aprsMapFeatures(
       },
       properties: {
         callsign: station.callsign,
-        label: position.label,
+        label: aprsEntryDisplayName(station),
         lastHeardAt: station.position?.heardAt ?? station.lastHeardAt,
         selected: station.callsign === selectedCall ? 1 : 0,
         heard: aprsMapHeardProperty(aprsStationHeardStatus(station, nowMs)),
@@ -752,7 +758,12 @@ export function aprsMapPopupLines(
   nowMs: number = Date.now(),
   timeZone?: string,
 ): MapPopupLine[] {
-  const lines: MapPopupLine[] = [{ text: station.callsign }];
+  const lines: MapPopupLine[] = [{ text: aprsEntryDisplayName(station) }];
+  const objectBy = station.object ? `${station.object.kind === 'item' ? 'Item' : 'Object'} by ${station.object.sender}` : undefined;
+
+  if (objectBy) {
+    lines.push({ text: objectBy });
+  }
 
   if (station.position) {
     lines.push({ text: station.position.value.label });

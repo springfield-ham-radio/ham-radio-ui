@@ -367,7 +367,7 @@ describe('APRS map points', () => {
     expect(aprsMapUnlocatedCount(stations)).toBe(2);
     const k5ktf = map.features.find((feature) => feature.properties.callsign === 'K5KTF-4');
 
-    expect(k5ktf?.properties).toMatchObject({ selected: 1, label: '30° 31.12′ N 97° 52.74′ W' });
+    expect(k5ktf?.properties).toMatchObject({ selected: 1, label: 'K5KTF-4' });
     expect(k5ktf?.geometry.coordinates[0]).toBeCloseTo(-(97 + 52.74 / 60), 5);
     expect(k5ktf?.geometry.coordinates[1]).toBeCloseTo(30 + 31.12 / 60, 5);
     expect(k5ktf?.properties.heard).toBe('direct');
@@ -386,26 +386,37 @@ describe('APRS map points', () => {
 
     expect(map.features).toHaveLength(1);
     expect(map.features[0]?.geometry.coordinates[1]).toBeCloseTo(49 + 4 / 60, 5);
-    expect(map.features[0]?.properties.label).toContain('04.00');
+    expect(map.features[0]?.properties.label).toBe('N0CALL');
     expect(aprsMapBounds(map)?.minLatitude).toBeCloseTo(49 + 4 / 60, 5);
   });
 
-  it('does not plot an object position or an empty list', () => {
-    const station: AprsStation = {
-      callsign: 'N0CALL',
+  it('plots object entries and not sender rows without position', () => {
+    const objectEntry: AprsStation = {
+      callsign: 'N0CALL>OBJECT',
       packetCount: 1,
       lastHeardAt: '2026-11-07T18:00:00.000Z',
-      reportedName: { value: 'OBJECT', heardAt: '2026-11-07T18:00:00.000Z' },
-      reportedPosition: {
+      object: { kind: 'object', name: 'OBJECT', sender: 'N0CALL' },
+      position: {
         value: { latitude: 30, longitude: -97, label: '30° 00.00′ N 97° 00.00′ W', symbolTable: '/', symbolCode: '/' },
         heardAt: '2026-11-07T18:00:00.000Z',
       },
       lastPacket: decodeAprsMonitorLine('not a packet'),
     };
 
-    expect(aprsMapFeatures([station]).features).toEqual([]);
+    expect(aprsMapFeatures([objectEntry]).features).toHaveLength(1);
+    expect(aprsMapFeatures([objectEntry]).features[0]?.properties.label).toBe('OBJECT');
+    expect(aprsMapFeatures([objectEntry]).features[0]?.properties.markerIcon).toBe('aprs-type-object');
+
+    const senderOnly: AprsStation = {
+      callsign: 'N0CALL',
+      packetCount: 1,
+      lastHeardAt: '2026-11-07T18:00:00.000Z',
+      lastPacket: decodeAprsMonitorLine('not a packet'),
+    };
+
+    expect(aprsMapFeatures([senderOnly]).features).toEqual([]);
     expect(aprsMapBounds(aprsMapFeatures([]))).toBeUndefined();
-    const popupLines = aprsMapPopupLines(station, mapTimeDisplay, Date.now(), mapTimeZone);
+    const popupLines = aprsMapPopupLines(senderOnly, mapTimeDisplay, Date.now(), mapTimeZone);
 
     expect(popupLines).toEqual([
       { text: 'N0CALL' },
@@ -503,7 +514,7 @@ describe('APRS map callsign labels', () => {
     const layout = aprsStationLabelLayout();
 
     expect(layout['text-font']).toEqual(['Noto Sans Bold']);
-    expect(layout['text-field']).toEqual(['get', 'callsign']);
+    expect(layout['text-field']).toEqual(['get', 'label']);
     expect(layout['text-anchor']).toBe('top');
   });
 
@@ -648,10 +659,10 @@ describe('APRS map click-only details wiring', () => {
     expect(radioAprs).toContain(':now-ms="aprsNowMs"');
   });
 
-  it('keeps callsign labels on the symbol layer', () => {
+  it('keeps entry labels on the symbol layer', () => {
     const source = readFileSync(new URL('../../app/utils/aprs-map.ts', import.meta.url), 'utf8');
 
-    expect(source).toContain("'text-field': ['get', 'callsign']");
+    expect(source).toContain("'text-field': ['get', 'label']");
   });
 
   it('syncs the details popup while the style is still settling', () => {

@@ -28,10 +28,10 @@ describe('aprs type filter persistence', () => {
       },
     } as Storage;
 
-    writeAprsTypeFilterCardState('home', { hiddenTypes: ['wx', 'object' as never], heard: 'digi' }, storage);
+    writeAprsTypeFilterCardState('home', { hiddenTypes: ['wx', 'object'], heard: 'digi' }, storage);
     const parsed = readAprsTypeFilterCardState('home', storage);
 
-    expect(parsed).toEqual({ hiddenTypes: ['wx'], heard: 'digi' });
+    expect(parsed).toEqual({ hiddenTypes: ['wx', 'object'], heard: 'digi' });
 
     const again = parseAprsTypeFilterStore(serializeAprsTypeFilterStore({ byCard: { home: parsed } }));
     expect(again.byCard.home).toEqual(parsed);

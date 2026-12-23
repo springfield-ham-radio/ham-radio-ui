@@ -87,6 +87,16 @@ const viewBox = '0 0 24 24';
       stroke="currentColor"
       stroke-width="2"
     />
+    <g v-else-if="shape === 'aprs-type-object'">
+      <path d="M11.5 3.5v17" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <path
+        d="M11.5 5.5 19.5 9 11.5 12.5Z"
+        :fill="hollow ? 'none' : 'currentColor'"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linejoin="round"
+      />
+    </g>
     <path
       v-else-if="shape === 'aprs-type-other'"
       d="M12 2.6 14.9 8.8 21.6 9.6 16.6 14.2 18 20.9 12 17.5 6 20.9 7.4 14.2 2.4 9.6 9.1 8.8Z"

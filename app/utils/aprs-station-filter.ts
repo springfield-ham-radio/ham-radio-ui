@@ -44,6 +44,8 @@ export function stationMatchesAprsQuery(station: AprsStation, query: string): bo
 
   const haystacks = [
     station.callsign,
+    station.object?.name,
+    station.object?.sender,
     station.comment?.value,
     station.position?.value.label,
     station.position?.value.grid,

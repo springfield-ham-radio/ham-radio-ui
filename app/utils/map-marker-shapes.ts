@@ -15,6 +15,7 @@ export type MapMarkerShape =
   | 'aprs-type-wx'
   | 'aprs-type-digi'
   | 'aprs-type-igate'
+  | 'aprs-type-object'
   | 'aprs-type-other'
   | 'trip-stop';
 
@@ -37,6 +38,7 @@ const APRS_TYPE_SHAPE: Record<AprsStationType, MapMarkerShape> = {
   wx: 'aprs-type-wx',
   digi: 'aprs-type-digi',
   igate: 'aprs-type-igate',
+  object: 'aprs-type-object',
   other: 'aprs-type-other',
 };
 

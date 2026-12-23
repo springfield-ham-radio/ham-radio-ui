@@ -50,9 +50,9 @@ describe('saved channel migrations', () => {
   const source = readFileSync(new URL('../../src-tauri/src/lib.rs', import.meta.url), 'utf8');
   const migrations = readSqlMigrations(source);
 
-  it('numbers migrations 1 through 18 and stores repeater records without new coordinate columns', () => {
+  it('numbers migrations 1 through 19 and stores repeater records without new coordinate columns', () => {
     expect(migrations.map((migration) => migration.version)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
     ]);
 
     const record = migrations.find((migration) => migration.version === 14);
@@ -195,6 +195,25 @@ describe('saved channel migrations', () => {
 
     expect(columnNames(database, 'aprs_stations')).toEqual(
       expect.arrayContaining(['callsign', 'first_heard_at', 'last_heard_at', 'last_raw', 'extras']),
+    );
+  });
+
+  it('adds aprs object columns in migration 19', () => {
+    const migration = migrations.find((entry) => entry.version === 19);
+
+    expect(migration?.description).toBe('add_aprs_objects');
+    expect(migration?.sql).toContain('ADD COLUMN entry_kind TEXT');
+    expect(migration?.sql).toContain('ADD COLUMN object_name TEXT');
+    expect(migration?.sql).toContain('ADD COLUMN sender TEXT');
+
+    const database = new DatabaseSync(':memory:');
+
+    for (const entry of migrations) {
+      database.exec(entry.sql);
+    }
+
+    expect(columnNames(database, 'aprs_stations')).toEqual(
+      expect.arrayContaining(['entry_kind', 'object_name', 'sender']),
     );
   });
 });

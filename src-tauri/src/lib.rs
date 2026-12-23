@@ -677,6 +677,16 @@ ALTER TABLE saved_channels ADD COLUMN receive_dcs_polarity TEXT;
 "#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 19,
+            description: "add_aprs_objects",
+            sql: r#"
+ALTER TABLE aprs_stations ADD COLUMN entry_kind TEXT;
+ALTER TABLE aprs_stations ADD COLUMN object_name TEXT;
+ALTER TABLE aprs_stations ADD COLUMN sender TEXT;
+"#,
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()

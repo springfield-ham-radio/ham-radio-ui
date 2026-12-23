@@ -59,7 +59,7 @@ import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-contex
 import { HOME_STATION_ID } from '~/utils/antenna-station';
 import { createBlankStationLogQso, type StationLogQsoInput } from '~/utils/station-log-db';
 import { useDistanceUnit } from '~/composables/useDistanceUnit';
-import type { AprsStation } from '~/utils/aprs-stations';
+import { aprsEntryDisplayName, type AprsStation } from '~/utils/aprs-stations';
 
 const props = defineProps<{
   cardId?: string;
@@ -287,7 +287,7 @@ function onLogQso(station: AprsStation): void {
 
   logDefaults.value = createBlankStationLogQso({
     operatorCallsign: identity.callSign,
-    stationCallsign: station.callsign,
+    stationCallsign: station.object?.sender ?? station.callsign,
     myGridsquare: identity.gridsquare,
     theirGridsquare: position?.grid,
     theirQth: position?.label,
@@ -734,6 +734,7 @@ function stationRowView(station: AprsStation) {
 
   return {
     callsign: station.callsign,
+    displayName: aprsEntryDisplayName(station),
     hops: hopCount > 0 || status === 'digipeated' ? Math.max(1, hopCount) : 0,
     direct: status === 'direct',
     stale: aprsStaleBadgeVisible(station, aprsNowMs.value),
@@ -939,7 +940,7 @@ function dismissMapDetails(): void {
                   <template v-if="view">
                     <span class="flex w-full items-center justify-between gap-2">
                       <span class="flex min-w-0 items-center gap-1.5">
-                        <span class="truncate font-mono text-sm font-semibold text-highlighted">{{ view.callsign }}</span>
+                        <span class="truncate font-mono text-sm font-semibold text-highlighted">{{ view.displayName }}</span>
                         <RadioStatusPill v-if="view.hops > 0" kind="hops" :label="aprsHopsLabel(view.hops)" :tone="aprsHopTone(view.hops)" />
                         <RadioStatusPill v-else-if="view.direct" kind="direct" label="Direct" />
                         <RadioStatusPill v-if="view.stale" kind="stale" label="Stale" />

@@ -124,7 +124,7 @@ describe('APRS station persistence', () => {
     foldAprsLine(state, 'B', decodeAprsMonitorLine('B>APRS:>two'), '2026-01-01T00:00:02.000Z');
     const touched = foldAprsLine(state, 'A', decodeAprsMonitorLine('A>APRS:>three'), '2026-01-01T00:00:03.000Z');
 
-    expect(touched?.callsign).toBe('A');
+    expect(touched.heard[0]?.callsign).toBe('A');
     expect(state.stations[0]?.callsign).toBe('A');
     expect(state.stationByCall.get('A')).toBe(state.stations[0]);
   });
@@ -331,7 +331,7 @@ describe('APRS station persistence', () => {
       { origin: 'transmitted' },
     );
 
-    expect(folded).toBeUndefined();
+    expect(folded.heard).toEqual([]);
     expect(__aprsStationDirtySizeForTests()).toBe(0);
   });
 
@@ -357,7 +357,10 @@ describe('APRS station persistence', () => {
       last_path TEXT,
       last_raw TEXT,
       extras TEXT,
-      updated_at INTEGER NOT NULL
+      updated_at INTEGER NOT NULL,
+      entry_kind TEXT,
+      object_name TEXT,
+      sender TEXT
     );`);
     const withPosition = aprsStationToRow(station('N0CALL', '2026-01-02T00:00:00.000Z'));
     withPosition.latitude = 30;
@@ -408,6 +411,9 @@ function runUpsertRow(database: InstanceType<typeof DatabaseSync>, row: ReturnTy
     row.last_raw,
     row.extras,
     row.updated_at,
+    row.entry_kind,
+    row.object_name,
+    row.sender,
   );
 }
 

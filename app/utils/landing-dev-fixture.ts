@@ -219,6 +219,8 @@ export function landingDevFixture(): LandingDevFixture {
     { text: 'N0DIGI-1>APRS:!3032.00NI09746.50W&Club site iGate', ageSeconds: 2 * 60 },
     { text: 'N0CALL-9>APRS,N0DIGI-1:!3033.55N/09751.10W[Portable at Zilker', ageSeconds: 60 },
     { text: 'W5XYZ-7>APRS,WIDE1-1:!3027.10N/09748.20W>Autotracker on I-35', ageSeconds: 14 },
+    { text: 'W5XYZ>APRS:;SHELTER  *232000z3016.03N/09744.59W-Warming shelter open', ageSeconds: 8 * 60 },
+    { text: 'K5XYZ>APRS:)CHECKPT 2!3012.00N/09750.00WrCheckpoint', ageSeconds: 5 * 60 },
   ];
   const aprsPacketText = aprsPacketLines.map((line) => line.text).join('\n');
 

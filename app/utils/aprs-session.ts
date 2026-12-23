@@ -51,6 +51,7 @@ export interface AprsReceiveSession {
 export interface AprsReceiveSessionOptions {
   foldState?: AprsFoldState;
   onHeardStation?: (station: AprsStation) => void;
+  onDeletedStationKey?: (key: string) => void;
 }
 
 export function createAprsReceiveSession(
@@ -91,10 +92,14 @@ export function createAprsReceiveSession(
           }
         : decodeAprsMonitorLine(line.text);
 
-      const heard = foldAprsLine(folded, line.text, packet, receivedAtOverride ?? now());
+      const foldResult = foldAprsLine(folded, line.text, packet, receivedAtOverride ?? now());
 
-      if (heard) {
+      for (const heard of foldResult.heard) {
         options?.onHeardStation?.(heard);
+      }
+
+      for (const key of foldResult.deletedKeys) {
+        options?.onDeletedStationKey?.(key);
       }
     }
 
@@ -189,10 +194,14 @@ export function createAprsReceiveSession(
     }
 
     const packet = decodeAx25UiAprs(ax25);
-    const heard = foldAprsLine(folded, packet.raw, packet, now(), foldOptions);
+    const foldResult = foldAprsLine(folded, packet.raw, packet, now(), foldOptions);
 
-    if (heard) {
+    for (const heard of foldResult.heard) {
       options?.onHeardStation?.(heard);
+    }
+
+    for (const key of foldResult.deletedKeys) {
+      options?.onDeletedStationKey?.(key);
     }
 
     publish();

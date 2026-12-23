@@ -13,9 +13,11 @@ import {
 import {
   aprsHeardHeroLabel,
   aprsInspectorSubtitle,
+  aprsObjectByLine,
   aprsStationSummaryLine,
   aprsStationTypeLabel,
 } from '~/utils/aprs-station-row';
+import { aprsEntryDisplayName, isAprsObjectEntry } from '~/utils/aprs-stations';
 import { aprsWeatherLines } from '~/utils/aprs-display';
 import { APRS_MESSAGE_TEXT_MAX } from '~/utils/aprs-message';
 import {
@@ -72,7 +74,10 @@ const subtitle = computed(() =>
 const summaryLine = computed(() => (props.station ? aprsStationSummaryLine(props.station) : undefined));
 const weather = computed(() => (props.station?.weather ? aprsWeatherLines(props.station.weather.value) : []));
 const quickMessage = ref('');
-const quickMessageTarget = computed(() => props.station?.callsign ?? '');
+const isObjectEntry = computed(() => Boolean(props.station && isAprsObjectEntry(props.station)));
+const quickMessageTarget = computed(() => (isObjectEntry.value ? '' : props.station?.callsign ?? ''));
+const headerTitle = computed(() => (props.station ? aprsEntryDisplayName(props.station) : ''));
+const objectByLine = computed(() => (props.station ? aprsObjectByLine(props.station) : undefined));
 const quickMessageId = useId();
 const quickMessagePlaceholder = `Write message (0/${APRS_MESSAGE_TEXT_MAX} chars)…`;
 const stationType = computed(() => (props.station ? aprsStationTypeLabel(props.station) : ''));
@@ -130,17 +135,26 @@ function submitQuickMessage(): void {
       <header class="v4-radio-card-frame flex shrink-0 flex-col gap-1 p-3">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div class="flex min-w-0 flex-wrap items-center gap-2">
-            <h3 class="truncate font-mono text-lg font-semibold text-highlighted">{{ station.callsign }}</h3>
+            <h3 class="truncate font-mono text-lg font-semibold text-highlighted">{{ headerTitle }}</h3>
             <RadioStatusPill v-if="heroLabel" :kind="heroPill.kind" :label="heroLabel" :tone="heroPill.tone" />
             <RadioStatusPill kind="neutral" :label="stationType" />
             <RadioStatusPill v-if="mine" kind="beacon" label="Mine" />
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <UButton size="xs" color="primary" variant="solid" icon="i-lucide-message-square" label="Message" @click="emit('message', station.callsign)" />
+            <UButton
+              v-if="!isObjectEntry"
+              size="xs"
+              color="primary"
+              variant="solid"
+              icon="i-lucide-message-square"
+              label="Message"
+              @click="emit('message', station.callsign)"
+            />
             <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-map" label="Show on map" :disabled="!station.position" @click="emit('showOnMap', station.callsign)" />
             <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-book-open" label="Log QSO" @click="emit('logQso', station)" />
           </div>
         </div>
+        <p v-if="objectByLine" class="text-xs text-muted">{{ objectByLine }}</p>
         <p v-if="subtitle" class="text-xs text-muted">{{ subtitle }}</p>
       </header>
 
@@ -222,7 +236,7 @@ function submitQuickMessage(): void {
       </div>
     </div>
 
-    <form class="v4-radio-surface-inset flex shrink-0 items-center gap-2 p-2" @submit.prevent="submitQuickMessage">
+    <form v-if="!isObjectEntry" class="v4-radio-surface-inset flex shrink-0 items-center gap-2 p-2" @submit.prevent="submitQuickMessage">
       <label :for="quickMessageId" class="shrink-0 text-xs font-medium text-toned">
         Quick APRS message → <span class="font-mono text-highlighted">{{ quickMessageTarget }}</span>
       </label>

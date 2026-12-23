@@ -777,7 +777,7 @@ export function mapAprsHeardStations(groups: readonly (readonly AprsStation[])[]
 /**
  * One point per heard station that has its own decoded position.
  *
- * Object reports and stations without a plottable position are omitted.
+ * Entries without a plottable position are omitted.
  * `lastHeardAt` is the station's latest packet, and `comment` is the decoded comment.
  */
 export function mapAprsFeatures(stations: readonly AprsStation[], nowMs: number = Date.now()): MapPageAprsFeatureCollection {
@@ -818,7 +818,13 @@ export function mapAprsPopupLines(
   nowMs: number = Date.now(),
   timeZone?: string,
 ): MapPopupLine[] {
-  const lines: MapPopupLine[] = [{ text: input.callsign }];
+  const title = station ? (station.object?.name ?? input.callsign) : input.callsign;
+  const lines: MapPopupLine[] = [{ text: title }];
+
+  if (station?.object) {
+    const kind = station.object.kind === 'item' ? 'Item' : 'Object';
+    lines.push({ text: `${kind} by ${station.object.sender}` });
+  }
 
   if (station) {
     const heardLine = aprsHeardPopupLine(station, nowMs);

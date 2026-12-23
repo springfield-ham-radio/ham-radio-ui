@@ -5,7 +5,7 @@ export const APRS_TYPE_FILTER_STORAGE_KEY = 'hbench.aprs.type-filters';
 
 export type AprsHeardFilter = 'any' | 'direct' | 'digi';
 
-export type AprsStationType = 'mobile' | 'fixed' | 'wx' | 'digi' | 'igate' | 'other';
+export type AprsStationType = 'mobile' | 'fixed' | 'wx' | 'digi' | 'igate' | 'object' | 'other';
 
 export const APRS_STATION_TYPES: readonly AprsStationType[] = [
   'mobile',
@@ -13,6 +13,7 @@ export const APRS_STATION_TYPES: readonly AprsStationType[] = [
   'wx',
   'digi',
   'igate',
+  'object',
   'other',
 ] as const;
 
@@ -22,6 +23,7 @@ export const APRS_STATION_TYPE_LABEL: Record<AprsStationType, string> = {
   wx: 'WX',
   digi: 'Digipeater',
   igate: 'iGate',
+  object: 'Objects',
   other: 'Other',
 };
 

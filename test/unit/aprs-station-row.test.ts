@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aprsStationDistanceBearing, aprsStationTypeLabel } from '~/utils/aprs-station-row';
+import { aprsObjectByLine, aprsStationDistanceBearing, aprsStationTypeLabel } from '~/utils/aprs-station-row';
 import type { AprsStation } from '~/utils/aprs-stations';
 
 const base: AprsStation = {
@@ -14,6 +14,30 @@ describe('aprs-station-row', () => {
   it('labels station types', () => {
     expect(aprsStationTypeLabel({ ...base, weather: { value: {}, heardAt: base.lastHeardAt } } as AprsStation)).toBe('WX');
     expect(aprsStationTypeLabel(base)).toBe('Other');
+    expect(
+      aprsStationTypeLabel({
+        ...base,
+        callsign: 'W5XYZ>SHELTER',
+        object: { kind: 'object', name: 'SHELTER', sender: 'W5XYZ' },
+      }),
+    ).toBe('Object');
+    expect(
+      aprsStationTypeLabel({
+        ...base,
+        callsign: 'K5XYZ>CHECKPT 2',
+        object: { kind: 'item', name: 'CHECKPT 2', sender: 'K5XYZ' },
+      }),
+    ).toBe('Item');
+  });
+
+  it('formats object-by lines for the inspector', () => {
+    expect(
+      aprsObjectByLine({
+        ...base,
+        callsign: 'W5XYZ>SHELTER',
+        object: { kind: 'object', name: 'SHELTER', sender: 'W5XYZ' },
+      }),
+    ).toBe('Object by W5XYZ');
   });
 
   it('formats distance and bearing from home', () => {

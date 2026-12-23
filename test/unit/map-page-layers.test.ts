@@ -667,7 +667,7 @@ describe('mapAprsFeatures', () => {
   });
 
   it('reuses the APRS map callsign label and marker paint', () => {
-    expect(aprsStationLabelLayout()['text-field']).toEqual(['get', 'callsign']);
+    expect(aprsStationLabelLayout()['text-field']).toEqual(['get', 'label']);
     expect(aprsStationLabelLayout()['text-font']).toEqual(['Noto Sans Bold']);
     expect(aprsStationLabelPaint()['text-color']).toBe('#f8fafc');
     expect(aprsMapMarkerOutlineColor(true)).toBe('#ffffff');

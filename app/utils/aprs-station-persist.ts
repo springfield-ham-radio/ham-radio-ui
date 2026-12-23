@@ -94,8 +94,22 @@ export function markAprsStationDirty(station: AprsStation): void {
 }
 
 export function markHeardAprsStationForPersistence(myCall: string | undefined, station: AprsStation): void {
-  if (myCall && aprsCallsignsMatch(station.callsign, myCall)) return;
+  if (!station.object && myCall && aprsCallsignsMatch(station.callsign, myCall)) {
+    return;
+  }
+
   markAprsStationDirty(station);
+}
+
+export async function deleteAprsStationRow(key: string): Promise<void> {
+  dirty.delete(key);
+
+  if (!persistenceEnabled) {
+    return;
+  }
+
+  await (await getStationLogDatabase()).execute('DELETE FROM aprs_stations WHERE callsign = ?', [key]);
+  notifyAprsSavedStationCountChanged();
 }
 
 function logFlushFailure(cause: unknown): void {

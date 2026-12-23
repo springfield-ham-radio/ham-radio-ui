@@ -10,7 +10,7 @@ import {
   APRS_STATION_TYPE_LABEL,
   type AprsStationType,
 } from '~/utils/aprs-type-filter';
-import type { AprsStation } from '~/utils/aprs-stations';
+import { isAprsObjectEntry, type AprsStation } from '~/utils/aprs-stations';
 
 const APRS_MOBILE_SYMBOLS = new Set(['>', 'k', 'u', 'v', 'j', '<', 'b', 'R', 'U', 'f', 'p', 's', 'Y']);
 
@@ -38,6 +38,10 @@ function aprsSymbolIsMobile(symbolTable: string, symbolCode: string): boolean {
 
 /** First-match station type for filters, map shapes, and row labels. */
 export function aprsStationType(station: AprsStation): AprsStationType {
+  if (isAprsObjectEntry(station)) {
+    return 'object';
+  }
+
   if (station.weather || stationPositionSymbol(station)?.symbolCode === '_') {
     return 'wx';
   }
@@ -92,15 +96,25 @@ export function aprsSymbolTypeLabel(symbolTable: string, symbolCode: string): st
   return undefined;
 }
 
+export function aprsObjectByLine(station: AprsStation): string | undefined {
+  if (!station.object) {
+    return undefined;
+  }
+
+  const kind = station.object.kind === 'item' ? 'Item' : 'Object';
+
+  return `${kind} by ${station.object.sender}`;
+}
+
 export function aprsStationTypeLabel(station: AprsStation): string {
+  if (station.object) {
+    return station.object.kind === 'item' ? 'Item' : 'Object';
+  }
+
   const chip = aprsStationChipTypeLabel(aprsStationType(station));
 
   if (chip !== 'Other') {
     return chip;
-  }
-
-  if (station.reportedName) {
-    return 'Object';
   }
 
   if (station.message) {
@@ -158,7 +172,7 @@ export function aprsStationRowLine2(
   home: GeoPoint | undefined,
   unit: DistanceUnit,
 ): { left: string; right: string } {
-  const left = aprsStationTypeLabel(station);
+  const left = isAprsObjectEntry(station) ? aprsStationTypeLabel(station) : aprsStationTypeLabel(station);
   const compact = aprsStationDistanceCompact(station, home, unit);
   const grid = aprsStationGrid(station);
 
