@@ -526,7 +526,8 @@
   color: #166534;
 }
 
-.v4-pane-header-focused.v4-pane-header-workspace .v4-control-8 {
+/* Solid primary keeps its fill; its text color assumes the primary background. */
+.v4-pane-header-focused.v4-pane-header-workspace .v4-control-8:not(.v4-session-primary--solid) {
   border-color: var(--header-control-border);
   background: var(--header-control-bg);
 }

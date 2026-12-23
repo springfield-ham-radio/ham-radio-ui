@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { computed, defineComponent, nextTick, reactive, ref, toValue, type Ref } from 'vue';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aprsCardConnectionKey } from '../../app/composables/aprs-card-connection-context';
@@ -158,9 +160,9 @@ describe('RadioCardSessionControl', () => {
   });
 
   const buttonStub = defineComponent({
-    props: ['label', 'ariaLabel', 'disabled', 'loading'],
+    props: ['label', 'ariaLabel', 'disabled', 'loading', 'icon'],
     template:
-      '<button data-test="action" :data-disabled="String(disabled)" :data-loading="String(loading)" :data-label="label || ariaLabel" @click="$emit(\'click\')" />',
+      '<button data-test="action" :aria-label="ariaLabel" :data-icon="icon" :data-disabled="String(disabled)" :data-loading="String(loading)" :data-label="label || ariaLabel" @click="$emit(\'click\')">{{ label }}</button>',
   });
 
   const switchStub = defineComponent({
@@ -191,7 +193,7 @@ describe('RadioCardSessionControl', () => {
     return 'tm-d710a';
   }
 
-  function mountControl(radioId: string, tab = 'cat') {
+  function mountControl(radioId: string, tab = 'cat', attachTo?: HTMLElement) {
     const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
     setRadioWorkspaceTab(radioId, tab);
     const model = radioModelFor(radioId);
@@ -204,6 +206,7 @@ describe('RadioCardSessionControl', () => {
 
     return mount(RadioCardSessionControl, {
       props: { radioId, radioModel: model },
+      attachTo,
       global: {
         provide: {
           [aprsCardConnectionKey]: aprs,
@@ -408,6 +411,39 @@ describe('RadioCardSessionControl', () => {
     expect(monitorConnect).toHaveBeenCalled();
     expect(hostConnect).not.toHaveBeenCalled();
   });
+
+  it.each(['channels', 'cat', 'aprs', 'packet'])(
+    'should keep a labeled primary Connect visible in a focused split pane header on the %s tab while offline',
+    (tab) => {
+      const style = document.createElement('style');
+      style.textContent = readFileSync(resolve(__dirname, '../../app/assets/css/v4-shell.css'), 'utf8');
+      document.head.append(style);
+      const shell = document.createElement('div');
+      shell.className = 'v4-shell';
+      const header = document.createElement('header');
+      header.className = 'v4-pane-header v4-pane-header-focused v4-pane-header-workspace';
+      shell.append(header);
+      document.body.append(shell);
+      const headerControlFill = getComputedStyle(header).getPropertyValue('--header-control-bg').trim();
+
+      try {
+        const wrapper = mountControl('radio-a', tab, header);
+        const button = wrapper.find('[data-test="action"]');
+
+        expect(wrapper.find('[data-test="session-chip"][data-state="live"]').exists()).toBe(false);
+        expect(button.exists()).toBe(true);
+        expect(button.text()).toBe('Connect');
+        expect(button.attributes('aria-label')).toMatch(/^Connect/);
+        expect(button.attributes('data-icon')).toBe('i-lucide-plug');
+        expect(headerControlFill).not.toBe('');
+        expect(getComputedStyle(button.element).backgroundColor).not.toBe(headerControlFill);
+        wrapper.unmount();
+      } finally {
+        shell.remove();
+        style.remove();
+      }
+    },
+  );
 
   it('should hide Connect on clone-only radios', () => {
     vi.stubGlobal('useRadio', () => ({
