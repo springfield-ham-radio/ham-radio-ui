@@ -323,17 +323,22 @@
 }
 
 .v4-shell .v4-driver-byte-cell--selected {
-  outline: 2px solid var(--ui-primary);
+  outline: 4px double var(--ui-primary);
+  outline-offset: 1px;
+}
+
+.v4-shell .v4-driver-byte-cell--linked {
+  outline: 1px solid var(--ui-primary);
   outline-offset: 1px;
 }
 
 .v4-shell .v4-driver-byte-cell--reserved {
   background: repeating-linear-gradient(
     -45deg,
-  color-mix(in srgb, var(--ui-border-accented) 55%, transparent),
-  color-mix(in srgb, var(--ui-border-accented) 55%, transparent) 3px,
-  transparent 3px,
-  transparent 6px
+    color-mix(in srgb, var(--ui-border-accented) 55%, transparent),
+    color-mix(in srgb, var(--ui-border-accented) 55%, transparent) 3px,
+    transparent 3px,
+    transparent 6px
   );
 }
 
