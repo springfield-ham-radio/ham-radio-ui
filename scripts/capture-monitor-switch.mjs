@@ -6,16 +6,49 @@ const OUT = process.env.MONITOR_SWITCH_CAPTURE_OUT ?? '/cursor/stores/self/monit
 
 mkdirSync(OUT, { recursive: true });
 
+async function waitMonitorSwitchSettled(page) {
+  await page.locator('[data-test="monitor-only"]').evaluate((el) =>
+    new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) {
+          return;
+        }
+        done = true;
+        el.removeEventListener('transitionend', onEnd);
+        resolve(undefined);
+      };
+      const onEnd = (event) => {
+        if (event.target === el && event.propertyName === 'background-color') {
+          finish();
+        }
+      };
+      el.addEventListener('transitionend', onEnd);
+      window.setTimeout(finish, 300);
+    }),
+  );
+}
+
+async function setMonitorSwitch(page, checked) {
+  const sw = page.locator('[data-test="monitor-only"]');
+  const state = await sw.getAttribute('data-state');
+  if ((checked && state !== 'checked') || (!checked && state === 'checked')) {
+    await sw.click();
+    await waitMonitorSwitchSettled(page);
+  }
+  await page.waitForFunction(
+    (want) => document.querySelector('[data-test="monitor-only"]')?.getAttribute('data-state') === want,
+    checked ? 'checked' : 'unchecked',
+    { timeout: 10_000 },
+  );
+}
+
 const shots = [
   {
     file: 'after-monitor-header-cat-live-off',
     path: '/?fixture=landing&session=cat&tab=aprs',
     async prepare(page) {
-      await page.locator('[data-test="monitor-only"]').waitFor({ state: 'visible', timeout: 90_000 });
-      const sw = page.locator('[data-test="monitor-only"]');
-      if ((await sw.getAttribute('data-state')) === 'checked') {
-        await sw.click();
-      }
+      await setMonitorSwitch(page, false);
       await page.waitForSelector('[data-test="session-chip"]', { timeout: 90_000 });
     },
   },
@@ -23,11 +56,7 @@ const shots = [
     file: 'after-monitor-switch-on-rx-hint',
     path: '/?fixture=landing&session=cat&tab=aprs',
     async prepare(page) {
-      await page.locator('[data-test="monitor-only"]').waitFor({ state: 'visible', timeout: 90_000 });
-      const sw = page.locator('[data-test="monitor-only"]');
-      if ((await sw.getAttribute('data-state')) !== 'checked') {
-        await sw.click();
-      }
+      await setMonitorSwitch(page, true);
       await page.locator('[data-test="monitor-rx-only-hint"]').waitFor({ state: 'visible', timeout: 30_000 });
     },
   },
@@ -35,23 +64,23 @@ const shots = [
     file: 'after-monitor-switch-focused',
     path: '/?fixture=landing&session=cat&tab=aprs',
     async prepare(page) {
-      await page.locator('[data-test="monitor-only"]').waitFor({ state: 'visible', timeout: 90_000 });
+      await setMonitorSwitch(page, true);
+      await page.locator('[data-test="monitor-only"]').focus();
+    },
+  },
+  {
+    file: 'after-monitor-switch-focused-off',
+    path: '/?fixture=landing&session=cat&tab=aprs',
+    async prepare(page) {
+      await setMonitorSwitch(page, false);
       await page.locator('[data-test="monitor-only"]').focus();
     },
   },
 ];
 
 async function landingReady(page) {
-  try {
-    await page.waitForFunction(
-      (ready) => document.documentElement.getAttribute('data-landing-ready') === ready,
-      'true',
-      { timeout: 90_000 },
-    );
-  } catch {
-    await page.waitForSelector('.v4-session-actions', { timeout: 90_000 });
-    await page.waitForTimeout(5_000);
-  }
+  await page.waitForSelector('[data-test="monitor-only"], .v4-session-actions', { timeout: 90_000 });
+  await page.waitForTimeout(1_500);
 }
 
 async function clipHeader(page) {

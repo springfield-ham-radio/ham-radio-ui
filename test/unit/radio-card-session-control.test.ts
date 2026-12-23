@@ -25,6 +25,7 @@ vi.hoisted(() => {
 });
 
 import RadioCardSessionControl from '../../app/components/RadioCardSessionControl.vue';
+import { MONITOR_ONLY_SWITCH_UI } from '../../app/utils/monitor-only-switch-ui';
 import { useRadioWorkspaceTab } from '../../app/composables/useRadioWorkspaceTab';
 
 const liveRadios = ref<Array<{ port: string }>>([]);
@@ -170,7 +171,8 @@ describe('RadioCardSessionControl', () => {
   });
 
   const switchStub = defineComponent({
-    props: ['modelValue', 'disabled', 'label'],
+    name: 'USwitch',
+    props: ['modelValue', 'disabled', 'label', 'ui', 'checkedIcon'],
     emits: ['update:modelValue'],
     methods: {
       onInput(event: Event) {
@@ -312,6 +314,13 @@ describe('RadioCardSessionControl', () => {
       .find((entry) => entry.props('text') === 'Receive only · writes nothing to the radio');
 
     expect(tooltip).toBeTruthy();
+  });
+
+  it('should pass Monitor only switch ui that hides the check icon when unchecked', () => {
+    const wrapper = mountControl('radio-a', 'aprs');
+    const switchUi = wrapper.findComponent({ name: 'USwitch' }).props('ui') as typeof MONITOR_ONLY_SWITCH_UI;
+
+    expect(switchUi).toEqual(MONITOR_ONLY_SWITCH_UI);
   });
 
   it('should start the host path when picking APRS from the connect menu', async () => {
