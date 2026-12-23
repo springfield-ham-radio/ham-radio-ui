@@ -15,7 +15,7 @@ import {
   type CatTuningStepHz,
 } from '~/utils/cat-tuning';
 import { catDevFixtureLiveRadio, catDevFixtureSeedPlan } from '~/utils/cat-dev-fixture';
-import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
+import { landingFixtureEnabled, landingSessionCatSeed, landingSessionPreview } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
 import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
 import { catShortcutAction } from '~/utils/cat-shortcuts';
@@ -137,7 +137,9 @@ const kissListening = computed(() => aprsCard?.kissListening === true);
 const landingCatReady = useState('landing-radio-cat-ready', () => false);
 
 function seedLandingCatDevFixture(): void {
-  if (!landingFixture.value || route.query.tab !== 'cat' || !props.savedRadioId) {
+  const sessionPreview = landingSessionPreview(import.meta.dev, route.query.fixture, route.query.session);
+  const seedFromSession = landingSessionCatSeed(sessionPreview);
+  if (!landingFixture.value || !props.savedRadioId || (route.query.tab !== 'cat' && !seedFromSession)) {
     return;
   }
 
@@ -371,7 +373,7 @@ onMounted(() => {
 });
 
 watch(
-  () => [landingFixture.value, route.query.tab, savedRadio.value?.serialPort, props.savedRadioId].join('|'),
+  () => [landingFixture.value, route.query.tab, route.query.session, savedRadio.value?.serialPort, props.savedRadioId].join('|'),
   () => {
     seedLandingCatDevFixture();
   },

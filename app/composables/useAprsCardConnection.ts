@@ -1,5 +1,10 @@
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
-import { landingFixtureEnabled, landingKissTab } from '~/utils/landing-fixture-guard';
+import {
+  landingFixtureEnabled,
+  landingKissTab,
+  landingSessionKissPreview,
+  landingSessionPreview,
+} from '~/utils/landing-fixture-guard';
 import { aprsPortMissingMessage, d710AprsFamily } from '~/utils/aprs-d710';
 import {
   aprsCardStatus,
@@ -55,7 +60,13 @@ export function useAprsCardConnection(
 
   const id = computed(() => toValue(cardId));
   const tncPreview = computed(() => {
-    if (landingFixtureEnabled(import.meta.dev, route.query.fixture) && landingKissTab(route.query.tab)) {
+    if (
+      landingSessionKissPreview(
+        landingSessionPreview(import.meta.dev, route.query.fixture, route.query.session),
+        route.query.tab,
+      )
+      || (landingFixtureEnabled(import.meta.dev, route.query.fixture) && landingKissTab(route.query.tab))
+    ) {
       return 'confirmed';
     }
 

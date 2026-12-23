@@ -4,7 +4,7 @@ import type { RadioBoardCard } from '~/composables/useRadioBoard';
 import { aprsCardStatus } from '~/utils/aprs-connection';
 import { catConnectFlags, CAT_CONNECTING_CARD_ID_KEY, CAT_FAILED_CONNECT_CARD_ID_KEY } from '~/composables/useCardCatConnect';
 import { catCardConnectionStatus } from '~/utils/radio-card-cat-status';
-import { landingFixtureEnabled, landingKissTab } from '~/utils/landing-fixture-guard';
+import { landingSessionKissPreview, landingSessionPreview } from '~/utils/landing-fixture-guard';
 import {
   aggregateConnection,
   connectionStateTable,
@@ -182,6 +182,9 @@ export function useCardConnectionLookup(): ComputedRef<CardConnectionLookup> {
     aprsHostSnapshots: host.snapshots.value,
     aprsMonitorConnecting: monitor.connecting.value,
     aprsHostConnecting: host.connecting.value,
-    kissPreview: landingFixtureEnabled(import.meta.dev, route.query.fixture) && landingKissTab(route.query.tab),
+    kissPreview: landingSessionKissPreview(
+      landingSessionPreview(import.meta.dev, route.query.fixture, route.query.session),
+      route.query.tab,
+    ),
   }));
 }

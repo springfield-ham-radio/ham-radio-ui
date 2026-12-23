@@ -251,6 +251,57 @@
   border-radius: 8px;
 }
 
+.v4-shell .v4-session-chip {
+  display: inline-flex;
+  max-width: 11rem;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 8px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-bg);
+  padding: 0.125rem 0.5rem;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--ui-text-muted);
+}
+
+.v4-shell .v4-session-chip:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+
+.v4-shell .v4-session-chip--live {
+  border-color: color-mix(in srgb, var(--ui-success) 55%, var(--ui-border));
+  color: var(--ui-text-highlighted);
+  background: color-mix(in srgb, var(--ui-success) 12%, var(--ui-bg));
+}
+
+.v4-shell .v4-session-chip--idle {
+  border-style: dashed;
+  color: var(--ui-text-muted);
+}
+
+.v4-shell .v4-session-chip--offline {
+  border-style: dashed;
+}
+
+.v4-shell .v4-session-chip--connecting {
+  border-color: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
+  color: var(--ui-text-highlighted);
+}
+
+.v4-shell .v4-session-chip--error {
+  border-color: color-mix(in srgb, var(--ui-warning) 55%, var(--ui-border));
+  color: var(--ui-warning);
+  background: color-mix(in srgb, var(--ui-warning) 10%, var(--ui-bg));
+}
+
+.v4-shell .v4-session-primary:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+
 .dark .v4-shell .v4-channel-selection-bar .v4-selection-bar-secondary {
   border-color: #8a8a98;
 }

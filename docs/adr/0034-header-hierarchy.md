@@ -55,10 +55,10 @@ The content toolbar matches its surface (`bg-default` in a card, `bg-muted` on t
 
 ### What goes where (radio card)
 
-- **Session badge and actions** — in the card name row. At most one `ConnectionStatusBadge`, with the mode in the label or detail (`Connected · CAT`, `Connected · KISS`, `Monitor only`, `Menu capture`). At most one action: Connect, Disconnect, Switch to &lt;mode&gt;, or Stop session. File Open / Save / Read / Write stay in the top-level tab row's trailing slot.
+- **Session chips and one action** — in the card name row. One chip per session port (`✓ CAT`, `✓ APRS` or `✓ KISS`, dashed `○` idle peers on two-port radios, `○ Offline`, `◌ Connecting…`, `⚠ … error`). Kiss-only radios share one chip on the APRS path (see ADR 0014 and ADR 0015). At most one primary action: **Connect**, outlined **Disconnect**, **Disconnect ▾** (switch on a shared port, or per-session picks when two ports are live off-session), or **Stop session**. File Open / Save / Read / Write stay in the top-level tab row's trailing slot.
 - **Sub-tabs** — soft-primary pills at the top of the content, in `RadioTabToolbar`, when there are two or more.
 - **Leftover status** — a short line of current tab state that does not repeat the card subtitle or the badge (APRS packet count, Packet frames). Right side of `RadioTabToolbar`. Drop CAT's `model · port` (it repeats the subtitle). The card **Debug** tab (when **Radio Debug tab** is on) shows Serial, CAT when supported, APRS when supported, and Hex Dump pills, with summary and actions inside each pill. On 2026-12-05 Bryan dropped two follow-ups: putting the Driver version on the toolbar and dropping its reserved-port line during capture (card Issue 3), and adding status lines to Channels, Settings and Hex Dump (card Issue 5). They are not planned; any piece picked later gets its own decision.
-- **Help** — explanatory copy in `HelpTooltip`, next to leftover status, or next to the card-level Connect cluster for session help. Legends that decode on-screen data stay visible in content.
+- **Session help** — port-first tooltips and chip popovers (port, device, baud, status, driver hint, copy diagnostics, disconnect session). Other help stays in `HelpTooltip` next to leftover status. Legends that decode on-screen data stay visible in content.
 - **Alerts** — in content, under the toolbar.
 
 ### Connection badge

@@ -8,6 +8,10 @@ import { catCardConnectionStatus } from '../../app/utils/radio-card-cat-status.t
 
 const useStateStore = vi.hoisted(() => new Map<string, Ref<unknown>>());
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: {} }),
+}));
+
 vi.hoisted(() => {
   vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
     if (!useStateStore.has(key)) {
@@ -18,14 +22,8 @@ vi.hoisted(() => {
   });
 });
 
-import HelpTooltip from '../../app/components/HelpTooltip.vue';
 import RadioCardSessionControl from '../../app/components/RadioCardSessionControl.vue';
 import { useRadioWorkspaceTab } from '../../app/composables/useRadioWorkspaceTab';
-import {
-  HELP_TOOLTIP_CONTENT_TEST_ID,
-  createHelpTooltipUTooltipStub,
-} from '../helpers/help-tooltip-utooltip-stub';
-import { CAT_SESSION_HELP } from '../../app/utils/radio-card-cat-status.ts';
 
 const liveRadios = ref<Array<{ port: string }>>([]);
 const connecting = ref(false);
@@ -211,9 +209,9 @@ describe('RadioCardSessionControl', () => {
           [aprsCardConnectionKey]: aprs,
         },
         stubs: {
-          ConnectionStatusBadge: defineComponent({
-            props: ['status'],
-            template: '<span data-test="badge">{{ status?.detail ?? status?.label }}</span>',
+          RadioSessionChip: defineComponent({
+            props: ['chip'],
+            template: '<span data-test="session-chip" :data-state="chip.state">{{ chip.label }}</span>',
           }),
           HelpTooltip: true,
           UButton: buttonStub,
@@ -458,10 +456,10 @@ describe('RadioCardSessionControl', () => {
 
     const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
     setRadioWorkspaceTab('radio-a', 'cat');
-    expect(mountControl('radio-a', 'cat').find('[data-test="badge"]').text()).toBe('CAT');
+    expect(mountControl('radio-a', 'cat').find('[data-test="session-chip"]').text()).toContain('CAT');
 
     setRadioWorkspaceTab('radio-b', 'cat');
-    expect(mountControl('radio-b', 'cat').find('[data-test="badge"]').exists()).toBe(false);
+    expect(mountControl('radio-b', 'cat').find('[data-test="session-chip"][data-state="live"]').exists()).toBe(false);
   });
 
   it('should bind catPort and show Connected · CAT after a successful connect', async () => {
@@ -476,46 +474,7 @@ describe('RadioCardSessionControl', () => {
 
     expect(connect).toHaveBeenCalled();
     expect(setCatPort).toHaveBeenCalledWith('radio-a', '/dev/ttyUSB0');
-    expect(wrapper.find('[data-test="badge"]').text()).toBe('CAT');
-  });
-
-  it('should open the card name row session help on click when CAT is connected', async () => {
-    catPorts.value = { 'radio-a': '/dev/ttyUSB0' };
-    liveRadios.value = [{ port: '/dev/ttyUSB0' } as never];
-
-    const { setRadioWorkspaceTab } = useRadioWorkspaceTab();
-    setRadioWorkspaceTab('radio-a', 'cat');
-
-    const aprs = reactive(useAprsCardConnection(() => 'radio-a', () => 'tm-d710a', () => undefined));
-
-    const wrapper = mount(RadioCardSessionControl, {
-      props: { radioId: 'radio-a', radioModel: 'tm-d710a' },
-      global: {
-        provide: { [aprsCardConnectionKey]: aprs },
-        components: { HelpTooltip },
-        stubs: {
-          ConnectionStatusBadge: defineComponent({
-            props: ['status'],
-            template: '<span data-test="badge">{{ status?.detail }}</span>',
-          }),
-          UButton: buttonStub,
-          UIcon: true,
-          UDropdownMenu: true,
-          UTooltip: createHelpTooltipUTooltipStub(),
-          RadioPortDialog: true,
-        },
-      },
-    });
-
-    const helpButton = wrapper.find('button[aria-label*="Live control for this radio"]');
-    expect(helpButton.exists()).toBe(true);
-    expect(wrapper.find(`[data-testid="${HELP_TOOLTIP_CONTENT_TEST_ID}"]`).exists()).toBe(false);
-
-    await helpButton.trigger('click');
-    await nextTick();
-
-    expect(wrapper.find(`[data-testid="${HELP_TOOLTIP_CONTENT_TEST_ID}"]`).exists()).toBe(true);
-    expect(wrapper.text()).toContain(CAT_SESSION_HELP);
+    expect(wrapper.find('[data-test="session-chip"]').text()).toContain('CAT');
   });
 });
 

@@ -274,17 +274,6 @@ function onWorkspaceHeaderPointerup(event: PointerEvent): void {
             style="color: var(--v4-muted, var(--ui-text-muted))"
           >
             <span
-              v-if="paneConnection.state === 'connected'"
-              class="v4-status-live v4-control-8 inline-flex items-center gap-1 px-1.5 py-px font-bold"
-            >
-              <UIcon name="i-lucide-check-circle" class="size-3" />
-              Live
-            </span>
-            <span v-else class="inline-flex items-center gap-1 font-semibold">
-              <UIcon name="i-lucide-circle-off" class="size-3" />
-              Offline
-            </span>
-            <span
               v-if="unsavedCount > 0"
               class="v4-status-warning v4-control-8 inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold"
             >

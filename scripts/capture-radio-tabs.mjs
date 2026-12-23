@@ -66,6 +66,45 @@ const shots = [
   },
 ];
 
+const sessionShots = [
+  { file: 'card-session-kiss-live', path: '/?fixture=landing&session=kiss&tab=channels' },
+  { file: 'card-session-two-live', path: '/?fixture=landing&session=both&tab=channels' },
+  { file: 'card-session-cat-only', path: '/?fixture=landing&session=cat&tab=channels' },
+  { file: 'card-session-offline', path: '/?fixture=landing&session=offline&tab=channels' },
+  { file: 'card-session-shared', path: '/?fixture=landing&session=shared&tab=channels' },
+  {
+    file: 'card-session-tooltip',
+    path: '/?fixture=landing&session=both&tab=channels',
+    async prepare(page) {
+      await page.locator('.v4-session-chip').first().hover();
+    },
+  },
+  {
+    file: 'card-session-chip-popover',
+    path: '/?fixture=landing&session=both&tab=channels',
+    async prepare(page) {
+      await page.locator('.v4-session-chip--live').first().click();
+      await page.locator('.v4-radio-popover').first().waitFor({ state: 'visible', timeout: 15_000 });
+    },
+  },
+  {
+    file: 'card-session-disconnect-menu',
+    path: '/?fixture=landing&session=both&tab=channels',
+    async prepare(page) {
+      await page.locator('.v4-session-actions [data-test="connect-menu"] button, .v4-session-actions button').first().click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    file: 'card-session-shared-menu',
+    path: '/?fixture=landing&session=shared&tab=channels',
+    async prepare(page) {
+      await page.locator('.v4-session-actions button').filter({ hasText: 'Disconnect' }).first().click();
+      await page.waitForTimeout(400);
+    },
+  },
+];
+
 async function hideDevOverlays(page) {
   await page.addStyleTag({ content: DEV_OVERLAY_HIDE_CSS });
 }
@@ -103,7 +142,7 @@ for (const scheme of ['dark', 'light']) {
     }
   }, { key: COLOR_MODE_KEY, value: scheme });
 
-  for (const shot of shots) {
+  for (const shot of [...shots, ...sessionShots]) {
     const page = await context.newPage();
     const outPath = `${OUT}/${shot.file}-${scheme}.png`;
     const problems = [];
