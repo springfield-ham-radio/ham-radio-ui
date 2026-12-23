@@ -214,7 +214,7 @@ const sessionAction = computed(() => {
 });
 
 const showMonitorOnly = computed(() => {
-  if (menuCaptureOnCard.value || cloneOnly.value || (catLive.value || aprsLive.value)) {
+  if (menuCaptureOnCard.value || cloneOnly.value || aprsLive.value || (catLive.value && portsShared.value)) {
     return false;
   }
 
