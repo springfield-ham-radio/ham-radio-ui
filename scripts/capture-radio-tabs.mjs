@@ -100,7 +100,7 @@ const shots = [
         ['channels strip', '[data-test="driver-byte-strip"]', 'channels (16 B)'],
         ['names strip', '[data-test="driver-byte-strip"]', 'names (8 B)'],
         ['bit view', '[data-test="driver-bit-view"]', 'Byte +6 · 0x1716'],
-        ['records count', '.v4-driver-codec-rail', '1 used / 1032'],
+        ['records count', '[data-test="driver-record-rail"]', '1 of 1,032 used'],
       ]);
       await scrollDriverPane(page, '[data-test="driver-channels-scroll"]', 'top');
       await page.mouse.move(0, 0);
@@ -114,6 +114,73 @@ const shots = [
     async prepare(page) {
       await page.locator('[data-test="driver-settings-empty"]').waitFor({ state: 'visible', timeout: 120_000 });
     },
+  },
+
+  {
+    file: 'driver-rail-picker-used',
+    path: '/?fixture=driver-codec&tab=driver&driverTab=channels',
+    viewport: { width: 360, height: 620 },
+    railElement: '[data-test="driver-record-rail"]',
+    async prepare(page) {
+      await page.evaluate(() => localStorage.removeItem('ham-radio-driver-codec-view'));
+      await page.locator('[data-test="driver-channels-map"]').waitFor({ state: 'visible', timeout: 120_000 });
+      await page.locator('[data-test="driver-record-filter-used"]').waitFor({ state: 'visible', timeout: 30_000 });
+      await page.getByText('PTOWNV', { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 });
+    },
+    measureRailContrast: true,
+  },
+  {
+    file: 'driver-rail-picker-all',
+    path: '/?fixture=driver-codec&tab=driver&driverTab=channels',
+    viewport: { width: 360, height: 620 },
+    railElement: '[data-test="driver-record-rail"]',
+    async prepare(page) {
+      await page.evaluate(() => localStorage.removeItem('ham-radio-driver-codec-view'));
+      await page.locator('[data-test="driver-channels-map"]').waitFor({ state: 'visible', timeout: 120_000 });
+      await page.locator('[data-test="driver-record-filter-all"]').click();
+      await page.locator('[data-test="driver-record-rail-list"]').evaluate((node) => {
+        node.scrollTop = node.scrollHeight;
+      });
+      await page.getByText('Channels 000', { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 });
+    },
+    measureRailContrast: true,
+  },
+  {
+    file: 'driver-rail-settings',
+    path: '/?fixture=driver-codec&tab=driver&driverTab=settings',
+    viewport: { width: 360, height: 680 },
+    railElement: '[data-test="driver-settings-rail"]',
+    async prepare(page) {
+      await openDriverSettings(page);
+      await page.getByText('21 structs', { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 });
+      await page.getByText('PM memories', { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 });
+    },
+    measureRailContrast: true,
+  },
+  {
+    file: 'driver-rail-empty-records',
+    path: '/?fixture=driver-codec&tab=driver&driverTab=channels',
+    viewport: { width: 360, height: 420 },
+    railElement: '[data-test="driver-record-rail"]',
+    async prepare(page) {
+      await page.evaluate(() => localStorage.removeItem('ham-radio-driver-codec-view'));
+      await page.locator('[data-test="driver-channels-map"]').waitFor({ state: 'visible', timeout: 120_000 });
+      await page.locator('[data-test="driver-codec-search"]').first().fill('rpt2');
+      await page.locator('[data-test="driver-record-rail-empty"]').waitFor({ state: 'visible', timeout: 15_000 });
+    },
+    measureRailContrast: true,
+  },
+  {
+    file: 'driver-rail-empty-settings',
+    path: '/?fixture=driver-codec&tab=driver&driverTab=settings',
+    viewport: { width: 360, height: 420 },
+    railElement: '[data-test="driver-settings-rail"]',
+    async prepare(page) {
+      await openDriverSettings(page);
+      await page.locator('[data-test="driver-codec-search"]').first().fill('xyz');
+      await page.locator('[data-test="driver-settings-rail-empty"]').waitFor({ state: 'visible', timeout: 15_000 });
+    },
+    measureRailContrast: true,
   },
   {
     file: 'radio-tabs-cat',
@@ -339,6 +406,67 @@ async function measureDriverContrast(page) {
   });
 }
 
+async function measureRailSearchContrast(page) {
+  return page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const rgba = (color) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = '#000';
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const over = (top, bottom) => top.slice(0, 3).map((c, i) => c * top[3] + bottom[i] * (1 - top[3]));
+    const surface = (node) => {
+      const layers = [];
+      for (let el = node; el; el = el.parentElement) {
+        const color = rgba(getComputedStyle(el).backgroundColor);
+        if (color[3] > 0) {
+          layers.push(color);
+          if (color[3] >= 1) {
+            break;
+          }
+        }
+      }
+      let result = [255, 255, 255];
+      for (const layer of layers.reverse()) {
+        result = over(layer, result);
+      }
+      return result;
+    };
+    const luminance = (rgb) => {
+      const [r, g, b] = rgb.map((c) => {
+        const v = c / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (fg, bg) => {
+      const [hi, lo] = [luminance(fg), luminance(bg)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const pairs = [];
+    const add = (target, node, fgColor, bgNode) => {
+      const bg = surface(bgNode);
+      const fg = over(rgba(fgColor), bg);
+      pairs.push({ target, ratio: Number(ratio(fg, bg).toFixed(2)), fg: fg.map(Math.round), bg: bg.map(Math.round) });
+    };
+    const search = document.querySelector('.v4-driver-rail-search');
+    const input = search?.querySelector('input');
+    if (search) {
+      add('rail search border / field', search, getComputedStyle(search).borderTopColor, search);
+    }
+    if (input) {
+      add('rail search text / input', input, getComputedStyle(input).color, input);
+    }
+    return pairs;
+  });
+}
+
 async function waitReady(page, token) {
   try {
     await page.waitForFunction(
@@ -453,6 +581,16 @@ async function captureShot(context, shot, scheme, session) {
       if (shot.prepare) {
         await shot.prepare(page);
       }
+      if (shot.measureRailContrast) {
+        const pairs = await measureRailSearchContrast(page);
+        for (const entry of pairs) {
+          driverContrastLog.push({ file: shot.file, scheme, ...entry });
+          const min = entry.target.includes('text') ? 4.5 : 3;
+          if (entry.ratio < min) {
+            problems.push(`driver rail contrast: ${entry.target} ${entry.ratio} < ${min}`);
+          }
+        }
+      }
       if (shot.measureDriverContrast) {
         const pairs = await measureDriverContrast(page);
         for (const target of ['byte cell border / cell', 'byte cell border / strip', 'menu chip border / row', 'menu chip text / chip']) {
@@ -491,6 +629,8 @@ async function captureShot(context, shot, scheme, session) {
 
   if (session && header) {
     await page.screenshot({ path: outPath, clip: await sessionHeaderClip(page, Boolean(shot.overlay)) });
+  } else if (shot.railElement) {
+    await page.locator(shot.railElement).first().screenshot({ path: outPath });
   } else {
     await page.screenshot({ path: outPath, fullPage: false });
   }

@@ -3,9 +3,7 @@ import type { RadioMemoryMap, RadioSettingValue } from '@springfield/ham-radio-a
 import { decodeMemoryMap } from '@springfield/ham-radio-utils';
 import tmD710Map from '../fixtures/kenwood/tm-d710a-settings.json' with { type: 'json' };
 import {
-  buildChannelRailRows,
   buildCopySegments,
-  buildGoToItems,
   buildSettingsFieldRows,
   channelBindingsDecoded,
   channelBoundStructs,
@@ -15,7 +13,6 @@ import {
   driverBitView,
   driverFieldTypeLabel,
   fieldRowCounts,
-  filterChannelRailRows,
   recordByteCells,
   structCopyHeaderSpan,
 } from '../../app/utils/codec-driver-view.ts';
@@ -52,28 +49,6 @@ const profileMap: RadioMemoryMap = {
       count: 3,
       stride: 8,
       fields: [{ id: 'tone', type: 'u8' }],
-    },
-  ],
-};
-
-const specialsMap: RadioMemoryMap = {
-  version: '1.0.0',
-  description: 'Synthetic specials map',
-  channelBindings: {
-    records: 'channels',
-    receiveFrequency: 'freq',
-    transmitFrequency: 'freq',
-    receiveTone: 'tone',
-    transmitTone: 'tone',
-    specials: { start: 1000, labels: ['Call', 'WX'] },
-  },
-  structs: [
-    {
-      id: 'channels',
-      seek: 0,
-      count: 4,
-      stride: 16,
-      fields: [{ id: 'freq', type: 'u32' }],
     },
   ],
 };
@@ -184,26 +159,6 @@ describe('codec-driver-view', () => {
       const view = describeMemoryMap(filterMemoryMap(tmMap, 'channels'));
 
       expect(channelBoundStructs(view).map((struct) => struct.id)).toEqual(['flags', 'channels', 'names']);
-    });
-
-    it('builds Go to items from channelBindings.specials only', () => {
-      expect(buildGoToItems(specialsMap)).toEqual([
-        { index: 1000, label: 'Call' },
-        { index: 1001, label: 'WX' },
-      ]);
-      expect(buildGoToItems(tmMap)).toEqual([]);
-    });
-
-    it('lists every record for All and only decoded records for Used', () => {
-      const { decoded, channels } = loadedFixture();
-      const all = buildChannelRailRows(tmMap, channels, false, decoded);
-      const used = buildChannelRailRows(tmMap, channels, true, decoded);
-
-      expect(all).toHaveLength(1032);
-      expect(used.map((row) => [row.numberLabel, row.name, row.frequencyLabel])).toEqual([
-        ['001', 'PTOWNV', '145.150 MHz'],
-      ]);
-      expect(filterChannelRailRows(all, 'ptown').map((row) => row.index)).toEqual([1]);
     });
 
     it('shows ids without ui.label as muted ids and formats bound frequencies', () => {

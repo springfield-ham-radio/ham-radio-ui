@@ -20,7 +20,7 @@ These sub-tabs are **interactive memory maps**, not serial sequences. Both decod
 
 ### Shared layout
 
-- **Left rail** lists structs (settings) or channel structs plus a **Records** rail (channels). Search jumps to a struct, field label, menu code, or address.
+- **Left rails** (288px by default, resizable 240–400px) share search styling, selection tint, and keyboard navigation. Press **/** to focus the active rail search.
 - **Address map** (top of the main column) shows where each struct instance sits in EEPROM relative to the scoped range.
 - **Byte layout** renders one record as a row of cells (`+offset` and raw hex). Reserved and padding bytes use hatched styling; the selected field uses a double outline. Packed bitfields open a **bit view** (bits 7–0) when the selection lands in a byte that carries bit slots.
 - **Field table** lists offsets, addresses, labels, menu chips, groups, types (`u8 · enum`, `u32 LE`, `bits:4 · enum`), decoded values, and raw hex. Labels come from the map's `ui.label`; fields without one show their id in muted text, and reserved fields are hatched.
@@ -28,6 +28,8 @@ These sub-tabs are **interactive memory maps**, not serial sequences. Both decod
 Scoped maps still pass through `groups` and `profiles` from the driver map when present (see below).
 
 ### Settings
+
+The settings rail header shows **Settings** with a muted struct count. Search uses the placeholder **Search settings…**; the full scope hint (struct, field, menu, address) appears only in the empty-search state. Each row shows the struct `ui.label` when declared, falling back to the struct id, over a mono `id · address · size` line. Repeating structs show a **×N** chip. Structs are grouped under headers derived from struct `ui.group` when present, otherwise from a small id-prefix map (Radio, DTMF, Repeater, PM memories, APRS, and similar).
 
 Opens on the struct with the richest menu metadata, or a struct named `settings` when one exists (for example **pm0** on Kenwood clone maps). Repeating structs show a **Copy** picker:
 
@@ -40,9 +42,7 @@ When the filtered settings scope has no structs, the tab explains that fact and 
 
 ### Channels
 
-The struct rail lists every struct the channel bindings touch (records, extras such as flags, and names). The **Records** rail lists record indices (**Used** / **All** filter, `N used / total`). Each row shows the three-digit index, name, and receive frequency.
-
-**Go to ▾** appears only when the map declares `channelBindings.specials`; entries jump to those fixed indices.
+A compact struct list still highlights the channel-bound structs (records, extras such as flags, and names). The **Records** rail shows **Records** with a muted `N of M used` count where **M** is the driver's regular channel capacity from the map. **Used**, **All**, and **Special** (only when `channelBindings.specials` is declared) are a segmented control. Rows use `# · Name · MHz` columns: unnamed programmed channels show muted italic **Unnamed**, empty slots show **Empty**, and MHz values use tabular numerals. **All** adds sticky **Channels** and **Special** sections; special sub-groups follow the declared specials label prefixes. Lockout shows a muted lock icon; hovering a row surfaces its record address and stride.
 
 The main column shows summary cards and one byte strip per channel struct, then a field table grouped by struct. Receive, transmit, and tone come from the decoded channel (tone uses the shared tone formatter); the remaining cards are the channel fields that carry both `ui.label` and `ui.menu` in the map. Selecting a packed field opens the bit view for its byte.
 
