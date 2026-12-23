@@ -99,4 +99,3 @@ Shared mechanics:
 - The card Debug tab and its pills honor **Radio Debug tab** ([0023](./0023-developer-panels.md)); hiding it does not stop serial capture.
 - `AppPageHeader` has no nav row on any page. Page sub-nav uses the same plain content-toolbar pattern as the radio cards.
 - `ContentToolbar` is shared. `RadioTabToolbar` wraps it. A new page that needs sub-nav adds a toolbar in the body, not a slot on the header.
-
