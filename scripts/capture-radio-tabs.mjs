@@ -322,6 +322,172 @@ async function captureShot(context, shot, scheme, session) {
   await page.close();
 }
 
+/**
+ * Saved radios on a two-pane board without `?fixture=landing`: a TM-D710A with saved
+ * CAT and APRS ports (focused) beside a clone-only UV-5R, nothing connected.
+ * Driver configs are added to `useState('radio-configurations')` as an install would.
+ */
+const REAL_SEED_NOW = 1_700_000_000_000;
+const realBoardSeed = {
+  'ham-radio-saved-radios': JSON.stringify({
+    radios: [
+      {
+        id: 'radio-home',
+        name: 'Home',
+        manufacturer: 'Kenwood',
+        model: 'kenwood-tm-d710a',
+        serialPort: '/dev/cu.usbserial-cat',
+        aprsSerialPort: '/dev/cu.usbserial-aprs',
+        createdAt: REAL_SEED_NOW,
+        updatedAt: REAL_SEED_NOW,
+      },
+      {
+        id: 'radio-ht',
+        name: "Bryan's HT",
+        manufacturer: 'Baofeng',
+        model: 'baofeng-uv5r',
+        serialPort: '/dev/cu.usbserial-ht',
+        createdAt: REAL_SEED_NOW,
+        updatedAt: REAL_SEED_NOW,
+      },
+    ],
+  }),
+  'ham-radio-board': JSON.stringify({
+    arrangement: 'columns',
+    openIds: ['radio-home', 'radio-ht'],
+    hiddenIds: [],
+    focusedId: 'radio-home',
+  }),
+  'ham-radio-onboarding': JSON.stringify({ version: 1, status: 'completed', completedReason: 'existing-data', steps: {} }),
+};
+
+const realShots = [
+  { file: 'card-session-offline-real', tabs: ['Channels', 'CAT', 'APRS', 'Packet'] },
+];
+
+async function readRealHeaders(page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.v4-session-actions')].map((row) => {
+      const header = row.closest('header');
+      const action = row.querySelector('[data-test="action"]');
+      const style = action ? getComputedStyle(action) : undefined;
+      return {
+        name: header?.querySelector('[data-test="card-name"]')?.textContent?.trim() ?? '',
+        focused: header?.classList.contains('v4-pane-header-focused') ?? false,
+        chips: [...row.querySelectorAll('[data-test="session-chip"]')].map((node) => node.textContent?.trim() ?? ''),
+        action: action?.getAttribute('data-label') ?? '',
+        text: action?.textContent?.trim() ?? '',
+        background: style?.backgroundColor ?? '',
+        color: style?.color ?? '',
+      };
+    }),
+  );
+}
+
+async function captureRealShot(context, shot, scheme) {
+  const page = await context.newPage();
+  const outPath = `${OUT}/${shot.file}-${scheme}.png`;
+  const problems = [];
+
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') {
+      problems.push(`${message.type()}: ${message.text()}`);
+    }
+  });
+  page.on('pageerror', (error) => {
+    problems.push(`pageerror: ${error.message}`);
+  });
+
+  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+  await hideDevOverlays(page);
+  const seen = [];
+
+  try {
+    await page.locator('.v4-session-actions').nth(1).waitFor({ state: 'visible', timeout: 90_000 });
+    await page.evaluate(async () => {
+      const [{ landingTmD710FixtureConfig }, { addToRadioFixtureConfig }] = await Promise.all([
+        import('/_nuxt/utils/landing-tm-d710-dev-fixture.ts'),
+        import('/_nuxt/utils/add-to-radio-dev-radio.ts'),
+      ]);
+      const state = document.querySelector('#__nuxt').__vue_app__.$nuxt.payload.state;
+      const key = Object.keys(state).find((name) => name.endsWith('radio-configurations'));
+      state[key] = [...state[key], landingTmD710FixtureConfig(), addToRadioFixtureConfig()];
+    });
+
+    for (const tab of shot.tabs) {
+      await page.locator('.v4-radio-card-pane').first().getByRole('tab', { name: new RegExp(`^${tab}$`) }).first().click();
+      const deadline = Date.now() + 30_000;
+      let headers;
+
+      while (Date.now() < deadline) {
+        headers = await readRealHeaders(page);
+        const [home, ht] = headers;
+        if (
+          home?.name === 'Home' &&
+          home.focused &&
+          home.chips.join(' ') === '○ Offline' &&
+          home.action === 'Connect' &&
+          home.text === 'Connect' &&
+          ht?.name === "Bryan's HT" &&
+          ht.chips.join(' ') === '○ Offline' &&
+          ht.action === ''
+        ) {
+          break;
+        }
+        await page.waitForTimeout(250);
+      }
+
+      const [home, ht] = headers ?? [];
+      seen.push({ tab, home, ht });
+
+      if (home?.action !== 'Connect' || home.text !== 'Connect' || ht?.action !== '') {
+        problems.push(`header on ${tab}: ${JSON.stringify(headers)}`);
+      }
+
+      const fill = await page.locator('header.v4-pane-header-focused').first().evaluate((node) =>
+        getComputedStyle(node).getPropertyValue('--header-control-bg').trim(),
+      );
+      if (!home?.background || home.background === home.color || home.background.replace(/\s/g, '') === fill.replace(/\s/g, '')) {
+        problems.push(`Connect not visible on ${tab}: background ${home?.background} color ${home?.color} header fill ${fill}`);
+      }
+    }
+
+    await page.locator('.v4-radio-card-pane').first().getByRole('tab', { name: /^Channels$/ }).first().click();
+    await page.waitForTimeout(800);
+  } catch (error) {
+    problems.push(`capture: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  await hideDevOverlays(page);
+  const toasts = await page.locator('[data-slot="toast"], [role="alert"]').allInnerTexts();
+
+  for (const toast of toasts) {
+    problems.push(`toast: ${toast.replace(/\s+/g, ' ').trim()}`);
+  }
+
+  const box = await page.evaluate(() => {
+    const headers = [...document.querySelectorAll('.v4-session-actions')].map((row) => (row.closest('header') ?? row).getBoundingClientRect());
+    if (headers.length === 0) {
+      return undefined;
+    }
+    const left = Math.min(...headers.map((rect) => rect.left));
+    const top = Math.min(...headers.map((rect) => rect.top));
+    const right = Math.max(...headers.map((rect) => rect.right));
+    const bottom = Math.max(...headers.map((rect) => rect.bottom));
+    return { x: Math.max(0, left - 8), y: Math.max(0, top - 8), width: right - left + 16, height: bottom - top + 16 };
+  });
+
+  await page.screenshot({ path: outPath, ...(box ? { clip: box } : {}) });
+
+  if (problems.length > 0) {
+    failures.push({ outPath, problems });
+    console.log('PROBLEMS', outPath, problems);
+  } else {
+    console.log('OK', outPath, JSON.stringify(seen.map(({ tab, home }) => [tab, home.action, home.background])));
+  }
+  await page.close();
+}
+
 const only = process.env.RADIO_TABS_SCREENSHOT_ONLY;
 
 for (const scheme of ['dark', 'light']) {
@@ -350,6 +516,26 @@ for (const scheme of ['dark', 'light']) {
 
     await context.close();
   }
+
+  const realContext = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 2,
+    colorScheme: scheme,
+  });
+  await realContext.addInitScript((seed) => {
+    for (const [key, value] of Object.entries(seed)) {
+      localStorage.setItem(key, value);
+    }
+  }, { ...realBoardSeed, [COLOR_MODE_KEY]: scheme, 'nuxt-devtools-enabled': 'false' });
+
+  for (const shot of realShots) {
+    if (only && !shot.file.includes(only)) {
+      continue;
+    }
+    await captureRealShot(realContext, shot, scheme);
+  }
+
+  await realContext.close();
 }
 
 await browser.close();
