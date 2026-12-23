@@ -469,22 +469,31 @@
   outline-offset: -2px;
 }
 
-.v4-shell .v4-driver-rail-section {
+.v4-shell .v4-driver-rail-section-band {
   position: sticky;
   top: 0;
   z-index: 2;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  border-radius: 6px;
-  margin: 8px 0 3px;
-  padding: 5px 10px 5px 13px;
-  background: var(--ui-bg-elevated);
+  margin: 8px -2px 3px;
+  padding: 5px 11px 5px 13px;
+  background: color-mix(in srgb, var(--ui-bg-elevated) 88%, var(--ui-primary) 12%);
   font-size: 11px;
+  color: var(--ui-text-highlighted);
+}
+
+.v4-shell .v4-driver-rail-section-title {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--ui-text-highlighted);
+}
+
+.v4-shell .v4-driver-rail-section-count {
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ui-text-muted);
 }
 
 .v4-shell .v4-driver-rail-subgroup {

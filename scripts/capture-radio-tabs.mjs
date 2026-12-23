@@ -119,7 +119,6 @@ const shots = [
   {
     file: 'driver-rail-picker-used',
     path: '/?fixture=driver-codec&tab=driver&driverTab=channels',
-    viewport: { width: 360, height: 620 },
     railElement: '[data-test="driver-record-rail"]',
     async prepare(page) {
       await page.evaluate(() => localStorage.removeItem('ham-radio-driver-codec-view'));
@@ -132,36 +131,36 @@ const shots = [
   {
     file: 'driver-rail-picker-all',
     path: '/?fixture=driver-codec&tab=driver&driverTab=channels',
-    viewport: { width: 360, height: 620 },
     railElement: '[data-test="driver-record-rail"]',
     async prepare(page) {
       await page.evaluate(() => localStorage.removeItem('ham-radio-driver-codec-view'));
       await page.locator('[data-test="driver-channels-map"]').waitFor({ state: 'visible', timeout: 120_000 });
       await page.locator('[data-test="driver-record-filter-all"]').click();
+      await page.getByText('1 used', { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 });
       await page.locator('[data-test="driver-record-rail-list"]').evaluate((node) => {
         node.scrollTop = node.scrollHeight;
       });
-      await page.getByText('Channels 000', { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 });
+      await page.getByText('Empty', { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });
     },
     measureRailContrast: true,
   },
   {
     file: 'driver-rail-settings',
     path: '/?fixture=driver-codec&tab=driver&driverTab=settings',
-    viewport: { width: 360, height: 680 },
     railElement: '[data-test="driver-settings-rail"]',
     async prepare(page) {
       await openDriverSettings(page);
       await page.getByText('21 structs', { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 });
       await page.getByText('PM memories', { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 });
+      await page.getByText('×6', { exact: false }).first().waitFor({ state: 'visible', timeout: 15_000 });
     },
     measureRailContrast: true,
   },
   {
     file: 'driver-rail-empty-records',
     path: '/?fixture=driver-codec&tab=driver&driverTab=channels',
-    viewport: { width: 360, height: 420 },
     railElement: '[data-test="driver-record-rail"]',
+    railMinRows: 8,
     async prepare(page) {
       await page.evaluate(() => localStorage.removeItem('ham-radio-driver-codec-view'));
       await page.locator('[data-test="driver-channels-map"]').waitFor({ state: 'visible', timeout: 120_000 });
@@ -173,14 +172,33 @@ const shots = [
   {
     file: 'driver-rail-empty-settings',
     path: '/?fixture=driver-codec&tab=driver&driverTab=settings',
-    viewport: { width: 360, height: 420 },
     railElement: '[data-test="driver-settings-rail"]',
+    railMinRows: 8,
     async prepare(page) {
       await openDriverSettings(page);
       await page.locator('[data-test="driver-codec-search"]').first().fill('xyz');
       await page.locator('[data-test="driver-settings-rail-empty"]').waitFor({ state: 'visible', timeout: 15_000 });
     },
     measureRailContrast: true,
+  },
+  {
+    file: 'driver-rail-channels-context',
+    path: '/?fixture=driver-codec&tab=driver&driverTab=channels',
+    viewport: DRIVER_VIEWPORT,
+    async prepare(page) {
+      await page.evaluate(() => localStorage.removeItem('ham-radio-driver-codec-view'));
+      await page.locator('[data-test="driver-channels-map"]').waitFor({ state: 'visible', timeout: 120_000 });
+      await page.locator('[data-test="driver-record-rail"]').waitFor({ state: 'visible', timeout: 30_000 });
+    },
+  },
+  {
+    file: 'driver-rail-settings-context',
+    path: '/?fixture=driver-codec&tab=driver&driverTab=settings',
+    viewport: DRIVER_VIEWPORT,
+    async prepare(page) {
+      await openDriverSettings(page);
+      await page.locator('[data-test="driver-settings-rail"]').waitFor({ state: 'visible', timeout: 30_000 });
+    },
   },
   {
     file: 'radio-tabs-cat',
@@ -333,6 +351,45 @@ async function scrollDriverPane(page, selector, where) {
   await page.locator(selector).first().evaluate((node, edge) => {
     node.scrollTop = edge === 'top' ? 0 : node.scrollHeight;
   }, where);
+}
+
+const DRIVER_RAIL_MIN_ROWS = 20;
+
+/** Clip the full 288px rail from its header through at least `minRows` list rows (device pixels). */
+async function screenshotDriverRail(page, selector, path, minRows = DRIVER_RAIL_MIN_ROWS) {
+  const rail = page.locator(selector).first();
+  await rail.scrollIntoViewIfNeeded();
+
+  const clip = await rail.evaluate((node, rows) => {
+    const rect = node.getBoundingClientRect();
+    const list = node.querySelector('[data-test="driver-record-rail-list"], [data-test="driver-settings-rail-list"]');
+    const sample =
+      node.querySelector('.v4-driver-rail-record-row') ?? node.querySelector('.v4-driver-rail-settings-row');
+    const rowHeight = sample?.getBoundingClientRect().height ?? 30;
+    const listTop = list?.getBoundingClientRect().top ?? rect.top + 140;
+    const height = Math.max(rect.height, listTop - rect.top + rowHeight * rows + 16);
+
+    return {
+      x: rect.left,
+      y: rect.top,
+      width: rect.width,
+      height,
+    };
+  }, minRows);
+
+  if (clip.width < 272) {
+    throw new Error(`rail clip width ${clip.width.toFixed(1)}px < 288px expected (is the rail inside the viewport?)`);
+  }
+
+  await page.screenshot({
+    path,
+    clip: {
+      x: clip.x,
+      y: clip.y,
+      width: Math.max(clip.width, 288),
+      height: Math.min(clip.height, 920),
+    },
+  });
 }
 
 async function hideDevOverlays(page) {
@@ -630,7 +687,7 @@ async function captureShot(context, shot, scheme, session) {
   if (session && header) {
     await page.screenshot({ path: outPath, clip: await sessionHeaderClip(page, Boolean(shot.overlay)) });
   } else if (shot.railElement) {
-    await page.locator(shot.railElement).first().screenshot({ path: outPath });
+    await screenshotDriverRail(page, shot.railElement, outPath, shot.railMinRows ?? DRIVER_RAIL_MIN_ROWS);
   } else {
     await page.screenshot({ path: outPath, fullPage: false });
   }
@@ -819,7 +876,7 @@ for (const scheme of ['dark', 'light']) {
   for (const [list, session] of [[shots, false], [sessionShots, true]]) {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
-      deviceScaleFactor: session ? 2 : 1,
+      deviceScaleFactor: 2,
       colorScheme: scheme,
     });
 
@@ -827,6 +884,7 @@ for (const scheme of ['dark', 'light']) {
       try {
         localStorage.setItem(key, value);
         localStorage.setItem('nuxt-devtools-enabled', 'false');
+        localStorage.setItem('ham-radio-driver-rail-width', '288');
       } catch {
         /* ignore */
       }

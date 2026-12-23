@@ -6,7 +6,7 @@ import {
 import type { CodecMemoryMapView, CodecStructView } from '~/utils/codec-display';
 import { codecStructInstanceAddress, formatCodecAddress } from '~/utils/codec-display';
 import { hasMemoryMapSpecialChannels } from '~/utils/channel-specials';
-import { channelRecordUsed, formatDriverMHz, sortStructViews } from '~/utils/codec-driver-view';
+import { channelRecordUsed, formatDriverMHz, profileForStruct, sortStructViews } from '~/utils/codec-driver-view';
 
 function structRailSummary(struct: CodecStructView): string {
   const size = struct.layout.recordSize;
@@ -276,7 +276,7 @@ export function buildDriverRecordRailSections(
     {
       id: 'channels',
       title: `Channels ${String(0).padStart(3, '0')}–${String(last).padStart(3, '0')}`,
-      countLabel: `${usedInRegular.toLocaleString('en-US')} used`,
+      countLabel: `${usedInRegular} used`,
       rows: regularRows,
     },
   ];
@@ -336,6 +336,24 @@ function settingsStructMetaLine(struct: CodecStructView): string {
   return `${struct.id} · ${formatCodecAddress(struct.seek)} · ${structRailSummary(struct)}`;
 }
 
+/**
+ * ×N chip for PM-style copy strides only: map profiles, or stride wider than one record.
+ * Dense arrays (stride === record size, e.g. dtmfCodes 10×16 B) return undefined.
+ */
+export function settingsStructCopyChip(memoryMap: RadioMemoryMap, struct: CodecStructView): number | undefined {
+  if (struct.count <= 1) {
+    return undefined;
+  }
+
+  if (profileForStruct(memoryMap, struct.id)) {
+    return struct.count;
+  }
+
+  const stride = struct.stride ?? struct.layout.recordSize;
+
+  return stride > struct.layout.recordSize ? struct.count : undefined;
+}
+
 function settingsStructGroupId(struct: StructWithUi): string {
   const fromUi = struct.ui?.group?.trim();
 
@@ -370,7 +388,7 @@ export function buildDriverSettingsRailGroups(view: CodecMemoryMapView, memoryMa
       id: struct.id,
       label: structFriendlyLabel(source),
       metaLine: settingsStructMetaLine(struct),
-      copyChip: struct.count > 1 ? struct.count : undefined,
+      copyChip: settingsStructCopyChip(memoryMap, struct),
     });
     buckets.set(groupId, rows);
   }

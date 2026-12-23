@@ -158,13 +158,9 @@ function onListKeydown(event: KeyboardEvent): void {
   >
     <template v-if="flatRows.length > 0">
       <template v-for="section in sections" :key="section.id">
-        <div
-          v-if="showSections && (section.title || section.subgroup)"
-          class="v4-driver-rail-section"
-          :class="{ 'v4-driver-rail-section--sticky': section.title }"
-        >
-          <span v-if="section.title">{{ section.title }}</span>
-          <span v-if="section.countLabel" class="font-medium text-muted">{{ section.countLabel }}</span>
+        <div v-if="showSections && section.title" class="v4-driver-rail-section-band">
+          <span class="v4-driver-rail-section-title">{{ section.title }}</span>
+          <span v-if="section.countLabel" class="v4-driver-rail-section-count">{{ section.countLabel }}</span>
         </div>
         <p v-if="showSections && section.subgroup" class="v4-driver-rail-subgroup">{{ section.subgroup }}</p>
 

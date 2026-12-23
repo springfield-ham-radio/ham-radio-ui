@@ -7,6 +7,7 @@ import {
   buildDriverChannelRailRows,
   buildDriverRecordRailSections,
   buildDriverSettingsRailGroups,
+  settingsStructCopyChip,
   driverRailAdjacentRecordIndex,
   driverShowSpecialFilter,
   filterDriverChannelRailRows,
@@ -104,10 +105,19 @@ describe('driver-rail-view', () => {
   });
 
   it('groups settings structs with PM copy chips', () => {
-    const groups = buildDriverSettingsRailGroups(describeMemoryMap(filterMemoryMap(tmMap, 'settings')), tmMap);
+    const view = describeMemoryMap(filterMemoryMap(tmMap, 'settings'));
+    const groups = buildDriverSettingsRailGroups(view, tmMap);
     const pmGroup = groups.find((group) => group.label === 'PM memories');
+    const pm0 = view.structs.find((struct) => struct.id === 'pm0')!;
+    const dtmf = view.structs.find((struct) => struct.id === 'dtmfCodes')!;
+    const vfos = view.structs.find((struct) => struct.id === 'vfos')!;
 
-    expect(pmGroup?.rows.some((row) => row.id === 'pm0' && row.copyChip === 6)).toBe(true);
+    expect(settingsStructCopyChip(tmMap, pm0)).toBe(6);
+    expect(settingsStructCopyChip(tmMap, dtmf)).toBeUndefined();
+    expect(settingsStructCopyChip(tmMap, vfos)).toBeUndefined();
+    expect(pmGroup?.rows.find((row) => row.id === 'pm0')?.copyChip).toBe(6);
+    expect(groups.find((group) => group.label === 'DTMF')?.rows.find((row) => row.id === 'dtmfCodes')?.copyChip).toBeUndefined();
+    expect(pmGroup?.rows.find((row) => row.id === 'vfos')?.metaLine).toContain('10×16 B');
     expect(groups.reduce((count, group) => count + group.rows.length, 0)).toBe(21);
   });
 });
