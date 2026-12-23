@@ -23,7 +23,7 @@ These sub-tabs are **interactive memory maps**, not serial sequences. Both decod
 - **Left rail** lists structs (settings) or channel structs plus a **Records** rail (channels). Search jumps to a struct, field label, menu code, or address.
 - **Address map** (top of the main column) shows where each struct instance sits in EEPROM relative to the scoped range.
 - **Byte layout** renders one record as a row of cells (`+offset` and raw hex). Reserved and padding bytes use hatched styling; the selected field uses a double outline. Packed bitfields open a **bit view** (bits 7–0) when the selection lands in a byte that carries bit slots.
-- **Field table** lists offsets, addresses, labels, menu chips, groups, decoded values, and raw hex.
+- **Field table** lists offsets, addresses, labels, menu chips, groups, types (`u8 · enum`, `u32 LE`, `bits:4 · enum`), decoded values, and raw hex. Labels come from the map's `ui.label`; fields without one show their id in muted text, and reserved fields are hatched.
 
 Scoped maps still pass through `groups` and `profiles` from the driver map when present (see below).
 
@@ -40,11 +40,11 @@ When the filtered settings scope has no structs, the tab explains that fact and 
 
 ### Channels
 
-The **Records** rail lists programmed channels ( **Used** / **All** filter). Each row shows the three-digit index, name, and receive frequency.
+The struct rail lists every struct the channel bindings touch (records, extras such as flags, and names). The **Records** rail lists record indices (**Used** / **All** filter, `N used / total`). Each row shows the three-digit index, name, and receive frequency.
 
 **Go to ▾** appears only when the map declares `channelBindings.specials`; entries jump to those fixed indices.
 
-The main column shows summary cards (receive, transmit, tone, mode, and related fields), one byte strip per channel struct (records, flags, names), and a field table grouped by section.
+The main column shows summary cards and one byte strip per channel struct, then a field table grouped by struct. Receive, transmit, and tone come from the decoded channel (tone uses the shared tone formatter); the remaining cards are the channel fields that carry both `ui.label` and `ui.menu` in the map. Selecting a packed field opens the bit view for its byte.
 
 ### Persistence
 
