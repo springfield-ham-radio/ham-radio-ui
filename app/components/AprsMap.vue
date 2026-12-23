@@ -141,7 +141,7 @@ function ensureLayers(instance: MapLibreMap): void {
       id: HALO_ID,
       type: 'circle',
       source: SOURCE_ID,
-      paint: aprsStationSelectedHaloPaint(markerOutlineColor.value),
+      paint: aprsStationSelectedHaloPaint(),
     });
   }
 
@@ -219,14 +219,7 @@ function ensureMarkerImages(instance: MapLibreMap): void {
 
 function syncHeardStationPaint(instance: MapLibreMap): void {
   const outline = markerOutlineColor.value;
-  const haloPaint = aprsStationSelectedHaloPaint(outline);
   const markerPaint = aprsStationMarkerSymbolPaint(outline);
-
-  if (instance.getLayer(HALO_ID)) {
-    for (const [key, value] of Object.entries(haloPaint)) {
-      instance.setPaintProperty(HALO_ID, key, value);
-    }
-  }
 
   if (instance.getLayer(MARKER_ID)) {
     for (const [key, value] of Object.entries(markerPaint)) {

@@ -15,6 +15,9 @@ import {
   aprsMapOwnBeaconFeature,
   aprsMapPopupLines,
   aprsMapUnlocatedCount,
+  APRS_MAP_MARKER_HALO_WIDTH,
+  APRS_MAP_MARKER_SELECTED_HALO_WIDTH,
+  APRS_MAP_TYPE_MARKER_SHAPES,
   aprsMapMarkerOutlineColor,
   aprsMapMarkerShapeForType,
   aprsMapMarkerSdfImage,
@@ -25,6 +28,7 @@ import {
   aprsStationLabelLayout,
   aprsStationLabelPaint,
   aprsStationStalePaintOpacity,
+  aprsStationSelectedHaloPaint,
   isPlottableAprsPosition,
   resolveAprsMapOwnBeaconPosition,
 } from '../../app/utils/aprs-map.ts';
@@ -267,9 +271,15 @@ describe('APRS map own beacon', () => {
     expect(aprsOwnBeaconFillPaint()['circle-stroke-width']).toBe(0);
     expect(aprsOwnBeaconAmberRingPaint()['circle-stroke-color']).toBe(APRS_OWN_BEACON_RING_COLOR);
     expect(aprsOwnBeaconThemeOutlinePaint('#1f2937')['circle-stroke-color']).toBe('#1f2937');
-    expect(aprsOwnBeaconAmberRingPaint()['circle-radius']).toBeLessThan(
-      aprsOwnBeaconThemeOutlinePaint('#fff')['circle-radius'] ?? 0,
-    );
+    // Strokes are drawn outside the radius: the amber ring starts at the core edge, the theme outline at the amber edge.
+    const core = aprsOwnBeaconFillPaint()['circle-radius'] as number;
+    const amber = aprsOwnBeaconAmberRingPaint();
+    const outline = aprsOwnBeaconThemeOutlinePaint('#ffffff');
+
+    expect(amber['circle-radius']).toBe(core);
+    expect(outline['circle-radius']).toBe(core + (amber['circle-stroke-width'] as number));
+    expect(outline['circle-stroke-width']).toBeGreaterThanOrEqual(1.5);
+    expect(outline['circle-stroke-width']).toBeLessThanOrEqual(2);
   });
 });
 
@@ -297,11 +307,54 @@ describe('APRS map marker outline and shapes', () => {
       'aprs-type-igate',
       'aprs-type-other',
     ] as const) {
-      const { data, width, height } = aprsMapMarkerSdfImage(shape, 48);
-      expect(width).toBe(48);
-      expect(data).toHaveLength(48 * 48 * 4);
+      const { data, width } = aprsMapMarkerSdfImage(shape, 64);
+      expect(width).toBe(64);
+      expect(data).toHaveLength(64 * 64 * 4);
       expect(data.some((_, index) => index % 4 === 3 && data[index]! > 0)).toBe(true);
     }
+  });
+
+  it('pads silhouettes so the theme halo is not clipped at the bitmap edge', () => {
+    const size = 64;
+
+    for (const shape of APRS_MAP_TYPE_MARKER_SHAPES) {
+      const { data } = aprsMapMarkerSdfImage(shape, size);
+      const edgeAlpha: number[] = [];
+
+      for (let index = 0; index < size; index += 1) {
+        for (const [x, y] of [[index, 0], [index, size - 1], [0, index], [size - 1, index]] as const) {
+          edgeAlpha.push(data[(y * size + x) * 4 + 3]!);
+        }
+      }
+
+      // MapLibre draws a halo of width w where the SDF alpha is at least (6 - w) / 8.
+      expect(Math.max(...edgeAlpha)).toBeLessThan(255 * ((6 - APRS_MAP_MARKER_SELECTED_HALO_WIDTH) / 8));
+    }
+  });
+
+  it('rings only the selected station in #c2410c behind its theme-outlined marker', () => {
+    const halo = aprsStationSelectedHaloPaint();
+    const selected = ['==', ['get', 'selected'], 1];
+
+    expect(halo['circle-color']).toBe('#c2410c');
+    expect(halo['circle-stroke-color']).toBe('#c2410c');
+    expect(halo['circle-stroke-opacity']).toEqual(['case', selected, 1, 0]);
+    expect(halo['circle-opacity']).toEqual(['case', selected, 0.3, 0]);
+    expect(aprsStationMarkerSymbolPaint('#1f2937')['icon-halo-color']).toBe('#1f2937');
+  });
+
+  it('draws a 1.5–2 px theme halo at 1x on pixelRatio 2 bitmaps', () => {
+    const paint = aprsStationMarkerSymbolPaint('#ffffff');
+
+    expect(paint['icon-halo-width']).toEqual([
+      'case',
+      ['==', ['get', 'selected'], 1],
+      APRS_MAP_MARKER_SELECTED_HALO_WIDTH,
+      APRS_MAP_MARKER_HALO_WIDTH,
+    ]);
+    expect(APRS_MAP_MARKER_HALO_WIDTH / 2).toBeGreaterThanOrEqual(1.5);
+    expect(APRS_MAP_MARKER_SELECTED_HALO_WIDTH / 2).toBeLessThanOrEqual(2);
+    expect(paint['icon-halo-blur']).toBe(0);
   });
 });
 

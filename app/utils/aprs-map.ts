@@ -99,9 +99,9 @@ export function aprsStationCirclePaint(outlineColor = APRS_MAP_MARKER_OUTLINE_DA
   };
 }
 
-/** Outer halo so the selected pin reads on roads and water (stroke on the fill stays theme-colored). */
-export function aprsStationSelectedHaloPaint(outlineColor = APRS_MAP_MARKER_OUTLINE_DARK): NonNullable<CircleLayerSpecification['paint']> {
-  const staleOpacity = aprsStationStalePaintOpacity();
+/** Selected-station halo ring behind the marker; the marker keeps its own theme outline inside it. */
+export function aprsStationSelectedHaloPaint(): NonNullable<CircleLayerSpecification['paint']> {
+  const selected = ['==', ['get', 'selected'], 1];
 
   return {
     'circle-radius': [
@@ -109,21 +109,26 @@ export function aprsStationSelectedHaloPaint(outlineColor = APRS_MAP_MARKER_OUTL
       ['linear'],
       ['zoom'],
       8,
+      15,
       14,
-      14,
-      16,
+      17,
     ],
     'circle-color': APRS_STATION_SELECTED_COLOR,
-    'circle-opacity': ['case', ['==', ['get', 'selected'], 1], 0.28, 0],
-    'circle-stroke-width': ['case', ['==', ['get', 'selected'], 1], 2, 0],
-    'circle-stroke-color': outlineColor,
-    'circle-stroke-opacity': staleOpacity,
+    'circle-opacity': ['case', selected, 0.3, 0],
+    'circle-stroke-width': ['case', selected, 2.5, 0],
+    'circle-stroke-color': APRS_STATION_SELECTED_COLOR,
+    'circle-stroke-opacity': ['case', selected, 1, 0],
   };
 }
 
+/** MapLibre draws `circle-stroke-width` outside `circle-radius`, so each ring starts where the inner one ends. */
+const APRS_OWN_BEACON_CORE_RADIUS = 9;
+const APRS_OWN_BEACON_AMBER_WIDTH = 3;
+const APRS_OWN_BEACON_OUTLINE_WIDTH = 2;
+
 export function aprsOwnBeaconFillPaint(): NonNullable<CircleLayerSpecification['paint']> {
   return {
-    'circle-radius': 7,
+    'circle-radius': APRS_OWN_BEACON_CORE_RADIUS,
     'circle-color': APRS_OWN_BEACON_MARKER_COLOR,
     'circle-stroke-width': 0,
   };
@@ -131,9 +136,9 @@ export function aprsOwnBeaconFillPaint(): NonNullable<CircleLayerSpecification['
 
 export function aprsOwnBeaconAmberRingPaint(): NonNullable<CircleLayerSpecification['paint']> {
   return {
-    'circle-radius': 9,
+    'circle-radius': APRS_OWN_BEACON_CORE_RADIUS,
     'circle-color': 'rgba(0,0,0,0)',
-    'circle-stroke-width': 3,
+    'circle-stroke-width': APRS_OWN_BEACON_AMBER_WIDTH,
     'circle-stroke-color': APRS_OWN_BEACON_RING_COLOR,
   };
 }
@@ -141,9 +146,9 @@ export function aprsOwnBeaconAmberRingPaint(): NonNullable<CircleLayerSpecificat
 /** Theme outline drawn outside the amber ring (not counted in type filters). */
 export function aprsOwnBeaconThemeOutlinePaint(outlineColor: string): NonNullable<CircleLayerSpecification['paint']> {
   return {
-    'circle-radius': 11,
+    'circle-radius': APRS_OWN_BEACON_CORE_RADIUS + APRS_OWN_BEACON_AMBER_WIDTH,
     'circle-color': 'rgba(0,0,0,0)',
-    'circle-stroke-width': 2,
+    'circle-stroke-width': APRS_OWN_BEACON_OUTLINE_WIDTH,
     'circle-stroke-color': outlineColor,
   };
 }
@@ -282,17 +287,29 @@ export function aprsMapMarkerShapeInside(shape: AprsMapMarkerShape, x: number, y
   return false;
 }
 
+/** Transparent border so the SDF halo is not clipped at the bitmap edge. */
+export const APRS_MAP_MARKER_SDF_PADDING = 8;
+
+/**
+ * At `pixelRatio` 2 MapLibre draws `icon-halo-width` at half width on screen,
+ * so these values give about 1.75 px (2 px selected) at 1x.
+ */
+export const APRS_MAP_MARKER_HALO_WIDTH = 3.5;
+export const APRS_MAP_MARKER_SELECTED_HALO_WIDTH = 4;
+
 /** SDF bitmap: MapLibre tints the silhouette with `icon-color` and draws `icon-halo-color` as the theme outline. */
 export function aprsMapMarkerSdfImage(
   shape: AprsMapMarkerShape,
-  size = 48,
+  size = 64,
 ): { width: number; height: number; data: Uint8ClampedArray } {
   const alpha = new Uint8ClampedArray(size * size * 4);
+  const pad = Math.min(APRS_MAP_MARKER_SDF_PADDING, Math.floor(size / 4));
+  const inner = size - pad * 2;
 
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const offset = (y * size + x) * 4;
-      const on = aprsMapMarkerShapeInside(shape, x, y, size);
+      const on = aprsMapMarkerShapeInside(shape, x - pad, y - pad, inner);
 
       alpha[offset] = 255;
       alpha[offset + 1] = 255;
@@ -510,7 +527,12 @@ export function aprsStationMarkerSymbolPaint(
   return {
     'icon-color': aprsStationMarkerFillColorExpression(),
     'icon-halo-color': outlineColor,
-    'icon-halo-width': ['case', ['==', ['get', 'selected'], 1], 2.5, 2],
+    'icon-halo-width': [
+      'case',
+      ['==', ['get', 'selected'], 1],
+      APRS_MAP_MARKER_SELECTED_HALO_WIDTH,
+      APRS_MAP_MARKER_HALO_WIDTH,
+    ],
     'icon-halo-blur': 0,
     'icon-opacity': aprsStationStalePaintOpacity(),
   };
@@ -530,7 +552,7 @@ export function aprsMapMarkerShapePaint(outlineColor = APRS_MAP_MARKER_OUTLINE_D
 export function ensureAprsMapMarkerImages(instance: MapLibreMap): void {
   for (const shape of APRS_MAP_TYPE_MARKER_SHAPES) {
     if (!instance.hasImage(shape)) {
-      instance.addImage(shape, aprsMapMarkerSdfImage(shape, 48), { pixelRatio: 2, sdf: true });
+      instance.addImage(shape, aprsMapMarkerSdfImage(shape, 64), { pixelRatio: 2, sdf: true });
     }
   }
 }

@@ -995,14 +995,7 @@ function ensureAprsLabelLayer(instance: MapLibreMap, showSymbols: boolean): void
 
 function syncAprsMarkerLayerPaint(instance: MapLibreMap): void {
   const aprsOutline = aprsMapMarkerOutlineColor(colorMode.value !== 'light');
-  const haloPaint = aprsStationSelectedHaloPaint(aprsOutline);
   const markerPaint = aprsStationMarkerSymbolPaint(aprsOutline);
-
-  if (instance.getLayer(APRS_HALO_LAYER_ID)) {
-    for (const [key, value] of Object.entries(haloPaint)) {
-      instance.setPaintProperty(APRS_HALO_LAYER_ID, key, value);
-    }
-  }
 
   if (instance.getLayer(APRS_MARKER_LAYER_ID)) {
     for (const [key, value] of Object.entries(markerPaint)) {
@@ -1029,7 +1022,7 @@ function ensureAprsLayers(instance: MapLibreMap, showSymbols: boolean): void {
       id: APRS_HALO_LAYER_ID,
       type: 'circle',
       source: APRS_SOURCE_ID,
-      paint: aprsStationSelectedHaloPaint(aprsOutline),
+      paint: aprsStationSelectedHaloPaint(),
     });
   }
 
