@@ -763,11 +763,7 @@ function dismissMapDetails(): void {
           ? 'Offline. Showing stations heard earlier this session.'
           : 'Connect to decode APRS stations, messages, and map positions.'"
         @connect="requestAprsConnect"
-      >
-        <template #before-connect>
-          <RadioAprsConnectMode />
-        </template>
-      </RadioOfflineConnect>
+      />
 
       <UAlert
       v-if="tncPreview"

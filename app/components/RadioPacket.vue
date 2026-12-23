@@ -433,11 +433,7 @@ const callStationTooltip = computed(() => packetCallStationTooltip({
         :disabled-reason="aprsCard.connectTooltip"
         description="Connect the KISS host session to monitor AX.25 frames and use the terminal."
         @connect="requestPacketConnect"
-      >
-        <template #before-connect>
-          <RadioAprsConnectMode />
-        </template>
-      </RadioOfflineConnect>
+      />
 
       <div v-show="pane === 'monitor'" class="v4-packet-monitor-wrap flex min-h-0 flex-1 flex-col overflow-hidden">
         <div class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-default pb-2">

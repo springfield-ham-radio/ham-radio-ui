@@ -35,7 +35,6 @@ const emit = defineEmits<{
     <RadioStatusPill kind="offline" label="Offline" />
     <p v-if="description" class="min-w-0 text-sm text-muted" :class="compact ? 'flex-1' : ''">{{ description }}</p>
     <div class="flex flex-wrap items-center gap-2" :class="compact ? '' : 'justify-center'">
-      <slot name="before-connect" />
       <UTooltip :text="disabledReason ?? ''" :disabled="!disabled || !disabledReason">
         <UButton
           icon="i-lucide-cable"
