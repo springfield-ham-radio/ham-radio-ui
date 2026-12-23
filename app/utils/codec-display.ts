@@ -389,6 +389,8 @@ export function filterMemoryMap(memoryMap: RadioMemoryMap, scope: MemoryMapScope
     version: memoryMap.version,
     description: memoryMap.description,
     structs,
+    ...(memoryMap.groups ? { groups: memoryMap.groups } : {}),
+    ...(memoryMap.profiles ? { profiles: memoryMap.profiles } : {}),
   };
 }
 

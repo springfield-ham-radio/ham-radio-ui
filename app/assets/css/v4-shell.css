@@ -304,6 +304,44 @@
   outline-offset: 2px;
 }
 
+.v4-shell {
+  --v4-driver-cell-border: #8a8a98;
+  --v4-driver-menu-chip-fg: var(--ui-text-highlighted);
+}
+
+:root:not(.dark) .v4-shell {
+  --v4-driver-cell-border: #767683;
+}
+
+.v4-shell .v4-driver-codec-rail {
+  width: 15rem;
+}
+
+.v4-shell .v4-driver-byte-cell {
+  border: 1px solid var(--v4-driver-cell-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.v4-shell .v4-driver-byte-cell--selected {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 1px;
+}
+
+.v4-shell .v4-driver-byte-cell--reserved {
+  background: repeating-linear-gradient(
+    -45deg,
+  color-mix(in srgb, var(--ui-border-accented) 55%, transparent),
+  color-mix(in srgb, var(--ui-border-accented) 55%, transparent) 3px,
+  transparent 3px,
+  transparent 6px
+  );
+}
+
+.v4-shell .v4-driver-menu-chip {
+  border: 1px solid var(--v4-driver-cell-border);
+  color: var(--v4-driver-menu-chip-fg);
+}
+
 .dark .v4-shell .v4-channel-selection-bar .v4-selection-bar-secondary {
   border-color: #8a8a98;
 }
