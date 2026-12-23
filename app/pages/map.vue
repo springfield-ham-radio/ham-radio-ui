@@ -54,11 +54,10 @@ import {
 } from '~/utils/aprs-heard';
 import {
   aprsMapMarkerOutlineColor,
-  aprsMapMarkerShapeLayout,
-  aprsMapMarkerShapePaint,
-  aprsStationCirclePaint,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
+  aprsStationMarkerSymbolLayout,
+  aprsStationMarkerSymbolPaint,
   aprsStationSelectedHaloPaint,
   aprsStationStalePaintOpacity,
   ensureAprsMapMarkerImages,
@@ -174,8 +173,7 @@ const TRIP_LABEL_LAYER_ID = 'map-trips-labels';
 
 const APRS_SOURCE_ID = 'map-aprs';
 const APRS_HALO_LAYER_ID = 'map-aprs-halo';
-const APRS_CIRCLE_LAYER_ID = 'map-aprs-circle';
-const APRS_SHAPE_LAYER_ID = 'map-aprs-shape';
+const APRS_MARKER_LAYER_ID = 'map-aprs-marker';
 const APRS_LABEL_LAYER_ID = 'map-aprs-label';
 
 const MAP_INSPECTOR_HIT_LAYER_IDS = [
@@ -189,7 +187,8 @@ const MAP_INSPECTOR_HIT_LAYER_IDS = [
   STATION_OTHER_LAYER_ID,
   TRIP_LINE_LAYER_ID,
   TRIP_STOP_LAYER_ID,
-  APRS_CIRCLE_LAYER_ID,
+  APRS_HALO_LAYER_ID,
+  APRS_MARKER_LAYER_ID,
   APRS_LABEL_LAYER_ID,
 ];
 
@@ -994,6 +993,24 @@ function ensureAprsLabelLayer(instance: MapLibreMap, showSymbols: boolean): void
   });
 }
 
+function syncAprsMarkerLayerPaint(instance: MapLibreMap): void {
+  const aprsOutline = aprsMapMarkerOutlineColor(colorMode.value !== 'light');
+  const haloPaint = aprsStationSelectedHaloPaint(aprsOutline);
+  const markerPaint = aprsStationMarkerSymbolPaint(aprsOutline);
+
+  if (instance.getLayer(APRS_HALO_LAYER_ID)) {
+    for (const [key, value] of Object.entries(haloPaint)) {
+      instance.setPaintProperty(APRS_HALO_LAYER_ID, key, value);
+    }
+  }
+
+  if (instance.getLayer(APRS_MARKER_LAYER_ID)) {
+    for (const [key, value] of Object.entries(markerPaint)) {
+      instance.setPaintProperty(APRS_MARKER_LAYER_ID, key, value);
+    }
+  }
+}
+
 function ensureAprsLayers(instance: MapLibreMap, showSymbols: boolean): void {
   if (!instance.getSource(APRS_SOURCE_ID)) {
     aprsLabelsShown = undefined;
@@ -1016,23 +1033,16 @@ function ensureAprsLayers(instance: MapLibreMap, showSymbols: boolean): void {
     });
   }
 
-  if (!instance.getLayer(APRS_CIRCLE_LAYER_ID)) {
+  if (!instance.getLayer(APRS_MARKER_LAYER_ID)) {
     instance.addLayer({
-      id: APRS_CIRCLE_LAYER_ID,
-      type: 'circle',
-      source: APRS_SOURCE_ID,
-      paint: aprsStationCirclePaint(aprsOutline),
-    });
-  }
-
-  if (!instance.getLayer(APRS_SHAPE_LAYER_ID)) {
-    instance.addLayer({
-      id: APRS_SHAPE_LAYER_ID,
+      id: APRS_MARKER_LAYER_ID,
       type: 'symbol',
       source: APRS_SOURCE_ID,
-      layout: aprsMapMarkerShapeLayout(),
-      paint: aprsMapMarkerShapePaint(),
+      layout: aprsStationMarkerSymbolLayout(),
+      paint: aprsStationMarkerSymbolPaint(aprsOutline),
     });
+  } else {
+    syncAprsMarkerLayerPaint(instance);
   }
 
   if (!instance.getLayer(APRS_LABEL_LAYER_ID)) {
@@ -1045,8 +1055,8 @@ function ensureAprsLayers(instance: MapLibreMap, showSymbols: boolean): void {
   }
 
   if (listenersBound) {
-    bindAprsLayerPointer(instance, APRS_CIRCLE_LAYER_ID);
-    bindAprsLayerPointer(instance, APRS_SHAPE_LAYER_ID);
+    bindAprsLayerPointer(instance, APRS_HALO_LAYER_ID);
+    bindAprsLayerPointer(instance, APRS_MARKER_LAYER_ID);
     bindAprsLayerPointer(instance, APRS_LABEL_LAYER_ID);
   }
 }
@@ -1566,7 +1576,8 @@ function bindPointer(instance: MapLibreMap): void {
     instance.getCanvas().style.cursor = '';
   });
 
-  bindAprsLayerPointer(instance, APRS_CIRCLE_LAYER_ID);
+  bindAprsLayerPointer(instance, APRS_HALO_LAYER_ID);
+  bindAprsLayerPointer(instance, APRS_MARKER_LAYER_ID);
   bindAprsLayerPointer(instance, APRS_LABEL_LAYER_ID);
 }
 
@@ -1988,6 +1999,16 @@ watch(usingEmptyStyle, () => {
   }
 
   ensureLayers(instance);
+});
+
+watch(colorMode, () => {
+  const instance = mapInstance();
+
+  if (!instance?.isStyleLoaded()) {
+    return;
+  }
+
+  syncAprsMarkerLayerPaint(instance);
 });
 </script>
 

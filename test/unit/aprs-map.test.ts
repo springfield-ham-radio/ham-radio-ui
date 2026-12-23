@@ -15,8 +15,13 @@ import {
   aprsMapOwnBeaconFeature,
   aprsMapPopupLines,
   aprsMapUnlocatedCount,
-  aprsOwnBeaconCirclePaint,
-  aprsStationCirclePaint,
+  aprsMapMarkerOutlineColor,
+  aprsMapMarkerShapeForType,
+  aprsMapMarkerSdfImage,
+  aprsOwnBeaconAmberRingPaint,
+  aprsOwnBeaconFillPaint,
+  aprsOwnBeaconThemeOutlinePaint,
+  aprsStationMarkerSymbolPaint,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
   aprsStationStalePaintOpacity,
@@ -257,11 +262,46 @@ describe('APRS map own beacon', () => {
     });
   });
 
-  it('styles the own-beacon marker with an accent ring', () => {
-    const paint = aprsOwnBeaconCirclePaint();
+  it('layers own-beacon fill, amber ring, and theme outline', () => {
+    expect(aprsOwnBeaconFillPaint()['circle-color']).toBeDefined();
+    expect(aprsOwnBeaconFillPaint()['circle-stroke-width']).toBe(0);
+    expect(aprsOwnBeaconAmberRingPaint()['circle-stroke-color']).toBe(APRS_OWN_BEACON_RING_COLOR);
+    expect(aprsOwnBeaconThemeOutlinePaint('#1f2937')['circle-stroke-color']).toBe('#1f2937');
+    expect(aprsOwnBeaconAmberRingPaint()['circle-radius']).toBeLessThan(
+      aprsOwnBeaconThemeOutlinePaint('#fff')['circle-radius'] ?? 0,
+    );
+  });
+});
 
-    expect(paint['circle-stroke-color']).toBe(APRS_OWN_BEACON_RING_COLOR);
-    expect(paint['circle-stroke-width']).toBeGreaterThan(2);
+describe('APRS map marker outline and shapes', () => {
+  it('picks the theme stroke color from basemap brightness', () => {
+    expect(aprsMapMarkerOutlineColor(true)).toBe('#ffffff');
+    expect(aprsMapMarkerOutlineColor(false)).toBe('#1f2937');
+  });
+
+  it('maps each station type to the same marker id as map-marker-shapes', () => {
+    expect(aprsMapMarkerShapeForType('mobile')).toBe('aprs-type-mobile');
+    expect(aprsMapMarkerShapeForType('fixed')).toBe('aprs-type-fixed');
+    expect(aprsMapMarkerShapeForType('wx')).toBe('aprs-type-wx');
+    expect(aprsMapMarkerShapeForType('digi')).toBe('aprs-type-digi');
+    expect(aprsMapMarkerShapeForType('igate')).toBe('aprs-type-igate');
+    expect(aprsMapMarkerShapeForType('other')).toBe('aprs-type-other');
+  });
+
+  it('builds a filled alpha mask per type for SDF registration', () => {
+    for (const shape of [
+      'aprs-type-mobile',
+      'aprs-type-fixed',
+      'aprs-type-wx',
+      'aprs-type-digi',
+      'aprs-type-igate',
+      'aprs-type-other',
+    ] as const) {
+      const { data, width, height } = aprsMapMarkerSdfImage(shape, 48);
+      expect(width).toBe(48);
+      expect(data).toHaveLength(48 * 48 * 4);
+      expect(data.some((_, index) => index % 4 === 3 && data[index]! > 0)).toBe(true);
+    }
   });
 });
 
@@ -343,22 +383,21 @@ describe('APRS map points', () => {
     expect(heardPopup.some((line) => line.text === 'K5KTF TX/RX-iGate')).toBe(true);
   });
 
-  it('paints selected markers first, then direct and digipeated fills', () => {
-    const paint = aprsStationCirclePaint();
+  it('paints direct and digipeated heard-path fills on type silhouettes', () => {
+    const paint = aprsStationMarkerSymbolPaint('#1f2937');
 
-    expect(paint['circle-color']).toContain(APRS_STATION_DIRECT_MARKER_COLOR);
-    expect(paint['circle-color']).toContain(APRS_STATION_DIGI_MARKER_COLOR);
-    expect(paint['circle-color']?.[1]).toEqual(['==', ['get', 'selected'], 1]);
+    expect(paint['icon-color']).toContain(APRS_STATION_DIRECT_MARKER_COLOR);
+    expect(paint['icon-color']).toContain(APRS_STATION_DIGI_MARKER_COLOR);
+    expect(paint['icon-halo-color']).toBe('#1f2937');
   });
 
   it('fades stale markers and labels unless selected', () => {
     const staleOpacity = aprsStationStalePaintOpacity();
-    const paint = aprsStationCirclePaint();
+    const paint = aprsStationMarkerSymbolPaint('#ffffff');
     const labelPaint = aprsStationLabelPaint();
 
     expect(staleOpacity).toEqual(['case', ['==', ['get', 'selected'], 1], 1, ['==', ['get', 'stale'], 1], APRS_STATION_STALE_OPACITY, 1]);
-    expect(paint['circle-opacity']).toEqual(staleOpacity);
-    expect(paint['circle-stroke-opacity']).toEqual(staleOpacity);
+    expect(paint['icon-opacity']).toEqual(staleOpacity);
     expect(labelPaint['text-opacity']).toEqual(staleOpacity);
   });
 
@@ -501,7 +540,7 @@ describe('APRS map click-only details wiring', () => {
     const mapPage = readFileSync(new URL('../../app/pages/map.vue', import.meta.url), 'utf8');
 
     expect(mapPage).toContain('MAP_INSPECTOR_HIT_LAYER_IDS');
-    expect(mapPage).toContain('APRS_CIRCLE_LAYER_ID');
+    expect(mapPage).toContain('APRS_MARKER_LAYER_ID');
     expect(mapPage).toContain('queryRenderedFeatures(event.point, { layers: hitLayers })');
     expect(mapPage).not.toContain('new Popup(');
   });
@@ -514,10 +553,10 @@ describe('APRS map click-only details wiring', () => {
     expect(aprsMap).toContain("event.key !== 'Escape'");
     expect(aprsMap).toContain('aprsMapClickResult');
     expect(aprsMap).toMatch(/function onMapClick[\s\S]*stopPropagation[\s\S]*emit\('select'/);
-    expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [CIRCLE_ID, SHAPE_ID, LABEL_ID] })');
-    expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [OWN_CIRCLE_ID, OWN_SHAPE_ID, OWN_LABEL_ID] })');
+    expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [HALO_ID, MARKER_ID, LABEL_ID] })');
+    expect(aprsMap).toContain('OWN_OUTLINE_ID');
     expect(aprsMap).toContain('@style-load="onStyleLoad"');
-    expect(aprsMap).toContain('aprsMapMarkerShapeLayout');
+    expect(aprsMap).toContain('aprsStationMarkerSymbolLayout');
     expect(aprsMap).toContain('suppressPopupCloseEmit');
     expect(aprsMap).toMatch(/function closePopup\(\)[\s\S]*suppressPopupCloseEmit = true[\s\S]*popup\.remove/);
     expect(aprsMap).toMatch(/popup\.on\('close'[\s\S]*if \(suppressPopupCloseEmit\)/);

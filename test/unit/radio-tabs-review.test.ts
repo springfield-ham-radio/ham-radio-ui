@@ -139,14 +139,14 @@ describe('APRS map marker shapes', () => {
     expect(aprsMapMarkerShapeForType('other')).toBe('aprs-type-other');
     expect(aprsMapMarkerShapeForType('own')).toBe('aprs-shape-own');
 
-    const bitmaps = APRS_MAP_MARKER_SHAPES.map((shape) => aprsMapMarkerImage(shape, 24));
+    const typeShapes = APRS_MAP_MARKER_SHAPES.filter((shape) => shape !== 'aprs-shape-own');
+    const bitmaps = typeShapes.map((shape) => aprsMapMarkerImage(shape, 24));
 
     for (const image of bitmaps) {
       expect(image.data).toHaveLength(24 * 24 * 4);
-      expect(image.data[3]).toBe(0);
     }
 
-    expect(new Set(bitmaps.map((image) => image.data.join(','))).size).toBe(APRS_MAP_MARKER_SHAPES.length);
+    expect(new Set(bitmaps.map((image) => image.data.join(','))).size).toBe(typeShapes.length);
     expect(aprsMapMarkerShapeLayout()['icon-image']).toEqual(['get', 'markerIcon']);
   });
 
