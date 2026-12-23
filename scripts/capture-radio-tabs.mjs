@@ -66,44 +66,111 @@ const shots = [
   },
 ];
 
+/**
+ * Card header session states. Each shot waits for its chip labels and action, and
+ * fails the run when the header does not match, so a blank or stale page cannot pass.
+ * `overlay` adds room below the header for a tooltip, popover, or menu.
+ *
+ * @type {{
+ *   file: string;
+ *   path: string;
+ *   chips: string[];
+ *   action: string;
+ *   menu: boolean;
+ *   overlay?: { open: (page: import('playwright').Page) => Promise<void>; text: string };
+ * }[]}
+ */
 const sessionShots = [
-  { file: 'card-session-kiss-live', path: '/?fixture=landing&session=kiss&tab=channels' },
-  { file: 'card-session-two-live', path: '/?fixture=landing&session=both&tab=channels' },
-  { file: 'card-session-cat-only', path: '/?fixture=landing&session=cat&tab=channels' },
-  { file: 'card-session-offline', path: '/?fixture=landing&session=offline&tab=channels' },
-  { file: 'card-session-shared', path: '/?fixture=landing&session=shared&tab=channels' },
+  {
+    file: 'card-session-kiss-live',
+    path: '/?fixture=landing&session=kiss&tab=channels',
+    chips: ['✓ KISS'],
+    action: 'Disconnect',
+    menu: false,
+  },
+  {
+    file: 'card-session-two-live',
+    path: '/?fixture=landing&session=both&tab=channels',
+    chips: ['✓ CAT', '✓ KISS'],
+    action: 'Disconnect',
+    menu: true,
+  },
+  {
+    file: 'card-session-cat-only',
+    path: '/?fixture=landing&session=cat&tab=channels',
+    chips: ['✓ CAT', '○ APRS'],
+    action: 'Disconnect',
+    menu: false,
+  },
+  {
+    file: 'card-session-offline',
+    path: '/?fixture=landing&session=offline&tab=channels',
+    chips: ['○ Offline'],
+    action: 'Connect',
+    menu: true,
+  },
+  {
+    file: 'card-session-shared',
+    path: '/?fixture=landing&session=shared&tab=packet',
+    chips: ['✓ CAT'],
+    action: 'Disconnect',
+    menu: true,
+  },
   {
     file: 'card-session-tooltip',
-    path: '/?fixture=landing&session=both&tab=channels',
-    async prepare(page) {
-      await page.locator('.v4-session-chip').first().hover();
+    path: '/?fixture=landing&session=cat&tab=channels',
+    chips: ['✓ CAT', '○ APRS'],
+    action: 'Disconnect',
+    menu: false,
+    overlay: {
+      text: 'Connect from the APRS tab.',
+      async open(page) {
+        await page.locator('[data-test="session-chip"][data-state="idle"]').first().hover();
+      },
     },
   },
   {
     file: 'card-session-chip-popover',
     path: '/?fixture=landing&session=both&tab=channels',
-    async prepare(page) {
-      await page.locator('.v4-session-chip--live').first().click();
-      await page.locator('.v4-radio-popover').first().waitFor({ state: 'visible', timeout: 15_000 });
+    chips: ['✓ CAT', '✓ KISS'],
+    action: 'Disconnect',
+    menu: true,
+    overlay: {
+      text: 'Copy diagnostics',
+      async open(page) {
+        await page.locator('[data-test="session-chip"]').filter({ hasText: 'KISS' }).first().click();
+      },
     },
   },
   {
     file: 'card-session-disconnect-menu',
     path: '/?fixture=landing&session=both&tab=channels',
-    async prepare(page) {
-      await page.locator('.v4-session-actions [data-test="connect-menu"] button, .v4-session-actions button').first().click();
-      await page.waitForTimeout(400);
+    chips: ['✓ CAT', '✓ KISS'],
+    action: 'Disconnect',
+    menu: true,
+    overlay: {
+      text: 'Disconnect both',
+      async open(page) {
+        await page.locator('.v4-session-actions [data-test="action"]').first().click();
+      },
     },
   },
   {
     file: 'card-session-shared-menu',
-    path: '/?fixture=landing&session=shared&tab=channels',
-    async prepare(page) {
-      await page.locator('.v4-session-actions button').filter({ hasText: 'Disconnect' }).first().click();
-      await page.waitForTimeout(400);
+    path: '/?fixture=landing&session=shared&tab=packet',
+    chips: ['✓ CAT'],
+    action: 'Disconnect',
+    menu: true,
+    overlay: {
+      text: 'Switch to APRS',
+      async open(page) {
+        await page.locator('.v4-session-actions [data-test="action"]').first().click();
+      },
     },
   },
 ];
+
+const SESSION_OVERLAY_HEIGHT_PX = 260;
 
 async function hideDevOverlays(page) {
   await page.addStyleTag({ content: DEV_OVERLAY_HIDE_CSS });
@@ -122,77 +189,167 @@ async function waitReady(page, token) {
   }
 }
 
+/** Chip labels and the action button as rendered in the first card header. */
+async function readSessionHeader(page) {
+  return page.evaluate(() => {
+    const row = document.querySelector('.v4-session-actions');
+    if (!row) {
+      return undefined;
+    }
+
+    const chips = [...row.querySelectorAll('[data-test="session-chip"]')].map((node) => node.textContent?.trim() ?? '');
+    const action = row.querySelector('[data-test="action"]');
+    return {
+      chips,
+      action: action?.getAttribute('data-label') ?? '',
+      menu: action?.getAttribute('aria-haspopup') === 'menu',
+      name: document.querySelector('[data-test="card-name"]')?.textContent?.trim() ?? '',
+      model: document.querySelector('[data-test="card-model"]')?.textContent?.trim() ?? '',
+      liveBadge: Boolean(document.querySelector('header .v4-status-live, header .v4-session-connected')),
+    };
+  });
+}
+
+async function waitSessionHeader(page, shot) {
+  const want = JSON.stringify({ chips: shot.chips, action: shot.action, menu: shot.menu });
+  const deadline = Date.now() + 90_000;
+  let seen;
+
+  while (Date.now() < deadline) {
+    seen = await readSessionHeader(page);
+    if (seen && JSON.stringify({ chips: seen.chips, action: seen.action, menu: seen.menu }) === want) {
+      return seen;
+    }
+    await page.waitForTimeout(500);
+  }
+
+  throw new Error(`${shot.file}: header ${JSON.stringify(seen)} never matched ${want}`);
+}
+
+async function sessionHeaderClip(page, overlay) {
+  const box = await page.locator('.v4-session-actions').first().evaluate((row) => {
+    const header = row.closest('header');
+    const rect = (header ?? row).getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  });
+  const top = Math.max(0, box.y - 8);
+
+  return {
+    x: Math.max(0, box.x - 8),
+    y: top,
+    width: box.width + 16,
+    height: box.y - top + box.height + 8 + (overlay ? SESSION_OVERLAY_HEIGHT_PX : 0),
+  };
+}
+
 await mkdir(OUT, { recursive: true });
 
 const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
 const failures = [];
 
-for (const scheme of ['dark', 'light']) {
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-    colorScheme: scheme,
+async function captureShot(context, shot, scheme, session) {
+  const page = await context.newPage();
+  const outPath = `${OUT}/${shot.file}-${scheme}.png`;
+  const problems = [];
+
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') {
+      problems.push(`${message.type()}: ${message.text()}`);
+    }
+  });
+  page.on('pageerror', (error) => {
+    problems.push(`pageerror: ${error.message}`);
   });
 
-  await context.addInitScript(({ key, value }) => {
-    try {
-      localStorage.setItem(key, value);
-      localStorage.setItem('nuxt-devtools-enabled', 'false');
-    } catch {
-      /* ignore */
-    }
-  }, { key: COLOR_MODE_KEY, value: scheme });
+  await page.goto(`${BASE}${shot.path}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+  await hideDevOverlays(page);
 
-  for (const shot of [...shots, ...sessionShots]) {
-    const page = await context.newPage();
-    const outPath = `${OUT}/${shot.file}-${scheme}.png`;
-    const problems = [];
-
-    page.on('console', (message) => {
-      if (message.type() === 'error' || message.type() === 'warning') {
-        problems.push(`${message.type()}: ${message.text()}`);
+  let header;
+  try {
+    if (session) {
+      header = await waitSessionHeader(page, shot);
+      if (header.name !== 'Home' || header.model !== 'Kenwood TM-D710A') {
+        problems.push(`header: expected name Home over model Kenwood TM-D710A ${JSON.stringify(header)}`);
       }
-    });
-    page.on('pageerror', (error) => {
-      problems.push(`pageerror: ${error.message}`);
-    });
-
-    await page.goto(`${BASE}${shot.path}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-    await hideDevOverlays(page);
-    if (shot.ready) {
-      await waitReady(page, shot.ready);
-    }
-    if (shot.prepare) {
-      await shot.prepare(page);
-    }
-    await page.waitForTimeout(800);
-    await hideDevOverlays(page);
-    const toasts = await page.locator('[data-slot="toast"], [role="alert"]').allInnerTexts();
-
-    for (const toast of toasts) {
-      problems.push(`toast: ${toast.replace(/\s+/g, ' ').trim()}`);
-    }
-
-    const overlayCounts = await page.evaluate(() => {
-      const root = document.querySelector('nuxt-error-overlay-badge')?.shadowRoot;
-      return root ? [...root.querySelectorAll('.mb-count')].map((node) => node.textContent?.trim() ?? '').filter(Boolean) : [];
-    });
-
-    for (const count of overlayCounts) {
-      problems.push(`nuxt overlay: ${count}`);
-    }
-
-    await page.screenshot({ path: outPath, fullPage: false });
-
-    if (problems.length > 0) {
-      failures.push({ outPath, problems });
-      console.log('PROBLEMS', outPath, problems);
+      if (header.liveBadge) {
+        problems.push('header: Live pill or Connected pseudo-button still rendered');
+      }
+      if (shot.overlay) {
+        await shot.overlay.open(page);
+        await page.getByText(shot.overlay.text, { exact: false }).first().waitFor({ state: 'visible', timeout: 15_000 });
+      }
     } else {
-      console.log('OK', outPath);
+      if (shot.ready) {
+        await waitReady(page, shot.ready);
+      }
+      if (shot.prepare) {
+        await shot.prepare(page);
+      }
     }
-    await page.close();
+  } catch (error) {
+    problems.push(`capture: ${error instanceof Error ? error.message : String(error)}`);
   }
 
-  await context.close();
+  await page.waitForTimeout(800);
+  await hideDevOverlays(page);
+  const toasts = await page.locator('[data-slot="toast"], [role="alert"]').allInnerTexts();
+
+  for (const toast of toasts) {
+    problems.push(`toast: ${toast.replace(/\s+/g, ' ').trim()}`);
+  }
+
+  const overlayCounts = await page.evaluate(() => {
+    const root = document.querySelector('nuxt-error-overlay-badge')?.shadowRoot;
+    return root ? [...root.querySelectorAll('.mb-count')].map((node) => node.textContent?.trim() ?? '').filter(Boolean) : [];
+  });
+
+  for (const count of overlayCounts) {
+    problems.push(`nuxt overlay: ${count}`);
+  }
+
+  if (session && header) {
+    await page.screenshot({ path: outPath, clip: await sessionHeaderClip(page, Boolean(shot.overlay)) });
+  } else {
+    await page.screenshot({ path: outPath, fullPage: false });
+  }
+
+  if (problems.length > 0) {
+    failures.push({ outPath, problems });
+    console.log('PROBLEMS', outPath, problems);
+  } else {
+    console.log('OK', outPath, header ? JSON.stringify(header) : '');
+  }
+  await page.close();
+}
+
+const only = process.env.RADIO_TABS_SCREENSHOT_ONLY;
+
+for (const scheme of ['dark', 'light']) {
+  for (const [list, session] of [[shots, false], [sessionShots, true]]) {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: session ? 2 : 1,
+      colorScheme: scheme,
+    });
+
+    await context.addInitScript(({ key, value }) => {
+      try {
+        localStorage.setItem(key, value);
+        localStorage.setItem('nuxt-devtools-enabled', 'false');
+      } catch {
+        /* ignore */
+      }
+    }, { key: COLOR_MODE_KEY, value: scheme });
+
+    for (const shot of list) {
+      if (only && !shot.file.includes(only)) {
+        continue;
+      }
+      await captureShot(context, shot, scheme, session);
+    }
+
+    await context.close();
+  }
 }
 
 await browser.close();
