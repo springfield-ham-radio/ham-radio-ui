@@ -8,7 +8,6 @@ const chip: CardSessionChipView = {
   session: 'cat',
   state: 'live',
   label: '✓ CAT',
-  icon: 'i-lucide-check',
   ariaLabel: 'CAT connected',
   tooltip: 'CAT · PC jack · 19200 baud',
   popoverTitle: 'CAT session',

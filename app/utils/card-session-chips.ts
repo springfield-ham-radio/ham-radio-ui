@@ -1,5 +1,4 @@
 import type { AprsReceiveProfile } from '~/utils/aprs-capability';
-import type { AprsHostSnapshot } from '~/utils/aprs-host-session';
 import { aprsConnectionHeaderHelp, type AprsConnectionHeaderHelpInput } from '~/utils/aprs-connection';
 import { CAT_SESSION_HELP } from '~/utils/radio-card-cat-status';
 import type { Radio } from '@springfield/ham-radio-api';
@@ -11,8 +10,8 @@ export type CardSessionChipState = 'live' | 'idle' | 'offline' | 'connecting' | 
 export interface CardSessionChipView {
   session: CardSessionChipSession;
   state: CardSessionChipState;
+  /** Glyph plus text, e.g. `✓ CAT`, `○ Offline`, `◌ Connecting…`, `⚠ APRS error`. */
   label: string;
-  icon: string;
   ariaLabel: string;
   tooltip: string;
   tooltipSecondLine?: string;
@@ -26,10 +25,45 @@ export interface CardSessionChipView {
   canDisconnect: boolean;
 }
 
+export interface CardSessionChipsInput {
+  shared: boolean;
+  supportsCat: boolean;
+  supportsAprs: boolean;
+  catLive: boolean;
+  aprsLive: boolean;
+  /** Host (KISS) session is open; false for Monitor only. */
+  kissLive: boolean;
+  kissConfirmed?: boolean;
+  detectPhase?: string;
+  sawMonitorLine?: boolean;
+  catConnecting: boolean;
+  aprsConnecting: boolean;
+  catError: boolean;
+  aprsError: boolean;
+  catPortPath?: string;
+  catBaud?: number;
+  aprsPortPath?: string;
+  aprsBaud?: number;
+  aprsFlowControl?: string;
+  aprsProfile?: AprsReceiveProfile;
+  aprsHeaderHelpInput?: AprsConnectionHeaderHelpInput;
+  catMessage?: Pick<Radio, 'readMessage' | 'catMessage'>;
+}
+
+const STATE_GLYPH: Record<CardSessionChipState, string> = {
+  live: '✓',
+  idle: '○',
+  offline: '○',
+  connecting: '◌',
+  error: '⚠',
+};
+
 const CONNECT_FROM_TAB: Record<CardSessionChipSession, string> = {
   cat: 'Connect from the CAT tab.',
   aprs: 'Connect from the APRS tab.',
 };
+
+const PORT_BUSY_TOOLTIP = 'Port busy · Click for details';
 
 /** Short port name from driver hint text (first "<words> port|jack" phrase). */
 export function cardSessionPortName(hint: string | undefined, fallback: string): string {
@@ -45,20 +79,12 @@ export function cardSessionPortName(hint: string | undefined, fallback: string):
     return fallback;
   }
 
-  const name = match[1].replace(/\s+/g, ' ').trim();
-
-  return name.replace(/^use the\s+/iu, '');
+  return match[1].replace(/\s+/g, ' ').trim().replace(/^use the\s+/iu, '');
 }
 
 /** Long port label (first clause before comma or period). */
 export function cardSessionPortLongName(hint: string | undefined, fallback: string): string {
-  const text = hint?.trim();
-
-  if (!text) {
-    return fallback;
-  }
-
-  const clause = text.split(/[,.]/)[0]?.trim();
+  const clause = hint?.trim().split(/[,.]/)[0]?.trim();
 
   return clause && clause.length > 0 ? clause : fallback;
 }
@@ -75,21 +101,24 @@ function firstSentence(text: string | undefined): string | undefined {
   return (end === -1 ? trimmed : trimmed.slice(0, end + 1)).trim();
 }
 
-function aprsSessionLabel(input: { kissLive: boolean; monitorOnly: boolean }): string {
-  if (input.monitorOnly) {
-    return 'APRS';
+function flowControlLabel(flow: string | undefined): string {
+  if (flow === 'software') {
+    return 'XON/XOFF';
   }
 
+  if (flow === 'none') {
+    return 'none';
+  }
+
+  return 'RTS/CTS';
+}
+
+function aprsSessionName(input: CardSessionChipsInput): string {
   return input.kissLive ? 'KISS' : 'APRS';
 }
 
-function aprsStatusLine(input: {
-  kissConfirmed: boolean;
-  detectPhase?: string;
-  sawMonitorLine?: boolean;
-  monitorOnly: boolean;
-}): string {
-  if (input.monitorOnly) {
+function aprsStatusLine(input: CardSessionChipsInput): string {
+  if (!input.kissLive) {
     return input.sawMonitorLine ? 'Monitor traffic seen' : 'Monitor only';
   }
 
@@ -101,35 +130,16 @@ function aprsStatusLine(input: {
     return 'KISS detection failed';
   }
 
-  if (input.detectPhase && input.detectPhase !== 'idle' && input.detectPhase !== 'waiting-traffic') {
+  if (input.detectPhase && input.detectPhase !== 'idle') {
     return `KISS ${input.detectPhase.replaceAll('-', ' ')}`;
   }
 
   return 'KISS host session open';
 }
 
-function flowControlLabel(flow: string | undefined): string {
-  if (!flow) {
-    return 'RTS/CTS';
-  }
-
-  if (flow === 'hardware') {
-    return 'RTS/CTS';
-  }
-
-  if (flow === 'software') {
-    return 'XON/XOFF';
-  }
-
-  return 'none';
-}
-
 export function cardSessionDiagnostics(input: {
   chip: Pick<CardSessionChipView, 'popoverTitle' | 'portRow' | 'deviceRow' | 'baudRow' | 'statusRow' | 'hintLine'>;
-  catHelp?: string;
-  aprsHelp?: string;
-  aprsHeaderHelp?: string;
-  monitorNote?: string;
+  helpBlocks: ReadonlyArray<string | undefined>;
 }): string {
   const lines = [
     input.chip.popoverTitle,
@@ -143,214 +153,16 @@ export function cardSessionDiagnostics(input: {
     lines.push(input.chip.hintLine);
   }
 
-  lines.push('');
+  const help = input.helpBlocks.map((block) => block?.trim()).filter((block): block is string => Boolean(block));
 
-  for (const block of [input.catHelp, input.aprsHelp, input.monitorNote, input.aprsHeaderHelp]) {
-    const trimmed = block?.trim();
-
-    if (trimmed) {
-      lines.push(trimmed);
-    }
+  if (help.length > 0) {
+    lines.push('', ...help);
   }
 
-  return lines.join('\n').trim();
+  return lines.join('\n');
 }
 
-export interface CardSessionChipsInput {
-  shared: boolean;
-  supportsCat: boolean;
-  supportsAprs: boolean;
-  catLive: boolean;
-  aprsLive: boolean;
-  kissLive: boolean;
-  monitorOnly: boolean;
-  catConnecting: boolean;
-  aprsConnecting: boolean;
-  catError: boolean;
-  aprsError: boolean;
-  catPortPath?: string;
-  catPortHint?: string;
-  catBaud?: number;
-  aprsPortPath?: string;
-  aprsPortHint?: string;
-  aprsBaud?: number;
-  aprsFlowControl?: string;
-  aprsProfile?: AprsReceiveProfile;
-  aprsHost?: AprsHostSnapshot;
-  aprsHeaderHelpInput?: AprsConnectionHeaderHelpInput;
-  catMessage?: Pick<Radio, 'readMessage' | 'catMessage'>;
-}
-
-function buildCatChip(input: CardSessionChipsInput, state: CardSessionChipState): CardSessionChipView {
-  const portShort = cardSessionPortName(
-    input.catMessage?.catMessage?.body ?? input.catMessage?.catMessage?.title ?? input.catMessage?.readMessage?.body ?? input.catMessage?.readMessage?.title,
-    'CAT port',
-  );
-  const portLong = cardSessionPortLongName(
-    input.catMessage?.catMessage?.body ?? input.catMessage?.readMessage?.body,
-    portShort,
-  );
-  const device = input.catPortPath?.trim() || '—';
-  const baud = input.catBaud ? `${input.catBaud} baud` : '—';
-
-  const label =
-    state === 'live'
-      ? 'CAT'
-      : state === 'connecting'
-        ? 'Connecting…'
-        : state === 'error'
-          ? 'CAT error'
-          : state === 'idle'
-            ? 'CAT'
-            : 'Offline';
-
-  const prefix =
-    state === 'live'
-      ? '✓'
-      : state === 'connecting'
-        ? '◌'
-        : state === 'error'
-          ? '⚠'
-          : '○';
-
-  const displayLabel = state === 'connecting' || state === 'error' ? label : `${prefix} ${label === 'Offline' ? 'Offline' : label}`;
-
-  const ariaLabel =
-    state === 'live'
-      ? 'CAT connected'
-      : state === 'idle'
-        ? 'CAT not connected'
-        : state === 'connecting'
-          ? 'CAT connecting'
-          : state === 'error'
-            ? 'CAT error'
-            : 'Radio offline';
-
-  const tooltip =
-    state === 'error'
-      ? 'Port busy · Click for details'
-      : `CAT · ${portShort}${input.catBaud ? ` · ${input.catBaud} baud` : ''}`;
-
-  return {
-    session: 'cat',
-    state,
-    label: displayLabel,
-    icon:
-      state === 'live'
-        ? 'i-lucide-check'
-        : state === 'error'
-          ? 'i-lucide-triangle-alert'
-          : state === 'connecting'
-            ? 'i-lucide-loader-circle'
-            : 'i-lucide-circle',
-    ariaLabel,
-    tooltip,
-    tooltipSecondLine: state === 'idle' ? CONNECT_FROM_TAB.cat : undefined,
-    popoverTitle: 'CAT session',
-    portRow: portLong,
-    deviceRow: device,
-    baudRow: baud,
-    statusRow: state === 'live' ? 'Connected' : state === 'error' ? 'Connect failed' : state === 'connecting' ? 'Connecting' : 'Not connected',
-    hintLine: state === 'live' ? firstSentence(CAT_SESSION_HELP) : undefined,
-    diagnostics: '',
-    canDisconnect: state === 'live' || state === 'connecting' || state === 'error',
-  };
-}
-
-function buildAprsChip(input: CardSessionChipsInput, state: CardSessionChipState): CardSessionChipView {
-  const sessionLabel = aprsSessionLabel({ kissLive: input.kissLive, monitorOnly: input.monitorOnly });
-  const portShort = cardSessionPortName(input.aprsPortHint ?? input.aprsProfile?.help, 'APRS port');
-  const portLong = cardSessionPortLongName(input.aprsPortHint ?? input.aprsProfile?.help, portShort);
-  const device = input.aprsPortPath?.trim() || '—';
-  const baud = input.aprsBaud
-    ? `${input.aprsBaud} · ${flowControlLabel(input.aprsFlowControl)}`
-    : flowControlLabel(input.aprsFlowControl);
-
-  const prefix =
-    state === 'live'
-      ? '✓'
-      : state === 'connecting'
-        ? '◌'
-        : state === 'error'
-          ? '⚠'
-          : '○';
-
-  const shortLabel =
-    state === 'connecting'
-      ? 'Connecting…'
-      : state === 'error'
-        ? 'APRS error'
-        : sessionLabel;
-
-  const displayLabel = `${prefix} ${shortLabel}`;
-
-  const ariaLabel =
-    state === 'live'
-      ? `${sessionLabel} connected`
-      : state === 'idle'
-        ? `${sessionLabel} not connected`
-        : state === 'connecting'
-          ? `${sessionLabel} connecting`
-          : state === 'error'
-            ? `${sessionLabel} error`
-            : 'Radio offline';
-
-  const tooltip =
-    state === 'error'
-      ? 'Port busy · Click for details'
-      : `${sessionLabel} · ${portShort}${input.aprsBaud ? ` · ${input.aprsBaud} baud` : ''}`;
-
-  const monitorHint = firstSentence(input.aprsProfile?.monitorNote);
-  const hintLine =
-    state === 'live' && monitorHint
-      ? `Receive only. ${monitorHint}`
-      : state === 'idle'
-        ? undefined
-        : undefined;
-
-  const statusRow = aprsStatusLine({
-    kissConfirmed: input.aprsHost?.kissConfirmed === true,
-    detectPhase: input.aprsHost?.detectPhase,
-    sawMonitorLine: input.aprsHost?.sawMonitorLine,
-    monitorOnly: input.monitorOnly,
-  });
-
-  const chip: CardSessionChipView = {
-    session: 'aprs',
-    state,
-    label: displayLabel,
-    icon:
-      state === 'live'
-        ? 'i-lucide-check'
-        : state === 'error'
-          ? 'i-lucide-triangle-alert'
-          : state === 'connecting'
-            ? 'i-lucide-loader-circle'
-            : 'i-lucide-circle',
-    ariaLabel,
-    tooltip,
-    tooltipSecondLine: state === 'idle' ? CONNECT_FROM_TAB.aprs : undefined,
-    popoverTitle: `${sessionLabel} session`,
-    portRow: portLong,
-    deviceRow: device,
-    baudRow: baud,
-    statusRow: state === 'live' || state === 'connecting' ? statusRow : 'Not connected',
-    hintLine,
-    diagnostics: '',
-    canDisconnect: state === 'live' || state === 'connecting' || state === 'error',
-  };
-
-  chip.diagnostics = cardSessionDiagnostics({
-    chip,
-    aprsHelp: input.aprsProfile?.help,
-    monitorNote: input.aprsProfile?.monitorNote,
-    aprsHeaderHelp: input.aprsHeaderHelpInput ? aprsConnectionHeaderHelp(input.aprsHeaderHelpInput) : undefined,
-  });
-
-  return chip;
-}
-
-function resolveCatState(input: CardSessionChipsInput): CardSessionChipState {
+function catState(input: CardSessionChipsInput): CardSessionChipState {
   if (input.catError) {
     return 'error';
   }
@@ -359,159 +171,103 @@ function resolveCatState(input: CardSessionChipsInput): CardSessionChipState {
     return 'connecting';
   }
 
-  if (input.catLive) {
-    return 'live';
-  }
-
-  if (!input.shared && (input.aprsLive || input.supportsAprs)) {
-    return 'idle';
-  }
-
-  if (!input.catLive && !input.aprsLive) {
-    return 'offline';
-  }
-
-  return 'idle';
+  return input.catLive ? 'live' : 'idle';
 }
 
-function resolveAprsState(input: CardSessionChipsInput): CardSessionChipState {
-  if (input.aprsError) {
+/** Unconfirmed KISS reads as Connecting…; failed detection reads as an APRS error. */
+function aprsState(input: CardSessionChipsInput): CardSessionChipState {
+  if (input.aprsError || (input.aprsLive && input.kissLive && input.detectPhase === 'failed')) {
     return 'error';
   }
 
-  if (input.aprsConnecting || (input.aprsLive && input.kissLive && input.aprsHost?.kissConfirmed !== true && !input.monitorOnly)) {
-    const failed = input.aprsHost?.detectPhase === 'failed';
-
-    if (failed) {
-      return 'error';
-    }
-
-    if (!input.aprsHost?.kissConfirmed) {
-      return 'connecting';
-    }
+  if (input.aprsConnecting || (input.aprsLive && input.kissLive && !input.kissConfirmed)) {
+    return 'connecting';
   }
 
-  if (input.aprsLive) {
-    return 'live';
-  }
-
-  if (!input.shared && input.supportsAprs && (input.catLive || input.supportsCat)) {
-    return 'idle';
-  }
-
-  if (!input.catLive && !input.aprsLive) {
-    return 'offline';
-  }
-
-  return 'idle';
+  return input.aprsLive ? 'live' : 'idle';
 }
 
-export function cardSessionChips(input: CardSessionChipsInput): CardSessionChipView[] {
-  const showCat = input.supportsCat;
-  const showAprs = input.supportsAprs;
+function catChip(input: CardSessionChipsInput, state: CardSessionChipState): CardSessionChipView {
+  const hint =
+    input.catMessage?.catMessage?.body ??
+    input.catMessage?.catMessage?.title ??
+    input.catMessage?.readMessage?.body ??
+    input.catMessage?.readMessage?.title;
+  const portShort = cardSessionPortName(hint, 'CAT port');
+  const text = state === 'connecting' ? 'Connecting…' : state === 'error' ? 'CAT error' : 'CAT';
+  const ariaState =
+    state === 'live' ? 'connected' : state === 'connecting' ? 'connecting' : state === 'error' ? 'error' : 'not connected';
 
-  if (input.shared) {
-    const live = input.catLive || input.aprsLive;
-    const failed = input.aprsHost?.detectPhase === 'failed';
-    const unconfirmedHost =
-      input.aprsLive &&
-      input.kissLive &&
-      input.aprsHost?.kissConfirmed !== true &&
-      !input.monitorOnly;
-    const connecting = input.catConnecting || input.aprsConnecting || unconfirmedHost;
-    const error = input.catError || input.aprsError || failed;
+  const chip: CardSessionChipView = {
+    session: 'cat',
+    state,
+    label: `${STATE_GLYPH[state]} ${text}`,
+    ariaLabel: `CAT ${ariaState}`,
+    tooltip:
+      state === 'error' ? PORT_BUSY_TOOLTIP : `CAT · ${portShort}${input.catBaud ? ` · ${input.catBaud} baud` : ''}`,
+    tooltipSecondLine: state === 'idle' ? CONNECT_FROM_TAB.cat : undefined,
+    popoverTitle: 'CAT session',
+    portRow: cardSessionPortLongName(hint, portShort),
+    deviceRow: input.catPortPath?.trim() || '—',
+    baudRow: input.catBaud ? `${input.catBaud} baud` : '—',
+    statusRow:
+      state === 'live' ? 'Connected' : state === 'error' ? 'Connect failed' : state === 'connecting' ? 'Connecting' : 'Not connected',
+    hintLine: state === 'live' ? firstSentence(CAT_SESSION_HELP) : undefined,
+    diagnostics: '',
+    canDisconnect: state !== 'idle' && state !== 'offline',
+  };
 
-    let state: CardSessionChipState = 'offline';
+  chip.diagnostics = cardSessionDiagnostics({ chip, helpBlocks: [CAT_SESSION_HELP] });
 
-    if (error) {
-      state = 'error';
-    } else if (connecting) {
-      state = 'connecting';
-    } else if (live) {
-      state = 'live';
-    }
+  return chip;
+}
 
-    const aprsChip = buildAprsChip(input, state);
-    const kissLabel = aprsSessionLabel({ kissLive: input.kissLive, monitorOnly: input.monitorOnly });
+function aprsChip(input: CardSessionChipsInput, state: CardSessionChipState): CardSessionChipView {
+  const name = aprsSessionName(input);
+  const portShort = cardSessionPortName(input.aprsProfile?.help, 'APRS port');
+  const text = state === 'connecting' ? 'Connecting…' : state === 'error' ? 'APRS error' : name;
+  const ariaState =
+    state === 'live' ? 'connected' : state === 'connecting' ? 'connecting' : state === 'error' ? 'error' : 'not connected';
+  const monitorHint = firstSentence(input.aprsProfile?.monitorNote);
+  const open = state === 'live' || state === 'connecting' || state === 'error';
 
-    if (state === 'live') {
-      aprsChip.label = `✓ ${kissLabel}`;
-    }
+  const chip: CardSessionChipView = {
+    session: 'aprs',
+    state,
+    label: `${STATE_GLYPH[state]} ${text}`,
+    ariaLabel: `${name} ${ariaState}`,
+    tooltip:
+      state === 'error' ? PORT_BUSY_TOOLTIP : `${name} · ${portShort}${input.aprsBaud ? ` · ${input.aprsBaud} baud` : ''}`,
+    tooltipSecondLine: state === 'idle' ? CONNECT_FROM_TAB.aprs : undefined,
+    popoverTitle: `${name} session`,
+    portRow: cardSessionPortLongName(input.aprsProfile?.help, portShort),
+    deviceRow: input.aprsPortPath?.trim() || '—',
+    baudRow: input.aprsBaud
+      ? `${input.aprsBaud} · ${flowControlLabel(input.aprsFlowControl)}`
+      : flowControlLabel(input.aprsFlowControl),
+    statusRow: open ? aprsStatusLine(input) : 'Not connected',
+    hintLine: state === 'live' && !input.kissLive && monitorHint ? `Receive only. ${monitorHint}` : undefined,
+    diagnostics: '',
+    canDisconnect: open,
+  };
 
-    aprsChip.session = 'aprs';
-    aprsChip.popoverTitle = live ? `${kissLabel} session` : 'Session';
-    aprsChip.ariaLabel =
-      state === 'live'
-        ? `${kissLabel} connected`
-        : state === 'offline'
-          ? 'Radio offline'
-          : state === 'connecting'
-            ? `${kissLabel} connecting`
-            : state === 'error'
-              ? 'Session error'
-              : `${kissLabel} not connected`;
+  chip.diagnostics = cardSessionDiagnostics({
+    chip,
+    helpBlocks: [
+      input.aprsProfile?.help,
+      input.aprsProfile?.monitorNote,
+      input.aprsHeaderHelpInput ? aprsConnectionHeaderHelp(input.aprsHeaderHelpInput) : undefined,
+    ],
+  });
 
-    if (showCat && input.catLive) {
-      const catPart = buildCatChip({ ...input, catLive: true }, 'live');
-      aprsChip.diagnostics = cardSessionDiagnostics({
-        chip: aprsChip,
-        catHelp: CAT_SESSION_HELP,
-        aprsHelp: input.aprsProfile?.help,
-        monitorNote: input.aprsProfile?.monitorNote,
-        aprsHeaderHelp: input.aprsHeaderHelpInput ? aprsConnectionHeaderHelp(input.aprsHeaderHelpInput) : undefined,
-      });
-      aprsChip.portRow = catPart.portRow;
-      aprsChip.deviceRow = catPart.deviceRow;
-      aprsChip.baudRow = `${input.catBaud ?? input.aprsBaud ?? '—'} baud`;
-    }
-
-    return [aprsChip];
-  }
-
-  const chips: CardSessionChipView[] = [];
-
-  if (showCat) {
-    const cat = buildCatChip(input, resolveCatState(input));
-    cat.diagnostics = cardSessionDiagnostics({
-      chip: cat,
-      catHelp: CAT_SESSION_HELP,
-    });
-    chips.push(cat);
-  }
-
-  if (showAprs) {
-    chips.push(buildAprsChip(input, resolveAprsState(input)));
-  }
-
-  if (chips.length === 0) {
-    return [offlineChip()];
-  }
-
-  if (!input.catLive && !input.aprsLive) {
-    if (chips.length >= 2) {
-      return chips.map((chip) => ({
-        ...chip,
-        state: 'idle' as const,
-        label: chip.session === 'cat' ? '○ CAT' : `○ ${aprsSessionLabel({ kissLive: input.kissLive, monitorOnly: input.monitorOnly })}`,
-        ariaLabel: chip.session === 'cat' ? 'CAT not connected' : `${aprsSessionLabel({ kissLive: input.kissLive, monitorOnly: input.monitorOnly })} not connected`,
-        tooltip: chip.session === 'cat' ? `CAT · ${cardSessionPortName(input.catPortHint, 'CAT port')}` : `${aprsSessionLabel({ kissLive: input.kissLive, monitorOnly: input.monitorOnly })} off · ${cardSessionPortName(input.aprsPortHint, 'APRS port')}`,
-        tooltipSecondLine: CONNECT_FROM_TAB[chip.session],
-        canDisconnect: false,
-      }));
-    }
-
-    return [offlineChip()];
-  }
-
-  return chips;
+  return chip;
 }
 
 function offlineChip(): CardSessionChipView {
   return {
     session: 'cat',
     state: 'offline',
-    label: '○ Offline',
-    icon: 'i-lucide-circle',
+    label: `${STATE_GLYPH.offline} Offline`,
     ariaLabel: 'Radio offline',
     tooltip: 'Offline',
     popoverTitle: 'Session',
@@ -522,4 +278,39 @@ function offlineChip(): CardSessionChipView {
     diagnostics: '',
     canDisconnect: false,
   };
+}
+
+/**
+ * One chip per session port. A shared port (kiss-only, one adapter) shows one chip for
+ * whichever session holds it. Separate ports show the live session plus a dashed idle
+ * peer. Nothing live, connecting, or failed collapses to `○ Offline`.
+ */
+export function cardSessionChips(input: CardSessionChipsInput): CardSessionChipView[] {
+  const cat = input.supportsCat ? catState(input) : undefined;
+  const aprs = input.supportsAprs ? aprsState(input) : undefined;
+  const anyActive = [cat, aprs].some((state) => state !== undefined && state !== 'idle');
+
+  if (!anyActive) {
+    return [offlineChip()];
+  }
+
+  if (input.shared) {
+    if (cat && cat !== 'idle' && (!aprs || aprs === 'idle')) {
+      return [catChip(input, cat)];
+    }
+
+    return [aprsChip(input, aprs ?? 'idle')];
+  }
+
+  const chips: CardSessionChipView[] = [];
+
+  if (cat) {
+    chips.push(catChip(input, cat));
+  }
+
+  if (aprs) {
+    chips.push(aprsChip(input, aprs));
+  }
+
+  return chips;
 }

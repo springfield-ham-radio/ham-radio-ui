@@ -30,23 +30,32 @@ export function landingSessionAprsFixturePort(): string {
   return '/dev/cu.usbserial-aprs-landing';
 }
 
+/** `shared` seeds CAT on the one adapter so the APRS tab offers Switch to APRS. */
 export function landingSessionCatSeed(preview: LandingSessionPreview | undefined): boolean {
   return preview === 'cat' || preview === 'both' || preview === 'shared';
 }
 
-export function landingSessionKissPreview(
-  preview: LandingSessionPreview | undefined,
-  tab: unknown,
-): boolean {
-  if (preview === 'offline' || preview === 'cat') {
+/**
+ * Landing KISS preview: an explicit `session=` wins; otherwise the `tab=` rule.
+ * Always false outside `?fixture=landing` in dev.
+ */
+export function landingSessionKissPreview(query: {
+  dev: boolean;
+  fixture: unknown;
+  session: unknown;
+  tab: unknown;
+}): boolean {
+  if (!landingFixtureEnabled(query.dev, query.fixture)) {
     return false;
   }
 
-  if (preview === 'kiss' || preview === 'both' || preview === 'shared') {
-    return true;
+  const preview = landingSessionPreview(query.dev, query.fixture, query.session);
+
+  if (preview !== undefined) {
+    return preview === 'kiss' || preview === 'both';
   }
 
-  return landingKissTab(tab);
+  return landingKissTab(query.tab);
 }
 
 /** Landing `tab=` values whose screenshots show a confirmed KISS host session. */

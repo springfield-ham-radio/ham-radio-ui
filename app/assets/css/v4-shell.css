@@ -279,11 +279,13 @@
 
 .v4-shell .v4-session-chip--idle {
   border-style: dashed;
+  border-color: var(--ui-border-accented);
   color: var(--ui-text-muted);
 }
 
 .v4-shell .v4-session-chip--offline {
   border-style: dashed;
+  border-color: var(--ui-border-accented);
 }
 
 .v4-shell .v4-session-chip--connecting {

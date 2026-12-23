@@ -7,11 +7,6 @@ vi.mock('@vueuse/core', () => ({
   useElementSize: () => ({ width: ref(1600), height: ref(800) }),
 }));
 
-vi.mock('../../app/composables/useCardConnectionLookup.ts', () => ({
-  useCardConnectionLookup: () => ref(new Map()),
-  buildCardConnectionStatus: () => ({ state: 'disconnected' }),
-}));
-
 import RadioBoardWorkspace from '../../app/components/shell/RadioBoardWorkspace.vue';
 import { reorderCardIds } from '../../app/utils/radio-board-reorder.ts';
 import type { RadioBoardArrangement } from '../../app/utils/radio-board-visibility.ts';
@@ -104,8 +99,6 @@ describe('RadioBoardWorkspace', () => {
       ref(typeof init === 'function' ? init() : undefined),
     );
     vi.stubGlobal('useSavedRadios', () => ({ radios }));
-    vi.stubGlobal('useCardConnectionLookup', () => ref(new Map()));
-    vi.stubGlobal('buildCardConnectionStatus', () => ({ state: 'disconnected' }));
     vi.stubGlobal('useRadioBoard', () => ({
       cards,
       arrangement,

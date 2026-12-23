@@ -179,7 +179,7 @@ function maybeOpenLandingFixture(): void {
 
   landingFixtureOpened.value = true;
   const id = openGuestCard({
-    name: 'TM-D710A',
+    name: 'Home',
     manufacturer: 'Kenwood',
     model: LANDING_TM_D710_FIXTURE_MODEL,
     serialPort: DEV_FIXTURE_SERIAL_PORT,

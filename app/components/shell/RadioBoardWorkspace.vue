@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useElementSize } from '@vueuse/core';
-import { buildCardConnectionStatus, useCardConnectionLookup } from '~/composables/useCardConnectionLookup';
 import type { SavedRadio } from '~/utils/saved-radios';
 import {
   columnFlexBasisAfterKeyboard,
@@ -41,7 +40,6 @@ const {
   isVisible,
 } = useRadioBoard();
 const { radios } = useSavedRadios();
-const cardConnectionLookup = useCardConnectionLookup();
 
 const workspaceEl = useTemplateRef<HTMLElement>('workspaceEl');
 const { width: workspaceWidth } = useElementSize(workspaceEl);
@@ -236,7 +234,6 @@ const paneChrome = computed(() => !props.isPopout);
             :is-popout="isPopout"
             :workspace-pane="paneChrome"
             :multi-pane-focus="multiPaneChrome && focusedCardId === card.id"
-            :connection="buildCardConnectionStatus(card.id, cardConnectionLookup)"
             @focus="focusCard(card.id)"
             @close="emit('close', card.id)"
             @hide="emit('hide', card.id)"

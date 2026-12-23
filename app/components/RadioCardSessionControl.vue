@@ -130,13 +130,10 @@ const portsShared = computed(() =>
     aprsPath: aprsPortPath.value,
     catSavedPort: savedRadio.value?.serialPort,
     catBoundPort: boundPort.value,
-  }) || landingSession.value === 'shared',
+  }) || landingSession.value === 'kiss' || landingSession.value === 'shared',
 );
 
-const kissLive = computed(
-  () => aprsLive.value && aprs.selectedMode === 'host' && (aprs.kissListening === true || aprs.kissConfirmed === true),
-);
-const monitorOnly = computed(() => aprs.selectedMode === 'passive' && aprsLive.value);
+const kissLive = computed(() => aprsLive.value && aprs.kissListening === true);
 
 const sessionChips = computed(() =>
   cardSessionChips({
@@ -146,22 +143,21 @@ const sessionChips = computed(() =>
     catLive: catLive.value,
     aprsLive: aprsLive.value,
     kissLive: kissLive.value,
-    monitorOnly: monitorOnly.value,
+    kissConfirmed: aprs.kissConfirmed === true,
+    detectPhase: aprs.hostSnapshot?.detectPhase,
+    sawMonitorLine: aprs.hostSnapshot?.sawMonitorLine,
     catConnecting: connectingForCard.value,
     aprsConnecting: aprs.connecting,
     catError: connectFailedForCard.value,
     aprsError: aprs.connectionStatus.state === 'error',
     catPortPath: boundPort.value ?? savedRadio.value?.serialPort,
-    catPortHint: catSetupAlert.value?.description ?? catSetupAlert.value?.title,
     catBaud: boundConfig.value?.serialConfig
       ? resolveProgrammingBaudRate(boundConfig.value.serialConfig, savedRadio.value?.baudRate)
       : savedRadio.value?.baudRate,
     aprsPortPath: aprsPortPath.value,
-    aprsPortHint: aprsProfile.value?.help,
     aprsBaud: aprsProfile.value?.baudRate,
     aprsFlowControl: aprsProfile.value?.flowControl,
     aprsProfile: aprsProfile.value,
-    aprsHost: aprs.hostSnapshot,
     aprsHeaderHelpInput: {
       statusHelp: aprs.headerHelp,
       hostNotice: undefined,
@@ -544,15 +540,16 @@ watch(
           size="sm"
           class="v4-session-primary v4-control-8"
           :icon="sessionAction.icon"
+          trailing-icon="i-lucide-chevron-down"
           :label="compactAction === true ? undefined : sessionAction.label"
-          :aria-label="sessionAction.label"
+          :aria-label="`${sessionAction.label} menu`"
+          aria-haspopup="menu"
           :loading="sessionAction.loading"
           :disabled="sessionAction.disabled"
           data-test="action"
           :data-label="sessionAction.label"
           :data-disabled="sessionAction.disabled ? 'true' : 'false'"
           :data-loading="sessionAction.loading ? 'true' : 'false'"
-          @click="sessionAction.kind === 'disconnect-menu' && !sessionAction.items?.length ? onPrimaryAction() : undefined"
         />
       </UTooltip>
     </UDropdownMenu>

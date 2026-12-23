@@ -210,31 +210,20 @@ export function cardSessionAction(input: {
     const live = input.catLive || input.aprsLive;
 
     if (live) {
-      const items: CardSessionActionMenuItem[] = [];
-
-      if (input.switchLabel) {
-        const id: CardSessionActionMenuItem['id'] =
-          input.switchLabel === 'Switch to CAT'
-            ? 'switch-cat'
-            : input.switchLabel === 'Switch to Monitor'
-              ? 'switch-monitor'
-              : 'switch-aprs';
-
-        items.push({
-          id,
-          label: input.switchLabel,
-          icon: 'i-lucide-arrow-left-right',
-        });
-        items.push({ id: 'disconnect', label: 'Disconnect', icon: 'i-lucide-unplug', dividerBefore: true });
-      } else {
-        items.push({ id: 'disconnect', label: 'Disconnect', icon: 'i-lucide-unplug' });
+      if (!input.switchLabel) {
+        return { kind: 'disconnect', label: 'Disconnect', icon: 'i-lucide-unplug', loading };
       }
 
       return {
         kind: 'disconnect-menu',
         label: 'Disconnect',
         icon: 'i-lucide-unplug',
-        items,
+        items: cardSessionDisconnectMenuItems({
+          shared: true,
+          catLive: input.catLive,
+          aprsLive: input.aprsLive,
+          switchLabel: input.switchLabel,
+        }),
         loading,
       };
     }
@@ -243,36 +232,13 @@ export function cardSessionAction(input: {
   }
 
   if (sessionTab && desired) {
-    if (desired === 'cat') {
-      if (input.catLive) {
-        return { kind: 'disconnect', label: 'Disconnect', icon: 'i-lucide-unplug', loading };
-      }
+    const tabSessionLive = desired === 'cat' ? input.catLive : input.aprsLive;
 
-      return {
-        kind: 'connect',
-        label: 'Connect',
-        icon: 'i-lucide-plug',
-        openCatDialog: true,
-        loading: Boolean(input.catConnecting),
-        disabled,
-        disabledReason,
-      };
-    }
-
-    if (input.aprsLive) {
+    if (tabSessionLive) {
       return { kind: 'disconnect', label: 'Disconnect', icon: 'i-lucide-unplug', loading };
     }
 
-    return {
-      kind: 'connect',
-      label: 'Connect',
-      icon: 'i-lucide-plug',
-      connectMode:
-        input.workspaceTab === 'aprs' && input.monitorOnlySelected ? 'monitor' : input.workspaceTab === 'packet' ? 'host' : 'host',
-      loading: Boolean(input.aprsConnecting),
-      disabled,
-      disabledReason,
-    };
+    return connectActionForOffline(input, sessionTab, desired, loading, disabled, disabledReason);
   }
 
   if (input.catLive && input.aprsLive) {

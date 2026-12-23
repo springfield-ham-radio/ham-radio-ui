@@ -21,9 +21,9 @@ import { serialPortLabel } from '~/utils/serial-port-list';
 import { readSerialPortSettings } from '~/utils/serial-port-settings';
 import { savedRadioAntennaDetailNames } from '~/utils/antenna-station';
 import { savedRadioModelLabel, type SavedRadio } from '~/utils/saved-radios';
+import { formatCatalogRadioName } from '~/utils/radio-module-listing';
 import { isDevFixtureSerialPort } from '~/utils/add-to-radio-dev-fixture';
 import { cardHeaderBetaBadges } from '~/utils/driver-trust-badge';
-import type { ConnectionStatus } from '~/utils/connection-status';
 import { isEditableShortcutTarget } from '~/utils/app-keyboard-shortcuts';
 import { pointerDownOnInteractiveControl } from '~/utils/radio-board-pane-drag';
 import { radioCardHasLoadedMemory } from '~/utils/radio-card-memory';
@@ -41,8 +41,6 @@ const props = defineProps<{
   workspacePane?: boolean;
   /** Muted accent header tint when focused in a multi-pane workspace. */
   multiPaneFocus?: boolean;
-  /** Live/offline badge for workspace pane headers. */
-  connection?: ConnectionStatus;
   /** Detached browser window for a single radio card. */
   isPopout?: boolean;
 }>();
@@ -114,7 +112,6 @@ const channelTableRoot = shallowRef<HTMLElement | null>(null);
 provide(radioChannelTableRootKey, channelTableRoot);
 const { moveCardInSidebarOrder } = useRadioBoard();
 const unsavedCount = computed(() => cardMemoryUnsavedCount(cardId.value));
-const paneConnection = computed(() => props.connection ?? { state: 'disconnected' as const });
 const catalogRecords = useState<RadioCatalogRecord[]>(RADIO_MODULE_CATALOG_RECORDS_KEY, () => []);
 
 const cardDriverBadges = computed(() => {
@@ -131,6 +128,17 @@ const driverInstalled = computed(() => {
   return configurations.value.some((config) => String(config.id.model) === props.radio.model);
 });
 const modelLabel = computed(() => savedRadioModelLabel(props.radio, configurations.value));
+const headerModelLabel = computed(() => {
+  const manufacturer = props.radio.manufacturer?.trim();
+  const installed = configurations.value.find((config) => String(config.id.model) === props.radio.model)?.id.name.trim();
+  const model = installed || formatCatalogRadioName(props.radio.model, manufacturer);
+
+  if (!manufacturer || model.toLowerCase().startsWith(manufacturer.toLowerCase())) {
+    return model;
+  }
+
+  return `${manufacturer} ${model}`;
+});
 const detail = computed(() => {
   const parts = [
     modelLabel.value,
@@ -261,7 +269,7 @@ function onWorkspaceHeaderPointerup(event: PointerEvent): void {
       </div>
       <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
         <div class="min-w-0">
-          <p class="truncate text-sm font-semibold text-highlighted">
+          <p class="truncate text-sm font-semibold text-highlighted" data-test="card-name">
             {{ radio.name }}
             <span v-if="memoryUnsaved && !props.embedded" class="font-normal text-warning">· Unsaved changes</span>
           </p>
@@ -281,7 +289,7 @@ function onWorkspaceHeaderPointerup(event: PointerEvent): void {
               {{ unsavedCount }} unsaved
             </span>
             <span v-else-if="memoryUnsaved" class="v4-status-warning text-[10px] font-bold">Unsaved</span>
-            <span class="truncate font-mono">{{ modelLabel }}</span>
+            <span class="truncate font-mono" data-test="card-model">{{ headerModelLabel }}</span>
           </p>
         </div>
         <UButton

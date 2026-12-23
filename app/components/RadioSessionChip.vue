@@ -25,11 +25,11 @@ async function copyDiagnostics(): Promise<void> {
 
 <template>
   <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'start' }">
-    <UTooltip :text="chip.tooltip" :disabled="!chip.tooltipSecondLine">
-      <template v-if="chip.tooltipSecondLine" #content>
-        <div class="flex flex-col gap-0.5 text-xs">
+    <UTooltip :text="chip.tooltip" :disabled="open" :ui="{ content: 'h-auto max-w-xs py-1.5' }">
+      <template #content>
+        <div class="flex flex-col gap-0.5 text-xs" data-test="session-chip-tooltip">
           <span>{{ chip.tooltip }}</span>
-          <span>{{ chip.tooltipSecondLine }}</span>
+          <span v-if="chip.tooltipSecondLine">{{ chip.tooltipSecondLine }}</span>
         </div>
       </template>
       <button
@@ -46,11 +46,6 @@ async function copyDiagnostics(): Promise<void> {
         :data-state="chip.state"
         :aria-label="chip.ariaLabel"
       >
-        <UIcon
-          :name="chip.icon"
-          class="size-3 shrink-0"
-          :class="chip.state === 'connecting' ? 'animate-spin' : ''"
-        />
         <span class="truncate">{{ chip.label }}</span>
       </button>
     </UTooltip>

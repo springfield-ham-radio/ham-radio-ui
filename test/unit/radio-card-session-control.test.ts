@@ -476,6 +476,19 @@ describe('RadioCardSessionControl', () => {
     expect(setCatPort).toHaveBeenCalledWith('radio-a', '/dev/ttyUSB0');
     expect(wrapper.find('[data-test="session-chip"]').text()).toContain('CAT');
   });
+
+  it('should render one Disconnect action and no help icon or Connected pseudo-button while live', () => {
+    catPorts.value = { 'radio-a': '/dev/ttyUSB0' };
+    liveRadios.value = [{ port: '/dev/ttyUSB0' } as never];
+
+    const wrapper = mountControl('radio-a', 'cat');
+    const actions = wrapper.findAll('[data-test="action"]');
+
+    expect(actions.map((action) => action.attributes('data-label'))).toEqual(['Disconnect']);
+    expect(wrapper.find('help-tooltip-stub').exists()).toBe(false);
+    expect(wrapper.html()).not.toContain('Connected');
+    expect(wrapper.find('[data-test="session-chip"][data-state="live"]').text()).toBe('✓ CAT');
+  });
 });
 
 describe('catCardConnectionStatus helpers', () => {
