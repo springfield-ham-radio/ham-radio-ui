@@ -22,6 +22,7 @@ const view = computed(() => {
     connecting: aprs.connecting,
     kissConfirmed: aprs.kissConfirmed,
     detectPhase: aprs.hostSnapshot?.detectPhase,
+    passiveMonitor: aprs.connection.open && !aprs.kissListening,
   });
 });
 

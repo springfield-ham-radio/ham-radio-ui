@@ -204,6 +204,8 @@ export function aprsKissStatusPill(input: {
   connecting: boolean;
   kissConfirmed: boolean;
   detectPhase?: string;
+  /** Passive menu 604 monitor session without a KISS host hold. */
+  passiveMonitor?: boolean;
 }): AprsKissStatusPillView {
   if (input.connecting) {
     return { label: 'Connecting…', tone: 'primary' };
@@ -211,6 +213,10 @@ export function aprsKissStatusPill(input: {
 
   if (!input.open) {
     return { label: 'Offline', tone: 'neutral' };
+  }
+
+  if (input.passiveMonitor) {
+    return { label: 'Monitor', tone: 'success' };
   }
 
   if (input.kissConfirmed) {

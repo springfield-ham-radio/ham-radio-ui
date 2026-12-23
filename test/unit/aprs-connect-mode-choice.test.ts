@@ -5,23 +5,41 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aprsCardConnectionKey } from '../../app/composables/aprs-card-connection-context';
 import { useAprsCardConnection } from '../../app/composables/useAprsCardConnection';
 import AprsConnectionBar from '../../app/components/AprsConnectionBar.vue';
+import RadioAprsConnectMode from '../../app/components/RadioAprsConnectMode.vue';
 import RadioOfflineConnect from '../../app/components/RadioOfflineConnect.vue';
 import { aprsKissStatusPill } from '../../app/utils/aprs-connection';
 
 const d710Config = {
   id: { model: 'tm-d710a', manufacturer: 'Kenwood', name: 'TM-D710A' },
   serialConfig: {},
-  capabilities: { liveControl: true },
+  capabilities: { liveControl: true, aprsReceive: true },
   cat: { protocol: 'kenwood' },
-  aprs: { passive: {}, host: { link: { entry: 'manual' } } },
+  aprs: {
+    baudRate: 9600,
+    baudRates: [9600],
+    passive: {},
+    host: { link: { entry: 'manual' }, flowControl: 'software' },
+  },
 };
 
 const thD74Config = {
   id: { model: 'kenwood-th-d74', manufacturer: 'Kenwood', name: 'TH-D74' },
   serialConfig: {},
-  capabilities: { liveControl: true },
+  capabilities: { liveControl: true, aprsReceive: true },
   cat: { protocol: 'kenwood' },
-  aprs: { mode: 'kiss', passive: false, host: { link: { entry: 'manual' } } },
+  aprs: {
+    mode: 'kiss',
+    baudRate: 9600,
+    baudRates: [9600],
+    host: {
+      entry: 'manual',
+      kissExit: [0xc0, 0xff, 0xc0],
+      enter: [],
+      flowControl: 'none',
+      setup: ['Turn KISS on at the radio before Connect.'],
+      recovery: ['Disconnect sends the KISS exit.'],
+    },
+  },
 };
 
 describe('APRS tab connect mode choice (v4 tab chrome)', () => {
@@ -74,8 +92,16 @@ describe('APRS tab connect mode choice (v4 tab chrome)', () => {
   const switchStub = defineComponent({
     props: ['modelValue', 'disabled', 'label'],
     emits: ['update:modelValue'],
+    methods: {
+      onInput(event: Event) {
+        const target = event.target;
+        if (target instanceof HTMLInputElement) {
+          this.$emit('update:modelValue', target.checked);
+        }
+      },
+    },
     template:
-      '<input type="checkbox" data-test="aprs-connect-mode" :checked="modelValue" :disabled="disabled" @change="$emit(\'update:modelValue\', ($event.target as HTMLInputElement).checked)" />',
+      '<input type="checkbox" data-test="aprs-connect-mode" :checked="modelValue" :disabled="disabled" @change="onInput" />',
   });
 
   function mountAprsBar(model: () => string, config = d710Config) {
@@ -99,6 +125,7 @@ describe('APRS tab connect mode choice (v4 tab chrome)', () => {
       },
       global: {
         provide: { [aprsCardConnectionKey]: aprs },
+        components: { RadioAprsConnectMode },
         stubs: {
           RadioTabToolbar: defineComponent({
             name: 'RadioTabToolbar',
@@ -129,31 +156,26 @@ describe('APRS tab connect mode choice (v4 tab chrome)', () => {
   });
 
   it('connects passive when Monitor only is selected from the offline banner', async () => {
-    const monitorConnect = vi.fn();
-    vi.stubGlobal('useAprs', () => ({
-      snapshots: ref({}),
-      connecting: ref({}),
-      cardPorts: ref({}),
-      lockedPorts: ref([]),
-      watchCard: vi.fn(),
-      disconnect: vi.fn(),
-      connect: monitorConnect,
-    }));
-
     const aprs = reactive(useAprsCardConnection(() => 'card-1', () => 'tm-d710a', () => 'Mobile'));
     vi.stubGlobal('useAprsTncMode', () => ({
       requestedModes: ref({ 'card-1': 'passive' }),
       setSelectedMode: vi.fn(),
     }));
 
+    const connectAprs = vi.spyOn(aprs, 'connectAprs');
+
     const wrapper = mount(RadioOfflineConnect, {
       props: {
         radioName: 'Mobile',
         portLabel: '/dev/ttyUSB1',
         compact: true,
+        onConnect: () => {
+          void aprs.connectAprs();
+        },
       },
       global: {
         provide: { [aprsCardConnectionKey]: aprs },
+        components: { RadioAprsConnectMode },
         stubs: {
           RadioStatusPill: true,
           USwitch: switchStub,
@@ -164,14 +186,14 @@ describe('APRS tab connect mode choice (v4 tab chrome)', () => {
         },
       },
       slots: {
-        'before-connect': '<span data-test="aprs-connect-mode-slot" />',
+        'before-connect': RadioAprsConnectMode,
       },
     });
 
-    expect(wrapper.find('[data-test="aprs-connect-mode-slot"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="aprs-connect-mode"]').exists()).toBe(true);
 
     await wrapper.find('[data-test="offline-connect"]').trigger('click');
-    expect(monitorConnect).toHaveBeenCalled();
+    expect(connectAprs).toHaveBeenCalled();
   });
 
   it('shows a Monitor pill when a passive session is open', () => {

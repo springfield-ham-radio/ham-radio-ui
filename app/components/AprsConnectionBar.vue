@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject } from 'vue';
 import type { TabsItem } from '@nuxt/ui';
+import RadioAprsConnectMode from '~/components/RadioAprsConnectMode.vue';
 import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-context';
 import { aprsConnectionHeaderHelp } from '~/utils/aprs-connection';
 
@@ -46,6 +47,7 @@ const toolbarStatus = computed(() => props.status ?? aprs?.statusLine);
     hide-status-cluster
   >
     <template #after-tabs>
+      <RadioAprsConnectMode />
       <RadioKissStatusPill v-if="!kissPillEnd" :status-line="status" :help="help" :host-notice="hostNotice" />
       <slot name="after-tabs" />
     </template>
