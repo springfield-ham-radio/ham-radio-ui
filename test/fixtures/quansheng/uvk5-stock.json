@@ -1,0 +1,451 @@
+{
+  "version": "1.0.0",
+  "description": "Quansheng UV-K5 stock EEPROM channel, attribute, and name layout (V1 board).",
+  "channelBindings": {
+    "records": "channels",
+    "names": "names",
+    "nameField": "name",
+    "extras": "attributes",
+    "receiveFrequency": "rxFreq",
+    "transmitFrequency": "offset",
+    "receiveTone": "rxToneCode",
+    "transmitTone": "txToneCode",
+    "splitTones": {
+      "receive": {
+        "mode": "rxToneMode",
+        "code": "rxToneCode"
+      },
+      "transmit": {
+        "mode": "txToneMode",
+        "code": "txToneCode"
+      },
+      "ctcss": [
+        670,
+        693,
+        719,
+        744,
+        770,
+        797,
+        825,
+        854,
+        885,
+        915,
+        948,
+        974,
+        1000,
+        1035,
+        1072,
+        1109,
+        1148,
+        1188,
+        1230,
+        1273,
+        1318,
+        1365,
+        1413,
+        1462,
+        1514,
+        1567,
+        1598,
+        1622,
+        1655,
+        1679,
+        1713,
+        1738,
+        1773,
+        1799,
+        1835,
+        1862,
+        1899,
+        1928,
+        1966,
+        1995,
+        2035,
+        2065,
+        2107,
+        2181,
+        2257,
+        2291,
+        2336,
+        2418,
+        2503,
+        2541
+      ],
+      "dcs": [
+        23,
+        25,
+        26,
+        31,
+        32,
+        36,
+        43,
+        47,
+        51,
+        53,
+        54,
+        65,
+        71,
+        72,
+        73,
+        74,
+        114,
+        115,
+        116,
+        122,
+        125,
+        131,
+        132,
+        134,
+        143,
+        145,
+        152,
+        155,
+        156,
+        162,
+        165,
+        172,
+        174,
+        205,
+        212,
+        223,
+        225,
+        226,
+        243,
+        244,
+        245,
+        246,
+        251,
+        252,
+        255,
+        261,
+        263,
+        265,
+        266,
+        271,
+        274,
+        306,
+        311,
+        315,
+        325,
+        331,
+        332,
+        343,
+        346,
+        351,
+        356,
+        364,
+        365,
+        371,
+        411,
+        412,
+        413,
+        423,
+        431,
+        432,
+        445,
+        446,
+        452,
+        454,
+        455,
+        462,
+        464,
+        465,
+        466,
+        503,
+        506,
+        516,
+        523,
+        526,
+        532,
+        546,
+        565,
+        606,
+        612,
+        624,
+        627,
+        631,
+        632,
+        654,
+        662,
+        664,
+        703,
+        712,
+        723,
+        731,
+        732,
+        734,
+        743,
+        754
+      ]
+    }
+  },
+  "structs": [
+    {
+      "id": "channels",
+      "seek": 0,
+      "count": 200,
+      "stride": 16,
+      "emptyWhen": {
+        "equals": 255
+      },
+      "fields": [
+        {
+          "id": "rxFreq",
+          "type": "u32",
+          "value": {
+            "kind": "integer",
+            "scale": 10
+          }
+        },
+        {
+          "id": "offset",
+          "type": "u32",
+          "value": {
+            "kind": "integer",
+            "scale": 10
+          }
+        },
+        {
+          "id": "rxToneCode",
+          "type": "u8",
+          "value": {
+            "kind": "integer",
+            "min": 0,
+            "max": 255
+          }
+        },
+        {
+          "id": "txToneCode",
+          "type": "u8",
+          "value": {
+            "kind": "integer",
+            "min": 0,
+            "max": 255
+          }
+        },
+        {
+          "id": "txToneMode",
+          "type": "bits",
+          "width": 4,
+          "value": {
+            "kind": "integer",
+            "min": 0,
+            "max": 15
+          }
+        },
+        {
+          "id": "rxToneMode",
+          "type": "bits",
+          "width": 4,
+          "value": {
+            "kind": "integer",
+            "min": 0,
+            "max": 15
+          }
+        },
+        {
+          "id": "_reserved0",
+          "type": "bits",
+          "width": 3,
+          "reserved": true
+        },
+        {
+          "id": "am",
+          "type": "bits",
+          "width": 1,
+          "value": {
+            "kind": "boolean"
+          }
+        },
+        {
+          "id": "_reserved1",
+          "type": "bits",
+          "width": 1,
+          "reserved": true
+        },
+        {
+          "id": "scanFlag",
+          "type": "bits",
+          "width": 1,
+          "value": {
+            "kind": "boolean"
+          }
+        },
+        {
+          "id": "duplex",
+          "type": "bits",
+          "width": 2,
+          "value": {
+            "kind": "enum",
+            "values": [
+              "",
+              "+",
+              "-"
+            ]
+          }
+        },
+        {
+          "id": "_reserved2",
+          "type": "bits",
+          "width": 3,
+          "reserved": true
+        },
+        {
+          "id": "busyLockout",
+          "type": "bits",
+          "width": 1,
+          "value": {
+            "kind": "boolean"
+          }
+        },
+        {
+          "id": "power",
+          "type": "bits",
+          "width": 2,
+          "value": {
+            "kind": "enum",
+            "values": [
+              "Low",
+              "Mid",
+              "High",
+              "Unknown"
+            ]
+          }
+        },
+        {
+          "id": "bandwidth",
+          "type": "bits",
+          "width": 1,
+          "value": {
+            "kind": "enum",
+            "values": [
+              "Wide",
+              "Narrow"
+            ]
+          }
+        },
+        {
+          "id": "reverse",
+          "type": "bits",
+          "width": 1,
+          "value": {
+            "kind": "boolean"
+          }
+        },
+        {
+          "id": "_reserved3",
+          "type": "bits",
+          "width": 5,
+          "reserved": true
+        },
+        {
+          "id": "pttId",
+          "type": "bits",
+          "width": 2,
+          "value": {
+            "kind": "integer",
+            "min": 0,
+            "max": 3
+          }
+        },
+        {
+          "id": "dtmfDecode",
+          "type": "bits",
+          "width": 1,
+          "value": {
+            "kind": "boolean"
+          }
+        },
+        {
+          "id": "step",
+          "type": "u8",
+          "value": {
+            "kind": "integer",
+            "min": 0,
+            "max": 255
+          }
+        },
+        {
+          "id": "scrambler",
+          "type": "u8",
+          "value": {
+            "kind": "integer",
+            "min": 0,
+            "max": 255
+          }
+        }
+      ]
+    },
+    {
+      "id": "attributes",
+      "seek": 3424,
+      "count": 200,
+      "stride": 1,
+      "emptyWhen": {
+        "equals": 255
+      },
+      "fields": [
+        {
+          "id": "scanList1",
+          "type": "bits",
+          "width": 1,
+          "value": {
+            "kind": "boolean"
+          }
+        },
+        {
+          "id": "scanList2",
+          "type": "bits",
+          "width": 1,
+          "value": {
+            "kind": "boolean"
+          }
+        },
+        {
+          "id": "compander",
+          "type": "bits",
+          "width": 2,
+          "value": {
+            "kind": "integer",
+            "min": 0,
+            "max": 3
+          }
+        },
+        {
+          "id": "isFree",
+          "type": "bits",
+          "width": 1,
+          "value": {
+            "kind": "boolean"
+          }
+        },
+        {
+          "id": "band",
+          "type": "bits",
+          "width": 3,
+          "value": {
+            "kind": "integer",
+            "min": 0,
+            "max": 7
+          }
+        }
+      ]
+    },
+    {
+      "id": "names",
+      "seek": 3920,
+      "count": 200,
+      "stride": 16,
+      "fields": [
+        {
+          "id": "name",
+          "type": "char",
+          "value": {
+            "kind": "ascii",
+            "length": 16
+          }
+        }
+      ]
+    }
+  ]
+}

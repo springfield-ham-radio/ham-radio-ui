@@ -119,7 +119,9 @@ describe('RadioBoard v4 shell header', () => {
       seedWriteFailedDevFixture: vi.fn(),
       seedChannelPrintDevFixture: vi.fn(),
       seedThD74SettingsDevFixture: vi.fn(),
+      seedDriverCodecDevFixture: vi.fn(),
     }));
+    vi.stubGlobal('useDeveloperPanels', () => ({ setPanel: vi.fn(), panels: ref({ radioDriver: false }) }));
     vi.stubGlobal('useUnsavedMemoryConfirm', () => ({
       confirmCloseDiscard: vi.fn().mockResolvedValue(true),
     }));
