@@ -113,8 +113,11 @@ const {
   seedWriteFailedDevFixture,
   seedChannelPrintDevFixture,
   seedThD74SettingsDevFixture,
+  seedDriverCodecDevFixture,
 } = useRadio();
+const { setPanel: setDeveloperPanel } = useDeveloperPanels();
 const thD74SettingsFixtureOpened = ref(false);
+const driverCodecFixtureOpened = ref(false);
 
 function maybeOpenWriteReviewFixture(): void {
   if (import.meta.dev && route.query.fixture === 'write-review') {
@@ -170,6 +173,18 @@ function maybeOpenThD74SettingsFixture(): void {
   modulesInstallOpen.value = false;
   closeOnboarding();
   void seedThD74SettingsDevFixture();
+}
+
+function maybeOpenDriverCodecFixture(): void {
+  if (!import.meta.dev || route.query.fixture !== 'driver-codec' || driverCodecFixtureOpened.value) {
+    return;
+  }
+
+  driverCodecFixtureOpened.value = true;
+  modulesInstallOpen.value = false;
+  closeOnboarding();
+  setDeveloperPanel('radioDriver', true);
+  void seedDriverCodecDevFixture({ empty: route.query.driverEmpty === '1' });
 }
 
 function maybeOpenLandingFixture(): void {
@@ -244,6 +259,7 @@ onMounted(() => {
   maybeOpenChannelPrintFixture();
   maybeOpenPacketFixture();
   maybeOpenThD74SettingsFixture();
+  maybeOpenDriverCodecFixture();
   maybeOpenLandingFixture();
 });
 
@@ -256,6 +272,7 @@ watch(() => route.query.fixture, () => {
   maybeOpenChannelPrintFixture();
   maybeOpenPacketFixture();
   maybeOpenThD74SettingsFixture();
+  maybeOpenDriverCodecFixture();
   maybeOpenLandingFixture();
 });
 

@@ -3511,6 +3511,60 @@ export function useRadio() {
     });
   }
 
+  /** Dev-only TM-D710A memory-map inspector for Driver tab captures (`?fixture=driver-codec`). */
+  async function seedDriverCodecDevFixture(options?: { empty?: boolean }): Promise<void> {
+    if (!import.meta.dev) {
+      return;
+    }
+
+    await waitForRadioCatalog();
+
+    const {
+      DRIVER_CODEC_EMPTY_MODEL,
+      DRIVER_CODEC_FIXTURE_MODEL,
+      driverCodecEmptyFixtureConfig,
+      driverCodecEmptyFixtureMemory,
+      driverCodecFixtureConfig,
+      driverCodecFixtureMemory,
+    } = await import('~/utils/driver-codec-dev-fixture');
+
+    const empty = options?.empty === true;
+    const model = empty ? DRIVER_CODEC_EMPTY_MODEL : DRIVER_CODEC_FIXTURE_MODEL;
+    let config = configurations.value.find((item) => String(item.id.model) === model);
+
+    if (!config) {
+      config = empty ? driverCodecEmptyFixtureConfig() : driverCodecFixtureConfig();
+      configurations.value = [...configurations.value, config];
+    }
+
+    modulesInstallRequired.value = false;
+    modulesInstallOpen.value = false;
+
+    const cardId = openGuestCard({
+      name: empty ? 'UV-K5' : 'TM-D710A',
+      manufacturer: String(config.id.manufacturer),
+      model,
+      serialPort: DEV_FIXTURE_SERIAL_PORT,
+    });
+    focusCard(cardId);
+
+    const loaded = empty ? driverCodecEmptyFixtureMemory(config) : driverCodecFixtureMemory(config);
+    const radioId: RadioId = {
+      model: config.id.model,
+      name: config.id.name,
+      manufacturer: config.id.manufacturer,
+    };
+
+    patchSession(cardId, {
+      memory: loaded.memory,
+      program: loaded.program,
+      loadedProgram: cloneRadioProgram(loaded.program),
+      activeRadioId: radioId,
+      channels: loaded.program.channels,
+      settingsMemoryMap: memoryMapFromConfig(config),
+    });
+  }
+
   async function programValidationFixtureChannels(cardId: string, config: LoadedRadioConfig): Promise<void> {
     const session = readSession(cardId);
 
@@ -3709,6 +3763,7 @@ export function useRadio() {
     seedWriteReviewDevFixture,
     seedDialogMessageDevFixture,
     seedThD74SettingsDevFixture,
+    seedDriverCodecDevFixture,
     seedErrorReportDevFixture,
     seedWriteFailedDevFixture,
     memoryUnsaved,

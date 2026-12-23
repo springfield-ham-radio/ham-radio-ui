@@ -386,6 +386,10 @@ watch(
       activeTab.value = 'packet';
     }
 
+    if (import.meta.dev && route.query.fixture === 'driver-codec' && tab === 'driver' && activeTab.value !== 'driver') {
+      activeTab.value = 'driver';
+    }
+
     if (
       route.path === '/' &&
       landingFixtureEnabled(import.meta.dev, route.query.fixture) &&
