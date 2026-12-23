@@ -11,7 +11,6 @@ import type {
 import {
   bindingsToChannels,
   formatMemoryMapFieldValue,
-  memoryMapSpecialChannelLabel,
   radioAddressToBufferOffset,
 } from '@springfield/ham-radio-utils';
 import type { CodecFieldSlot, CodecMemoryMapView, CodecStructView } from '~/utils/codec-display';
@@ -81,20 +80,6 @@ export interface DriverCodecSearchHit {
   structId: string;
   copyIndex?: number;
   fieldId?: string;
-  label: string;
-}
-
-export interface DriverChannelRailRow {
-  index: number;
-  numberLabel: string;
-  name: string;
-  frequencyLabel: string;
-  used: boolean;
-  specialLabel?: string;
-}
-
-export interface DriverGoToItem {
-  index: number;
   label: string;
 }
 
@@ -624,71 +609,6 @@ export function channelRecordUsed(memoryMap: RadioMemoryMap, decoded: RadioSetti
   const item = Array.isArray(records) ? records[index] : undefined;
 
   return item !== null && item !== undefined && typeof item === 'object';
-}
-
-/** One rail row per record index; `usedOnly` keeps records that decode to a value. */
-export function buildChannelRailRows(
-  memoryMap: RadioMemoryMap,
-  channels: readonly RadioProgrammedChannel[],
-  usedOnly: boolean,
-  decoded?: RadioSettings,
-): DriverChannelRailRow[] {
-  const byIndex = new Map(channels.map((entry) => [entry.channelNumber, entry]));
-  const count = Math.max(channelRecordCount(memoryMap), ...channels.map((entry) => entry.channelNumber + 1), 0);
-  const rows: DriverChannelRailRow[] = [];
-
-  for (let index = 0; index < count; index += 1) {
-    const used = channelRecordUsed(memoryMap, decoded, index);
-
-    if (usedOnly && !used) {
-      continue;
-    }
-
-    const entry = byIndex.get(index);
-    const channel = entry && typeof entry.radioChannel !== 'string' ? entry.radioChannel : undefined;
-    const receive = Number(channel?.receiveFrequency ?? 0);
-    const name = channel?.name?.trim() ?? '';
-
-    rows.push({
-      index,
-      numberLabel: String(index).padStart(3, '0'),
-      name: name || (used ? 'no name' : '—'),
-      frequencyLabel: receive > 0 ? formatDriverMHz(receive) : '—',
-      used,
-      specialLabel: memoryMapSpecialChannelLabel(memoryMap, index),
-    });
-  }
-
-  return rows;
-}
-
-export function filterChannelRailRows(rows: readonly DriverChannelRailRow[], query: string): DriverChannelRailRow[] {
-  const needle = query.trim().toLowerCase();
-
-  if (!needle) {
-    return [...rows];
-  }
-
-  return rows.filter((row) =>
-    [row.numberLabel, String(row.index), row.name, row.frequencyLabel, row.specialLabel]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-      .includes(needle),
-  );
-}
-
-export function buildGoToItems(memoryMap: RadioMemoryMap): DriverGoToItem[] {
-  const specials = memoryMap.channelBindings?.specials;
-
-  if (!specials) {
-    return [];
-  }
-
-  return specials.labels.map((label, offset) => ({
-    index: specials.start + offset,
-    label,
-  }));
 }
 
 export function channelRecordFieldRows(input: {

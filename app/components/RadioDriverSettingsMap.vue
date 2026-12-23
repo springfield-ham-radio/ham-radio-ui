@@ -4,7 +4,6 @@ import { codecStructInstanceAddress, describeMemoryMap, formatCodecAddress } fro
 import {
   buildCopySegments,
   buildSettingsFieldRows,
-  buildStructRailRows,
   defaultSettingsStructId,
   driverBitView,
   fieldRowCounts,
@@ -65,7 +64,6 @@ const profile = computed(() =>
   selectedStruct.value ? profileForStruct(props.memoryMap, selectedStruct.value.id) : undefined,
 );
 
-const railRows = computed(() => buildStructRailRows(described.value));
 const copySegments = computed(() =>
   selectedStruct.value ? buildCopySegments(props.memoryMap, selectedStruct.value, props.decoded) : [],
 );
@@ -145,18 +143,15 @@ function onSearch(query: string): void {
 
 <template>
   <div class="flex min-h-0 flex-1 gap-3 overflow-hidden" data-test="driver-settings-map">
-    <aside class="v4-driver-codec-rail flex min-h-0 shrink-0 flex-col border-e border-default pe-3">
-      <RadioDriverCodecRail
-        title="Settings structs"
-        :count-label="String(railRows.length)"
-        search-placeholder="Struct, field, label, menu, or address"
-        :struct-rows="railRows"
+    <RadioDriverRailShell test-id="driver-settings-rail" class="min-h-0">
+      <RadioDriverSettingsRail
+        class="flex min-h-0 flex-1 flex-col"
+        :memory-map="memoryMap"
         :selected-struct-id="selectedStructId"
-        grow
         @update:selected-struct-id="selectedStructId = $event"
         @search="onSearch"
       />
-    </aside>
+    </RadioDriverRailShell>
 
     <div class="min-h-0 flex-1 overflow-auto pe-1" data-test="driver-settings-scroll">
       <RadioDriverCodecAddressMap

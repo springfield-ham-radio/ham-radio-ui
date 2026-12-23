@@ -2,8 +2,6 @@
 import type { RadioMemoryConfig, RadioMemoryMap, RadioSettings } from '@springfield/ham-radio-api';
 import { codecStructInstanceAddress, describeMemoryMap, formatCodecAddress } from '~/utils/codec-display';
 import {
-  buildChannelRailRows,
-  buildGoToItems,
   buildStructRailRows,
   channelBindingsDecoded,
   channelBoundStructs,
@@ -12,10 +10,10 @@ import {
   channelRecordUsed,
   channelSummaryCards,
   driverBitView,
-  filterChannelRailRows,
   recordByteCells,
   type DriverFieldRow,
 } from '~/utils/codec-driver-view';
+import type { DriverRecordFilter } from '~/utils/driver-rail-view';
 
 const props = defineProps<{
   memoryMap: RadioMemoryMap;
@@ -36,26 +34,20 @@ const structRailRows = computed(() =>
 );
 const channels = computed(() => channelBindingsDecoded(props.memoryMap, props.decoded));
 const recordCount = computed(() => channelRecordCount(props.memoryMap));
-const usedOnly = ref(true);
+const recordFilter = ref<DriverRecordFilter>('used');
 const recordQuery = ref('');
 const selected = ref<FieldRef>();
 const hovered = ref<FieldRef>();
 const selectedRailStructId = ref<string>();
 
-const allRows = computed(() => buildChannelRailRows(props.memoryMap, channels.value, false, props.decoded));
-const usedCount = computed(() => allRows.value.filter((row) => row.used).length);
-const railRows = computed(() =>
-  filterChannelRailRows(usedOnly.value ? allRows.value.filter((row) => row.used) : allRows.value, recordQuery.value),
-);
-const goToItems = computed(() => buildGoToItems(props.memoryMap));
-
-const recordIndex = ref(allRows.value.find((row) => row.used)?.index ?? 0);
+const recordIndex = ref(1);
 
 watch(
   () => props.decoded,
   () => {
     if (!channelRecordUsed(props.memoryMap, props.decoded, recordIndex.value)) {
-      recordIndex.value = allRows.value.find((row) => row.used)?.index ?? recordIndex.value;
+      const first = channels.value.find((entry) => typeof entry.radioChannel !== 'string');
+      recordIndex.value = first?.channelNumber ?? recordIndex.value;
     }
   },
 );
@@ -149,7 +141,7 @@ function onRecordSearch(query: string): void {
 
     if (index >= 0 && index < struct.count) {
       recordQuery.value = '';
-      usedOnly.value = false;
+      recordFilter.value = 'all';
       selectRecord(index);
       return;
     }
@@ -159,30 +151,32 @@ function onRecordSearch(query: string): void {
 
 <template>
   <div class="flex min-h-0 flex-1 gap-3 overflow-hidden" data-test="driver-channels-map">
-    <aside class="v4-driver-codec-rail flex min-h-0 shrink-0 flex-col gap-3 border-e border-default pe-3">
-      <RadioDriverCodecRail
-        title="Channel structs"
-        :count-label="String(structRailRows.length)"
-        :struct-rows="structRailRows"
-        :selected-struct-id="selectedRailStructId"
-        @update:selected-struct-id="selectedRailStructId = $event"
-      />
-      <RadioDriverCodecRail
-        title="Records"
-        :count-label="`${usedCount} used / ${recordCount}`"
-        search-placeholder="Name, number, or 0x address"
-        :channel-rows="railRows"
-        :selected-channel-index="recordIndex"
-        :used-only="usedOnly"
-        show-used-toggle
-        :go-to-items="goToItems"
-        grow
-        @update:selected-channel-index="selectRecord"
-        @update:used-only="usedOnly = $event"
-        @go-to="selectRecord"
+    <RadioDriverRailShell test-id="driver-record-rail" class="min-h-0">
+      <div v-if="structRailRows.length > 0" class="mb-3 shrink-0 space-y-1 border-b border-default pb-3">
+        <p class="px-1 text-[10px] font-semibold tracking-wide text-muted uppercase">Channel structs · {{ structRailRows.length }}</p>
+        <button
+          v-for="row in structRailRows"
+          :key="row.id"
+          type="button"
+          class="w-full rounded-md px-2 py-1 text-left font-mono text-[11px] text-muted tabular-nums hover:bg-elevated"
+          :class="row.id === selectedRailStructId ? 'bg-primary/10 text-highlighted ring-1 ring-primary' : ''"
+          @click="selectedRailStructId = row.id"
+        >
+          {{ row.seekLabel }} {{ row.id }}
+        </button>
+      </div>
+      <RadioDriverRecordRail
+        class="flex min-h-0 flex-1 flex-col"
+        :memory-map="memoryMap"
+        :channels="channels"
+        :decoded="decoded"
+        :selected-index="recordIndex"
+        :filter="recordFilter"
+        @update:selected-index="selectRecord"
+        @update:filter="recordFilter = $event"
         @search="onRecordSearch"
       />
-    </aside>
+    </RadioDriverRailShell>
 
     <div class="min-h-0 flex-1 overflow-auto pe-1" data-test="driver-channels-scroll">
       <RadioDriverCodecAddressMap
