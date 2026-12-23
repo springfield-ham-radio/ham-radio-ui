@@ -513,6 +513,125 @@ describe('RadioCardSessionControl', () => {
     expect(wrapper.find('[data-test="session-chip"]').text()).toContain('CAT');
   });
 
+  describe('Monitor only switch beside Connect', () => {
+    const thD74Aprs = {
+      mode: 'monitor',
+      baudRate: 9600,
+      baudRates: [9600],
+      dtr: 'asserted',
+      rts: 'asserted',
+      host: {
+        entry: 'manual',
+        kissExit: [0xc0, 0xff, 0xc0],
+        enter: [],
+        flowControl: 'none',
+        dtr: 'asserted',
+        rts: 'asserted',
+        setup: ['Press [F], then [LIST] until the display shows KISS ON.'],
+        recovery: ['Disconnect sends the KISS exit once and releases the port.'],
+      },
+    };
+
+    function stubThD74(): void {
+      vi.stubGlobal('useRadio', () => ({
+        configurations: ref([
+          {
+            id: { model: 'th-d74', manufacturer: 'Kenwood', name: 'TH-D74' },
+            serialConfig: {},
+            capabilities: { liveControl: true, aprsReceive: true },
+            cat: { protocol: 'kenwood' },
+            aprs: thD74Aprs,
+          },
+        ]),
+        menuCaptureActive: () => false,
+        cancelTransfer: vi.fn(),
+        progressOpen: ref(false),
+        progressKind: ref(undefined),
+        transferInFlight: ref(false),
+      }));
+      vi.stubGlobal('useSavedRadios', () => ({
+        radioById: () => ({
+          id: 'cat-only',
+          name: 'HT',
+          model: 'th-d74',
+          serialPort: '/dev/ttyACM0',
+          baudRate: 9600,
+        }),
+        rememberSavedRadioPort: vi.fn(),
+      }));
+    }
+
+    function stubHostLive(radioId: string): void {
+      vi.stubGlobal('useAprsHost', () => ({
+        snapshots: ref({ [radioId]: { connected: true, path: '/dev/ttyUSB1', kissConfirmed: true } }),
+        connecting: ref({}),
+        cardPorts: ref({}),
+        watchCard: vi.fn(),
+        connect: hostConnect,
+        disconnect: vi.fn(),
+      }));
+    }
+
+    it.each(['aprs', 'packet'])(
+      'TM-D710A: offers Monitor only on the %s tab while CAT is live on the PC port and APRS is offline',
+      async (tab) => {
+        catPorts.value = { 'radio-a': '/dev/ttyUSB0' };
+        liveRadios.value = [{ port: '/dev/ttyUSB0' } as never];
+
+        const wrapper = mountControl('radio-a', tab);
+        const toggle = wrapper.find('[data-test="monitor-only"]');
+
+        expect(wrapper.find('[data-test="action"]').attributes('data-label')).toBe('Connect');
+        expect(toggle.exists()).toBe(true);
+
+        await toggle.setValue(false);
+        expect(setSelectedMode).toHaveBeenCalledWith('radio-a', 'host');
+      },
+    );
+
+    it('TM-D710A: Connect opens the passive monitor, not KISS, with CAT live and Monitor only on', async () => {
+      catPorts.value = { 'radio-a': '/dev/ttyUSB0' };
+      liveRadios.value = [{ port: '/dev/ttyUSB0' } as never];
+
+      const wrapper = mountControl('radio-a', 'aprs');
+      expect(wrapper.find('[data-test="monitor-only"]').exists()).toBe(true);
+
+      await wrapper.find('[data-test="action"]').trigger('click');
+      await flushPromises();
+
+      expect(monitorConnect).toHaveBeenCalled();
+      expect(hostConnect).not.toHaveBeenCalled();
+    });
+
+    it('TM-D710A: hides the switch while the APRS session is open', () => {
+      stubHostLive('radio-a');
+
+      const wrapper = mountControl('radio-a', 'aprs');
+
+      expect(wrapper.find('[data-test="monitor-only"]').exists()).toBe(false);
+      expect(wrapper.find('[data-test="action"]').attributes('data-label')).toBe('Disconnect');
+    });
+
+    it('TH-D74: offers Monitor only on the APRS tab while disconnected', () => {
+      stubThD74();
+
+      const wrapper = mountControl('cat-only', 'aprs');
+
+      expect(wrapper.find('[data-test="action"]').attributes('data-label')).toBe('Connect');
+      expect(wrapper.find('[data-test="monitor-only"]').exists()).toBe(true);
+    });
+
+    it('TH-D74: hides the switch while CAT holds the shared USB port', () => {
+      stubThD74();
+      catPorts.value = { 'cat-only': '/dev/ttyACM0' };
+      liveRadios.value = [{ port: '/dev/ttyACM0' } as never];
+
+      const wrapper = mountControl('cat-only', 'aprs');
+
+      expect(wrapper.find('[data-test="monitor-only"]').exists()).toBe(false);
+    });
+  });
+
   it('should render one Disconnect action and no help icon or Connected pseudo-button while live', () => {
     catPorts.value = { 'radio-a': '/dev/ttyUSB0' };
     liveRadios.value = [{ port: '/dev/ttyUSB0' } as never];
