@@ -44,11 +44,55 @@ const viewBox = '0 0 24 24';
       stroke-width="1.5"
     />
     <path
-      v-else-if="shape === 'aprs-triangle'"
-      d="M12 5 L19 18 H5 Z"
+      v-else-if="shape === 'aprs-triangle' || shape === 'aprs-type-mobile'"
+      d="M12 3.5 21 20H3Z"
       :fill="hollow ? 'none' : 'currentColor'"
       stroke="currentColor"
-      stroke-width="1.5"
+      stroke-width="2"
+      stroke-linejoin="round"
+    />
+    <path
+      v-else-if="shape === 'aprs-type-fixed'"
+      d="M12 2.8 21.5 10.5H18.6V20.8H5.4V10.5H2.5Z"
+      :fill="hollow ? 'none' : 'currentColor'"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linejoin="round"
+    />
+    <circle
+      v-else-if="shape === 'aprs-type-wx'"
+      cx="12"
+      cy="12"
+      r="8.6"
+      :fill="hollow ? 'none' : 'currentColor'"
+      stroke="currentColor"
+      stroke-width="2"
+    />
+    <path
+      v-else-if="shape === 'aprs-type-digi'"
+      d="M12 2.4 21.6 12 12 21.6 2.4 12Z"
+      :fill="hollow ? 'none' : 'currentColor'"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linejoin="round"
+    />
+    <rect
+      v-else-if="shape === 'aprs-type-igate'"
+      x="3.6"
+      y="3.6"
+      width="16.8"
+      height="16.8"
+      rx="2.2"
+      :fill="hollow ? 'none' : 'currentColor'"
+      stroke="currentColor"
+      stroke-width="2"
+    />
+    <path
+      v-else-if="shape === 'aprs-type-other'"
+      d="M12 2.6 14.9 8.8 21.6 9.6 16.6 14.2 18 20.9 12 17.5 6 20.9 7.4 14.2 2.4 9.6 9.1 8.8Z"
+      :fill="hollow ? 'none' : 'currentColor'"
+      stroke="currentColor"
+      stroke-width="2"
       stroke-linejoin="round"
     />
     <g v-else-if="shape === 'station-home-pin' || shape === 'station-other-pin'">

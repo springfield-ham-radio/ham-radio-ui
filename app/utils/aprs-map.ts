@@ -1,4 +1,4 @@
-import type { CircleLayerSpecification, SymbolLayerSpecification } from 'maplibre-gl';
+import type { CircleLayerSpecification, Map as MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
 import { formatAx25Call, canonicalAx25Call } from '~/utils/aprs-ax25';
 import type { SavedRadioAprsBeacon } from '~/utils/aprs-beacon';
 import {
@@ -19,6 +19,8 @@ import {
   isAprsStationStale,
 } from '~/utils/aprs-heard';
 import { expireDayLabel } from '~/utils/aprs-station-ui';
+import { aprsStationType } from '~/utils/aprs-station-row';
+import type { AprsStationType } from '~/utils/aprs-type-filter';
 import type { AprsStation } from '~/utils/aprs-stations';
 
 /**
@@ -57,11 +59,28 @@ export function aprsStationStalePaintOpacity(): NonNullable<CircleLayerSpecifica
  * Selected stations are larger and use the selected color. A feature with
  * `selected` 0 keeps the default marker.
  */
-export function aprsStationCirclePaint(): NonNullable<CircleLayerSpecification['paint']> {
+export const APRS_MAP_MARKER_OUTLINE_DARK = '#ffffff';
+export const APRS_MAP_MARKER_OUTLINE_LIGHT = '#1f2937';
+
+/** Theme outline for heard stations (selected pins keep this stroke as well as the selected fill). */
+export function aprsMapMarkerOutlineColor(darkBasemap: boolean): string {
+  return darkBasemap ? APRS_MAP_MARKER_OUTLINE_DARK : APRS_MAP_MARKER_OUTLINE_LIGHT;
+}
+
+export function aprsStationCirclePaint(outlineColor = APRS_MAP_MARKER_OUTLINE_DARK): NonNullable<CircleLayerSpecification['paint']> {
   const staleOpacity = aprsStationStalePaintOpacity();
+  const outline: NonNullable<CircleLayerSpecification['paint']>['circle-stroke-color'] = outlineColor;
 
   return {
-    'circle-radius': ['case', ['==', ['get', 'selected'], 1], 8, 6],
+    'circle-radius': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      8,
+      ['case', ['==', ['get', 'selected'], 1], 10, 8],
+      14,
+      ['case', ['==', ['get', 'selected'], 1], 11, 9],
+    ],
     'circle-color': [
       'case',
       ['==', ['get', 'selected'], 1],
@@ -73,8 +92,30 @@ export function aprsStationCirclePaint(): NonNullable<CircleLayerSpecification['
       APRS_STATION_SENT_MARKER_COLOR,
     ],
     'circle-opacity': staleOpacity,
-    'circle-stroke-width': 2,
-    'circle-stroke-color': '#ffffff',
+    'circle-stroke-width': ['case', ['==', ['get', 'selected'], 1], 3, 2],
+    'circle-stroke-color': outline,
+    'circle-stroke-opacity': staleOpacity,
+  };
+}
+
+/** Outer halo so the selected pin reads on roads and water (stroke on the fill stays theme-colored). */
+export function aprsStationSelectedHaloPaint(outlineColor = APRS_MAP_MARKER_OUTLINE_DARK): NonNullable<CircleLayerSpecification['paint']> {
+  const staleOpacity = aprsStationStalePaintOpacity();
+
+  return {
+    'circle-radius': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      8,
+      14,
+      14,
+      16,
+    ],
+    'circle-color': APRS_STATION_SELECTED_COLOR,
+    'circle-opacity': ['case', ['==', ['get', 'selected'], 1], 0.28, 0],
+    'circle-stroke-width': ['case', ['==', ['get', 'selected'], 1], 2, 0],
+    'circle-stroke-color': outlineColor,
     'circle-stroke-opacity': staleOpacity,
   };
 }
@@ -128,43 +169,38 @@ export interface AprsMapFeatureProperties {
   selected: 0 | 1;
   /** MapLibre paint key: direct, digi, or none. */
   heard: 'direct' | 'digi' | 'none';
-  /** Non-color marker shape image id (direct circle, digi diamond, other triangle, own ring). */
+  /** White glyph id drawn on the heard-path fill (type shape, or own-beacon ring). */
   markerIcon: AprsMapMarkerShape;
+  stationType: AprsStationType | 'own';
   /** 1 when last heard is older than 24 hours (not applied to the own-beacon layer). */
   stale: 0 | 1;
 }
 
-export type AprsMapMarkerShape = 'aprs-shape-direct' | 'aprs-shape-digi' | 'aprs-shape-other' | 'aprs-shape-own';
+export type AprsMapMarkerShape =
+  | 'aprs-type-mobile'
+  | 'aprs-type-fixed'
+  | 'aprs-type-wx'
+  | 'aprs-type-digi'
+  | 'aprs-type-igate'
+  | 'aprs-type-other'
+  | 'aprs-shape-own';
 
 export const APRS_MAP_MARKER_SHAPES: readonly AprsMapMarkerShape[] = [
-  'aprs-shape-direct',
-  'aprs-shape-digi',
-  'aprs-shape-other',
+  'aprs-type-mobile',
+  'aprs-type-fixed',
+  'aprs-type-wx',
+  'aprs-type-digi',
+  'aprs-type-igate',
+  'aprs-type-other',
   'aprs-shape-own',
 ];
 
-/** Legend glyph for each marker shape, matching the bitmap drawn on the map. */
-export const APRS_MAP_MARKER_LEGEND_GLYPH: Record<AprsMapMarkerShape, string> = {
-  'aprs-shape-direct': '●',
-  'aprs-shape-digi': '◆',
-  'aprs-shape-other': '▲',
-  'aprs-shape-own': '◎',
-};
-
-export function aprsMapMarkerShape(heard: 'direct' | 'digi' | 'none', ownBeacon = false): AprsMapMarkerShape {
-  if (ownBeacon) {
+export function aprsMapMarkerShapeForType(type: AprsStationType | 'own'): AprsMapMarkerShape {
+  if (type === 'own') {
     return 'aprs-shape-own';
   }
 
-  if (heard === 'direct') {
-    return 'aprs-shape-direct';
-  }
-
-  if (heard === 'digi') {
-    return 'aprs-shape-digi';
-  }
-
-  return 'aprs-shape-other';
+  return `aprs-type-${type}` as AprsMapMarkerShape;
 }
 
 /**
@@ -184,19 +220,46 @@ export function aprsMapMarkerImage(
     const dy = y - center;
     const r = outer - inset;
 
-    if (shape === 'aprs-shape-direct') {
-      return Math.hypot(dx, dy) <= r * 0.75;
-    }
-
-    if (shape === 'aprs-shape-digi') {
-      return Math.abs(dx) + Math.abs(dy) <= r;
-    }
-
-    if (shape === 'aprs-shape-other') {
+    if (shape === 'aprs-type-mobile') {
       const top = center - r * 0.85;
       const bottom = center + r * 0.7;
 
       return y >= top && y <= bottom && Math.abs(dx) <= ((y - top) / (bottom - top)) * r * 0.95;
+    }
+
+    if (shape === 'aprs-type-fixed') {
+      const roof = center - r * 0.35;
+      const base = center + r * 0.75;
+
+      return (
+        y >= roof
+        && y <= base
+        && Math.abs(dx) <= (y < center ? ((y - roof) / (center - roof)) * r * 0.95 : r * 0.95)
+      );
+    }
+
+    if (shape === 'aprs-type-wx') {
+      return Math.hypot(dx, dy) <= r * 0.78;
+    }
+
+    if (shape === 'aprs-type-digi') {
+      return Math.abs(dx) + Math.abs(dy) <= r;
+    }
+
+    if (shape === 'aprs-type-igate') {
+      const half = r * 0.78;
+
+      return Math.abs(dx) <= half && Math.abs(dy) <= half;
+    }
+
+    if (shape === 'aprs-type-other') {
+      const arms = 5;
+      const angle = (Math.atan2(dy, dx) + Math.PI * 2) % (Math.PI * 2);
+      const sector = (Math.PI * 2) / (arms * 2);
+      const dist = Math.hypot(dx, dy);
+      const wave = Math.cos(angle * arms);
+
+      return dist <= r * (0.55 + 0.2 * wave);
     }
 
     const distance = Math.hypot(dx, dy);
@@ -302,7 +365,8 @@ export function aprsMapFeatures(
         lastHeardAt: station.position?.heardAt ?? station.lastHeardAt,
         selected: station.callsign === selectedCall ? 1 : 0,
         heard: aprsMapHeardProperty(aprsStationHeardStatus(station, nowMs)),
-        markerIcon: aprsMapMarkerShape(aprsMapHeardProperty(aprsStationHeardStatus(station, nowMs))),
+        markerIcon: aprsMapMarkerShapeForType(aprsStationType(station)),
+        stationType: aprsStationType(station),
         stale: isAprsStationStale(station.lastHeardAt, nowMs) ? 1 : 0,
       },
     });
@@ -376,7 +440,8 @@ export function aprsMapOwnBeaconFeature(position: AprsMapOwnBeaconPosition | und
       lastHeardAt: '',
       selected: 0,
       heard: 'none',
-      markerIcon: aprsMapMarkerShape('none', true),
+      markerIcon: aprsMapMarkerShapeForType('own'),
+      stationType: 'own',
       stale: 0,
     },
   };
@@ -395,6 +460,15 @@ export function aprsMapMarkerShapePaint(): NonNullable<SymbolLayerSpecification[
   return {
     'icon-opacity': aprsStationStalePaintOpacity(),
   };
+}
+
+/** Register type-shape bitmaps after a MapLibre style reload. */
+export function ensureAprsMapMarkerImages(instance: MapLibreMap): void {
+  for (const shape of APRS_MAP_MARKER_SHAPES) {
+    if (!instance.hasImage(shape)) {
+      instance.addImage(shape, aprsMapMarkerImage(shape, 24), { pixelRatio: 1 });
+    }
+  }
 }
 
 function extendBounds(
@@ -463,9 +537,7 @@ export interface AprsMapCaptionInput {
 
 /** Station count under the APRS tab map (heard stations plus optional own-beacon pin). */
 export function aprsMapCaption(input: AprsMapCaptionInput): string {
-  const unlocatedSuffix = input.unlocatedCount > 0 ? ` · ${input.unlocatedCount} without a position` : '';
-
-  return `${input.plottedCount} on the map${unlocatedSuffix}.`;
+  return `${input.plottedCount} on the map · ${input.unlocatedCount} without a position`;
 }
 
 export interface AprsMapHelpRetention {
@@ -558,7 +630,7 @@ export function aprsMapSelectedCallAfterListChange(
     return selectedCall;
   }
 
-  return callsigns[0];
+  return undefined;
 }
 
 export function aprsMapDetailsCall(

@@ -10,7 +10,7 @@ import { aprsStationSearchShortcutLabel } from '~/utils/aprs-search-shortcut';
 import {
   APRS_MAP_MARKER_SHAPES,
   aprsMapMarkerImage,
-  aprsMapMarkerShape,
+  aprsMapMarkerShapeForType,
   aprsMapMarkerShapeLayout,
 } from '~/utils/aprs-map';
 import { aprsLastBeaconLabel } from '~/composables/useAprsBeaconActions';
@@ -134,10 +134,10 @@ describe('APRS shortcuts', () => {
 
 describe('APRS map marker shapes', () => {
   it('maps heard status to a distinct bitmap per shape', () => {
-    expect(aprsMapMarkerShape('direct')).toBe('aprs-shape-direct');
-    expect(aprsMapMarkerShape('digi')).toBe('aprs-shape-digi');
-    expect(aprsMapMarkerShape('none')).toBe('aprs-shape-other');
-    expect(aprsMapMarkerShape('direct', true)).toBe('aprs-shape-own');
+    expect(aprsMapMarkerShapeForType('mobile')).toBe('aprs-type-mobile');
+    expect(aprsMapMarkerShapeForType('digi')).toBe('aprs-type-digi');
+    expect(aprsMapMarkerShapeForType('other')).toBe('aprs-type-other');
+    expect(aprsMapMarkerShapeForType('own')).toBe('aprs-shape-own');
 
     const bitmaps = APRS_MAP_MARKER_SHAPES.map((shape) => aprsMapMarkerImage(shape, 24));
 
@@ -154,7 +154,7 @@ describe('APRS map marker shapes', () => {
     const map = source('components/AprsMap.vue');
 
     expect(map).toMatch(/function setData\(instance: MapLibreMap\): void \{\s*ensureMarkerImages\(instance\);/);
-    expect(map).toContain('instance.addImage(shape, aprsMapMarkerImage(shape, 24)');
+    expect(map).toContain('ensureAprsMapMarkerImages(instance)');
     expect(map).not.toContain("'circle-opacity': 0.35");
   });
 });

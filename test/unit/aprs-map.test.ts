@@ -80,7 +80,7 @@ describe('APRS map caption', () => {
         hasOwnBeacon: false,
         unlocatedCount: 0,
       }),
-    ).toBe('3 on the map.');
+    ).toBe('3 on the map · 0 without a position');
   });
 
   it('includes unlocated count in the caption line', () => {
@@ -91,7 +91,7 @@ describe('APRS map caption', () => {
         hasOwnBeacon: true,
         unlocatedCount: 1,
       }),
-    ).toBe('2 on the map · 1 without a position.');
+    ).toBe('2 on the map · 1 without a position');
   });
 
   it('moves session and legend notes into map help text', () => {
@@ -102,7 +102,7 @@ describe('APRS map caption', () => {
       unlocatedCount: 0,
     };
 
-    expect(aprsMapCaption(input)).toBe('1 on the map.');
+    expect(aprsMapCaption(input)).toBe('1 on the map · 0 without a position');
     const retention = { expireEnabled: true, expireDays: 15 };
 
     expect(aprsMapHelpText(input, retention)).toContain('saved from earlier sessions');
@@ -153,7 +153,7 @@ describe('APRS map selection dismiss', () => {
   });
 
   it('moves selection when the callsign leaves the filtered list', () => {
-    expect(aprsMapSelectedCallAfterListChange('N0CALL', ['W5XYZ'])).toBe('W5XYZ');
+    expect(aprsMapSelectedCallAfterListChange('N0CALL', ['W5XYZ'])).toBeUndefined();
   });
 });
 

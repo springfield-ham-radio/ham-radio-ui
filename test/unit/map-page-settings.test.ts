@@ -42,6 +42,7 @@ describe('parseMapPageSettings', () => {
       stations: false,
       trips: false,
       aprs: false,
+      aprsHiddenTypes: [],
       groupSelection: ['group-a', 'group-b'],
       camera: { longitude: 10, latitude: 20, zoom: 4 },
     };
@@ -64,6 +65,7 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });
@@ -76,6 +78,7 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
       groupSelection: [] as string[],
     };
 
@@ -90,6 +93,7 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });
@@ -102,6 +106,7 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });
@@ -114,6 +119,7 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });
@@ -126,6 +132,7 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });
@@ -148,6 +155,7 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });

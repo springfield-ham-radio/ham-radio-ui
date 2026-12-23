@@ -13,7 +13,7 @@ const base: AprsStation = {
 describe('aprs-station-row', () => {
   it('labels station types', () => {
     expect(aprsStationTypeLabel({ ...base, weather: { value: {}, heardAt: base.lastHeardAt } } as AprsStation)).toBe('WX');
-    expect(aprsStationTypeLabel(base)).toBe('Station');
+    expect(aprsStationTypeLabel(base)).toBe('Other');
   });
 
   it('formats distance and bearing from home', () => {

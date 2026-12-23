@@ -6,9 +6,66 @@ import { haversineDistanceKm, latLonToMaidenhead } from '~/utils/maidenhead';
 import { formatTripDistance, type DistanceUnit } from '~/utils/trip-channels';
 import { formatTime } from '~/utils/time-format';
 import type { TimeDisplaySettings } from '~/utils/time-display';
+import {
+  APRS_STATION_TYPE_LABEL,
+  type AprsStationType,
+} from '~/utils/aprs-type-filter';
 import type { AprsStation } from '~/utils/aprs-stations';
 
 const APRS_MOBILE_SYMBOLS = new Set(['>', 'k', 'u', 'v', 'j', '<', 'b', 'R', 'U', 'f', 'p', 's', 'Y']);
+
+function stationPositionSymbol(station: AprsStation): { symbolTable: string; symbolCode: string } | undefined {
+  const symbol = station.position?.value ?? station.lastPacket.position;
+
+  if (!symbol) {
+    return undefined;
+  }
+
+  return { symbolTable: symbol.symbolTable, symbolCode: symbol.symbolCode };
+}
+
+function aprsSymbolIsMobile(symbolTable: string, symbolCode: string): boolean {
+  if (symbolCode === '[') {
+    return true;
+  }
+
+  if (APRS_MOBILE_SYMBOLS.has(symbolCode)) {
+    return true;
+  }
+
+  return symbolTable !== '/' && APRS_MOBILE_SYMBOLS.has(symbolCode);
+}
+
+/** First-match station type for filters, map shapes, and row labels. */
+export function aprsStationType(station: AprsStation): AprsStationType {
+  if (station.weather || stationPositionSymbol(station)?.symbolCode === '_') {
+    return 'wx';
+  }
+
+  const symbol = stationPositionSymbol(station);
+
+  if (symbol?.symbolCode === '&') {
+    return 'igate';
+  }
+
+  if (symbol?.symbolCode === '#') {
+    return 'digi';
+  }
+
+  if (symbol && aprsSymbolIsMobile(symbol.symbolTable, symbol.symbolCode)) {
+    return 'mobile';
+  }
+
+  if (symbol?.symbolCode === '-') {
+    return 'fixed';
+  }
+
+  return 'other';
+}
+
+export function aprsStationChipTypeLabel(type: AprsStationType): string {
+  return APRS_STATION_TYPE_LABEL[type];
+}
 
 /** Short station kind from an APRS symbol, or undefined for symbols with no common name. */
 export function aprsSymbolTypeLabel(symbolTable: string, symbolCode: string): string | undefined {
@@ -36,19 +93,14 @@ export function aprsSymbolTypeLabel(symbolTable: string, symbolCode: string): st
 }
 
 export function aprsStationTypeLabel(station: AprsStation): string {
-  if (station.weather) {
-    return 'WX';
+  const chip = aprsStationChipTypeLabel(aprsStationType(station));
+
+  if (chip !== 'Other') {
+    return chip;
   }
 
   if (station.reportedName) {
     return 'Object';
-  }
-
-  const symbol = station.position?.value ?? station.lastPacket.position;
-  const symbolType = symbol ? aprsSymbolTypeLabel(symbol.symbolTable, symbol.symbolCode) : undefined;
-
-  if (symbolType) {
-    return symbolType;
   }
 
   if (station.message) {
@@ -59,7 +111,14 @@ export function aprsStationTypeLabel(station: AprsStation): string {
     return 'Status';
   }
 
-  return 'Station';
+  const symbol = stationPositionSymbol(station);
+  const symbolType = symbol ? aprsSymbolTypeLabel(symbol.symbolTable, symbol.symbolCode) : undefined;
+
+  if (symbolType) {
+    return symbolType;
+  }
+
+  return 'Other';
 }
 
 export function aprsStationGrid(station: AprsStation): string | undefined {

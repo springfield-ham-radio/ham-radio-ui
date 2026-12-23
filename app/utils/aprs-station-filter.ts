@@ -4,6 +4,13 @@ import {
   isAprsStationStale,
   type AprsHeardStatus,
 } from '~/utils/aprs-heard';
+import { aprsStationType } from '~/utils/aprs-station-row';
+import {
+  aprsStationPassesHeardFilter,
+  aprsStationTypeVisible,
+  type AprsHeardFilter,
+  type AprsStationType,
+} from '~/utils/aprs-type-filter';
 import type { AprsStation } from '~/utils/aprs-stations';
 
 export type AprsStationFilterChip = 'all' | 'direct' | 'digi' | 'wx';
@@ -99,6 +106,23 @@ export function filterAprsStations(
     }
 
     return aprsStationMatchesChip(station, options.chip, options.nowMs);
+  });
+}
+
+export function filterAprsStationsByTypeAndHeard(
+  stations: readonly AprsStation[],
+  options: { query: string; hiddenTypes: readonly AprsStationType[]; heard: AprsHeardFilter; nowMs: number },
+): AprsStation[] {
+  return stations.filter((station) => {
+    if (!stationMatchesAprsQuery(station, options.query)) {
+      return false;
+    }
+
+    if (!aprsStationPassesHeardFilter(station, options.heard, options.nowMs)) {
+      return false;
+    }
+
+    return aprsStationTypeVisible(aprsStationType(station), options.hiddenTypes);
   });
 }
 

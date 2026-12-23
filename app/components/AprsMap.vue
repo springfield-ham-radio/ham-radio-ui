@@ -11,14 +11,15 @@ import {
   aprsMapBounds,
   aprsMapClickResult,
   aprsMapFeatures,
-  APRS_MAP_MARKER_SHAPES,
-  aprsMapMarkerImage,
+  ensureAprsMapMarkerImages,
   aprsMapMarkerShapeLayout,
+  aprsMapMarkerOutlineColor,
   aprsMapMarkerShapePaint,
   aprsMapOwnBeaconFeature,
   aprsMapPopupLines,
   aprsOwnBeaconCirclePaint,
   aprsStationCirclePaint,
+  aprsStationSelectedHaloPaint,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
   type AprsMapOwnBeaconPosition,
@@ -27,6 +28,7 @@ import type { AprsStation } from '~/utils/aprs-stations';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 
 const SOURCE_ID = 'aprs-stations';
+const HALO_ID = 'aprs-stations-selected-halo';
 const CIRCLE_ID = 'aprs-stations-circle';
 const SHAPE_ID = 'aprs-stations-shape';
 const LABEL_ID = 'aprs-stations-label';
@@ -49,6 +51,8 @@ const emit = defineEmits<{
 }>();
 
 const mapCanvas = useTemplateRef('mapCanvas');
+const colorMode = useColorMode();
+const markerOutlineColor = computed(() => aprsMapMarkerOutlineColor(colorMode.value !== 'light'));
 const { settings: timeDisplay } = useTimeDisplay();
 const heardNowMs = computed(() => props.nowMs ?? Date.now());
 const collection = computed(() => aprsMapFeatures(props.stations, props.selectedCall, heardNowMs.value));
@@ -131,15 +135,21 @@ function ensureLayers(instance: MapLibreMap): void {
     });
   }
 
+  if (!instance.getLayer(HALO_ID)) {
+    instance.addLayer({
+      id: HALO_ID,
+      type: 'circle',
+      source: SOURCE_ID,
+      paint: aprsStationSelectedHaloPaint(markerOutlineColor.value),
+    });
+  }
+
   if (!instance.getLayer(CIRCLE_ID)) {
     instance.addLayer({
       id: CIRCLE_ID,
       type: 'circle',
       source: SOURCE_ID,
-      paint: {
-        ...aprsStationCirclePaint(),
-        'circle-radius': ['case', ['==', ['get', 'selected'], 1], 10, 8],
-      },
+      paint: aprsStationCirclePaint(markerOutlineColor.value),
     });
   }
 
@@ -204,9 +214,23 @@ function ensureOwnLayers(instance: MapLibreMap): void {
 
 /** Style changes drop images, so this runs before the shape layers on every style load. */
 function ensureMarkerImages(instance: MapLibreMap): void {
-  for (const shape of APRS_MAP_MARKER_SHAPES) {
-    if (!instance.hasImage(shape)) {
-      instance.addImage(shape, aprsMapMarkerImage(shape, 24), { pixelRatio: 1 });
+  ensureAprsMapMarkerImages(instance);
+}
+
+function syncHeardStationPaint(instance: MapLibreMap): void {
+  const outline = markerOutlineColor.value;
+  const haloPaint = aprsStationSelectedHaloPaint(outline);
+  const circlePaint = aprsStationCirclePaint(outline);
+
+  if (instance.getLayer(HALO_ID)) {
+    for (const [key, value] of Object.entries(haloPaint)) {
+      instance.setPaintProperty(HALO_ID, key, value);
+    }
+  }
+
+  if (instance.getLayer(CIRCLE_ID)) {
+    for (const [key, value] of Object.entries(circlePaint)) {
+      instance.setPaintProperty(CIRCLE_ID, key, value);
     }
   }
 }
@@ -466,6 +490,16 @@ function fit(): void {
 }
 
 defineExpose({ focus, fit });
+
+watch(markerOutlineColor, () => {
+  const instance = mapInstance();
+
+  if (!instance?.isStyleLoaded()) {
+    return;
+  }
+
+  syncHeardStationPaint(instance);
+});
 
 watch([collection, ownCollection], () => {
   const instance = mapInstance();

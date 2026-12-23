@@ -1,3 +1,5 @@
+import { parseAprsHiddenTypes, type AprsStationType } from '~/utils/aprs-type-filter';
+
 export const MAP_PAGE_SETTINGS_STORAGE_KEY = 'ham-radio-map';
 
 /** Select every stored library group (not built-in Weather, FRS, or GMRS). */
@@ -19,6 +21,8 @@ export interface MapPageSettings {
   trips: boolean;
   /** Heard APRS stations. Separate from the station-library layer. */
   aprs: boolean;
+  /** Global APRS station-type visibility on the Map page (hidden types). */
+  aprsHiddenTypes: AprsStationType[];
   groupSelection: MapPageGroupSelection;
   camera?: MapPageCamera;
 }
@@ -30,6 +34,7 @@ export const DEFAULT_MAP_PAGE_SETTINGS: MapPageSettings = {
   stations: true,
   trips: true,
   aprs: false,
+  aprsHiddenTypes: [],
   groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
 };
 
@@ -152,6 +157,7 @@ export function parseMapPageSettings(raw: string | null): MapPageSettings {
       stations?: unknown;
       trips?: unknown;
       aprs?: unknown;
+      aprsHiddenTypes?: unknown;
       groupSelection?: unknown;
       groupIds?: unknown;
       camera?: unknown;
@@ -167,6 +173,7 @@ export function parseMapPageSettings(raw: string | null): MapPageSettings {
       stations: record.stations !== false,
       trips: record.trips !== false,
       aprs: record.aprs === true,
+      aprsHiddenTypes: parseAprsHiddenTypes(record.aprsHiddenTypes),
       groupSelection,
       ...(camera ? { camera } : {}),
     };
@@ -186,6 +193,7 @@ export function serializeMapPageSettings(settings: MapPageSettings): string {
     stations: settings.stations === true,
     trips: settings.trips === true,
     aprs: settings.aprs === true,
+    aprsHiddenTypes: parseAprsHiddenTypes(settings.aprsHiddenTypes),
     groupSelection,
     ...(camera ? { camera } : {}),
   });

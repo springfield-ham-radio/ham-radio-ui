@@ -53,11 +53,25 @@ import {
   APRS_STATION_DIRECT_MARKER_COLOR,
 } from '~/utils/aprs-heard';
 import {
-  APRS_STATION_SENT_MARKER_COLOR,
+  aprsMapMarkerOutlineColor,
+  aprsMapMarkerShapeLayout,
+  aprsMapMarkerShapePaint,
+  aprsStationCirclePaint,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
+  aprsStationSelectedHaloPaint,
   aprsStationStalePaintOpacity,
+  ensureAprsMapMarkerImages,
 } from '~/utils/aprs-map';
+import { aprsStationType } from '~/utils/aprs-station-row';
+import {
+  APRS_STATION_TYPE_LABEL,
+  APRS_STATION_TYPES,
+  aprsStationTypeCounts,
+  aprsStationTypeVisible,
+} from '~/utils/aprs-type-filter';
+import { mapAprsTypeShape } from '~/utils/map-marker-shapes';
+import type { AprsStationType } from '~/utils/aprs-type-filter';
 import type { AprsStation } from '~/utils/aprs-stations';
 import { HOME_STATION_ID, type RadioStation } from '~/utils/antenna-station';
 import {
@@ -102,7 +116,6 @@ import { formatMapCursorReadout } from '~/utils/map-geo';
 import {
   ensureMapPageMarkerImages,
   MAP_MARKER_IMAGE_IDS,
-  aprsMarkerColorExpression,
   MAP_CLUSTER_ICON_PAINT,
   MAP_SDF_ICON_HALO_PAINT,
   contactMarkerImageExpression,
@@ -160,7 +173,9 @@ const TRIP_STOP_LAYER_ID = 'map-trips-stops';
 const TRIP_LABEL_LAYER_ID = 'map-trips-labels';
 
 const APRS_SOURCE_ID = 'map-aprs';
+const APRS_HALO_LAYER_ID = 'map-aprs-halo';
 const APRS_CIRCLE_LAYER_ID = 'map-aprs-circle';
+const APRS_SHAPE_LAYER_ID = 'map-aprs-shape';
 const APRS_LABEL_LAYER_ID = 'map-aprs-label';
 
 const MAP_INSPECTOR_HIT_LAYER_IDS = [
@@ -388,7 +403,27 @@ const aprsNowMs = ref(Date.now());
 
 let aprsNowTimer: ReturnType<typeof setInterval> | undefined;
 
-const allAprsFeatures = computed(() => mapAprsFeatures(heardAprsStations.value, aprsNowMs.value));
+const aprsTypeChipItems = computed(() =>
+  APRS_STATION_TYPES.map((key) => ({
+    key,
+    label: APRS_STATION_TYPE_LABEL[key],
+    shape: mapAprsTypeShape(key),
+  })),
+);
+
+const aprsTypeCounts = computed(() => aprsStationTypeCounts(heardAprsStations.value, aprsStationType));
+
+function aprsTypeShown(type: string): boolean {
+  return aprsStationTypeVisible(type as AprsStationType, pageSettings.value.aprsHiddenTypes);
+}
+
+const heardAprsStationsForMap = computed(() =>
+  heardAprsStations.value.filter((station) =>
+    aprsStationTypeVisible(aprsStationType(station), pageSettings.value.aprsHiddenTypes),
+  ),
+);
+
+const allAprsFeatures = computed(() => mapAprsFeatures(heardAprsStationsForMap.value, aprsNowMs.value));
 
 const aprsFeatureCollection = computed(() =>
   pageSettings.value.aprs ? allAprsFeatures.value : emptyFeatureCollection(allAprsFeatures.value),
@@ -969,21 +1004,34 @@ function ensureAprsLayers(instance: MapLibreMap, showSymbols: boolean): void {
     });
   }
 
+  ensureAprsMapMarkerImages(instance);
+  const aprsOutline = aprsMapMarkerOutlineColor(colorMode.value !== 'light');
+
+  if (!instance.getLayer(APRS_HALO_LAYER_ID)) {
+    instance.addLayer({
+      id: APRS_HALO_LAYER_ID,
+      type: 'circle',
+      source: APRS_SOURCE_ID,
+      paint: aprsStationSelectedHaloPaint(aprsOutline),
+    });
+  }
+
   if (!instance.getLayer(APRS_CIRCLE_LAYER_ID)) {
     instance.addLayer({
       id: APRS_CIRCLE_LAYER_ID,
+      type: 'circle',
+      source: APRS_SOURCE_ID,
+      paint: aprsStationCirclePaint(aprsOutline),
+    });
+  }
+
+  if (!instance.getLayer(APRS_SHAPE_LAYER_ID)) {
+    instance.addLayer({
+      id: APRS_SHAPE_LAYER_ID,
       type: 'symbol',
       source: APRS_SOURCE_ID,
-      layout: {
-        'icon-image': MAP_MARKER_IMAGE_IDS.aprsTriangle,
-        'icon-size': 1,
-        'icon-allow-overlap': true,
-      },
-      paint: {
-        'icon-color': aprsMarkerColorExpression(),
-        'icon-opacity': aprsStationStalePaintOpacity(),
-        ...MAP_SDF_ICON_HALO_PAINT,
-      },
+      layout: aprsMapMarkerShapeLayout(),
+      paint: aprsMapMarkerShapePaint(),
     });
   }
 
@@ -998,6 +1046,7 @@ function ensureAprsLayers(instance: MapLibreMap, showSymbols: boolean): void {
 
   if (listenersBound) {
     bindAprsLayerPointer(instance, APRS_CIRCLE_LAYER_ID);
+    bindAprsLayerPointer(instance, APRS_SHAPE_LAYER_ID);
     bindAprsLayerPointer(instance, APRS_LABEL_LAYER_ID);
   }
 }
@@ -1694,6 +1743,31 @@ function onResetLayers(): void {
   closeInspector();
 }
 
+function onAprsTypeToggle(key: string, enabled: boolean): void {
+  const type = key as AprsStationType;
+  const hidden = new Set(pageSettings.value.aprsHiddenTypes);
+
+  if (enabled) {
+    hidden.delete(type);
+  } else {
+    hidden.add(type);
+  }
+
+  pageSettings.value = {
+    ...pageSettings.value,
+    aprsHiddenTypes: [...hidden],
+  };
+  persistSettings();
+}
+
+function onResetAprsTypes(): void {
+  pageSettings.value = {
+    ...pageSettings.value,
+    aprsHiddenTypes: [],
+  };
+  persistSettings();
+}
+
 const plottedRepeaterCount = computed(() =>
   pageSettings.value.repeaters ? repeaterFeatureCollection.value.features.length : 0,
 );
@@ -1740,7 +1814,7 @@ const layerPlottableCounts = computed(() =>
     repeaters: allRepeaterFeatures.value.features.length,
     channels: allChannelFeatures.value.features.length,
     contacts: mapPlottedContactCount(allContactFeatures.value.features),
-    aprs: allAprsFeatures.value.features.length,
+    aprs: mapAprsFeatures(heardAprsStations.value, aprsNowMs.value).features.length,
     stations: allStationFeatures.value.features.length,
     trips: storedTripCount.value,
   }),
@@ -1951,11 +2025,32 @@ watch(usingEmptyStyle, () => {
     </template>
 
     <div class="flex h-full min-h-0 flex-col">
-      <ContentToolbar background="canvas" class="v4-map-layer-toolbar" data-test="map-layer-toolbar">
+      <ContentToolbar background="canvas" class="v4-map-layer-toolbar v4-map-layer-toolbar--stacked" data-test="map-layer-toolbar">
         <MapLayerChips :settings="pageSettings" :counts="layerPlottableCounts" @toggle="onLayerToggle" />
         <template #end>
           <MapStyleMenu />
           <UButton color="neutral" variant="link" size="sm" label="Reset layers" @click="onResetLayers" />
+        </template>
+      </ContentToolbar>
+      <ContentToolbar
+        v-if="pageSettings.aprs"
+        background="canvas"
+        class="v4-map-layer-toolbar shrink-0 border-t border-default"
+        data-test="map-aprs-type-toolbar"
+      >
+        <MapLayerChips
+          aria-label="APRS station types"
+          :items="aprsTypeChipItems"
+          :counts="aprsTypeCounts"
+          :pressed="aprsTypeShown"
+          @toggle="onAprsTypeToggle"
+        >
+          <template #leading>
+            <span class="pe-1 text-xs font-semibold text-muted">APRS types</span>
+          </template>
+        </MapLayerChips>
+        <template #end>
+          <UButton color="neutral" variant="link" size="sm" label="Reset types" @click="onResetAprsTypes" />
         </template>
       </ContentToolbar>
 

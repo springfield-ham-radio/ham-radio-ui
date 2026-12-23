@@ -1,5 +1,7 @@
 import type { MapPageLayerControlKey } from '~/utils/map-page-settings';
 
+import type { AprsStationType } from '~/utils/aprs-type-filter';
+
 export type MapMarkerShape =
   | 'repeater-diamond'
   | 'channel-ring'
@@ -8,6 +10,12 @@ export type MapMarkerShape =
   | 'station-home-pin'
   | 'station-other-pin'
   | 'aprs-triangle'
+  | 'aprs-type-mobile'
+  | 'aprs-type-fixed'
+  | 'aprs-type-wx'
+  | 'aprs-type-digi'
+  | 'aprs-type-igate'
+  | 'aprs-type-other'
   | 'trip-stop';
 
 const MAP_SHAPE_BY_LAYER: Record<MapPageLayerControlKey, MapMarkerShape> = {
@@ -21,4 +29,17 @@ const MAP_SHAPE_BY_LAYER: Record<MapPageLayerControlKey, MapMarkerShape> = {
 
 export function mapLayerShape(key: MapPageLayerControlKey): MapMarkerShape {
   return MAP_SHAPE_BY_LAYER[key];
+}
+
+const APRS_TYPE_SHAPE: Record<AprsStationType, MapMarkerShape> = {
+  mobile: 'aprs-type-mobile',
+  fixed: 'aprs-type-fixed',
+  wx: 'aprs-type-wx',
+  digi: 'aprs-type-digi',
+  igate: 'aprs-type-igate',
+  other: 'aprs-type-other',
+};
+
+export function mapAprsTypeShape(type: AprsStationType): MapMarkerShape {
+  return APRS_TYPE_SHAPE[type];
 }
