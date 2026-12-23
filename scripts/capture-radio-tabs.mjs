@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 const BASE = process.env.RADIO_TABS_SCREENSHOT_BASE ?? 'http://127.0.0.1:3456';
 const OUT = process.env.RADIO_TABS_SCREENSHOT_OUT ?? '/opt/cursor/artifacts';
 const COLOR_MODE_KEY = 'ham-radio-color-mode';
+const DRIVER_VIEWPORT = { width: 1440, height: 1100 };
 
 const DEV_OVERLAY_HIDE_CSS = `
   nuxt-devtools-anchor,
@@ -46,48 +47,73 @@ const shots = [
   {
     file: 'driver-settings',
     path: '/?fixture=driver-codec&tab=driver&driverTab=settings',
+    viewport: DRIVER_VIEWPORT,
     async prepare(page) {
-      await page.evaluate(() => localStorage.removeItem('ham-radio-driver-codec-view'));
-      await page.locator('[data-test="driver-settings-map"]').waitFor({ state: 'visible', timeout: 120_000 });
-      await page.getByText('6 copies', { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 });
-      await page.getByRole('button', { name: /^Copy 0$/ }).first().waitFor({ state: 'visible', timeout: 15_000 });
-      await page.locator('[data-test="driver-settings-map"]').evaluate((node) => {
-        node.scrollTop = 0;
-        node.closest('.min-h-0')?.scrollTo?.(0, 0);
-      });
-      const wxRow = page.getByRole('row', { name: /WX CH/i }).first();
-      if (await wxRow.count()) {
-        await wxRow.click();
-      }
+      await openDriverSettings(page);
+      await expectDriverElements(page, [
+        ['struct header', '[data-test="driver-struct-header"]', 'pm0'],
+        ['span line', '[data-test="driver-struct-header"]', '6 copies · stride 0x200 (512) · spans 0x0350–0x0D81'],
+        ['address marker', '[data-test="driver-address-marker"]', '▾ pm0 · Copy 0 0x0350'],
+        ['copy picker', '[data-test="driver-copy-picker"]', 'Copy 5'],
+        ['byte strip', '[data-test="driver-byte-strip"]', '+49'],
+        ['legend', '[data-test="driver-byte-legend"]', 'Reserved / padding'],
+        ['group by', '[data-test="driver-group-by"]', '50 fields · 45 with menu numbers · 2 reserved'],
+        ['type column', '[data-test="driver-field-table"]', 'u8 · enum'],
+      ]);
+      await scrollDriverPane(page, '[data-test="driver-settings-scroll"]', 'top');
     },
     measureDriverContrast: true,
-    fullPage: true,
+  },
+  {
+    file: 'driver-settings-selected',
+    path: '/?fixture=driver-codec&tab=driver&driverTab=settings',
+    viewport: { width: DRIVER_VIEWPORT.width, height: 1500 },
+    async prepare(page) {
+      await openDriverSettings(page);
+      const row = page.locator('[data-test="driver-field-table"] tr[data-field-id="pf1key"]').first();
+      await row.click();
+      await expectDriverElements(page, [
+        ['selected row', '[data-test="driver-field-table"] tr[aria-selected="true"]', 'WX CH'],
+        ['selected marker', '[data-test="driver-field-table"] tr[aria-selected="true"]', '◂ selected'],
+        ['selected byte', '[data-test="driver-byte-strip"] .v4-driver-byte-cell--selected', '+27'],
+      ]);
+      await scrollDriverPane(page, '[data-test="driver-settings-scroll"]', 'top');
+      await page.mouse.move(0, 0);
+    },
+    measureDriverContrast: true,
   },
   {
     file: 'driver-channels',
     path: '/?fixture=driver-codec&tab=driver&driverTab=channels',
+    viewport: DRIVER_VIEWPORT,
     async prepare(page) {
       await page.evaluate(() => localStorage.removeItem('ham-radio-driver-codec-view'));
       await page.locator('[data-test="driver-channels-map"]').waitFor({ state: 'visible', timeout: 120_000 });
-      await page.getByText('PTOWNV', { exact: false }).first().waitFor({ state: 'visible', timeout: 30_000 });
-      await page.getByText('145.150', { exact: false }).first().waitFor({ state: 'visible', timeout: 15_000 });
+      await page.locator('[data-test="driver-field-table"] tr[data-field-id="duplex"]').first().click();
+      await expectDriverElements(page, [
+        ['record header', '[data-test="driver-record-header"]', 'Ch 001'],
+        ['record name', '[data-test="driver-record-header"]', 'PTOWNV'],
+        ['in use badge', '[data-test="driver-record-header"]', 'In use'],
+        ['summary receive', '[data-test="driver-channel-summary"]', '145.150 MHz'],
+        ['summary tone', '[data-test="driver-channel-summary"]', 'None'],
+        ['flags strip', '[data-test="driver-byte-strip"]', 'flags (2 B)'],
+        ['channels strip', '[data-test="driver-byte-strip"]', 'channels (16 B)'],
+        ['names strip', '[data-test="driver-byte-strip"]', 'names (8 B)'],
+        ['bit view', '[data-test="driver-bit-view"]', 'Byte +6 · 0x1716'],
+        ['records count', '.v4-driver-codec-rail', '1 used / 1032'],
+      ]);
+      await scrollDriverPane(page, '[data-test="driver-channels-scroll"]', 'top');
+      await page.mouse.move(0, 0);
     },
     measureDriverContrast: true,
-    fullPage: true,
   },
   {
     file: 'driver-settings-empty',
     path: '/?fixture=driver-codec&driverEmpty=1&tab=driver&driverTab=settings',
+    viewport: DRIVER_VIEWPORT,
     async prepare(page) {
-      await page.evaluate(() => localStorage.removeItem('ham-radio-driver-codec-view'));
-      const empty = page.locator('[data-test="driver-settings-empty"]');
-      const map = page.locator('[data-test="driver-settings-map"]');
-      await Promise.race([
-        empty.waitFor({ state: 'visible', timeout: 120_000 }),
-        map.waitFor({ state: 'visible', timeout: 120_000 }),
-      ]);
+      await page.locator('[data-test="driver-settings-empty"]').waitFor({ state: 'visible', timeout: 120_000 });
     },
-    fullPage: true,
   },
   {
     file: 'radio-tabs-cat',
@@ -218,50 +244,98 @@ const sessionShots = [
 
 const SESSION_OVERLAY_HEIGHT_PX = 260;
 
+async function openDriverSettings(page) {
+  await page.evaluate(() => localStorage.removeItem('ham-radio-driver-codec-view'));
+  await page.locator('[data-test="driver-settings-map"]').waitFor({ state: 'visible', timeout: 120_000 });
+  await page.locator('[data-test="driver-field-table"] tr[data-field-id="pf1key"]').first().waitFor({ timeout: 30_000 });
+}
+
+/** Fails the shot unless each `[name, selector, text]` element is visible and contains `text`. */
+async function expectDriverElements(page, checks) {
+  for (const [name, selector, text] of checks) {
+    const node = page.locator(selector).filter({ hasText: text }).first();
+    try {
+      await node.waitFor({ state: 'visible', timeout: 15_000 });
+    } catch {
+      throw new Error(`${name}: no visible ${selector} containing "${text}"`);
+    }
+  }
+}
+
+async function scrollDriverPane(page, selector, where) {
+  await page.locator(selector).first().evaluate((node, edge) => {
+    node.scrollTop = edge === 'top' ? 0 : node.scrollHeight;
+  }, where);
+}
+
 async function hideDevOverlays(page) {
   await page.addStyleTag({ content: DEV_OVERLAY_HIDE_CSS });
 }
 
-/** WCAG relative luminance (sRGB). */
-function relativeLuminance([r, g, b]) {
-  const channel = (value) => {
-    const scaled = value / 255;
-    return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
-  };
-
-  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-}
-
-function contrastRatio(fg, bg) {
-  const l1 = relativeLuminance(fg);
-  const l2 = relativeLuminance(bg);
-  const lighter = Math.max(l1, l2);
-  const darker = Math.min(l1, l2);
-  return (lighter + 0.05) / (darker + 0.05);
-}
-
-function parseCssColor(css) {
-  const match = css.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
-  if (!match) {
-    return undefined;
-  }
-
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
-}
-
-async function measureDriverCellContrast(page) {
+/**
+ * Border and text pairs on the driver map, each resolved to sRGB in the page (canvas handles
+ * oklch and color-mix) and composited over the first opaque ancestor background.
+ */
+async function measureDriverContrast(page) {
   return page.evaluate(() => {
-    const cell = document.querySelector('.v4-driver-byte-cell');
-    if (!cell) {
-      return undefined;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const rgba = (color) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = '#000';
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const over = (top, bottom) => top.slice(0, 3).map((c, i) => c * top[3] + bottom[i] * (1 - top[3]));
+    const surface = (node) => {
+      const layers = [];
+      for (let el = node; el; el = el.parentElement) {
+        const color = rgba(getComputedStyle(el).backgroundColor);
+        if (color[3] > 0) {
+          layers.push(color);
+          if (color[3] >= 1) {
+            break;
+          }
+        }
+      }
+      let result = [255, 255, 255];
+      for (const layer of layers.reverse()) {
+        result = over(layer, result);
+      }
+      return result;
+    };
+    const luminance = (rgb) => {
+      const [r, g, b] = rgb.map((c) => {
+        const v = c / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (fg, bg) => {
+      const [hi, lo] = [luminance(fg), luminance(bg)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const pairs = [];
+    const add = (target, node, fgColor, bgNode) => {
+      const bg = surface(bgNode);
+      const fg = over(rgba(fgColor), bg);
+      pairs.push({ target, ratio: Number(ratio(fg, bg).toFixed(2)), fg: fg.map(Math.round), bg: bg.map(Math.round) });
+    };
+    const cell = document.querySelector('.v4-driver-byte-cell:not(.v4-driver-byte-cell--selected)');
+    if (cell) {
+      add('byte cell border / cell', cell, getComputedStyle(cell).borderTopColor, cell);
+      add('byte cell border / strip', cell, getComputedStyle(cell).borderTopColor, cell.parentElement);
     }
-
-    const style = getComputedStyle(cell);
-    const borderColor = style.borderColor;
-    const background = style.backgroundColor;
-    const fg = borderColor;
-    const bg = background;
-    return { borderColor: fg, background: bg };
+    const chip = document.querySelector('[data-test="driver-menu-chip"]');
+    if (chip) {
+      add('menu chip border / row', chip, getComputedStyle(chip).borderTopColor, chip.parentElement);
+      add('menu chip text / chip', chip, getComputedStyle(chip).color, chip);
+    }
+    return pairs;
   });
 }
 
@@ -335,11 +409,14 @@ await mkdir(OUT, { recursive: true });
 
 const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
 const failures = [];
-/** @type {{ file: string; scheme: string; ratio: number; colors: { borderColor: string; background: string } }[]} */
+/** @type {{ file: string; scheme: string; target: string; ratio: number; fg: number[]; bg: number[] }[]} */
 const driverContrastLog = [];
 
 async function captureShot(context, shot, scheme, session) {
   const page = await context.newPage();
+  if (shot.viewport) {
+    await page.setViewportSize(shot.viewport);
+  }
   const outPath = `${OUT}/${shot.file}-${scheme}.png`;
   const problems = [];
 
@@ -377,20 +454,16 @@ async function captureShot(context, shot, scheme, session) {
         await shot.prepare(page);
       }
       if (shot.measureDriverContrast) {
-        const colors = await measureDriverCellContrast(page);
-        if (!colors) {
-          problems.push('driver contrast: no .v4-driver-byte-cell found');
-        } else {
-          const fg = parseCssColor(colors.borderColor);
-          const bg = parseCssColor(colors.background);
-          if (!fg || !bg) {
-            problems.push(`driver contrast: could not parse ${JSON.stringify(colors)}`);
-          } else {
-            const ratio = contrastRatio(fg, bg);
-            driverContrastLog.push({ file: shot.file, scheme, ratio: Number(ratio.toFixed(2)), colors });
-            if (ratio < 3) {
-              problems.push(`driver contrast: ${ratio.toFixed(2)} < 3 (${JSON.stringify(colors)})`);
-            }
+        const pairs = await measureDriverContrast(page);
+        for (const target of ['byte cell border / cell', 'byte cell border / strip', 'menu chip border / row', 'menu chip text / chip']) {
+          const pair = pairs.find((entry) => entry.target === target);
+          if (!pair) {
+            problems.push(`driver contrast: ${target} not found`);
+            continue;
+          }
+          driverContrastLog.push({ file: shot.file, scheme, ...pair });
+          if (pair.ratio < 3) {
+            problems.push(`driver contrast: ${target} ${pair.ratio} < 3 (${JSON.stringify(pair)})`);
           }
         }
       }
@@ -419,7 +492,7 @@ async function captureShot(context, shot, scheme, session) {
   if (session && header) {
     await page.screenshot({ path: outPath, clip: await sessionHeaderClip(page, Boolean(shot.overlay)) });
   } else {
-    await page.screenshot({ path: outPath, fullPage: shot.fullPage === true });
+    await page.screenshot({ path: outPath, fullPage: false });
   }
 
   if (problems.length > 0) {
@@ -495,6 +568,9 @@ async function readRealHeaders(page) {
 
 async function captureRealShot(context, shot, scheme) {
   const page = await context.newPage();
+  if (shot.viewport) {
+    await page.setViewportSize(shot.viewport);
+  }
   const outPath = `${OUT}/${shot.file}-${scheme}.png`;
   const problems = [];
 
@@ -650,7 +726,9 @@ for (const scheme of ['dark', 'light']) {
 await browser.close();
 
 if (driverContrastLog.length > 0) {
-  console.log('DRIVER_CONTRAST', JSON.stringify(driverContrastLog, null, 2));
+  for (const entry of driverContrastLog) {
+    console.log('DRIVER_CONTRAST', entry.file, entry.scheme, entry.target, entry.ratio, `fg=rgb(${entry.fg})`, `bg=rgb(${entry.bg})`);
+  }
 }
 
 if (failures.length > 0) {
