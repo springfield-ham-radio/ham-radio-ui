@@ -2,71 +2,122 @@
 import type { CodecStructView } from '~/utils/codec-display';
 import { codecStructInstanceAddress, formatCodecAddress } from '~/utils/codec-display';
 
+const MAX_DRAWN_INSTANCES = 64;
+
 const props = defineProps<{
   structs: readonly CodecStructView[];
   selectedStructId?: string;
-  selectedCopyIndex?: number;
-  selectedChannelIndex?: number;
-  channelStructIds?: readonly string[];
+  /** Copy index within the selected struct, or the record index ticked in every struct. */
+  selectedIndex: number;
+  /** Tick `selectedIndex` in every struct (channel records) instead of only the selected struct. */
+  tickEvery?: boolean;
+  markerLabel?: string;
   caption?: string;
-  rangeStart: number;
-  rangeEnd: number;
 }>();
 
 const emit = defineEmits<{
   selectStruct: [structId: string];
 }>();
 
-const span = computed(() => Math.max(props.rangeEnd - props.rangeStart + 1, 1));
+const rangeStart = computed(() => Math.min(...props.structs.map((struct) => struct.span.start)));
+const rangeEnd = computed(() => Math.max(...props.structs.map((struct) => struct.span.end)));
+const span = computed(() => Math.max(rangeEnd.value - rangeStart.value + 1, 1));
 
-function percentFor(start: number, end: number): string {
-  return `${((end - start + 1) / span.value) * 100}%`;
+function percent(value: number): number {
+  return (value / span.value) * 100;
 }
 
-function offsetFor(start: number): string {
-  return `${((start - props.rangeStart) / span.value) * 100}%`;
+interface Band {
+  key: string;
+  structId: string;
+  left: number;
+  width: number;
+  selected: boolean;
+  title: string;
 }
 
-function structBands(struct: CodecStructView): Array<{ start: number; end: number; copy: number }> {
-  const bands: Array<{ start: number; end: number; copy: number }> = [];
-
-  for (let copy = 0; copy < struct.count; copy += 1) {
-    const start = codecStructInstanceAddress(struct, copy);
-    const end = start + Math.max(struct.layout.recordSize, 1) - 1;
-    bands.push({ start, end, copy });
-  }
-
-  return bands;
+function instanceBand(struct: CodecStructView, index: number): { start: number; end: number } {
+  const start = codecStructInstanceAddress(struct, index);
+  return { start, end: start + Math.max(struct.layout.recordSize, 1) - 1 };
 }
 
-function markerLabel(struct: CodecStructView, copy: number): string {
-  const start = codecStructInstanceAddress(struct, copy);
-  return `${struct.id} · ${formatCodecAddress(start)}`;
-}
+const bands = computed<Band[]>(() =>
+  props.structs.flatMap((struct) => {
+    const isSelectedStruct = struct.id === props.selectedStructId;
+
+    if (struct.count > MAX_DRAWN_INSTANCES) {
+      return [
+        {
+          key: `${struct.id}-span`,
+          structId: struct.id,
+          left: percent(struct.span.start - rangeStart.value),
+          width: percent(struct.span.end - struct.span.start + 1),
+          selected: isSelectedStruct,
+          title: `${struct.id} · ${formatCodecAddress(struct.span.start)}–${formatCodecAddress(struct.span.end)}`,
+        },
+      ];
+    }
+
+    return Array.from({ length: struct.count }, (_, index) => {
+      const band = instanceBand(struct, index);
+
+      return {
+        key: `${struct.id}-${index}`,
+        structId: struct.id,
+        left: percent(band.start - rangeStart.value),
+        width: percent(band.end - band.start + 1),
+        selected: isSelectedStruct && (props.tickEvery || index === props.selectedIndex),
+        title: `${struct.id}${struct.count > 1 ? `[${index}]` : ''} · ${formatCodecAddress(band.start)}`,
+      };
+    });
+  }),
+);
+
+const ticks = computed(() => {
+  const targets = props.tickEvery
+    ? props.structs
+    : props.structs.filter((struct) => struct.id === props.selectedStructId);
+
+  return targets
+    .filter((struct) => props.selectedIndex >= 0 && props.selectedIndex < struct.count)
+    .map((struct) => {
+      const band = instanceBand(struct, props.selectedIndex);
+      return { key: struct.id, left: percent(band.start - rangeStart.value), address: band.start };
+    });
+});
+
+const markerLeft = computed(() => Math.min(ticks.value[0]?.left ?? 0, 80));
 </script>
 
 <template>
-  <div>
-    <p class="mb-1.5 text-xs font-medium text-muted">Address map</p>
+  <div data-test="driver-address-map">
+    <p class="mb-1 text-xs font-medium text-muted">Address map</p>
+    <p
+      v-if="markerLabel && ticks.length > 0"
+      class="relative h-4 font-mono text-[10px] whitespace-nowrap text-highlighted"
+      data-test="driver-address-marker"
+    >
+      <span class="absolute" :style="{ left: `${markerLeft}%` }">▾ {{ markerLabel }}</span>
+    </p>
     <div class="relative h-10 overflow-hidden rounded-lg bg-elevated ring-1 ring-default">
-      <template v-for="struct in structs" :key="struct.id">
-        <button
-          v-for="band in structBands(struct)"
-          :key="`${struct.id}-${band.copy}`"
-          type="button"
-          class="absolute top-1 bottom-1 rounded-sm ring-1 transition-colors"
-          :class="
-            struct.id === selectedStructId &&
-            (selectedCopyIndex === undefined || selectedCopyIndex === band.copy) &&
-            (selectedChannelIndex === undefined || selectedChannelIndex === band.copy)
-              ? 'bg-primary/35 ring-primary/50'
-              : 'bg-primary/15 ring-primary/20 hover:bg-primary/25'
-          "
-          :style="{ left: offsetFor(band.start), width: percentFor(band.start, band.end) }"
-          :title="markerLabel(struct, band.copy)"
-          @click="emit('selectStruct', struct.id)"
-        />
-      </template>
+      <button
+        v-for="band in bands"
+        :key="band.key"
+        type="button"
+        class="absolute top-1 bottom-1 rounded-sm ring-1 transition-colors"
+        :class="band.selected ? 'bg-primary/40 ring-primary' : 'bg-primary/15 ring-primary/25 hover:bg-primary/25'"
+        :style="{ left: `${band.left}%`, width: `max(${band.width}%, 2px)` }"
+        :title="band.title"
+        :aria-label="band.title"
+        @click="emit('selectStruct', band.structId)"
+      />
+      <span
+        v-for="tick in ticks"
+        :key="`tick-${tick.key}`"
+        class="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-primary"
+        :style="{ left: `${tick.left}%` }"
+        :title="formatCodecAddress(tick.address)"
+      />
     </div>
     <p class="mt-1 flex justify-between font-mono text-[10px] text-muted">
       <span>{{ formatCodecAddress(rangeStart) }}</span>

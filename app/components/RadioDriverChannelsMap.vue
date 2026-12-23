@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import type { RadioMemoryConfig, RadioMemoryMap, RadioSettings } from '@springfield/ham-radio-api';
-import { describeMemoryMap, codecStructInstanceAddress, formatCodecAddress } from '~/utils/codec-display';
+import { codecStructInstanceAddress, describeMemoryMap, formatCodecAddress } from '~/utils/codec-display';
 import {
   buildChannelRailRows,
   buildGoToItems,
+  buildStructRailRows,
   channelBindingsDecoded,
+  channelBoundStructs,
+  channelRecordCount,
   channelRecordFieldRows,
-  channelSummaryFromProgram,
+  channelRecordUsed,
+  channelSummaryCards,
+  driverBitView,
+  filterChannelRailRows,
   recordByteCells,
-  searchDriverCodec,
+  type DriverFieldRow,
 } from '~/utils/codec-driver-view';
 
 const props = defineProps<{
@@ -18,14 +24,44 @@ const props = defineProps<{
   memoryConfig?: RadioMemoryConfig;
 }>();
 
-const described = computed(() => describeMemoryMap(props.memoryMap));
-const channels = computed(() => channelBindingsDecoded(props.memoryMap, props.decoded));
-const usedOnly = ref(true);
-const recordIndex = ref(1);
-const selectedFieldId = ref<string>();
+interface FieldRef {
+  structId: string;
+  fieldId: string;
+}
 
-const railRows = computed(() => buildChannelRailRows(props.memoryMap, channels.value, usedOnly.value, props.decoded));
-const goToItems = computed(() => buildGoToItems(props.memoryMap, channels.value));
+const described = computed(() => describeMemoryMap(props.memoryMap));
+const channelStructs = computed(() => channelBoundStructs(described.value));
+const structRailRows = computed(() =>
+  buildStructRailRows({ ...described.value, structs: channelStructs.value }),
+);
+const channels = computed(() => channelBindingsDecoded(props.memoryMap, props.decoded));
+const recordCount = computed(() => channelRecordCount(props.memoryMap));
+const usedOnly = ref(true);
+const recordQuery = ref('');
+const selected = ref<FieldRef>();
+const hovered = ref<FieldRef>();
+const selectedRailStructId = ref<string>();
+
+const allRows = computed(() => buildChannelRailRows(props.memoryMap, channels.value, false, props.decoded));
+const usedCount = computed(() => allRows.value.filter((row) => row.used).length);
+const railRows = computed(() =>
+  filterChannelRailRows(usedOnly.value ? allRows.value.filter((row) => row.used) : allRows.value, recordQuery.value),
+);
+const goToItems = computed(() => buildGoToItems(props.memoryMap));
+
+const recordIndex = ref(allRows.value.find((row) => row.used)?.index ?? 0);
+
+watch(
+  () => props.decoded,
+  () => {
+    if (!channelRecordUsed(props.memoryMap, props.decoded, recordIndex.value)) {
+      recordIndex.value = allRows.value.find((row) => row.used)?.index ?? recordIndex.value;
+    }
+  },
+);
+
+const recordUsed = computed(() => channelRecordUsed(props.memoryMap, props.decoded, recordIndex.value));
+
 const fieldRows = computed(() =>
   channelRecordFieldRows({
     memoryMap: props.memoryMap,
@@ -33,137 +69,145 @@ const fieldRows = computed(() =>
     decoded: props.decoded,
     contents: props.contents,
     memoryConfig: props.memoryConfig,
-    selectedFieldId: selectedFieldId.value,
   }),
 );
 
-const summary = computed(() => channelSummaryFromProgram(props.memoryMap, channels.value, recordIndex.value));
+const summary = computed(() => channelSummaryCards(props.memoryMap, channels.value, recordIndex.value));
 
-const channelStructs = computed(() =>
-  described.value.structs.filter((struct) => struct.role === 'records' || struct.role === 'flags' || struct.role === 'names'),
+const strips = computed(() =>
+  channelStructs.value.map((struct) => ({
+    struct,
+    cells: recordByteCells({
+      struct,
+      copyIndex: recordIndex.value,
+      contents: props.contents,
+      memoryConfig: props.memoryConfig,
+      selectedFieldId: selected.value?.structId === struct.id ? selected.value.fieldId : undefined,
+      linkedFieldId: hovered.value?.structId === struct.id ? hovered.value.fieldId : undefined,
+    }),
+  })),
 );
 
-function byteStrip(structId: string) {
-  const struct = described.value.structs.find((entry) => entry.id === structId);
+const bitView = computed(() => {
+  const strip = strips.value.find((entry) => entry.struct.id === selected.value?.structId);
 
-  if (!struct) {
-    return [];
-  }
-
-  return recordByteCells({
-    struct,
-    copyIndex: recordIndex.value,
-    contents: props.contents,
-    memoryConfig: props.memoryConfig,
-    selectedFieldId: selectedFieldId.value,
-  });
-}
-
-const selectedEntry = computed(() => channels.value.find((entry) => entry.channelNumber === recordIndex.value));
-const selectedName = computed(() => {
-  const channel = selectedEntry.value?.radioChannel;
-  return channel && typeof channel !== 'string' ? channel.name : '';
+  return strip
+    ? driverBitView({
+        struct: strip.struct,
+        copyIndex: recordIndex.value,
+        fieldId: selected.value?.fieldId,
+        cells: strip.cells,
+      })
+    : undefined;
 });
+
+const selectedName = computed(() => {
+  const entry = channels.value.find((channel) => channel.channelNumber === recordIndex.value);
+  const channel = entry?.radioChannel;
+  return channel && typeof channel !== 'string' ? channel.name?.trim() : '';
+});
+
+const recordLabel = computed(() => String(recordIndex.value).padStart(3, '0'));
 
 const addressSubtitle = computed(() => {
-  const bindings = props.memoryMap.channelBindings;
-  if (!bindings) {
-    return '';
-  }
+  const parts = channelStructs.value.map(
+    (struct) => `${struct.id} ${formatCodecAddress(codecStructInstanceAddress(struct, recordIndex.value))}`,
+  );
+  const strides = channelStructs.value.map((struct) => struct.stride ?? struct.layout.recordSize).join(' / ');
 
-  const parts = [
-    bindings.records,
-    bindings.extras,
-    bindings.names,
-  ]
-    .filter(Boolean)
-    .map((structId) => {
-      const struct = described.value.structs.find((entry) => entry.id === structId);
-      if (!struct) {
-        return '';
-      }
-
-      const address = formatCodecAddress(codecStructInstanceAddress(struct, recordIndex.value));
-      return `${structId} ${address}`;
-    })
-    .filter(Boolean);
-
-  return `${parts.join(' · ')} · record index ${recordIndex.value}`;
+  return `${parts.join(' · ')} · record index ${recordIndex.value} · stride ${strides}`;
 });
 
-function onByteSelect(structId: string, offset: number) {
-  const struct = described.value.structs.find((entry) => entry.id === structId);
-  const slot = struct?.layout.slots.find((entry) => {
-    if (entry.bitWidth !== undefined) {
-      return entry.offset === offset;
-    }
-
-    return offset >= entry.offset && offset < entry.offset + entry.size;
-  });
-
-  selectedFieldId.value = slot?.id;
+function selectRecord(index: number): void {
+  recordIndex.value = Math.min(Math.max(index, 0), Math.max(recordCount.value - 1, 0));
 }
 
-function onSearch(query: string) {
-  const hit = searchDriverCodec({ memoryMap: props.memoryMap, view: described.value, query })[0];
+function onSelectOffset(structId: string, offset: number): void {
+  const fieldId = strips.value.find((entry) => entry.struct.id === structId)?.cells.find((cell) => cell.offset === offset)?.fieldId;
+  selected.value = fieldId ? { structId, fieldId } : undefined;
+}
 
-  if (!hit || hit.copyIndex === undefined) {
+function onSelectRow(row: DriverFieldRow): void {
+  selected.value = { structId: row.structId, fieldId: row.slot.id };
+}
+
+function onHoverRow(row: DriverFieldRow | undefined): void {
+  hovered.value = row ? { structId: row.structId, fieldId: row.slot.id } : undefined;
+}
+
+function onRecordSearch(query: string): void {
+  recordQuery.value = query;
+  const address = Number.parseInt(query.trim().replace(/^0x/i, ''), 16);
+
+  if (!/^0x/i.test(query.trim()) || Number.isNaN(address)) {
     return;
   }
 
-  recordIndex.value = hit.copyIndex;
-  selectedFieldId.value = hit.fieldId;
+  for (const struct of channelStructs.value) {
+    const stride = struct.stride ?? struct.layout.recordSize;
+    const index = Math.floor((address - struct.seek) / Math.max(stride, 1));
+
+    if (index >= 0 && index < struct.count) {
+      recordQuery.value = '';
+      usedOnly.value = false;
+      selectRecord(index);
+      return;
+    }
+  }
 }
 </script>
 
 <template>
   <div class="flex min-h-0 flex-1 gap-3 overflow-hidden" data-test="driver-channels-map">
-    <div class="flex min-h-0 shrink-0 flex-col gap-3">
+    <aside class="v4-driver-codec-rail flex min-h-0 shrink-0 flex-col gap-3 border-e border-default pe-3">
       <RadioDriverCodecRail
         title="Channel structs"
-        :count-label="String(channelStructs.length)"
-        search-placeholder="Struct or address"
-        :struct-rows="channelStructs.map((struct) => ({
-          id: struct.id,
-          seek: struct.seek,
-          seekLabel: formatCodecAddress(struct.seek),
-          summary: `${struct.count}×${struct.layout.recordSize} B`,
-          roleLabel: struct.role,
-        }))"
+        :count-label="String(structRailRows.length)"
+        :struct-rows="structRailRows"
+        :selected-struct-id="selectedRailStructId"
+        @update:selected-struct-id="selectedRailStructId = $event"
       />
       <RadioDriverCodecRail
         title="Records"
-        :count-label="`${railRows.length} / ${channels.length}`"
-        search-placeholder="Name, number, or address"
+        :count-label="`${usedCount} used / ${recordCount}`"
+        search-placeholder="Name, number, or 0x address"
         :channel-rows="railRows"
         :selected-channel-index="recordIndex"
         :used-only="usedOnly"
         show-used-toggle
-        :show-go-to="goToItems.length > 0"
         :go-to-items="goToItems"
-        @update:selected-channel-index="recordIndex = $event"
+        grow
+        @update:selected-channel-index="selectRecord"
         @update:used-only="usedOnly = $event"
-        @go-to="recordIndex = $event"
-        @search="onSearch"
+        @go-to="selectRecord"
+        @search="onRecordSearch"
       />
-    </div>
+    </aside>
 
-    <div class="min-h-0 flex-1 overflow-auto">
+    <div class="min-h-0 flex-1 overflow-auto pe-1" data-test="driver-channels-scroll">
       <RadioDriverCodecAddressMap
         :structs="channelStructs"
-        :selected-channel-index="recordIndex"
-        caption="channel record ticks per struct"
-        :range-start="Math.min(...channelStructs.map((struct) => struct.span.start))"
-        :range-end="Math.max(...channelStructs.map((struct) => struct.span.end))"
+        :selected-index="recordIndex"
+        :selected-struct-id="selectedRailStructId"
+        tick-every
+        :marker-label="`Ch ${recordLabel} in each`"
+        caption="channel structs · selected record ticked in each"
       />
 
       <div class="mt-3 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-start justify-between gap-2" data-test="driver-record-header">
           <div>
-            <h3 class="text-sm font-semibold text-highlighted">
-              Ch {{ String(recordIndex).padStart(3, '0') }} · {{ selectedName || 'no name' }}
+            <h3 class="flex items-center gap-2 text-sm font-semibold text-highlighted">
+              <span class="font-mono">Ch {{ recordLabel }}</span>
+              <span>· {{ selectedName || (recordUsed ? 'no name' : '—') }}</span>
+              <UBadge
+                :color="recordUsed ? 'success' : 'neutral'"
+                variant="subtle"
+                size="sm"
+                :label="recordUsed ? 'In use' : 'Empty'"
+              />
             </h3>
-            <p class="font-mono text-xs text-muted">{{ addressSubtitle }}</p>
+            <p class="font-mono text-xs text-muted tabular-nums">{{ addressSubtitle }}</p>
           </div>
           <div class="flex items-center gap-1">
             <UButton
@@ -171,43 +215,67 @@ function onSearch(query: string) {
               size="xs"
               color="neutral"
               variant="outline"
-              aria-label="Previous channel"
-              @click="recordIndex = Math.max(0, recordIndex - 1)"
+              aria-label="Previous record"
+              :disabled="recordIndex <= 0"
+              @click="selectRecord(recordIndex - 1)"
             />
-            <span class="min-w-16 text-center font-mono text-xs tabular-nums">{{ String(recordIndex).padStart(3, '0') }}</span>
+            <span class="min-w-12 text-center font-mono text-xs tabular-nums">{{ recordLabel }}</span>
             <UButton
               icon="i-lucide-chevron-right"
               size="xs"
               color="neutral"
               variant="outline"
-              aria-label="Next channel"
-              @click="recordIndex = Math.min((channels.length || 1) - 1, recordIndex + 1)"
+              aria-label="Next record"
+              :disabled="recordIndex >= recordCount - 1"
+              @click="selectRecord(recordIndex + 1)"
             />
           </div>
         </div>
 
-        <div class="grid gap-2 sm:grid-cols-3">
-          <div v-for="(value, key) in summary" :key="key" class="rounded-lg bg-elevated px-2 py-1.5 text-xs ring-1 ring-default">
-            <p class="text-muted">{{ key }}</p>
-            <p class="font-medium text-highlighted">{{ value }}</p>
+        <div v-if="summary.length > 0" class="grid gap-2 sm:grid-cols-3 xl:grid-cols-4" data-test="driver-channel-summary">
+          <div
+            v-for="card in summary"
+            :key="card.label"
+            class="rounded-lg bg-elevated px-2 py-1.5 text-xs ring-1 ring-default"
+          >
+            <p class="text-muted">{{ card.label }}</p>
+            <p class="font-medium text-highlighted tabular-nums">
+              {{ card.value }}
+              <span v-if="card.menu" class="v4-driver-menu-chip ms-1 rounded px-1 text-[10px] font-normal">{{ card.menu }}</span>
+            </p>
           </div>
         </div>
 
-        <div class="grid gap-3 lg:grid-cols-3">
+        <div class="flex flex-wrap gap-4">
           <RadioDriverCodecByteStrip
-            v-for="struct in channelStructs"
-            :key="struct.id"
-            :title="`${struct.id} (${struct.layout.recordSize} B)`"
-            :cells="byteStrip(struct.id)"
-            @select-offset="(offset) => onByteSelect(struct.id, offset)"
+            v-for="strip in strips"
+            :key="strip.struct.id"
+            :title="`${strip.struct.id} (${strip.struct.layout.recordSize} B)`"
+            :subtitle="formatCodecAddress(codecStructInstanceAddress(strip.struct, recordIndex))"
+            :cells="strip.cells"
+            @select-offset="(offset) => onSelectOffset(strip.struct.id, offset)"
           />
         </div>
+        <RadioDriverCodecByteLegend />
+
+        <RadioDriverCodecBitView
+          v-if="bitView && selected"
+          :offset="bitView.offset"
+          :address="bitView.address"
+          :byte-hex="bitView.byteHex"
+          :byte-value="bitView.byteValue"
+          :slots="bitView.slots"
+          :selected-field-id="selected.fieldId"
+          @select-field="selected = { structId: selected!.structId, fieldId: $event }"
+        />
 
         <RadioDriverCodecFieldTable
           :rows="fieldRows"
-          :selected-field-id="selectedFieldId"
+          :selected-field-id="selected?.fieldId"
+          :selected-struct-id="selected?.structId"
           group-sections
-          @select-field="selectedFieldId = $event"
+          @select-field="onSelectRow"
+          @hover-field="onHoverRow"
         />
       </div>
     </div>

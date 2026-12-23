@@ -5,11 +5,13 @@ import { formatCodecAddress } from '~/utils/codec-display';
 const props = defineProps<{
   rows: readonly DriverFieldRow[];
   selectedFieldId?: string;
+  selectedStructId?: string;
   groupSections?: boolean;
 }>();
 
 const emit = defineEmits<{
-  selectField: [fieldId: string];
+  selectField: [row: DriverFieldRow];
+  hoverField: [row: DriverFieldRow | undefined];
 }>();
 
 const sections = computed(() => {
@@ -27,19 +29,25 @@ const sections = computed(() => {
 
   return [...grouped.entries()].map(([id, rows]) => ({ id, label: id, rows }));
 });
+
+function isSelected(row: DriverFieldRow): boolean {
+  return (
+    row.slot.id === props.selectedFieldId &&
+    (props.selectedStructId === undefined || row.structId === props.selectedStructId)
+  );
+}
 </script>
 
 <template>
-  <div class="overflow-x-auto">
+  <div class="overflow-x-auto" data-test="driver-field-table">
     <template v-for="section in sections" :key="section.id">
-      <p v-if="section.label" class="mb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
+      <p v-if="section.label" class="mb-1 font-mono text-[11px] font-semibold tracking-wide text-muted uppercase">
         {{ section.label }}
       </p>
-      <table class="mb-4 w-full border-collapse text-left text-xs">
+      <table class="mb-4 w-full border-collapse text-left text-xs tabular-nums" @mouseleave="emit('hoverField', undefined)">
         <thead>
           <tr class="text-[11px] text-muted">
-            <th class="py-1 pr-2 font-medium">Offset</th>
-            <th class="py-1 pr-2 font-medium">Address</th>
+            <th class="py-1 pr-2 font-medium">Offset · address</th>
             <th class="py-1 pr-2 font-medium">Bytes</th>
             <th class="py-1 pr-2 font-medium">Field</th>
             <th class="py-1 pr-2 font-medium">Label</th>
@@ -53,37 +61,45 @@ const sections = computed(() => {
         <tbody>
           <tr
             v-for="row in section.rows"
-            :key="`${row.section}-${row.slot.id}`"
+            :key="`${row.structId}-${row.slot.id}`"
             class="cursor-pointer border-t border-default"
-            :class="
-              row.slot.id === selectedFieldId
-                ? 'bg-primary/10 text-highlighted'
-                : row.reservedUnlabeled
-                  ? 'text-muted'
-                  : 'text-highlighted'
-            "
-            @click="emit('selectField', row.slot.id)"
-            @mouseenter="emit('selectField', row.slot.id)"
+            :class="[
+              isSelected(row) ? 'bg-primary/10 text-highlighted' : row.reserved ? 'text-muted' : 'text-highlighted',
+            ]"
+            :aria-selected="isSelected(row)"
+            :data-field-id="row.slot.id"
+            @click="emit('selectField', row)"
+            @mouseenter="emit('hoverField', row)"
           >
-            <td class="py-1 pr-2 font-mono tabular-nums">{{ row.offsetLabel }}</td>
-            <td class="py-1 pr-2 font-mono tabular-nums">{{ formatCodecAddress(row.address) }}</td>
-            <td class="py-1 pr-2 tabular-nums">{{ row.bytesLabel }}</td>
-            <td class="py-1 pr-2 font-mono">{{ row.slot.id }}</td>
-            <td class="py-1 pr-2">{{ row.label }}</td>
+            <td class="py-1 pr-2 font-mono whitespace-nowrap">
+              {{ row.offsetLabel }} · {{ formatCodecAddress(row.address) }}
+            </td>
+            <td class="py-1 pr-2 whitespace-nowrap">{{ row.bytesLabel }}</td>
+            <td class="py-1 pr-2 font-mono whitespace-nowrap">
+              {{ row.slot.id }}<span v-if="isSelected(row)" class="ms-1 text-primary">◂ selected</span>
+            </td>
             <td class="py-1 pr-2">
+              <span v-if="row.labelSource === 'ui'">{{ row.label }}</span>
+              <span
+                v-else-if="row.labelSource === 'reserved'"
+                class="v4-driver-byte-cell--reserved rounded px-1 text-muted"
+              >{{ row.label }}</span>
+              <span v-else class="font-mono text-muted">{{ row.label }}</span>
+            </td>
+            <td class="py-1 pr-2 whitespace-nowrap">
               <span
                 v-if="row.menuNumber !== undefined"
                 class="v4-driver-menu-chip inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px]"
+                data-test="driver-menu-chip"
               >
-                Menu {{ row.menuNumber }}
-                <span v-if="row.menuCode">{{ row.menuCode }}</span>
+                Menu {{ row.menuNumber }}<span v-if="row.menuCode" class="font-mono">{{ row.menuCode }}</span>
               </span>
-              <span v-else>—</span>
+              <span v-else class="text-muted">—</span>
             </td>
             <td class="py-1 pr-2">{{ row.groupLabel }}</td>
-            <td class="py-1 pr-2">{{ row.typeLabel }}</td>
+            <td class="py-1 pr-2 font-mono whitespace-nowrap">{{ row.typeLabel }}</td>
             <td class="py-1 pr-2">{{ row.decoded }}</td>
-            <td class="py-1 font-mono tabular-nums">{{ row.rawHex || '—' }}</td>
+            <td class="py-1 font-mono whitespace-nowrap">{{ row.rawHex || '—' }}</td>
           </tr>
         </tbody>
       </table>

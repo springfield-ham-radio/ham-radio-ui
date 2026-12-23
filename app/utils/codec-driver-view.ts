@@ -3,6 +3,7 @@ import type {
   RadioMemoryMap,
   RadioMemoryMapField,
   RadioMemoryMapGroup,
+  RadioMemoryMapProfile,
   RadioMemoryMapStruct,
   RadioProgrammedChannel,
   RadioSettings,
@@ -15,6 +16,7 @@ import {
 } from '@springfield/ham-radio-utils';
 import type { CodecFieldSlot, CodecMemoryMapView, CodecStructView } from '~/utils/codec-display';
 import {
+  CODEC_ROLE_LABELS,
   codecDecodedRecord,
   codecStructInstanceAddress,
   describeMemoryMap,
@@ -28,6 +30,7 @@ import {
   profileSlotPillLabel,
   resolveProfileSlotIndex,
 } from '~/utils/settings-memory-map-profiles';
+import { formatRadioToneDisplay } from '~/utils/tone-display';
 
 export type DriverCodecGroupBy = 'offset' | 'menu';
 
@@ -45,21 +48,32 @@ export interface DriverCopySegment {
   inUse: boolean;
 }
 
+/** Where the Label column text comes from: the map's `ui.label`, the field id, or a reserved slot. */
+export type DriverFieldLabelSource = 'ui' | 'id' | 'reserved';
+
 export interface DriverFieldRow {
   slot: CodecFieldSlot;
   field?: RadioMemoryMapField;
+  structId: string;
   offsetLabel: string;
   address: number;
   bytesLabel: string;
   label: string;
+  labelSource: DriverFieldLabelSource;
   menuNumber?: number;
   menuCode?: string;
   groupLabel: string;
   typeLabel: string;
   decoded: string;
   rawHex: string;
-  reservedUnlabeled: boolean;
-  section: 'channels' | 'flags' | 'names' | 'settings';
+  reserved: boolean;
+  section: string;
+}
+
+export interface DriverFieldCounts {
+  fields: number;
+  withMenu: number;
+  reserved: number;
 }
 
 export interface DriverCodecSearchHit {
@@ -83,6 +97,33 @@ export interface DriverGoToItem {
   index: number;
   label: string;
 }
+
+export interface DriverByteCell {
+  offset: number;
+  hex: string;
+  fieldId?: string;
+  fieldIds: string[];
+  reserved: boolean;
+  padding: boolean;
+  selected: boolean;
+  linked: boolean;
+}
+
+export interface DriverBitViewModel {
+  offset: number;
+  address: number;
+  byteHex: string;
+  byteValue: number;
+  slots: CodecFieldSlot[];
+}
+
+export interface DriverSummaryCard {
+  label: string;
+  value: string;
+  menu?: string;
+}
+
+const LENGTH_VALUE_KINDS = new Set(['ascii', 'digits', 'dtmf', 'bbcd', 'lbcd']);
 
 export function sortStructViews(structs: readonly CodecStructView[]): CodecStructView[] {
   return [...structs].sort((left, right) => left.seek - right.seek);
@@ -134,23 +175,6 @@ export function defaultSettingsStructId(
   return bestMenus > 0 ? best.id : structs[0]!.id;
 }
 
-export function defaultChannelsStructId(
-  view: CodecMemoryMapView,
-  remembered?: string,
-): string | undefined {
-  const structs = sortStructViews(view.structs);
-
-  if (structs.length === 0) {
-    return undefined;
-  }
-
-  if (remembered && structs.some((struct) => struct.id === remembered)) {
-    return remembered;
-  }
-
-  return structs.find((struct) => struct.role === 'records')?.id ?? structs[0]!.id;
-}
-
 export function structRailSummary(struct: CodecStructView): string {
   const size = struct.layout.recordSize;
 
@@ -167,11 +191,16 @@ export function buildStructRailRows(view: CodecMemoryMapView): DriverStructRailR
     seek: struct.seek,
     seekLabel: formatCodecAddress(struct.seek),
     summary: structRailSummary(struct),
-    roleLabel: struct.role,
+    roleLabel: struct.role ? CODEC_ROLE_LABELS[struct.role] : undefined,
   }));
 }
 
-function profileForStruct(memoryMap: RadioMemoryMap, structId: string) {
+/** Structs bound to channel records, names, and extras, in address order. */
+export function channelBoundStructs(view: CodecMemoryMapView): CodecStructView[] {
+  return sortStructViews(view.structs.filter((struct) => struct.role !== undefined));
+}
+
+export function profileForStruct(memoryMap: RadioMemoryMap, structId: string): RadioMemoryMapProfile | undefined {
   return memoryMapProfiles(memoryMap).find((profile) => profile.structs.includes(structId));
 }
 
@@ -200,37 +229,176 @@ export function buildCopySegments(
   });
 }
 
-export function structCopyHeaderSpan(struct: CodecStructView, copyIndex: number): string {
+function formatStride(stride: number): string {
+  return `0x${stride.toString(16).toUpperCase()}`;
+}
+
+export function structCopyHeaderSpan(
+  struct: CodecStructView,
+  copyIndex: number,
+  profile?: RadioMemoryMapProfile,
+): string {
   const recordSize = struct.layout.recordSize;
   const start = codecStructInstanceAddress(struct, copyIndex);
   const end = start + Math.max(recordSize, 1) - 1;
-  const copies = struct.count > 1 ? `${struct.count} copies` : '1 copy';
-  const stride = struct.stride ?? recordSize;
-  const totalEnd =
-    struct.count > 1 ? codecStructInstanceAddress(struct, struct.count - 1) + Math.max(recordSize, 1) - 1 : end;
+  const parts = [`${formatCodecAddress(start)}–${formatCodecAddress(end)}`, `${recordSize} bytes`];
 
-  return `${formatCodecAddress(start)}–${formatCodecAddress(end)} · ${recordSize} bytes · ${copies} · stride ${formatCodecAddress(stride)} (${stride}) · spans ${formatCodecAddress(start)}–${formatCodecAddress(totalEnd)}`;
+  if (struct.count > 1) {
+    const stride = struct.stride ?? recordSize;
+    const lastStart = codecStructInstanceAddress(struct, struct.count - 1);
+    const slotRange =
+      profile && profile.slots.length >= struct.count ? ` ${profile.slots[0]}–${profile.slots[struct.count - 1]}` : '';
+
+    parts.push(`${struct.count} copies${slotRange}`);
+    parts.push(`stride ${formatStride(stride)} (${stride})`);
+    parts.push(`spans ${formatCodecAddress(codecStructInstanceAddress(struct, 0))}–${formatCodecAddress(lastStart + Math.max(recordSize, 1) - 1)}`);
+  }
+
+  return parts.join(' · ');
 }
 
 export function formatSlotOffsetLabel(slot: CodecFieldSlot): string {
   if (slot.bitWidth !== undefined && slot.bitOffset !== undefined) {
     const least = slot.bitOffset - (slot.bitWidth - 1);
-    return `+${slot.offset}.${slot.bitOffset}–${least}`;
+    return slot.bitWidth === 1 ? `+${slot.offset}.${slot.bitOffset}` : `+${slot.offset}.${slot.bitOffset}–${least}`;
   }
 
   return `+${slot.offset}`;
 }
 
+function slotBytesLabel(slot: CodecFieldSlot): string {
+  if (slot.bitWidth !== undefined) {
+    return slot.bitWidth === 1 ? '1 bit' : `${slot.bitWidth} bits`;
+  }
+
+  return `${Math.max(slot.size, 1)} B`;
+}
+
+/** Type column text: storage type plus value kind, e.g. `u8 · enum`, `u32 LE`, `bits:4 · enum`, `ascii × 8`. */
+export function driverFieldTypeLabel(field: RadioMemoryMapField | undefined, slot: CodecFieldSlot): string {
+  if (!field) {
+    return slot.typeLabel;
+  }
+
+  const value = field.value;
+
+  if (value && LENGTH_VALUE_KINDS.has(value.kind) && 'length' in value) {
+    return `${value.kind} × ${value.length}`;
+  }
+
+  const base =
+    field.type === 'bits'
+      ? `bits:${field.width ?? 1}`
+      : field.type === 'u16' || field.type === 'u32'
+        ? `${field.type} LE`
+        : field.type;
+
+  return value?.kind && value.kind !== 'integer' ? `${base} · ${value.kind}` : base;
+}
+
+function findGroupLabel(groups: readonly RadioMemoryMapGroup[] | undefined, groupId: string): string | undefined {
+  for (const group of groups ?? []) {
+    if (group.id === groupId) {
+      return group.label;
+    }
+
+    const nested = findGroupLabel(group.groups, groupId);
+
+    if (nested) {
+      return nested;
+    }
+  }
+
+  return undefined;
+}
+
 function groupLabelForField(groups: readonly RadioMemoryMapGroup[] | undefined, groupId: string | undefined): string {
-  if (!groupId || !groups) {
+  if (!groupId) {
     return '—';
   }
 
-  return groups.find((group) => group.id === groupId)?.label ?? groupId;
+  return findGroupLabel(groups, groupId) ?? groupId;
 }
 
 function mapStructField(struct: RadioMemoryMapStruct | undefined, fieldId: string): RadioMemoryMapField | undefined {
   return struct?.fields.find((field) => field.id === fieldId);
+}
+
+function frequencyFieldIds(memoryMap: RadioMemoryMap): Set<string> {
+  const bindings = memoryMap.channelBindings;
+  return new Set(bindings ? [bindings.receiveFrequency, bindings.transmitFrequency] : []);
+}
+
+export function formatDriverMHz(hz: number): string {
+  return `${(hz / 1_000_000).toFixed(3)} MHz`;
+}
+
+function formatDriverFieldValue(input: {
+  value: RadioSettingValueLike;
+  field?: RadioMemoryMapField;
+  slot: CodecFieldSlot;
+  frequencyIds: Set<string>;
+}): string {
+  if (input.slot.reserved) {
+    return '';
+  }
+
+  if (typeof input.value === 'number' && input.frequencyIds.has(input.slot.id)) {
+    return formatDriverMHz(input.value);
+  }
+
+  const formatted = input.field
+    ? formatMemoryMapFieldValue(input.value, { fieldId: input.field.id, value: input.field.value })
+    : '';
+
+  return formatted || formatCodecSettingValue(input.value, input.slot);
+}
+
+type RadioSettingValueLike = Parameters<typeof formatCodecSettingValue>[0];
+
+function buildStructFieldRows(input: {
+  memoryMap: RadioMemoryMap;
+  struct: CodecStructView;
+  index: number;
+  decoded?: RadioSettings;
+  contents?: Uint8Array;
+  memoryConfig?: RadioMemoryConfig;
+  emptyLabel: string;
+}): DriverFieldRow[] {
+  const structDef = input.memoryMap.structs.find((entry) => entry.id === input.struct.id);
+  const record = codecDecodedRecord(input.decoded, input.struct, input.index);
+  const base = codecStructInstanceAddress(input.struct, input.index);
+  const frequencyIds = frequencyFieldIds(input.memoryMap);
+
+  return input.struct.layout.slots.map((slot) => {
+    const field = mapStructField(structDef, slot.id);
+    const reserved = slot.reserved || field?.reserved === true;
+    const uiLabel = field?.ui?.label;
+    const labelSource: DriverFieldLabelSource = uiLabel ? 'ui' : reserved ? 'reserved' : 'id';
+    const value = record === null || record === undefined ? undefined : record[slot.id];
+
+    return {
+      slot,
+      field,
+      structId: input.struct.id,
+      offsetLabel: formatSlotOffsetLabel(slot),
+      address: base + slot.offset,
+      bytesLabel: slotBytesLabel(slot),
+      label: uiLabel ?? (reserved ? 'reserved · unlabeled' : slot.id),
+      labelSource,
+      menuNumber: field?.ui?.menu?.number,
+      menuCode: field?.ui?.menu?.code,
+      groupLabel: groupLabelForField(input.memoryMap.groups, field?.ui?.group ?? field?.ui?.section),
+      typeLabel: driverFieldTypeLabel(field, slot),
+      decoded:
+        record === null ? input.emptyLabel : formatDriverFieldValue({ value, field, slot, frequencyIds }),
+      rawHex: input.contents
+        ? formatCodecFieldHex(input.contents, input.struct, input.index, slot, input.memoryConfig)
+        : '',
+      reserved,
+      section: input.struct.id,
+    };
+  });
 }
 
 export function buildSettingsFieldRows(input: {
@@ -242,56 +410,50 @@ export function buildSettingsFieldRows(input: {
   memoryConfig?: RadioMemoryConfig;
   groupBy: DriverCodecGroupBy;
 }): DriverFieldRow[] {
-  const structDef = input.memoryMap.structs.find((entry) => entry.id === input.struct.id);
-  const record = codecDecodedRecord(input.decoded, input.struct, input.copyIndex);
-  const base = codecStructInstanceAddress(input.struct, input.copyIndex);
-  const rows: DriverFieldRow[] = [];
+  const rows = buildStructFieldRows({
+    memoryMap: input.memoryMap,
+    struct: input.struct,
+    index: input.copyIndex,
+    decoded: input.decoded,
+    contents: input.contents,
+    memoryConfig: input.memoryConfig,
+    emptyLabel: '—',
+  });
 
-  for (const slot of input.struct.layout.slots) {
-    const field = mapStructField(structDef, slot.id);
-    const value = record === null || record === undefined ? undefined : record[slot.id];
-    const decoded =
-      record === null
-        ? '—'
-        : field
-          ? formatMemoryMapFieldValue(value, { fieldId: field.id, value: field.value }) ||
-            formatCodecSettingValue(value, slot)
-          : formatCodecSettingValue(value, slot);
-
-    rows.push({
-      slot,
-      field,
-      offsetLabel: formatSlotOffsetLabel(slot),
-      address: base + slot.offset,
-      bytesLabel: `${Math.max(slot.size, slot.bitWidth ? 1 : slot.size)} B`,
-      label: field?.ui?.label ?? (slot.reserved ? 'reserved · unlabeled' : slot.id),
-      menuNumber: field?.ui?.menu?.number,
-      menuCode: field?.ui?.menu?.code,
-      groupLabel: groupLabelForField(input.memoryMap.groups, field?.ui?.group ?? field?.ui?.section),
-      typeLabel: slot.typeLabel,
-      decoded,
-      rawHex: input.contents
-        ? formatCodecFieldHex(input.contents, input.struct, input.copyIndex, slot, input.memoryConfig)
-        : '',
-      reservedUnlabeled: slot.reserved || !field?.ui?.label,
-      section: 'settings',
-    });
+  if (input.groupBy !== 'menu') {
+    return rows;
   }
 
-  if (input.groupBy === 'menu') {
-    return [...rows].sort((left, right) => {
-      const leftOrder = left.field?.ui?.sectionOrder ?? left.field?.ui?.order ?? 999;
-      const rightOrder = right.field?.ui?.sectionOrder ?? right.field?.ui?.order ?? 999;
+  const grouped = rows.map((row) => ({ ...row, section: row.groupLabel === '—' ? 'Ungrouped' : row.groupLabel }));
+  const firstSeen = new Map<string, number>();
 
-      if (leftOrder !== rightOrder) {
-        return leftOrder - rightOrder;
-      }
+  grouped.forEach((row, index) => {
+    if (!firstSeen.has(row.section)) {
+      firstSeen.set(row.section, index);
+    }
+  });
 
-      return left.groupLabel.localeCompare(right.groupLabel) || left.offsetLabel.localeCompare(right.offsetLabel);
-    });
-  }
+  return grouped.sort((left, right) => {
+    const sectionOrder = (firstSeen.get(left.section) ?? 0) - (firstSeen.get(right.section) ?? 0);
 
-  return rows;
+    if (sectionOrder !== 0) {
+      return sectionOrder;
+    }
+
+    return (left.menuNumber ?? Number.MAX_SAFE_INTEGER) - (right.menuNumber ?? Number.MAX_SAFE_INTEGER);
+  });
+}
+
+export function fieldRowCounts(rows: readonly DriverFieldRow[]): DriverFieldCounts {
+  return {
+    fields: rows.length,
+    withMenu: rows.filter((row) => row.menuNumber !== undefined).length,
+    reserved: rows.filter((row) => row.reserved).length,
+  };
+}
+
+export function formatFieldRowCounts(counts: DriverFieldCounts): string {
+  return `${counts.fields} fields · ${counts.withMenu} with menu numbers · ${counts.reserved} reserved`;
 }
 
 export function searchDriverCodec(input: {
@@ -349,8 +511,10 @@ export function searchDriverCodec(input: {
   return hits;
 }
 
-export function bitSlotsAtRecordOffset(struct: CodecStructView, byteOffset: number): CodecFieldSlot[] {
-  return struct.layout.slots.filter((slot) => slot.offset === byteOffset && slot.bitWidth !== undefined);
+function slotsCoveringOffset(struct: CodecStructView, offset: number): CodecFieldSlot[] {
+  return struct.layout.slots.filter((slot) =>
+    slot.bitWidth !== undefined ? slot.offset === offset : offset >= slot.offset && offset < slot.offset + slot.size,
+  );
 }
 
 export function recordByteCells(input: {
@@ -359,35 +523,63 @@ export function recordByteCells(input: {
   contents?: Uint8Array;
   memoryConfig?: RadioMemoryConfig;
   selectedFieldId?: string;
-}): Array<{ offset: number; hex: string; fieldId?: string; reserved: boolean; selected: boolean }> {
+  linkedFieldId?: string;
+}): DriverByteCell[] {
   const base = codecStructInstanceAddress(input.struct, input.copyIndex);
-  const cells: Array<{ offset: number; hex: string; fieldId?: string; reserved: boolean; selected: boolean }> = [];
+  const cells: DriverByteCell[] = [];
 
   for (let offset = 0; offset < input.struct.layout.recordSize; offset += 1) {
-    const slot =
-      input.struct.layout.slots.find((entry) => {
-        if (entry.bitWidth !== undefined) {
-          return entry.offset === offset;
-        }
-
-        return offset >= entry.offset && offset < entry.offset + entry.size;
-      }) ?? undefined;
+    const covering = slotsCoveringOffset(input.struct, offset);
+    const fieldIds = covering.map((slot) => slot.id);
     const bufferOffset = input.contents
       ? codecBufferOffset(base + offset, input.contents.length, input.memoryConfig)
       : undefined;
     const byte = bufferOffset === undefined ? undefined : input.contents?.[bufferOffset];
     const hex = byte === undefined ? '??' : byte.toString(16).padStart(2, '0').toUpperCase();
+    const reserved = covering.length === 0 || covering.every((slot) => slot.reserved);
+    const padding = byte === 0xff && covering.some((slot) => slot.valueKind === 'ascii');
 
     cells.push({
       offset,
       hex,
-      fieldId: slot?.id,
-      reserved: slot?.reserved === true,
-      selected: slot?.id === input.selectedFieldId,
+      fieldId: covering.find((slot) => !slot.reserved)?.id ?? covering[0]?.id,
+      fieldIds,
+      reserved,
+      padding,
+      selected: input.selectedFieldId !== undefined && fieldIds.includes(input.selectedFieldId),
+      linked: input.linkedFieldId !== undefined && fieldIds.includes(input.linkedFieldId),
     });
   }
 
   return cells;
+}
+
+/** Bit view for the byte holding `fieldId`, when that field is a packed bitfield. */
+export function driverBitView(input: {
+  struct: CodecStructView;
+  copyIndex: number;
+  fieldId?: string;
+  cells: readonly DriverByteCell[];
+}): DriverBitViewModel | undefined {
+  const slot = input.fieldId ? input.struct.layout.slots.find((entry) => entry.id === input.fieldId) : undefined;
+
+  if (!slot || slot.bitWidth === undefined) {
+    return undefined;
+  }
+
+  const cell = input.cells.find((entry) => entry.offset === slot.offset);
+
+  if (!cell || cell.hex === '??') {
+    return undefined;
+  }
+
+  return {
+    offset: slot.offset,
+    address: codecStructInstanceAddress(input.struct, input.copyIndex) + slot.offset,
+    byteHex: cell.hex,
+    byteValue: Number.parseInt(cell.hex, 16),
+    slots: input.struct.layout.slots.filter((entry) => entry.offset === slot.offset && entry.bitWidth !== undefined),
+  };
 }
 
 function codecBufferOffset(
@@ -419,36 +611,74 @@ export function channelBindingsDecoded(
   return bindingsToChannels(memoryMap, decoded);
 }
 
+export function channelRecordCount(memoryMap: RadioMemoryMap): number {
+  const recordsId = memoryMap.channelBindings?.records;
+  const struct = recordsId ? memoryMap.structs.find((entry) => entry.id === recordsId) : undefined;
+
+  return struct?.count ?? 0;
+}
+
+export function channelRecordUsed(memoryMap: RadioMemoryMap, decoded: RadioSettings | undefined, index: number): boolean {
+  const recordsId = memoryMap.channelBindings?.records;
+  const records = recordsId ? decoded?.[recordsId] : undefined;
+  const item = Array.isArray(records) ? records[index] : undefined;
+
+  return item !== null && item !== undefined && typeof item === 'object';
+}
+
+/** One rail row per record index; `usedOnly` keeps records that decode to a value. */
 export function buildChannelRailRows(
   memoryMap: RadioMemoryMap,
   channels: readonly RadioProgrammedChannel[],
   usedOnly: boolean,
   decoded?: RadioSettings,
 ): DriverChannelRailRow[] {
-  const bindings = memoryMap.channelBindings;
-  const recordItems = bindings && Array.isArray(decoded?.[bindings.records]) ? decoded[bindings.records] : [];
+  const byIndex = new Map(channels.map((entry) => [entry.channelNumber, entry]));
+  const count = Math.max(channelRecordCount(memoryMap), ...channels.map((entry) => entry.channelNumber + 1), 0);
+  const rows: DriverChannelRailRow[] = [];
 
-  const rows = channels.map((entry) => {
-    const channel = typeof entry.radioChannel === 'string' ? undefined : entry.radioChannel;
-    const receive = channel?.receiveFrequency ?? 0;
+  for (let index = 0; index < count; index += 1) {
+    const used = channelRecordUsed(memoryMap, decoded, index);
+
+    if (usedOnly && !used) {
+      continue;
+    }
+
+    const entry = byIndex.get(index);
+    const channel = entry && typeof entry.radioChannel !== 'string' ? entry.radioChannel : undefined;
+    const receive = Number(channel?.receiveFrequency ?? 0);
     const name = channel?.name?.trim() ?? '';
-    const used = recordItems[entry.channelNumber] !== null && recordItems[entry.channelNumber] !== undefined;
-    const specialLabel = memoryMapSpecialChannelLabel(memoryMap, entry.channelNumber);
 
-    return {
-      index: entry.channelNumber,
-      numberLabel: String(entry.channelNumber).padStart(3, '0'),
+    rows.push({
+      index,
+      numberLabel: String(index).padStart(3, '0'),
       name: name || (used ? 'no name' : '—'),
-      frequencyLabel: receive > 0 ? `${(Number(receive) / 1_000_000).toFixed(3)} MHz` : '—',
+      frequencyLabel: receive > 0 ? formatDriverMHz(receive) : '—',
       used,
-      specialLabel,
-    };
-  });
+      specialLabel: memoryMapSpecialChannelLabel(memoryMap, index),
+    });
+  }
 
-  return usedOnly ? rows.filter((row) => row.used) : rows;
+  return rows;
 }
 
-export function buildGoToItems(memoryMap: RadioMemoryMap, _channels: readonly RadioProgrammedChannel[]): DriverGoToItem[] {
+export function filterChannelRailRows(rows: readonly DriverChannelRailRow[], query: string): DriverChannelRailRow[] {
+  const needle = query.trim().toLowerCase();
+
+  if (!needle) {
+    return [...rows];
+  }
+
+  return rows.filter((row) =>
+    [row.numberLabel, String(row.index), row.name, row.frequencyLabel, row.specialLabel]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(needle),
+  );
+}
+
+export function buildGoToItems(memoryMap: RadioMemoryMap): DriverGoToItem[] {
   const specials = memoryMap.channelBindings?.specials;
 
   if (!specials) {
@@ -467,94 +697,88 @@ export function channelRecordFieldRows(input: {
   decoded?: RadioSettings;
   contents?: Uint8Array;
   memoryConfig?: RadioMemoryConfig;
-  selectedFieldId?: string;
 }): DriverFieldRow[] {
-  const bindings = input.memoryMap.channelBindings;
+  const view = describeMemoryMap(input.memoryMap);
 
-  if (!bindings) {
+  return channelBoundStructs(view).flatMap((struct) =>
+    buildStructFieldRows({
+      memoryMap: input.memoryMap,
+      struct,
+      index: input.index,
+      decoded: input.decoded,
+      contents: input.contents,
+      memoryConfig: input.memoryConfig,
+      emptyLabel: 'Empty',
+    }),
+  );
+}
+
+function formatToneCard(channel: { transmitTone?: Parameters<typeof formatRadioToneDisplay>[0]; receiveTone?: Parameters<typeof formatRadioToneDisplay>[0] }): string {
+  const encode = channel.transmitTone?.tone ? formatRadioToneDisplay(channel.transmitTone, 'review') : '';
+  const decode = channel.receiveTone?.tone ? formatRadioToneDisplay(channel.receiveTone, 'review') : '';
+
+  if (!encode && !decode) {
+    return formatRadioToneDisplay(undefined, 'review');
+  }
+
+  if (encode && decode && encode === decode) {
+    return `${encode} encode/decode`;
+  }
+
+  return [encode && `${encode} encode`, decode && `${decode} decode`].filter(Boolean).join(' · ');
+}
+
+/**
+ * Summary cards for one record: the projected receive, transmit, and tone, then every
+ * channel-bound field the map labels with a radio menu entry.
+ */
+export function channelSummaryCards(
+  memoryMap: RadioMemoryMap,
+  channels: readonly RadioProgrammedChannel[],
+  index: number,
+): DriverSummaryCard[] {
+  const entry = channels.find((channel) => channel.channelNumber === index);
+  const channel = entry && typeof entry.radioChannel !== 'string' ? entry.radioChannel : undefined;
+
+  if (!entry || !channel) {
     return [];
   }
 
-  const view = describeMemoryMap(input.memoryMap);
-  const sections: Array<{ structId: string; section: DriverFieldRow['section'] }> = [
-    { structId: bindings.records, section: 'channels' },
-    ...(bindings.extras ? [{ structId: bindings.extras, section: 'flags' as const }] : []),
-    ...(bindings.names ? [{ structId: bindings.names, section: 'names' as const }] : []),
+  const receive = Number(channel.receiveFrequency);
+  const transmit = Number(channel.transmitFrequency);
+  const offset = (transmit - receive) / 1_000_000;
+  const sign = offset > 0 ? '+' : offset < 0 ? '−' : '±';
+  const cards: DriverSummaryCard[] = [
+    { label: 'Receive', value: formatDriverMHz(receive) },
+    { label: 'Transmit', value: `${formatDriverMHz(transmit)} (${sign}${Math.abs(offset).toFixed(3)})` },
+    { label: 'Tone', value: formatToneCard(channel) },
   ];
-  const rows: DriverFieldRow[] = [];
+  const bindings = memoryMap.channelBindings;
+  const structIds = [bindings?.records, bindings?.extras].filter((id): id is string => Boolean(id));
+  const seen = new Set<string>();
+  const settings = entry.settings ?? {};
 
-  for (const section of sections) {
-    const struct = view.structs.find((entry) => entry.id === section.structId);
+  for (const structId of structIds) {
+    const struct = memoryMap.structs.find((candidate) => candidate.id === structId);
 
-    if (!struct) {
-      continue;
-    }
+    for (const field of struct?.fields ?? []) {
+      const label = field.ui?.label;
+      const menu = field.ui?.menu;
 
-    const structDef = input.memoryMap.structs.find((entry) => entry.id === section.structId);
-    const record = codecDecodedRecord(input.decoded, struct, input.index);
-    const base = codecStructInstanceAddress(struct, input.index);
+      if (!label || !menu || seen.has(label) || !(field.id in settings)) {
+        continue;
+      }
 
-    for (const slot of struct.layout.slots) {
-      const field = mapStructField(structDef, slot.id);
-      const value = record === null || record === undefined ? undefined : record[slot.id];
-      const decoded =
-        record === null
-          ? 'Empty'
-          : field
-            ? formatMemoryMapFieldValue(value, { fieldId: field.id, value: field.value }) ||
-              formatCodecSettingValue(value, slot)
-            : formatCodecSettingValue(value, slot);
-
-      rows.push({
-        slot,
-        field,
-        offsetLabel: formatSlotOffsetLabel(slot),
-        address: base + slot.offset,
-        bytesLabel: `${Math.max(slot.size, 1)} B`,
-        label: field?.ui?.label ?? slot.id,
-        menuNumber: field?.ui?.menu?.number,
-        menuCode: field?.ui?.menu?.code,
-        groupLabel: '—',
-        typeLabel: slot.typeLabel,
-        decoded,
-        rawHex: input.contents
-          ? formatCodecFieldHex(input.contents, struct, input.index, slot, input.memoryConfig)
-          : '',
-        reservedUnlabeled: slot.reserved === true,
-        section: section.section,
+      seen.add(label);
+      cards.push({
+        label,
+        value: formatMemoryMapFieldValue(settings[field.id], { fieldId: field.id, value: field.value }) || String(settings[field.id]),
+        menu: `Menu ${menu.number}${menu.code ? ` ${menu.code}` : ''}`,
       });
     }
   }
 
-  return rows;
-}
-
-export function channelSummaryFromProgram(
-  memoryMap: RadioMemoryMap,
-  channels: readonly RadioProgrammedChannel[],
-  index: number,
-): Record<string, string> {
-  const entry = channels.find((channel) => channel.channelNumber === index);
-  const channel = entry && typeof entry.radioChannel !== 'string' ? entry.radioChannel : undefined;
-
-  if (!channel) {
-    return {};
-  }
-
-  const receive = Number(channel.receiveFrequency) / 1_000_000;
-  const transmit = Number(channel.transmitFrequency) / 1_000_000;
-  const offset = transmit - receive;
-  const settings = entry?.settings ?? {};
-  const lockout = settings.lockout === true ? 'On' : settings.lockout === false ? 'Off' : '—';
-
-  return {
-    Receive: `${receive.toFixed(3)} MHz`,
-    Transmit: `${transmit.toFixed(3)} MHz (${offset >= 0 ? '+' : ''}${offset.toFixed(3)})`,
-    Tone: String(channel.receiveTone?.type ?? '—'),
-    Mode: String(settings.mode ?? settings.tuning_step ?? '—'),
-    Step: String(settings.tuning_step ?? settings.split_tuning_step ?? '—'),
-    'Scan skip': `${lockout}${settings.lockout !== undefined ? ' Menu 202' : ''}`,
-  };
+  return cards;
 }
 
 export function settingsWithoutChannelStructs(memoryMap: RadioMemoryMap): boolean {

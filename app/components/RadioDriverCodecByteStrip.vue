@@ -1,7 +1,11 @@
 <script setup lang="ts">
-const props = defineProps<{
+import type { DriverByteCell } from '~/utils/codec-driver-view';
+
+defineProps<{
   title: string;
-  cells: Array<{ offset: number; hex: string; fieldId?: string; reserved: boolean; selected: boolean }>;
+  subtitle?: string;
+  cells: readonly DriverByteCell[];
+  legend?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -10,29 +14,29 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div>
-    <p class="mb-1 text-[11px] font-medium text-muted">{{ title }}</p>
-    <div class="flex flex-wrap gap-1">
+  <div data-test="driver-byte-strip">
+    <p class="mb-1 text-[11px] font-medium text-muted">
+      {{ title }}<span v-if="subtitle" class="font-mono"> · {{ subtitle }}</span>
+    </p>
+    <div class="flex flex-wrap gap-1.5 p-0.5">
       <button
         v-for="cell in cells"
         :key="cell.offset"
         type="button"
-        class="v4-driver-byte-cell rounded px-1 py-0.5 font-mono text-[10px]"
+        class="v4-driver-byte-cell min-w-8 rounded px-1 py-0.5 text-center font-mono text-[10px] text-highlighted"
         :class="{
           'v4-driver-byte-cell--selected': cell.selected,
-          'v4-driver-byte-cell--reserved': cell.reserved || cell.hex === 'FF',
+          'v4-driver-byte-cell--linked': cell.linked && !cell.selected,
+          'v4-driver-byte-cell--reserved': cell.reserved || cell.padding,
         }"
-        :aria-selected="cell.selected"
+        :aria-pressed="cell.selected"
+        :title="cell.fieldIds.join(', ') || 'unmapped'"
         @click="emit('selectOffset', cell.offset)"
       >
         <span class="block text-[9px] text-muted">+{{ cell.offset }}</span>
         <span>{{ cell.hex }}</span>
       </button>
     </div>
-    <p class="mt-2 flex flex-wrap gap-3 text-[10px] text-muted">
-      <span>Field byte</span>
-      <span class="v4-driver-byte-cell--reserved inline-block rounded px-1">Reserved / padding</span>
-      <span class="v4-driver-byte-cell v4-driver-byte-cell--selected inline-block rounded px-1">Selected field</span>
-    </p>
+    <RadioDriverCodecByteLegend v-if="legend" class="mt-2" />
   </div>
 </template>
