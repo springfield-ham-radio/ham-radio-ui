@@ -27,7 +27,10 @@ describe('aprsStationMapLngLat', () => {
     const object = state.stationByCall.get('W5ABC>SHELTER');
 
     expect(object).toBeDefined();
-    expect(aprsStationMapLngLat(object!)).toEqual([-97.74316666666667, 30.267166666666666]);
+    const lngLat = aprsStationMapLngLat(object!);
+
+    expect(lngLat?.[0]).toBeCloseTo(-97.74316666666667, 10);
+    expect(lngLat?.[1]).toBeCloseTo(30.267166666666666, 10);
   });
 
   it('returns undefined when the entry has no plottable position', () => {

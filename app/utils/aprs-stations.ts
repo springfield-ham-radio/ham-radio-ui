@@ -54,6 +54,30 @@ export function aprsEntryDisplayName(entry: AprsStation): string {
   return entry.object?.name ?? entry.callsign;
 }
 
+/** MapLibre `[longitude, latitude]` for a plottable APRS entry, or undefined when absent. */
+export function aprsStationMapLngLat(entry: AprsStation): [number, number] | undefined {
+  const position = entry.position?.value;
+
+  if (!position) {
+    return undefined;
+  }
+
+  const { latitude, longitude } = position;
+
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return undefined;
+  }
+
+  return [longitude, latitude];
+}
+
 export interface AprsLogLine {
   id: number;
   receivedAt: string;

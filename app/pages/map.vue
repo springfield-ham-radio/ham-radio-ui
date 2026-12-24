@@ -71,7 +71,7 @@ import {
 } from '~/utils/aprs-type-filter';
 import { mapAprsTypeShape } from '~/utils/map-marker-shapes';
 import type { AprsStationType } from '~/utils/aprs-type-filter';
-import type { AprsStation } from '~/utils/aprs-stations';
+import { aprsStationMapLngLat, type AprsStation } from '~/utils/aprs-stations';
 import { HOME_STATION_ID, type RadioStation } from '~/utils/antenna-station';
 import {
   MAP_PAGE_ALL_STORED_GROUPS,
@@ -1179,14 +1179,19 @@ function closeInspector(): void {
 
 function openInspector(
   model: MapInspectorModel,
-  lngLat: [number, number],
+  lngLat?: [number, number],
   options?: { channelId?: string; qsoId?: string; aprsCall?: string },
 ): void {
   inspectorModel.value = model;
   inspectorChannelId.value = options?.channelId;
   inspectorQsoId.value = options?.qsoId;
   selectedAprsCallsign = options?.aprsCall;
-  showSelectionMarker(lngLat, model.title);
+
+  if (lngLat) {
+    showSelectionMarker(lngLat, model.title);
+  } else {
+    removeSelectionMarker();
+  }
 }
 
 function licenseForAddTarget(targetId: string) {
@@ -1327,7 +1332,7 @@ function openAprsInspector(callsign: string): void {
     return;
   }
 
-  openInspector(mapInspectorForAprs(station, inspectorContext.value), [station.longitude, station.latitude], {
+  openInspector(mapInspectorForAprs(station, inspectorContext.value), aprsStationMapLngLat(station), {
     aprsCall: callsign,
   });
 }
@@ -1895,8 +1900,15 @@ watch([timeDisplay, aprsNowMs, aprsByCall], () => {
     return;
   }
 
-  inspectorModel.value = mapInspectorForAprs(station, inspectorContext.value);
-  showSelectionMarker([station.longitude, station.latitude], station.callsign);
+  const model = mapInspectorForAprs(station, inspectorContext.value);
+  inspectorModel.value = model;
+  const lngLat = aprsStationMapLngLat(station);
+
+  if (lngLat) {
+    showSelectionMarker(lngLat, model.title);
+  } else {
+    removeSelectionMarker();
+  }
 });
 
 function flushCameraSave(): void {

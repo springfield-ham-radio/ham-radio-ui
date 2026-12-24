@@ -1,6 +1,6 @@
 import type { RadioChannel } from '@springfield/ham-radio-api';
 import type { GeoPoint } from '@springfield/ham-radio-api';
-import type { AprsStation } from '~/utils/aprs-stations';
+import { aprsEntryDisplayName, type AprsStation } from '~/utils/aprs-stations';
 import { antennaTypeById } from '~/utils/antenna-types';
 import { formatStationLocation, type RadioStation } from '~/utils/antenna-station';
 import { formatFrequencyMHz } from '~/utils/channel-edit';
@@ -222,17 +222,20 @@ export function mapInspectorForAprs(
     value: line.text,
   }));
 
+  const position = station.position?.value;
+  const displayName = aprsEntryDisplayName(station);
+
   return {
     shape: 'aprs-triangle',
     kicker: 'APRS',
-    title: station.callsign,
+    title: displayName,
     subtitle: station.comment?.value,
     rows: [
       ...rows,
-      ...geoRows(ctx, station.latitude, station.longitude),
+      ...(position ? geoRows(ctx, position.latitude, position.longitude, position.label) : []),
     ],
     actions: [{ id: 'copy', label: 'Copy', icon: 'i-lucide-copy' }],
-    copyText: `${station.callsign}${station.comment?.value ? ` · ${station.comment.value}` : ''}`,
+    copyText: `${displayName}${station.comment?.value ? ` · ${station.comment.value}` : ''}`,
   };
 }
 
