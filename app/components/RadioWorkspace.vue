@@ -2415,7 +2415,7 @@ async function onSaveSerialLog(): Promise<void> {
           >
             <div class="flex items-center justify-between gap-2 border-b border-default bg-muted/40 px-3 py-2">
               <h3 class="text-sm font-medium">Special channels</h3>
-              <p class="text-xs text-muted">Scan-edge and priority slots (not draggable)</p>
+              <p class="text-xs text-muted">Fixed slots (not draggable)</p>
             </div>
             <div class="min-h-0 max-h-72 overflow-auto">
               <UTable
