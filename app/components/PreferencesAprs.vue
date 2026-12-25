@@ -118,7 +118,7 @@ async function confirmClearSaved(): Promise<void> {
   <div class="flex flex-col gap-4">
     <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
       <div class="px-4 py-4 text-sm text-muted">
-        HamBench saves heard APRS stations on this computer so they survive restarts. Message text is not saved.
+        HamBench saves heard APRS stations and object/item entries on this computer so they survive restarts. Message text is not saved.
       </div>
     </div>
 
@@ -126,12 +126,12 @@ async function confirmClearSaved(): Promise<void> {
       <div class="flex flex-col gap-4 px-4 py-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0">
-            <p class="text-sm font-medium text-highlighted">Remove stations not heard for</p>
+            <p class="text-sm font-medium text-highlighted">Delete saved stations not heard for</p>
             <p class="text-xs text-muted">When off, the day count is kept for when you turn expiry back on. The two-thousand station cap still applies.</p>
           </div>
           <USwitch
             :model-value="expireEnabled"
-            aria-label="Remove stations not heard for"
+            aria-label="Delete saved stations not heard for"
             @update:model-value="onExpireEnabledChange"
           />
         </div>
@@ -146,15 +146,15 @@ async function confirmClearSaved(): Promise<void> {
           />
         </UFormField>
 
-        <p class="text-sm text-muted">{{ savedCount.toLocaleString('en-US') }} saved stations</p>
+        <p class="text-sm text-muted">{{ savedCount.toLocaleString('en-US') }} saved stations and objects</p>
 
         <UButton color="error" variant="soft" icon="i-lucide-trash-2" :loading="clearing" @click="clearOpen = true">
-          Clear saved stations
+          Clear saved stations and objects
         </UButton>
       </div>
     </div>
 
-    <UModal v-model:open="lowerDaysOpen" title="Remove older stations?" :ui="{ content: 'sm:max-w-md' }">
+    <UModal v-model:open="lowerDaysOpen" title="Delete older stations?" :ui="{ content: 'sm:max-w-md' }">
       <template #body>
         <p class="text-sm text-muted">
           {{ pendingRemoved }} stations will be removed because they were not heard within the new {{ expireDayLabel(pendingDays) }} limit.
@@ -169,7 +169,7 @@ async function confirmClearSaved(): Promise<void> {
     <UModal v-model:open="clearOpen" title="Clear saved stations?" :ui="{ content: 'sm:max-w-md' }">
       <template #body>
         <p class="text-sm text-muted">
-          Remove every saved APRS station from this computer? They will not return after restart.
+          Remove every saved APRS station and object from this computer? They will not return after restart.
         </p>
       </template>
       <template #footer>

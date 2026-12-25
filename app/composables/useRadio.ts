@@ -94,6 +94,7 @@ import {
   type RadioImageBackupCapture,
 } from '~/utils/radio-image-backup';
 import { createTauriRadioImageBackupStore, loadRadioImageBackup } from '~/utils/radio-image-backup-io';
+import { publishRadioPopoutSession } from '~/utils/radio-popout-sync';
 import { radioCardIdKey } from '~/composables/radio-card-context';
 import type { GuestRadio } from '~/utils/radio-board';
 import { writeRememberedRadio } from '~/utils/remembered-radio';
@@ -118,6 +119,7 @@ import {
   cloneRadioProgram,
   createRadioMemoryHistory,
   isRadioMemoryHistoryUnsaved,
+  radioMemoryUnsavedStepCount,
   markRadioMemoryHistoryClean,
   redoLabelForHistory,
   redoRadioMemoryHistory,
@@ -284,7 +286,7 @@ export function useRadio() {
   const catalogLoaded = useState('radio-catalog-loaded', () => false);
   const { lockedPorts: catLockedPorts, holderFor, setHolderPorts } = useCatPortLock();
   const { radios } = useSavedRadios();
-  const { transferCardId, focusedCardId, cards, openGuestCard, focusCard, beginTransfer, clearTransfer, setLayout } =
+  const { transferCardId, focusedCardId, cards, openGuestCard, focusCard, beginTransfer, clearTransfer } =
     useRadioBoard();
   const { confirmReplaceUnsaved } = useUnsavedMemoryConfirm();
   const addToRadioFixtureCardId = useState<string | undefined>('add-to-radio-fixture-card', () => undefined);
@@ -355,6 +357,10 @@ export function useRadio() {
     return cards.value.find((card) => card.id === sessionId)?.guest;
   }
 
+  function programChannelsForCard(sessionId: string): RadioProgrammedChannel[] {
+    return readSession(sessionId)?.program?.channels ?? [];
+  }
+
   function readSession(id: string | undefined): RadioCardSession | undefined {
     if (!id) {
       return undefined;
@@ -369,10 +375,15 @@ export function useRadio() {
     }
 
     const current = sessions.value[id] ?? emptyRadioCardSession();
+    const next = { ...current, ...patch };
     sessions.value = {
       ...sessions.value,
-      [id]: { ...current, ...patch },
+      [id]: next,
     };
+
+    if (import.meta.client) {
+      publishRadioPopoutSession(id, next);
+    }
   }
 
   /**
@@ -468,8 +479,12 @@ export function useRadio() {
   const progressPort = computed(() => cardTransfer.value?.port);
   const transferInFlight = computed(() => {
     const id = transferCardId.value ?? cardId.value;
-    return Boolean(id && transfers.value[id]?.inFlight);
+    return transferInFlightForCard(id);
   });
+
+  function transferInFlightForCard(id: string | undefined): boolean {
+    return Boolean(id && transfers.value[id]?.inFlight);
+  }
   const transferBusyPorts = computed(() => inFlightTransferPorts(transfers.value));
 
   const progressSerialLog = computed(() =>
@@ -765,6 +780,24 @@ export function useRadio() {
 
   function cardMemoryUnsaved(id: string): boolean {
     return isRadioMemoryHistoryUnsaved(sessions.value[id]?.memoryHistory);
+  }
+
+  function cardMemoryUnsavedCount(id: string): number {
+    return radioMemoryUnsavedStepCount(sessions.value[id]?.memoryHistory);
+  }
+
+  /** Push the latest in-memory session for this card to shared pop-out storage. */
+  function primePopoutSync(id: string): void {
+    const session = readSession(id);
+
+    if (session && import.meta.client) {
+      publishRadioPopoutSession(id, session);
+    }
+  }
+
+  /** Replace a card session from shared pop-out storage (remote sync). */
+  function applyPopoutSessionSnapshot(id: string, snapshot: RadioCardSession): void {
+    patchSession(id, snapshot);
   }
 
   const anyMemoryUnsaved = computed(() =>
@@ -1463,10 +1496,13 @@ export function useRadio() {
       });
 
       if (baseline.commit && baseline.image) {
+        const history = writtenSession?.memoryHistory;
+
         patchSession(sessionId, {
           radioBaseline: baseline.image,
           radioBaselineProgram: baseline.program,
           backupBaselineStale: false,
+          memoryHistory: history ? markRadioMemoryHistoryClean(history) : history,
         });
         closeProgress(sessionId);
         toast.add({
@@ -2334,6 +2370,36 @@ export function useRadio() {
     return true;
   }
 
+  async function commitProgramChannels(
+    channels: RadioProgrammedChannel[],
+    sessionId?: string,
+    options?: { title?: string; description?: string },
+  ): Promise<void> {
+    const id = sessionId ?? cardId.value;
+    const session = readSession(id);
+
+    if (!id || !session?.program || !session.memory || !session.activeRadioId) {
+      return;
+    }
+
+    persistProgram(
+      {
+        ...session.program,
+        channels: [...channels].sort((left, right) => left.channelNumber - right.channelNumber),
+      },
+      id,
+    );
+
+    if (options?.title) {
+      toast.add({
+        title: options.title,
+        description: options.description,
+        color: 'success',
+        icon: 'i-lucide-check',
+      });
+    }
+  }
+
   async function addChannels(programmed: RadioProgrammedChannel[], sessionId?: string): Promise<number> {
     const id = sessionId ?? cardId.value;
     const session = readSession(id);
@@ -2524,16 +2590,22 @@ export function useRadio() {
     return result.previousToNext;
   }
 
-  async function removeChannels(channelNumbers: number[]): Promise<void> {
-    if (!program.value || !memory.value || !activeRadioId.value || channelNumbers.length === 0) {
+  async function removeChannels(channelNumbers: number[], sessionId?: string): Promise<void> {
+    const id = sessionId ?? cardId.value;
+    const session = readSession(id);
+
+    if (!id || !session?.program || !session.memory || !session.activeRadioId || channelNumbers.length === 0) {
       return;
     }
 
     const remove = new Set(channelNumbers);
-    persistProgram({
-      ...program.value,
-      channels: program.value.channels.filter((channel) => !remove.has(channel.channelNumber)),
-    });
+    persistProgram(
+      {
+        ...session.program,
+        channels: session.program.channels.filter((channel) => !remove.has(channel.channelNumber)),
+      },
+      id,
+    );
 
     toast.add({
       title: channelNumbers.length === 1 ? 'Channel removed' : 'Channels removed',
@@ -2820,7 +2892,10 @@ export function useRadio() {
     }
   }
 
-  async function openMemoryFile(preferredSessionId?: string): Promise<void> {
+  async function openMemoryFile(
+    preferredSessionId?: string,
+    file?: import('~/importExport/types').ImportExportFilePayload,
+  ): Promise<void> {
     const sessionId = preferredSessionId ?? cardId.value;
 
     if (!sessionId) {
@@ -2838,7 +2913,44 @@ export function useRadio() {
     }
 
     try {
-      const picked = await readTextFileWithPicker();
+      let picked: Awaited<ReturnType<typeof readTextFileWithPicker>>;
+
+      if (file?.text) {
+        picked = { text: file.text, path: file.name ?? 'memory.json' };
+      } else if (file?.bytes) {
+        const saved = boundRadio(sessionId);
+        const backup = file.name ? parseBackupFileName(file.name) : undefined;
+        let radioId: RadioId | undefined;
+
+        if (backup) {
+          radioId = matchBackupConfiguration(configurations.value, backup)?.id;
+        } else if (saved) {
+          radioId = configurations.value.find((config) => String(config.id.model) === saved.model)?.id;
+        }
+
+        if (!radioId) {
+          toast.add({
+            title: 'Open memory image',
+            description:
+              'Open a radio card whose model matches this image, or drop a HamBench image backup with a recognized file name.',
+            color: 'warning',
+            icon: 'i-lucide-triangle-alert',
+          });
+          return;
+        }
+
+        await applyLoadedMemory(file.bytes, radioId, sessionId);
+        patchSession(sessionId, { memoryFilePath: file.name });
+        toast.add({
+          title: 'Memory opened',
+          description: `${file.name ?? 'image'} · ${radioId.name} (${file.bytes.length} bytes)`,
+          color: 'success',
+          icon: 'i-lucide-folder-open',
+        });
+        return;
+      } else {
+        picked = await readTextFileWithPicker();
+      }
 
       if (picked === undefined) {
         return;
@@ -3228,7 +3340,6 @@ export function useRadio() {
       model: 'baofeng-uv5r',
       serialPort: '/dev/cu.usbmodem-other',
     });
-    setLayout('tile');
     focusCard(cardId);
     transfers.value = presentRadioTransfer(transfers.value, {
       cardId,
@@ -3283,7 +3394,6 @@ export function useRadio() {
       serialPort: DEV_FIXTURE_SERIAL_PORT,
     });
     focusCard(decoyCardId);
-    setLayout('tile');
 
     transfers.value = presentRadioTransfer(transfers.value, {
       cardId: transferCardId,
@@ -3383,9 +3493,62 @@ export function useRadio() {
       serialPort: DEV_FIXTURE_SERIAL_PORT,
     });
     focusCard(cardId);
-    setLayout('tile');
 
     const loaded = thD74SettingsFixtureMemory(config);
+    const radioId: RadioId = {
+      model: config.id.model,
+      name: config.id.name,
+      manufacturer: config.id.manufacturer,
+    };
+
+    patchSession(cardId, {
+      memory: loaded.memory,
+      program: loaded.program,
+      loadedProgram: cloneRadioProgram(loaded.program),
+      activeRadioId: radioId,
+      channels: loaded.program.channels,
+      settingsMemoryMap: memoryMapFromConfig(config),
+    });
+  }
+
+  /** Dev-only TM-D710A memory-map inspector for Driver tab captures (`?fixture=driver-codec`). */
+  async function seedDriverCodecDevFixture(options?: { empty?: boolean }): Promise<void> {
+    if (!import.meta.dev) {
+      return;
+    }
+
+    await waitForRadioCatalog();
+
+    const {
+      DRIVER_CODEC_EMPTY_MODEL,
+      DRIVER_CODEC_FIXTURE_MODEL,
+      driverCodecEmptyFixtureConfig,
+      driverCodecEmptyFixtureMemory,
+      driverCodecFixtureConfig,
+      driverCodecFixtureMemory,
+    } = await import('~/utils/driver-codec-dev-fixture');
+
+    const empty = options?.empty === true;
+    const model = empty ? DRIVER_CODEC_EMPTY_MODEL : DRIVER_CODEC_FIXTURE_MODEL;
+    let config = configurations.value.find((item) => String(item.id.model) === model);
+
+    if (!config) {
+      config = empty ? driverCodecEmptyFixtureConfig() : driverCodecFixtureConfig();
+      configurations.value = [...configurations.value, config];
+    }
+
+    modulesInstallRequired.value = false;
+    modulesInstallOpen.value = false;
+
+    const cardId = openGuestCard({
+      name: empty ? 'UV-K5' : 'TM-D710A',
+      manufacturer: String(config.id.manufacturer),
+      model,
+      serialPort: DEV_FIXTURE_SERIAL_PORT,
+    });
+    focusCard(cardId);
+
+    const loaded = empty ? driverCodecEmptyFixtureMemory(config) : driverCodecFixtureMemory(config);
     const radioId: RadioId = {
       model: config.id.model,
       name: config.id.name,
@@ -3600,10 +3763,14 @@ export function useRadio() {
     seedWriteReviewDevFixture,
     seedDialogMessageDevFixture,
     seedThD74SettingsDevFixture,
+    seedDriverCodecDevFixture,
     seedErrorReportDevFixture,
     seedWriteFailedDevFixture,
     memoryUnsaved,
     cardMemoryUnsaved,
+    cardMemoryUnsavedCount,
+    primePopoutSync,
+    applyPopoutSessionSnapshot,
     anyMemoryUnsaved,
     memoryUndoLabel,
     memoryRedoLabel,
@@ -3649,6 +3816,8 @@ export function useRadio() {
     updateChannel,
     addChannel,
     addChannels,
+    programChannelsForCard,
+    commitProgramChannels,
     reorderChannels,
     moveChannel,
     moveChannels,
@@ -3660,6 +3829,7 @@ export function useRadio() {
     dismissBackupFailureProgress,
     onProgressDialogClosed,
     transferInFlight,
+    transferInFlightForCard,
     openMemoryFile,
     restoreRadioImageBackup,
     saveMemoryFile,

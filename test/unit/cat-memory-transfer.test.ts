@@ -28,6 +28,13 @@ describe('CAT memory transfer guard', () => {
     expect(aprsConnectBlocked(['usbserial-other'], path)).toBe(false);
   });
 
+  it('should not block APRS on a second port while CAT holds the programming port', () => {
+    expect(aprsConnectBlocked(['/dev/cu.usbserial-cat'], '/dev/cu.usbserial-aprs', '/dev/cu.usbserial-aprs')).toBe(
+      false,
+    );
+    expect(isCatMemoryTransferBlocked(['/dev/cu.usbserial-cat'], '/dev/cu.usbserial-aprs')).toBe(false);
+  });
+
   it('should label CAT-busy ports so a second adapter stays selectable', () => {
     const marked = markCatBusySerialPorts(
       [

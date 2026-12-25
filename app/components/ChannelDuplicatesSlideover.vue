@@ -12,6 +12,7 @@ const props = defineProps<{
   description?: string;
   groups: Array<{
     key: string;
+    signature?: string;
     entries: DuplicateSlideoverEntry[];
   }>;
   selectedIds: Set<string>;
@@ -51,8 +52,8 @@ function toggleEntry(id: string, checked: boolean): void {
 
       <div v-else class="space-y-4">
         <section v-for="group in groups" :key="group.key" class="rounded-lg border border-default">
-          <header class="border-b border-default bg-elevated/60 px-3 py-2 text-xs font-medium text-muted uppercase">
-            Matching RX/TX frequency and tones
+          <header class="border-b border-default bg-elevated/60 px-3 py-2 text-xs font-medium text-highlighted">
+            {{ group.signature ?? 'Matching RX/TX frequency and tones' }}
           </header>
           <ul class="divide-y divide-default">
             <li v-for="entry in group.entries" :key="entry.id" class="flex items-start gap-3 px-3 py-2">

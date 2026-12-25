@@ -495,6 +495,12 @@ async function refreshPortLists(): Promise<void> {
   await refreshPorts();
 }
 
+async function applyFinderRadioPort(path: string): Promise<void> {
+  await refreshPortLists();
+  radioPort.value = path;
+  writeRememberedSnifferRadioPort(path);
+}
+
 function persistComPorts(): void {
   const next = {
     ...readSnifferSettings(),
@@ -875,6 +881,12 @@ onBeforeUnmount(() => {
               :loading="portsLoading"
               :disabled="status.running || localCaptureBusy"
               @click="refreshPortLists"
+            />
+            <SerialPortFinderOpenButton
+              mode="picker"
+              size="sm"
+              :disabled="status.running || localCaptureBusy || portsLoading"
+              @port-selected="applyFinderRadioPort"
             />
           </div>
           <p v-if="localRadioPortsEmptyHint" class="-mt-1 text-xs text-muted">{{ localRadioPortsEmptyHint }}</p>

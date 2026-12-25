@@ -47,6 +47,13 @@ describe('card connection lookup helpers', () => {
     expect(status.state).toBe('connecting');
   });
 
+  it('should report a confirmed KISS session for the landing preview', () => {
+    const status = buildCardConnectionStatus('home', lookup({ kissPreview: true }));
+
+    expect(status.state).toBe('connected');
+    expect(status.detail).toBe('KISS');
+  });
+
   it('should build the open-radio pill badge and suffix from the aggregate', () => {
     const { entries } = buildCardConnectionParts(
       'home',

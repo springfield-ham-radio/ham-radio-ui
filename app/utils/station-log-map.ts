@@ -202,29 +202,38 @@ export function qslMarkerStatus(qso: { qslSent?: boolean; qslReceived?: boolean 
 }
 
 /**
- * Short label for the station-log table.
+ * Longer label for a map popup.
  */
-export function qslTableLabel(qso: { qslSent?: boolean; qslReceived?: boolean }): string {
-  const status = qslMarkerStatus(qso);
-
-  if (status === 'sent') {
-    return 'Sent';
-  }
-
-  if (status === 'received') {
-    return 'Received';
-  }
-
-  if (status === 'both') {
-    return 'Both';
-  }
-
-  return '—';
+export interface StationLogMapLegendItem {
+  key: string;
+  label: string;
+  icon: string;
+  color: string;
+  pin?: boolean;
 }
 
 /**
- * Longer label for a map popup.
+ * WCAG 1.4.1 legend entries (icon + label) for the log map overlay.
  */
+export function stationLogMapLegendItems(options: { includeCluster: boolean; includeStation: boolean }): StationLogMapLegendItem[] {
+  const items: StationLogMapLegendItem[] = [
+    { key: 'both', label: 'Both', icon: 'i-lucide-check', color: QSL_MARKER_COLOR.both },
+    { key: 'sent', label: 'Sent', icon: 'i-lucide-arrow-up', color: QSL_MARKER_COLOR.sent },
+    { key: 'received', label: 'Rcvd', icon: 'i-lucide-arrow-down', color: QSL_MARKER_COLOR.received },
+    { key: 'none', label: 'None', icon: 'i-lucide-circle', color: QSL_MARKER_COLOR.none },
+  ];
+
+  if (options.includeCluster) {
+    items.push({ key: 'mixed', label: 'Cluster', icon: 'i-lucide-layers', color: QSL_MARKER_COLOR.mixed });
+  }
+
+  if (options.includeStation) {
+    items.push({ key: 'station', label: 'Station', icon: 'i-lucide-map-pin', color: STATION_PIN_COLOR, pin: true });
+  }
+
+  return items;
+}
+
 export function qslStatusLabel(status: QslMarkerStatus): string {
   if (status === 'sent') {
     return 'Card sent';

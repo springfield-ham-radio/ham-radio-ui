@@ -8,7 +8,7 @@ Memory protocol is separate: TH-F6 programs memories with live CAT (`catRead` / 
 
 ## Open the page
 
-On the Radio page, the page header shows how many radios are open and how many have a CAT or APRS link up (KISS waiting counts). When several cards are open in Tabs layout, neutral pills on the first content row under the header switch which card is active; a compact connection-state icon on a pill shows that card's status when it is not idle (hover for CAT or APRS detail). Open the **CAT** tab on a card (after Channels and Settings). The card name row shows `Connected · CAT` (or **Connect** / **Disconnect**) beside the radio title; the subtitle still shows **model · serial port**. Hover the session **?** in the name row for how Connect picks the saved port. The page **?** explains opening radios.
+On the Radio page, the page header shows how many radios are open and how many have a CAT or APRS link up (KISS waiting counts). When several cards are open in Tabs layout, neutral pills on the first content row under the header switch which card is active; a compact connection-state icon on a pill shows that card's status when it is not idle (hover for CAT or APRS detail). Open the **CAT** tab on a card (after Channels and Settings). The card name row shows session chips (`✓ CAT`, `✓ APRS` or `✓ KISS`, or dashed `○` idle peers on two-port radios) and one **Connect** or **Disconnect** control beside the radio title; the subtitle still shows **model · serial port**. Click a chip for port, baud, and driver hints. The page **?** explains opening radios.
 
 When **Radio Debug tab** is on in Preferences → Developer, the card **Debug** tab shows **Serial**, **CAT** (on radios that support CAT), **APRS** (on radios that support APRS), and **Hex Dump** pills. The CAT tab itself has no sub-tabs. With **Radio Debug tab** off, the Debug tab and hex view are hidden on the card.
 
@@ -61,4 +61,3 @@ On **Connect**, HamBench sends `ID` (no wake CR on the D74), then polls each ban
 `ID\r` → `ID TH-D74\r`, then `BC\r` → `BC 0\r`, then `FQ 0\r` → `FQ 0,0145470000\r`, and the same pattern for band 1. The session does not send bare `FQ`/`MD`/`PC`, does not use the 21-field `FO` channel, and does not select bands with `BC 0` / `BC 1` during poll.
 
 Band A’s selectable modes omit SSB and CW. A **VFO** badge is neutral; a yellow **Memory**, **Call**, or **DV** badge means that VFO card is read-only: frequency, mode, and power editors are disabled, but **Log contact** and **Hold to transmit** still work. **CTRL** still marks the PTT band from `BC`.
-

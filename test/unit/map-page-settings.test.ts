@@ -42,6 +42,9 @@ describe('parseMapPageSettings', () => {
       stations: false,
       trips: false,
       aprs: false,
+      aprsHiddenTypes: [],
+      aprsHeard: 'any',
+      aprsLastHeardMs: DEFAULT_MAP_PAGE_SETTINGS.aprsLastHeardMs,
       groupSelection: ['group-a', 'group-b'],
       camera: { longitude: 10, latitude: 20, zoom: 4 },
     };
@@ -64,6 +67,9 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
+      aprsHeard: 'any',
+      aprsLastHeardMs: DEFAULT_MAP_PAGE_SETTINGS.aprsLastHeardMs,
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });
@@ -76,6 +82,9 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
+      aprsHeard: 'any',
+      aprsLastHeardMs: DEFAULT_MAP_PAGE_SETTINGS.aprsLastHeardMs,
       groupSelection: [] as string[],
     };
 
@@ -90,6 +99,9 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
+      aprsHeard: 'any',
+      aprsLastHeardMs: DEFAULT_MAP_PAGE_SETTINGS.aprsLastHeardMs,
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });
@@ -102,6 +114,9 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
+      aprsHeard: 'any',
+      aprsLastHeardMs: DEFAULT_MAP_PAGE_SETTINGS.aprsLastHeardMs,
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });
@@ -114,6 +129,9 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
+      aprsHeard: 'any',
+      aprsLastHeardMs: DEFAULT_MAP_PAGE_SETTINGS.aprsLastHeardMs,
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });
@@ -126,6 +144,9 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
+      aprsHeard: 'any',
+      aprsLastHeardMs: DEFAULT_MAP_PAGE_SETTINGS.aprsLastHeardMs,
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });
@@ -148,6 +169,9 @@ describe('parseMapPageSettings', () => {
       stations: true,
       trips: true,
       aprs: false,
+      aprsHiddenTypes: [],
+      aprsHeard: 'any',
+      aprsLastHeardMs: DEFAULT_MAP_PAGE_SETTINGS.aprsLastHeardMs,
       groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
     });
   });

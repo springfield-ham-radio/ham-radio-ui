@@ -14,6 +14,7 @@ import {
   type DriverMemoryFieldType,
   type DriverMemoryGroupDraft,
   type DriverMemoryMapDraft,
+  type DriverMemoryMapSpecialsDraft,
   type DriverMemoryStructDraft,
   type DriverMemoryWidget,
 } from './driver-draft';
@@ -247,6 +248,27 @@ function draftGroup(value: unknown, warnings: string[]): DriverMemoryGroupDraft 
   });
 }
 
+export function draftMemoryMapSpecials(value: unknown): DriverMemoryMapSpecialsDraft | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+
+  const start = textOf(value.start);
+  const labels = Array.isArray(value.labels)
+    ? value.labels.flatMap((label) => {
+        const text = textOf(label);
+
+        return text.length > 0 ? [text] : [];
+      })
+    : [];
+
+  if (!start || labels.length === 0) {
+    return undefined;
+  }
+
+  return { start, labels };
+}
+
 /**
  * Read a memory-map document into the Memory tab.
  * Returns undefined when the document has no struct list.
@@ -278,6 +300,7 @@ export function draftMemoryMap(value: unknown, warnings: string[]): DriverMemory
     receiveTone: bindings ? textOf(bindings.receiveTone) : '',
     transmitTone: bindings ? textOf(bindings.transmitTone) : '',
     extras: bindings ? textOf(bindings.extras) : '',
+    specials: bindings ? draftMemoryMapSpecials(bindings.specials) : undefined,
     groups,
     structs,
   };

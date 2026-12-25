@@ -67,7 +67,7 @@ vi.stubGlobal('useRadioBoard', () => ({
   focusCard: vi.fn(),
   beginTransfer: vi.fn(),
   clearTransfer: vi.fn(),
-  setLayout: vi.fn(),
+  setArrangement: vi.fn(),
 }));
 vi.stubGlobal('useSavedRadios', () => ({
   radios: ref([{ id: 'saved-radio-1', name: 'Handheld', manufacturer: 'Kenwood', model: 'TH-D74' }]),

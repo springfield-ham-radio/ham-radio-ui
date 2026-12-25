@@ -3,22 +3,17 @@ import { computed, defineComponent, ref, useTemplateRef } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MapLayerChips from '../../app/components/MapLayerChips.vue';
-import { MAP_PAGE_LAYER_CONTROLS, mapLayerChipSwatch } from '../../app/utils/map-page-settings';
+import { MAP_PAGE_LAYER_CONTROLS } from '../../app/utils/map-page-settings';
+import { mapLayerShape } from '../../app/utils/map-marker-shapes';
 
-const UButton = defineComponent({
-  name: 'UButton',
-  inheritAttrs: false,
+const MapLayerShapeIcon = defineComponent({
+  name: 'MapLayerShapeIcon',
   props: {
-    label: { type: String, default: undefined },
-    trailingIcon: { type: String, default: undefined },
+    shape: { type: String, required: true },
+    hollow: { type: Boolean, default: false },
+    size: { type: Number, default: 14 },
   },
-  template: `
-    <button type="button" v-bind="$attrs">
-      <slot name="leading" />
-      <span v-if="label">{{ label }}</span>
-      <span v-if="trailingIcon" data-test="trailing-icon" :data-icon="trailingIcon" />
-    </button>
-  `,
+  template: '<span data-test="shape-icon" :data-shape="shape" :data-hollow="hollow ? \'true\' : undefined" />',
 });
 
 const UTooltip = defineComponent({
@@ -49,16 +44,25 @@ describe('MapLayerChips', () => {
     trips: false,
   };
 
+  const defaultCounts = {
+    repeaters: 3,
+    channels: 4,
+    log: 5,
+    aprs: 0,
+    stations: 1,
+    trips: 2,
+  };
+
   function repeatersChip(wrapper: ReturnType<typeof mount>) {
     return wrapper.findAll('button').find((button) => button.text().includes('Repeaters'));
   }
 
-  it('should flip aria-pressed and switch hide/show labels and eye icons', async () => {
+  it('should flip aria-pressed and switch hide/show labels', async () => {
     const settings = { ...defaultSettings };
     const wrapper = mount(MapLayerChips, {
-      props: { settings },
+      props: { settings, counts: defaultCounts },
       global: {
-        components: { UButton, UTooltip },
+        components: { UTooltip, MapLayerShapeIcon },
       },
     });
     const repeaters = repeatersChip(wrapper);
@@ -66,8 +70,7 @@ describe('MapLayerChips', () => {
     expect(repeaters?.attributes('aria-pressed')).toBe('true');
     expect(repeaters?.attributes('aria-label')).toBe('Hide Repeaters');
     expect(wrapper.find('[data-test="tooltip"][data-text="Hide Repeaters"]').exists()).toBe(true);
-    expect(repeaters?.find('[data-icon="i-lucide-eye"]').exists()).toBe(true);
-    expect(repeaters?.text()).toContain('Repeaters');
+    expect(repeaters?.text()).toContain('3');
 
     await repeaters?.trigger('click');
     await wrapper.setProps({ settings: { ...settings, repeaters: false } });
@@ -75,14 +78,13 @@ describe('MapLayerChips', () => {
     expect(repeaters?.attributes('aria-pressed')).toBe('false');
     expect(repeaters?.attributes('aria-label')).toBe('Show Repeaters');
     expect(wrapper.find('[data-test="tooltip"][data-text="Show Repeaters"]').exists()).toBe(true);
-    expect(repeaters?.find('[data-icon="i-lucide-eye-off"]').exists()).toBe(true);
   });
 
   it('should move focus with ArrowRight across chip buttons', async () => {
     const wrapper = mount(MapLayerChips, {
-      props: { settings: defaultSettings },
+      props: { settings: defaultSettings, counts: defaultCounts },
       global: {
-        components: { UButton, UTooltip },
+        components: { UTooltip, MapLayerShapeIcon },
       },
     });
     const buttons = wrapper.findAll('button');
@@ -95,11 +97,10 @@ describe('MapLayerChips', () => {
     expect(buttons[0]!.attributes('tabindex')).toBe('-1');
   });
 
-  it('should use distinct swatch colours for all six layers', () => {
-    const colors = MAP_PAGE_LAYER_CONTROLS.map((control) => mapLayerChipSwatch(control.key));
-    const unique = new Set(colors);
+  it('should render a shape icon for every layer control', () => {
+    const shapes = MAP_PAGE_LAYER_CONTROLS.map((control) => mapLayerShape(control.key));
+    const unique = new Set(shapes);
 
     expect(unique.size).toBe(MAP_PAGE_LAYER_CONTROLS.length);
-    expect(colors).not.toContain('#64748b');
   });
 });

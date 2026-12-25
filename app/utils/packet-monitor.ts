@@ -7,6 +7,7 @@ import { formatAx25Call } from '~/utils/aprs-ax25';
 import type { TimeDisplaySettings } from '~/utils/time-display';
 import { formatTime } from '~/utils/time-format';
 import { encodeAx25Frame } from '~/utils/packet-ax25';
+import { packetMonitorChipMatches, type PacketMonitorChipFilter } from '~/utils/packet-monitor-ui';
 import {
   ax25ControlLabel,
   ax25InfoHex,
@@ -40,6 +41,7 @@ export type PacketTypeFilter =
 export interface PacketMonitorRow {
   id: number;
   at: number;
+  dir: 'rx' | 'tx';
   source: string;
   destination: string;
   path: string;
@@ -51,6 +53,8 @@ export interface PacketMonitorRow {
   pid: string;
   text: string;
   hex: string;
+  /** Full KISS frame bytes for the hex dump inspector. */
+  frameBytes: Uint8Array;
   group: 'I' | 'S' | 'U' | 'raw';
 }
 
@@ -66,13 +70,21 @@ export function createPacketMonitor(): PacketMonitor {
   return { rows: [], paused: false, held: [], nextId: 1 };
 }
 
-export function packetRowFromKiss(payload: Uint8Array, at: number, id: number, modulo: Ax25Modulo): PacketMonitorRow {
+export function packetRowFromKiss(
+  payload: Uint8Array,
+  at: number,
+  id: number,
+  modulo: Ax25Modulo,
+  dir: 'rx' | 'tx' = 'rx',
+): PacketMonitorRow {
+  const frameBytes = payload.slice();
   const frame = parseAx25Frame(payload, { modulo });
 
   if (!frame) {
     return {
       id,
       at,
+      dir,
       source: '—',
       destination: '—',
       path: '',
@@ -84,6 +96,7 @@ export function packetRowFromKiss(payload: Uint8Array, at: number, id: number, m
       pid: '',
       text: '',
       hex: ax25InfoHex(payload),
+      frameBytes,
       group: 'raw',
     };
   }
@@ -93,6 +106,7 @@ export function packetRowFromKiss(payload: Uint8Array, at: number, id: number, m
   return {
     id,
     at,
+    dir,
     source: formatAx25Call(frame.source),
     destination: formatAx25Call(frame.destination),
     path: formatAx25Path(frame.path),
@@ -104,6 +118,7 @@ export function packetRowFromKiss(payload: Uint8Array, at: number, id: number, m
     pid: frame.pid === undefined ? '' : frame.pid.toString(16).padStart(2, '0'),
     text: ax25InfoText(frame.info),
     hex: ax25InfoHex(frame.info),
+    frameBytes,
     group: frame.kind,
   };
 }
@@ -113,8 +128,14 @@ function remember(list: PacketMonitorRow[], row: PacketMonitorRow): PacketMonito
   return next.length > PACKET_MONITOR_CAP ? next.slice(next.length - PACKET_MONITOR_CAP) : next;
 }
 
-export function pushPacketMonitor(monitor: PacketMonitor, payload: Uint8Array, at: number, modulo: Ax25Modulo = 8): PacketMonitor {
-  const row = packetRowFromKiss(payload, at, monitor.nextId, modulo);
+export function pushPacketMonitor(
+  monitor: PacketMonitor,
+  payload: Uint8Array,
+  at: number,
+  modulo: Ax25Modulo = 8,
+  dir: 'rx' | 'tx' = 'rx',
+): PacketMonitor {
+  const row = packetRowFromKiss(payload, at, monitor.nextId, modulo, dir);
   const nextId = monitor.nextId + 1;
 
   if (monitor.paused) {
@@ -147,15 +168,23 @@ export function visiblePacketRows(monitor: PacketMonitor): PacketMonitorRow[] {
   return monitor.rows;
 }
 
-export function filterPacketRows(rows: readonly PacketMonitorRow[], callsign: string, type: PacketTypeFilter): PacketMonitorRow[] {
+export function filterPacketRows(
+  rows: readonly PacketMonitorRow[],
+  callsign: string,
+  type: PacketTypeFilter,
+  chip?: PacketMonitorChipFilter,
+): PacketMonitorRow[] {
   const query = callsign.trim().toUpperCase();
 
   return rows.filter((row) => {
-    const typeOk = type === 'all' || row.control === type || row.group === type;
+    const typeOk = chip
+      ? packetMonitorChipMatches(row, chip)
+      : type === 'all' || row.control === type || row.group === type;
     const callOk = query.length === 0
       || row.source.toUpperCase().includes(query)
       || row.destination.toUpperCase().includes(query)
-      || row.path.toUpperCase().includes(query);
+      || row.path.toUpperCase().includes(query)
+      || row.text.toUpperCase().includes(query);
     return typeOk && callOk;
   });
 }

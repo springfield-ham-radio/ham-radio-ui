@@ -114,7 +114,19 @@ export function transmitPrivilegeWarning(
   frequencyHz: number | undefined,
   options: { active: boolean; classIds: readonly string[]; label: string },
 ): TransmitPrivilegeWarning | undefined {
-  if (!options.active || frequencyHz === undefined || isTransmitAllowed(frequencyHz, options.classIds)) {
+  if (!options.active || frequencyHz === undefined) {
+    return undefined;
+  }
+
+  if (frequencyHz <= 0) {
+    return undefined;
+  }
+
+  if (bandNameForFrequency(frequencyHz) === 'Weather Radio') {
+    return undefined;
+  }
+
+  if (isTransmitAllowed(frequencyHz, options.classIds)) {
     return undefined;
   }
 

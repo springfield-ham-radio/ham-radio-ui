@@ -127,6 +127,256 @@ export function cardLiveSessionMode(input: {
   return undefined;
 }
 
+/** True when APRS and CAT use the same serial path (including kiss-only fallback). */
+export function cardSessionPortsShared(input: {
+  aprsPath: string | undefined;
+  catSavedPort: string | undefined;
+  catBoundPort: string | undefined;
+}): boolean {
+  const aprs = input.aprsPath?.trim();
+
+  if (!aprs) {
+    return false;
+  }
+
+  const cat = (input.catBoundPort ?? input.catSavedPort)?.trim();
+
+  if (!cat) {
+    return false;
+  }
+
+  return aprs === cat;
+}
+
+export type CardSessionActionKind = 'connect' | 'connect-menu' | 'disconnect' | 'disconnect-menu' | 'stop';
+
+export interface CardSessionActionMenuItem {
+  id:
+    | 'disconnect-cat'
+    | 'disconnect-aprs'
+    | 'disconnect-both'
+    | 'disconnect'
+    | 'switch-cat'
+    | 'switch-aprs'
+    | 'switch-monitor'
+    | 'connect-cat'
+    | 'connect-aprs'
+    | 'connect-packet'
+    | 'connect-monitor';
+  label: string;
+  icon?: string;
+  dividerBefore?: boolean;
+}
+
+export interface CardSessionAction {
+  kind: CardSessionActionKind;
+  label: string;
+  icon: string;
+  items?: CardSessionActionMenuItem[];
+  confirmBoth?: boolean;
+  connectMode?: CardConnectMode;
+  openCatDialog?: boolean;
+  loading?: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
+}
+
+export function cardSessionAction(input: {
+  menuCapture: boolean;
+  shared: boolean;
+  workspaceTab: string;
+  modes: readonly CardConnectMode[];
+  catLive: boolean;
+  aprsLive: boolean;
+  catSupported: boolean;
+  aprsSupported: boolean;
+  monitorOnlySelected?: boolean;
+  switchLabel?: string;
+  catConnecting?: boolean;
+  aprsConnecting?: boolean;
+  connectDisabledReason?: string;
+}): CardSessionAction | undefined {
+  if (input.menuCapture) {
+    return { kind: 'stop', label: 'Stop session', icon: 'i-lucide-circle-stop' };
+  }
+
+  const sessionTab = isCardSessionWorkspaceTab(input.workspaceTab);
+  const desired = cardDesiredSessionMode(input.workspaceTab);
+  const loading = Boolean(input.catConnecting || input.aprsConnecting);
+  const disabled = Boolean(input.connectDisabledReason);
+  const disabledReason = input.connectDisabledReason;
+
+  if (input.shared) {
+    const live = input.catLive || input.aprsLive;
+
+    if (live) {
+      if (!input.switchLabel) {
+        return { kind: 'disconnect', label: 'Disconnect', icon: 'i-lucide-unplug', loading };
+      }
+
+      return {
+        kind: 'disconnect-menu',
+        label: 'Disconnect',
+        icon: 'i-lucide-unplug',
+        items: cardSessionDisconnectMenuItems({
+          shared: true,
+          catLive: input.catLive,
+          aprsLive: input.aprsLive,
+          switchLabel: input.switchLabel,
+        }),
+        loading,
+      };
+    }
+
+    return connectActionForOffline(input, sessionTab, desired, loading, disabled, disabledReason);
+  }
+
+  if (sessionTab && desired) {
+    const tabSessionLive = desired === 'cat' ? input.catLive : input.aprsLive;
+
+    if (tabSessionLive) {
+      return { kind: 'disconnect', label: 'Disconnect', icon: 'i-lucide-unplug', loading };
+    }
+
+    return connectActionForOffline(input, sessionTab, desired, loading, disabled, disabledReason);
+  }
+
+  if (input.catLive && input.aprsLive) {
+    return {
+      kind: 'disconnect-menu',
+      label: 'Disconnect',
+      icon: 'i-lucide-unplug',
+      items: cardSessionDisconnectMenuItems({
+        shared: false,
+        catLive: true,
+        aprsLive: true,
+      }),
+      loading,
+    };
+  }
+
+  if (input.catLive || input.aprsLive) {
+    return { kind: 'disconnect', label: 'Disconnect', icon: 'i-lucide-unplug', loading };
+  }
+
+  return connectActionForOffline(input, sessionTab, desired, loading, disabled, disabledReason);
+}
+
+function connectActionForOffline(
+  input: {
+    workspaceTab: string;
+    modes: readonly CardConnectMode[];
+    monitorOnlySelected?: boolean;
+    catConnecting?: boolean;
+    aprsConnecting?: boolean;
+    connectDisabledReason?: string;
+  },
+  sessionTab: boolean,
+  desired: CardConnectMode | undefined,
+  loading: boolean,
+  disabled: boolean,
+  disabledReason: string | undefined,
+): CardSessionAction {
+  const label = cardConnectActionLabel({ workspaceTab: input.workspaceTab, modes: input.modes }) ?? 'Connect';
+  const usesMenu = cardConnectUsesModeMenu(input.modes, input.workspaceTab);
+
+  if (sessionTab && desired === 'cat') {
+    return {
+      kind: 'connect',
+      label: 'Connect',
+      icon: 'i-lucide-plug',
+      openCatDialog: true,
+      loading: Boolean(input.catConnecting),
+      disabled,
+      disabledReason,
+    };
+  }
+
+  if (sessionTab && desired === 'aprs') {
+    return {
+      kind: 'connect',
+      label: 'Connect',
+      icon: 'i-lucide-plug',
+      connectMode: input.workspaceTab === 'aprs' && input.monitorOnlySelected ? 'monitor' : 'host',
+      loading: Boolean(input.aprsConnecting),
+      disabled,
+      disabledReason,
+    };
+  }
+
+  if (usesMenu) {
+    return {
+      kind: 'connect-menu',
+      label,
+      icon: 'i-lucide-plug',
+      items: input.modes.map((mode) => ({
+        id:
+          mode === 'cat'
+            ? ('connect-cat' as const)
+            : mode === 'monitor'
+              ? ('connect-monitor' as const)
+              : mode === 'packet'
+                ? ('connect-packet' as const)
+                : ('connect-aprs' as const),
+        label: CARD_CONNECT_MODE_LABEL[mode],
+        icon: 'i-lucide-plug',
+      })),
+      loading,
+      disabled,
+      disabledReason,
+    };
+  }
+
+  const single = input.modes[0];
+
+  return {
+    kind: 'connect',
+    label,
+    icon: 'i-lucide-plug',
+    connectMode: single,
+    openCatDialog: single === 'cat',
+    loading,
+    disabled,
+    disabledReason,
+  };
+}
+
+export function cardSessionDisconnectMenuItems(input: {
+  shared: boolean;
+  catLive: boolean;
+  aprsLive: boolean;
+  switchLabel?: string;
+}): CardSessionActionMenuItem[] {
+  if (input.shared) {
+    const items: CardSessionActionMenuItem[] = [];
+
+    if (input.switchLabel) {
+      const id: CardSessionActionMenuItem['id'] =
+        input.switchLabel === 'Switch to CAT'
+          ? 'switch-cat'
+          : input.switchLabel === 'Switch to Monitor'
+            ? 'switch-monitor'
+            : 'switch-aprs';
+
+      items.push({ id, label: input.switchLabel, icon: 'i-lucide-arrow-left-right' });
+      items.push({ id: 'disconnect', label: 'Disconnect', icon: 'i-lucide-unplug', dividerBefore: true });
+      return items;
+    }
+
+    return [{ id: 'disconnect', label: 'Disconnect', icon: 'i-lucide-unplug' }];
+  }
+
+  if (input.catLive && input.aprsLive) {
+    return [
+      { id: 'disconnect-cat', label: 'Disconnect CAT', icon: 'i-lucide-unplug' },
+      { id: 'disconnect-aprs', label: 'Disconnect APRS', icon: 'i-lucide-unplug' },
+      { id: 'disconnect-both', label: 'Disconnect both', icon: 'i-lucide-unplug', dividerBefore: true },
+    ];
+  }
+
+  return [];
+}
+
 export function cardSessionSwitchLabel(input: {
   liveMode: CardConnectMode | undefined;
   workspaceTab: string;

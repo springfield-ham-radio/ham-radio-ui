@@ -287,13 +287,13 @@ describe('radio module install helpers', () => {
     ).toThrow(/requires ham-radio-api/);
   });
 
-  it('should accept minApiVersion 18.10.0 when the app bundles 18.10.x and refuse the next minor', () => {
+  it('should accept minApiVersion 18.12.0 when the app bundles 18.12.x and refuse the next minor', () => {
     const parts = APP_HAM_RADIO_API_VERSION.split('.').map((part) => Number.parseInt(part, 10) || 0);
     const [major, minor] = parts;
     const floorMinor = `${major}.${minor}.0`;
     const nextMinor = `${major}.${(minor ?? 0) + 1}.0`;
 
-    expect(APP_HAM_RADIO_API_VERSION).toBe('18.10.0');
+    expect(APP_HAM_RADIO_API_VERSION).toBe('18.12.0');
 
     expect(() =>
       validatePackedConfigMinApiVersion('quansheng-uvk5', JSON.stringify({ minApiVersion: floorMinor })),

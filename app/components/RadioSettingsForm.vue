@@ -5,6 +5,13 @@ import { resolveModuleIcon } from '~/utils/module-icons';
 import { collectMemoryMapUiGroups, fieldSubgroup } from '~/utils/settings-groups';
 import { settingsFieldHelp } from '~/utils/settings-field-help';
 import { layoutSettingsSection } from '~/utils/settings-layout';
+import {
+  filterMemoryMapUiGroupsByProfileSlots,
+  initialSelectedSlotsByProfile,
+  memoryMapProfiles,
+  profileSlotPillLabel,
+  resolveProfileSlotIndex,
+} from '~/utils/settings-memory-map-profiles';
 
 const props = withDefaults(
   defineProps<{
@@ -24,7 +31,44 @@ const emit = defineEmits<{
 
 const contentPane = useTemplateRef<HTMLElement>('contentPane');
 
-const groupEntries = computed(() => collectMemoryMapUiGroups(props.memoryMap));
+const profiles = computed(() => memoryMapProfiles(props.memoryMap));
+
+const selectedSlotByProfile = ref<Record<string, number>>({});
+
+watch(
+  () => props.memoryMap,
+  (memoryMap) => {
+    const mapProfiles = memoryMapProfiles(memoryMap);
+
+    if (mapProfiles.length === 0) {
+      selectedSlotByProfile.value = {};
+      return;
+    }
+
+    selectedSlotByProfile.value = initialSelectedSlotsByProfile(mapProfiles, props.settings);
+  },
+  { immediate: true },
+);
+
+const activeSlotByProfileId = computed(() => {
+  const active: Record<string, number> = {};
+
+  for (const profile of profiles.value) {
+    active[profile.id] = resolveProfileSlotIndex(profile, props.settings);
+  }
+
+  return active;
+});
+
+const groupEntries = computed(() => {
+  const groups = collectMemoryMapUiGroups(props.memoryMap);
+
+  if (profiles.value.length === 0) {
+    return groups;
+  }
+
+  return filterMemoryMapUiGroupsByProfileSlots(groups, selectedSlotByProfile.value);
+});
 
 const selectedGroup = ref<string | undefined>();
 
@@ -117,6 +161,37 @@ function groupIcon(entry: { icon?: string }): string {
 function selectGroup(group: string): void {
   selectedGroup.value = group;
 }
+
+function selectProfileSlot(profileId: string, slotIndex: number): void {
+  selectedSlotByProfile.value = {
+    ...selectedSlotByProfile.value,
+    [profileId]: slotIndex,
+  };
+}
+
+function profileSlotLabel(profile: (typeof profiles.value)[number], slotIndex: number): string {
+  return profileSlotPillLabel(profile, slotIndex, props.settings);
+}
+
+function onProfileSlotKeydown(profileId: string, event: KeyboardEvent): void {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+    return;
+  }
+
+  event.preventDefault();
+
+  const profile = profiles.value.find((entry) => entry.id === profileId);
+
+  if (!profile) {
+    return;
+  }
+
+  const current = selectedSlotByProfile.value[profileId] ?? 0;
+  const delta = event.key === 'ArrowRight' ? 1 : -1;
+  const next = Math.max(0, Math.min(profile.slots.length - 1, current + delta));
+
+  selectProfileSlot(profileId, next);
+}
 </script>
 
 <template>
@@ -161,16 +236,61 @@ function selectGroup(group: string): void {
     </nav>
 
     <div class="flex min-h-0 min-w-0 flex-1 flex-col md:pl-6">
-      <header
-        class="relative z-20 flex shrink-0 items-center gap-1 border-b border-default bg-default pb-2 dark:border-muted"
-        :class="{ 'shadow-sm': contentScrolled }"
-      >
-        <div class="flex items-center gap-2">
-          <UIcon v-if="selectedEntry" :name="groupIcon(selectedEntry)" class="size-4 text-muted" />
-          <h2 class="text-sm font-semibold text-highlighted">{{ selectedEntry?.label }}</h2>
+      <div class="relative z-20 shrink-0 bg-default">
+        <div
+          v-if="profiles.length > 0"
+          class="v4-settings-profile-bar border-b border-default pb-2 pt-1 dark:border-muted"
+          role="toolbar"
+          aria-label="Memory profile slots"
+        >
+          <div
+            v-for="profile in profiles"
+            :key="profile.id"
+            class="flex flex-col gap-1.5"
+          >
+            <span class="text-xs font-semibold uppercase tracking-wide text-muted">{{ profile.label }}</span>
+            <div
+              class="flex flex-wrap gap-1"
+              role="group"
+              :aria-label="`${profile.label} slots`"
+            >
+              <button
+                v-for="(_slotLabel, slotIndex) in profile.slots"
+                :key="`${profile.id}-${slotIndex}`"
+                type="button"
+                class="v4-settings-profile-slot v4-focus-ring inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors"
+                :class="
+                  selectedSlotByProfile[profile.id] === slotIndex
+                    ? 'v4-settings-profile-slot-selected'
+                    : 'border-default text-highlighted hover:bg-elevated/80'
+                "
+                :aria-pressed="selectedSlotByProfile[profile.id] === slotIndex"
+                @click="selectProfileSlot(profile.id, slotIndex)"
+                @keydown="onProfileSlotKeydown(profile.id, $event)"
+              >
+                <span>{{ profileSlotLabel(profile, slotIndex) }}</span>
+                <span
+                  v-if="activeSlotByProfileId[profile.id] === slotIndex"
+                  class="v4-settings-profile-active-badge"
+                >
+                  Active
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
-        <HelpTooltip v-if="selectedEntry?.description" :text="selectedEntry.description" />
-      </header>
+
+        <header
+          class="flex shrink-0 items-center gap-1 border-b border-default bg-default pb-2 dark:border-muted"
+          :class="{ 'shadow-sm': contentScrolled }"
+        >
+          <div class="flex items-center gap-2">
+            <UIcon v-if="selectedEntry" :name="groupIcon(selectedEntry)" class="size-4 text-muted" />
+            <h2 class="text-sm font-semibold text-highlighted">{{ selectedEntry?.label }}</h2>
+          </div>
+          <HelpTooltip v-if="selectedEntry?.description" :text="selectedEntry.description" />
+        </header>
+      </div>
 
       <div ref="contentPane" class="min-h-0 flex-1 overflow-y-auto pb-8" @scroll.passive="onContentScroll">
         <div :key="selectedGroup" class="space-y-5 pt-3">

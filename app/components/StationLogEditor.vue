@@ -4,6 +4,7 @@
     :title="title"
     :description="description"
     :ui="{ content: 'max-w-lg' }"
+    :content="{ onOpenAutoFocus: onEditorOpenAutoFocus }"
     @update:open="emit('update:open', $event)"
   >
     <template #body>
@@ -17,33 +18,28 @@
           :description="privilegeWarning.detail"
         />
 
-        <div class="grid gap-3 sm:grid-cols-2">
-          <UFormField label="Start date (UTC)" :error="startDateError" required>
-            <UInput v-model="startDate" type="date" class="w-full tabular-nums" />
-          </UFormField>
-
-          <UFormField label="Start time (UTC)" :error="startTimeError" required>
-            <UInput v-model="startTime" type="time" step="1" class="w-full tabular-nums" />
-          </UFormField>
-        </div>
-
-        <div class="grid gap-3 sm:grid-cols-2">
-          <UFormField label="End date (UTC)">
-            <UInput v-model="endDate" type="date" class="w-full tabular-nums" />
-          </UFormField>
-
-          <UFormField label="End time (UTC)">
-            <UInput v-model="endTime" type="time" step="1" class="w-full tabular-nums" />
-          </UFormField>
-        </div>
-
         <UFormField label="Callsign" :error="callsignError" required>
-          <UInput
-            v-model="theirCallsign"
-            class="w-full uppercase"
-            placeholder="W1AW"
-            @blur="onCallsignBlur"
-          />
+          <div class="flex items-center gap-1.5">
+            <UInput
+              ref="callsignField"
+              v-model="theirCallsign"
+              class="w-full uppercase"
+              placeholder="W1AW"
+              @blur="onCallsignBlur"
+            />
+            <UIcon
+              v-if="isLookingUp"
+              name="i-lucide-loader-circle"
+              class="size-4 shrink-0 animate-spin text-muted"
+              aria-label="Looking up callsign"
+            />
+            <UIcon
+              v-else-if="callsignLookupOk"
+              name="i-lucide-badge-check"
+              class="size-4 shrink-0 text-success"
+              aria-label="Callsign found in Callook"
+            />
+          </div>
         </UFormField>
 
         <div class="grid gap-3 sm:grid-cols-2">
@@ -76,6 +72,49 @@
             <UInput v-model="rstReceived" class="w-full" placeholder="59" />
           </UFormField>
         </div>
+
+        <UCollapsible v-model:open="timingOpen" :unmount-on-hide="false" class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              label="Timing & End UTC"
+              trailing-icon="i-lucide-chevron-down"
+              class="w-fit"
+            />
+            <UButton
+              v-if="isCreate"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              label="Now"
+              @click="setStartToNow"
+            />
+            <span class="text-xs text-muted tabular-nums">{{ startPreview }}</span>
+          </div>
+          <template #content>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <UFormField label="Start date (UTC)" :error="startDateError" required>
+                <UInput v-model="startDate" type="date" class="w-full tabular-nums" />
+              </UFormField>
+
+              <UFormField label="Start time (UTC)" :error="startTimeError" required>
+                <UInput v-model="startTime" type="time" step="1" class="w-full tabular-nums" />
+              </UFormField>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+              <UFormField label="End date (UTC)">
+                <UInput v-model="endDate" type="date" class="w-full tabular-nums" />
+              </UFormField>
+
+              <UFormField label="End time (UTC)">
+                <UInput v-model="endTime" type="time" step="1" class="w-full tabular-nums" />
+              </UFormField>
+            </div>
+          </template>
+        </UCollapsible>
 
         <div class="grid gap-3 sm:grid-cols-2">
           <UFormField label="Name">
@@ -121,53 +160,65 @@
           <UInput v-model="theirQth" class="w-full" :loading="isLookingUp" />
         </UFormField>
 
-        <div class="grid gap-3 sm:grid-cols-2">
-          <UFormField label="Radio" description="Saved radios configured for this band.">
-            <USelectMenu
-              v-model="radioMenu"
-              :items="radioItems"
-              value-key="value"
-              :search-input="false"
-              :content="{ side: 'top' }"
-              class="w-full"
-            />
-          </UFormField>
+        <UCollapsible v-model:open="equipmentOpen" :unmount-on-hide="false" class="flex flex-col gap-2">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            label="Station & Equipment"
+            trailing-icon="i-lucide-chevron-down"
+            class="w-fit"
+          />
+          <template #content>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <UFormField label="Radio" description="Saved radios configured for this band.">
+                <USelectMenu
+                  v-model="radioMenu"
+                  :items="radioItems"
+                  value-key="value"
+                  :search-input="false"
+                  :content="{ side: 'top' }"
+                  class="w-full"
+                />
+              </UFormField>
 
-          <UFormField label="Antenna" description="Antennas on this radio, then station antennas configured for this band.">
-            <USelectMenu
-              v-model="antennaMenu"
-              :items="antennaItems"
-              value-key="value"
-              :search-input="false"
-              :content="{ side: 'top' }"
-              class="w-full"
-            />
-          </UFormField>
-        </div>
+              <UFormField label="Antenna" description="Antennas on this radio, then station antennas configured for this band.">
+                <USelectMenu
+                  v-model="antennaMenu"
+                  :items="antennaItems"
+                  value-key="value"
+                  :search-input="false"
+                  :content="{ side: 'top' }"
+                  class="w-full"
+                />
+              </UFormField>
+            </div>
 
-        <div class="grid gap-3 sm:grid-cols-2">
-          <UFormField label="My latitude" :description="myGridDescription">
-            <UInput
-              v-model="myLatitude"
-              inputmode="decimal"
-              class="w-full tabular-nums"
-              @blur="fillMyGridFromCoordinates"
-            />
-          </UFormField>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <UFormField label="My latitude" :description="myGridDescription">
+                <UInput
+                  v-model="myLatitude"
+                  inputmode="decimal"
+                  class="w-full tabular-nums"
+                  @blur="fillMyGridFromCoordinates"
+                />
+              </UFormField>
 
-          <UFormField label="My longitude" description="Decimal degrees. Fills my grid when it is empty.">
-            <UInput
-              v-model="myLongitude"
-              inputmode="decimal"
-              class="w-full tabular-nums"
-              @blur="fillMyGridFromCoordinates"
-            />
-          </UFormField>
-        </div>
+              <UFormField label="My longitude" description="Decimal degrees. Fills my grid when it is empty.">
+                <UInput
+                  v-model="myLongitude"
+                  inputmode="decimal"
+                  class="w-full tabular-nums"
+                  @blur="fillMyGridFromCoordinates"
+                />
+              </UFormField>
+            </div>
 
-        <UFormField label="TX power (W)" :error="txPowerError">
-          <UInput v-model="txPowerWatts" inputmode="decimal" class="w-full tabular-nums" />
-        </UFormField>
+            <UFormField label="TX power (W)" :error="txPowerError">
+              <UInput v-model="txPowerWatts" inputmode="decimal" class="w-full tabular-nums" />
+            </UFormField>
+          </template>
+        </UCollapsible>
 
         <UFormField label="QSL cards" description="Marker color on the log map.">
           <div class="flex flex-wrap gap-4 pt-1">
@@ -238,6 +289,7 @@ const props = defineProps<{
   open: boolean;
   qso?: StationLogQso;
   defaults?: Partial<StationLogQsoInput>;
+  template?: Partial<StationLogQsoInput>;
 }>();
 
 const emit = defineEmits<{
@@ -286,6 +338,18 @@ const modeError = ref<string | undefined>();
 const txPowerError = ref<string | undefined>();
 const isSaving = ref(false);
 const isLookingUp = ref(false);
+const callsignLookupOk = ref(false);
+const timingOpen = ref(false);
+const equipmentOpen = ref(false);
+const callsignField = useTemplateRef<{ $el?: HTMLElement }>('callsignField');
+
+const startPreview = computed(() => {
+  if (!startDate.value || !startTime.value) {
+    return '';
+  }
+
+  return `${startDate.value} ${startTime.value} UTC`;
+});
 
 const modeItems = COMMON_MODES;
 
@@ -529,8 +593,26 @@ function resetErrors(): void {
   txPowerError.value = undefined;
 }
 
+function setStartToNow(): void {
+  const now = Date.now();
+  startDate.value = formatUtcDate(now);
+  startTime.value = formatUtcTime(now);
+}
+
+function onEditorOpenAutoFocus(event: Event): void {
+  const root = callsignField.value?.$el ?? callsignField.value;
+  const input = root instanceof HTMLElement ? root.querySelector('input') : undefined;
+
+  if (!input) {
+    return;
+  }
+
+  event.preventDefault();
+  input.focus();
+}
+
 watch(
-  () => [props.open, props.qso?.id, props.defaults?.frequencyHz, props.defaults?.mode] as const,
+  () => [props.open, props.qso?.id, props.defaults?.frequencyHz, props.defaults?.mode, props.template?.startedAt] as const,
   () => {
     if (!props.open) {
       return;
@@ -542,7 +624,7 @@ watch(
       stationCallsign: identity.callSign,
       myGridsquare: identity.gridsquare,
     });
-    const source = props.qso ?? { ...blank, ...props.defaults };
+    const source = props.qso ?? { ...blank, ...props.defaults, ...props.template };
     const startedAt = source.startedAt ?? Date.now();
 
     startDate.value = formatUtcDate(startedAt);
@@ -583,6 +665,9 @@ watch(
     resetErrors();
     isSaving.value = false;
     isLookingUp.value = false;
+    callsignLookupOk.value = false;
+    timingOpen.value = false;
+    equipmentOpen.value = !source.myRig?.trim() && !source.myAntenna?.trim();
   },
 );
 
@@ -646,8 +731,11 @@ async function onCallsignBlur(): Promise<void> {
     const response = await fetchCallookLicense(call);
 
     if (response.status !== 'VALID') {
+      callsignLookupOk.value = false;
       return;
     }
+
+    callsignLookupOk.value = true;
 
     if (!theirName.value.trim() && response.name) {
       theirName.value = response.name;
@@ -750,6 +838,14 @@ function save(): void {
     txPowerError.value ||
     startedAt === undefined
   ) {
+    if (startDateError.value || startTimeError.value) {
+      timingOpen.value = true;
+    }
+
+    if (txPowerError.value) {
+      equipmentOpen.value = true;
+    }
+
     return;
   }
 

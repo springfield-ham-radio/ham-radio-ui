@@ -17,7 +17,9 @@ export default defineNuxtPlugin(() => {
     radio.openWriteToRadio(input.sessionId);
     return {};
   });
-  bindImportExportAction(IMPORT_EXPORT_IDS.openMemory, (input) => radio.openMemoryFile(input.sessionId));
+  bindImportExportAction(IMPORT_EXPORT_IDS.openMemory, (input) =>
+    radio.openMemoryFile(input.sessionId, input.file),
+  );
   bindImportExportAction(IMPORT_EXPORT_IDS.saveMemory, (input) => radio.saveMemoryFile(input.sessionId));
   bindImportExportAction(IMPORT_EXPORT_IDS.saveMemoryAs, (input) => radio.saveMemoryFileAs(input.sessionId));
   bindImportExportAction(IMPORT_EXPORT_IDS.saveToLibrary, async (input) => ({

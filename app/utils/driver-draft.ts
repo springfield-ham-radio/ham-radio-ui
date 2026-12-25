@@ -189,6 +189,12 @@ export interface DriverMemoryStructDraft {
   fields: DriverMemoryFieldDraft[];
 }
 
+/** Pass-through of `channelBindings.specials` from imported maps; not edited on the Memory tab. */
+export interface DriverMemoryMapSpecialsDraft {
+  start: string;
+  labels: string[];
+}
+
 /**
  * Memory map edited on the Memory tab.
  * Bindings and structs place channel fields. Groups are the Settings screen.
@@ -204,6 +210,7 @@ export interface DriverMemoryMapDraft {
   receiveTone: string;
   transmitTone: string;
   extras: string;
+  specials?: DriverMemoryMapSpecialsDraft;
   groups: DriverMemoryGroupDraft[];
   structs: DriverMemoryStructDraft[];
 }
@@ -1107,6 +1114,16 @@ function coerceMemoryMap(value: unknown): DriverMemoryMapDraft {
     return fallback;
   }
 
+  const specialsRecord = asRecord(record.specials);
+  const specialsLabels = Array.isArray(specialsRecord?.labels)
+    ? specialsRecord.labels.flatMap((label) => {
+        const text = asString(label);
+
+        return text.length > 0 ? [text] : [];
+      })
+    : [];
+  const specialsStart = specialsRecord ? asString(specialsRecord.start) : '';
+
   return {
     version: asString(record.version, fallback.version),
     description: asString(record.description, fallback.description),
@@ -1118,6 +1135,8 @@ function coerceMemoryMap(value: unknown): DriverMemoryMapDraft {
     receiveTone: asString(record.receiveTone, fallback.receiveTone),
     transmitTone: asString(record.transmitTone, fallback.transmitTone),
     extras: asString(record.extras),
+    specials:
+      specialsStart && specialsLabels.length > 0 ? { start: specialsStart, labels: specialsLabels } : undefined,
     groups: record.groups === undefined ? [] : coerceMemoryGroups(record.groups),
     structs: record.structs === undefined ? fallback.structs : coerceMemoryStructs(record.structs),
   };

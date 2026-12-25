@@ -155,7 +155,20 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
     let zoom_out = MenuItem::with_id(app, "zoom-out", "Zoom Out", true, Some("CmdOrCtrl+-"))?;
     let zoom_reset =
         MenuItem::with_id(app, "zoom-reset", "Zoom to 100%", true, Some("CmdOrCtrl+0"))?;
-    let view_menu = Submenu::with_items(app, "View", true, &[&zoom_in, &zoom_out, &zoom_reset])?;
+    let toggle_sidebar = MenuItem::with_id(
+        app,
+        "toggle-sidebar",
+        "Toggle Sidebar",
+        true,
+        Some("CmdOrCtrl+\\"),
+    )?;
+    let pop_out_radio = MenuItem::with_id(app, "pop-out-radio", "Pop Out Radio", true, None::<&str>)?;
+    let view_menu = Submenu::with_items(
+        app,
+        "View",
+        true,
+        &[&toggle_sidebar, &PredefinedMenuItem::separator(app)?, &zoom_in, &zoom_out, &zoom_reset],
+    )?;
     let app_quit = MenuItem::with_id(app, "app-quit", "Quit HamBench", true, Some("CmdOrCtrl+Q"))?;
 
     #[cfg(target_os = "macos")]
@@ -211,6 +224,8 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
             &[
                 &PredefinedMenuItem::minimize(app, None)?,
                 &PredefinedMenuItem::maximize(app, None)?,
+                &PredefinedMenuItem::separator(app)?,
+                &pop_out_radio,
                 &PredefinedMenuItem::separator(app)?,
                 &PredefinedMenuItem::close_window(app, None)?,
             ],
@@ -307,6 +322,17 @@ fn save_binary_file(path: String, contents: Vec<u8>) -> Result<(), String> {
 #[tauri::command]
 fn load_text_file(path: String) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn load_binary_file(path: String) -> Result<Vec<u8>, String> {
+    let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
+
+    if bytes.is_empty() {
+        return Err("The file is empty".into());
+    }
+
+    Ok(bytes)
 }
 
 /// RepeaterBook requires an identifying User-Agent.
@@ -651,6 +677,16 @@ ALTER TABLE saved_channels ADD COLUMN receive_dcs_polarity TEXT;
 "#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 19,
+            description: "add_aprs_objects",
+            sql: r#"
+ALTER TABLE aprs_stations ADD COLUMN entry_kind TEXT;
+ALTER TABLE aprs_stations ADD COLUMN object_name TEXT;
+ALTER TABLE aprs_stations ADD COLUMN sender TEXT;
+"#,
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
@@ -687,6 +723,7 @@ ALTER TABLE saved_channels ADD COLUMN receive_dcs_polarity TEXT;
             save_text_file,
             save_binary_file,
             load_text_file,
+            load_binary_file,
             sqlite_transaction::execute_sqlite_transaction,
             radio_image_backup::radio_image_backups_directory,
             radio_image_backup::open_radio_image_backups_directory,
@@ -761,6 +798,8 @@ ALTER TABLE saved_channels ADD COLUMN receive_dcs_polarity TEXT;
                     log::error!("Failed to reset zoom: {error}");
                 }
             }
+            "toggle-sidebar" => emit_menu_event(app, "toggle-sidebar"),
+            "pop-out-radio" => emit_menu_event(app, "pop-out-radio"),
             "app-quit" => emit_menu_event(app, "app-quit"),
             _ => {}
         })

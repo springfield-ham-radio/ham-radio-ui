@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compileChannelSchema } from '../../app/utils/channel-schema.ts';
 import { importDriverModule } from '../../app/utils/driver-import.ts';
+import { draftMemoryMap } from '../../app/utils/driver-loaded-documents.ts';
 import { compileMemoryMap } from '../../app/utils/memory-map.ts';
 
 // Pinned from springfield-ham-radio/radio-module-baofeng @ 5035b01cc2 (ADR 0005: radio modules are not published to npm, so @springfield/radio-module-baofeng 3.1.0 is stale).
@@ -74,6 +75,38 @@ describe('installed driver documents', () => {
     expect(compiled.structs.map((struct) => [struct.id, struct.fields.map((field) => field.id)])).toEqual(
       source.structs.map((struct) => [struct.id, struct.fields.map((field) => field.id)]),
     );
+  });
+
+  it('passes channelBindings.specials through import and compile', () => {
+    const warnings: string[] = [];
+    const inlined = {
+      version: '1.0.0',
+      structs: [{ id: 'channels', seek: 0, count: 1030, stride: 32, fields: [] }],
+      channelBindings: {
+        records: 'channels',
+        receiveFrequency: 'rx',
+        transmitFrequency: 'tx',
+        receiveTone: 'rxt',
+        transmitTone: 'txt',
+        specials: {
+          start: 1000,
+          labels: ['L0', 'U0', 'L1', 'U1'],
+        },
+      },
+    };
+
+    const drafted = draftMemoryMap(inlined, warnings);
+    expect(warnings).toEqual([]);
+    expect(drafted?.specials).toEqual({ start: '1000', labels: ['L0', 'U0', 'L1', 'U1'] });
+
+    const compiled = JSON.parse(compileMemoryMap(drafted!).json) as {
+      channelBindings?: { specials?: { start: number; labels: string[] } };
+    };
+
+    expect(compiled.channelBindings?.specials).toEqual({
+      start: 1000,
+      labels: ['L0', 'U0', 'L1', 'U1'],
+    });
   });
 
   it('keeps a path when the module still points at a file', () => {

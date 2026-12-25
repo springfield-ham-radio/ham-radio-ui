@@ -5,6 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const stateStore = vi.hoisted(() => new Map<string, Ref<unknown>>());
 
+vi.mock('../../app/composables/useSavedChannels', () => ({
+  useSavedChannels: () => ({
+    channels: ref([]),
+    refresh: vi.fn(),
+  }),
+}));
+
 vi.hoisted(() => {
   vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
     if (!stateStore.has(key)) {
@@ -32,6 +39,8 @@ describe('RadioCat connect failure alert', () => {
     vi.stubGlobal('useTemplateRef', () => ref(null));
     vi.stubGlobal('useSlots', () => ({}));
     vi.stubGlobal('resolveComponent', () => 'span');
+    vi.stubGlobal('useRoute', () => ({ query: {} }));
+    vi.stubGlobal('useLandingReady', vi.fn());
 
     vi.stubGlobal('useRadio', () => ({
       configurations: ref([
@@ -74,13 +83,18 @@ describe('RadioCat connect failure alert', () => {
       setMode: vi.fn(),
       setPower: vi.fn(),
       setTransmit: vi.fn(),
+      setControlBand: vi.fn(),
+      swapVfos: vi.fn(),
       setDebugLogging: vi.fn(),
       clearSerialLog: vi.fn(),
       saveSerialLog: vi.fn(),
+      seedDevFixture: vi.fn(),
     }));
     vi.stubGlobal('useDeveloperPanels', () => ({ panels: ref({ catDebug: false }) }));
     vi.stubGlobal('useStationLog', () => ({ createQso: vi.fn() }));
     vi.stubGlobal('useScrolledShadow', () => ({ scrolled: ref(false), onScroll: vi.fn() }));
+    vi.stubGlobal('onMounted', vi.fn());
+    vi.stubGlobal('inject', () => null);
   });
 
   afterEach(() => {

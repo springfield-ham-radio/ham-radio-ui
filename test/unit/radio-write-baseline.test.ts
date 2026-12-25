@@ -1,6 +1,10 @@
 import { computed, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Frequency, type RadioProgram, type RadioProgrammedChannel, RadioToneType } from '@springfield/ham-radio-api';
+import {
+  radioMemoryUnsavedStepCount,
+  type RadioMemoryHistory,
+} from '../../app/utils/radio-memory-history.ts';
 
 const driver = vi.hoisted(() => ({
   writeRadio: vi.fn(),
@@ -50,7 +54,7 @@ vi.stubGlobal('useRadioBoard', () => ({
   focusCard: vi.fn(),
   beginTransfer: vi.fn(),
   clearTransfer: vi.fn(),
-  setLayout: vi.fn(),
+  setArrangement: vi.fn(),
 }));
 vi.stubGlobal('useSavedRadios', () => ({ radios: ref([]) }));
 vi.stubGlobal('navigator', { userAgent: 'vitest' });
@@ -250,6 +254,32 @@ describe('writeToRadio baseline', () => {
     expect(sessionRecord().radioBaselineProgram).toEqual(onRadio);
     expect(sessionRecord().backupBaselineStale).toBe(true);
     expect(toasts.some((toast) => toast.title === 'Write not supported')).toBe(true);
+  });
+
+  it('clears sidebar pending-change count after a successful write', async () => {
+    const { radio } = await openSession();
+    const dirtyHistory: RadioMemoryHistory = {
+      timeline: [onRadio, edited, edited],
+      index: 2,
+      labels: ['Rename channel', 'Rename channel'],
+      cleanIndex: 0,
+    };
+
+    expect(radioMemoryUnsavedStepCount(dirtyHistory)).toBe(2);
+
+    const sessions = stateStore.get('radio-card-sessions')!.value as Record<string, Record<string, unknown>>;
+    sessions['card-1'] = { ...sessions['card-1'], memoryHistory: dirtyHistory };
+
+    driver.writeRadio.mockResolvedValue(undefined);
+
+    await radio.writeToRadio('/dev/ttyUSB9');
+
+    const session = sessionRecord();
+    expect(radioMemoryUnsavedStepCount(session.memoryHistory as RadioMemoryHistory)).toBe(0);
+    expect(session.memoryHistory).toMatchObject({ index: 2, cleanIndex: 2 });
+    expect(radio.cardMemoryUnsavedCount('card-1')).toBe(0);
+    expect(radio.cardMemoryUnsaved('card-1')).toBe(false);
+    expect(toasts.some((toast) => toast.title === 'Wrote to radio')).toBe(true);
   });
 
   it('stores the editor image only after a successful write', async () => {

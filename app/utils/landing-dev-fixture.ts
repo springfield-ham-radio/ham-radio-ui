@@ -128,12 +128,19 @@ function isTripRepeater(repeater: ParsedRepeater, channel: SavedChannel): boolea
   );
 }
 
+export interface LandingAprsPacketLine {
+  text: string;
+  ageSeconds: number;
+}
+
 export interface LandingDevFixture {
   channels: SavedChannel[];
   groups: ChannelGroup[];
   memberships: ChannelGroupMembership[];
   stations: RadioStation[];
   aprsPacketText: string;
+  /** Same lines as `aprsPacketText`, each with how long ago it was heard. */
+  aprsPacketLines: LandingAprsPacketLine[];
   aprsMessages: AprsHostMessage[];
   aprsBeacon: SavedRadioAprsBeacon;
   backupListings: RadioImageBackupListing[];
@@ -203,13 +210,19 @@ export function landingDevFixture(): LandingDevFixture {
     },
   ];
 
-  const aprsPacketText = [
-    'W5XYZ>APRS:!3029.25N/09752.80W-Westlake ops base',
-    'W5XYZ-7>APRS,WIDE1-1:!3027.10N/09748.20W-Autotracker on I-35',
-    'N0CALL>APRS,N0DIGI-1*,WIDE2-1:!3031.40N/09743.60W-Digi via N0DIGI-1',
-    'N0CALL-9>APRS,N0DIGI-1:!3033.55N/09751.10W-Portable at Zilker',
-    'N0DIGI-1>APRS:!3032.00N/09746.50W-Club site iGate',
-  ].join('\n');
+  const aprsPacketLines: LandingAprsPacketLine[] = [
+    { text: 'K5OLD>APRS:!3036.20N/09739.90W-Club shack, Round Rock', ageSeconds: 18 * 3600 },
+    { text: 'KE5WX>APRS,WIDE2-1:!3028.40N/09749.60W_090/005g010t075r000p000h55b10180', ageSeconds: 45 * 60 },
+    { text: 'N0CALL>APRS,N0DIGI-1*,WIDE2-1:!3031.40N/09743.60W-Digi via N0DIGI-1', ageSeconds: 18 * 60 },
+    { text: 'KF5TRK-9>APRS,N0DIGI-1*,W5DIG-2*:!3020.10N/09755.30W>Hill Country run via 2 digis', ageSeconds: 9 * 60 },
+    { text: 'W5XYZ>APRS:!3029.25N/09752.80W-Westlake ops base', ageSeconds: 6 * 60 },
+    { text: 'N0DIGI-1>APRS:!3032.00NI09746.50W&Club site iGate', ageSeconds: 2 * 60 },
+    { text: 'N0CALL-9>APRS,N0DIGI-1:!3033.55N/09751.10W[Portable at Zilker', ageSeconds: 60 },
+    { text: 'W5XYZ-7>APRS,WIDE1-1:!3027.10N/09748.20W>Autotracker on I-35', ageSeconds: 14 },
+    { text: 'W5XYZ>APRS:;SHELTER  *232000z3016.03N/09744.59W-Warming shelter open', ageSeconds: 8 * 60 },
+    { text: 'K5XYZ>APRS:)CHECKPT 2!3012.00N/09750.00WrCheckpoint', ageSeconds: 5 * 60 },
+  ];
+  const aprsPacketText = aprsPacketLines.map((line) => line.text).join('\n');
 
   const aprsMessages: AprsHostMessage[] = [
     {
@@ -272,6 +285,7 @@ export function landingDevFixture(): LandingDevFixture {
     memberships,
     stations,
     aprsPacketText,
+    aprsPacketLines,
     aprsMessages,
     aprsBeacon,
     backupListings,

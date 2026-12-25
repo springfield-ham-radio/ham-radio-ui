@@ -18,6 +18,8 @@ export interface KenwoodCatProfile {
   modeCommand?: string;
   powerBandIndex: boolean;
   bandControl: boolean;
+  /** When true, poll issues optional `SM` / `BY` reads per band. */
+  signalMeter?: boolean;
 }
 
 function normalizeName(value: string): string {
@@ -115,6 +117,7 @@ export function kenwoodCatProfileFromConfig(cat: RadioCatConfig | undefined): Ke
     modeCommand: cat.modeCommand ? normalizeName(cat.modeCommand) : undefined,
     powerBandIndex: cat.powerBandIndex ?? vfoCount > 1,
     bandControl: cat.bandControl ?? false,
+    signalMeter: (cat as { signalMeter?: boolean }).signalMeter === true,
   };
 }
 

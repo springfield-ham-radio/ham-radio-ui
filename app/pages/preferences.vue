@@ -1,30 +1,5 @@
 <template>
-  <div class="flex h-full min-h-0">
-    <nav class="flex w-56 shrink-0 flex-col gap-0.5 border-r border-default bg-elevated p-3">
-      <button
-        v-for="section in sections"
-        :key="section.id"
-        type="button"
-        class="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm font-medium transition-colors"
-        :class="
-          currentSection === section.id
-            ? 'bg-primary text-inverted'
-            : 'text-highlighted hover:bg-default/80'
-        "
-        :aria-current="currentSection === section.id ? 'page' : undefined"
-        @click="selectSection(section.id)"
-      >
-        <span
-          class="flex size-6 shrink-0 items-center justify-center rounded-md text-white"
-          :class="section.tileClass"
-        >
-          <UIcon :name="section.icon" class="size-3.5" />
-        </span>
-        {{ section.label }}
-      </button>
-    </nav>
-
-    <div class="flex min-h-0 flex-1 flex-col bg-muted">
+  <div class="flex h-full min-h-0 flex-col bg-muted">
       <header class="shrink-0 border-b border-default px-6 py-3">
         <div class="mx-auto flex w-full max-w-2xl flex-col gap-3">
           <h2 class="text-center text-sm font-semibold text-highlighted">{{ activeSection.label }}</h2>
@@ -56,12 +31,20 @@
 
         <section v-if="currentSection === 'appearance'" class="flex flex-col gap-4">
           <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
-            <div class="flex items-center justify-between gap-4 px-4 py-3">
-              <div class="min-w-0">
-                <p class="text-sm font-medium text-highlighted">Theme</p>
-                <p class="text-xs text-muted">Light, dark, or match the system appearance.</p>
+            <div class="flex flex-col gap-3 px-4 py-3">
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-highlighted">Theme</p>
+                  <p class="text-xs text-muted">Light, dark, or match the system appearance.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                  <ThemeSelect />
+                  <V4AccentSelect />
+                </div>
               </div>
-              <ThemeSelect />
+              <p class="text-xs text-muted">
+                Accent presets keep status colors readable. Signal Blue is the HamBench default.
+              </p>
             </div>
           </div>
 
@@ -516,7 +499,6 @@
         </section>
         </div>
       </div>
-    </div>
   </div>
 
 </template>
@@ -556,6 +538,7 @@ import { onboardingHomeIsDone, showOnboardingPreferencesEntry } from '~/utils/on
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import {
+  PREFERENCE_NAV_ITEMS,
   type PreferenceSectionId,
   resolvePreferenceSection,
 } from '~/utils/preference-sections';
@@ -583,77 +566,7 @@ useHead({
 
 type PreferenceSection = PreferenceSectionId;
 
-const sections = [
-  {
-    id: 'appearance' as const,
-    label: 'Appearance',
-    icon: 'i-lucide-palette',
-    tileClass: 'bg-indigo-500',
-  },
-  {
-    id: 'updates' as const,
-    label: 'Updates',
-    icon: 'i-lucide-refresh-cw',
-    tileClass: 'bg-sky-500',
-  },
-  {
-    id: 'licenses' as const,
-    label: 'Licenses',
-    icon: 'i-lucide-id-card',
-    tileClass: 'bg-amber-500',
-  },
-  {
-    id: 'radios' as const,
-    label: 'Radios',
-    icon: 'i-lucide-radio',
-    tileClass: 'bg-emerald-500',
-  },
-  {
-    id: 'drivers' as const,
-    label: 'Drivers',
-    icon: 'i-lucide-cpu',
-    tileClass: 'bg-cyan-600',
-  },
-  {
-    id: 'stations' as const,
-    label: 'Stations',
-    icon: 'i-lucide-map-pin',
-    tileClass: 'bg-teal-500',
-  },
-  {
-    id: 'channels' as const,
-    label: 'Channels',
-    icon: 'i-lucide-library',
-    tileClass: 'bg-blue-600',
-  },
-  {
-    id: 'backups' as const,
-    label: 'Backups',
-    icon: 'i-lucide-archive',
-    tileClass: 'bg-rose-500',
-  },
-  {
-    id: 'serial' as const,
-    label: 'Serial ports',
-    icon: 'i-lucide-usb',
-    tileClass: 'bg-orange-500',
-  },
-  {
-    id: 'aprs' as const,
-    label: 'APRS',
-    icon: 'i-lucide-antenna',
-    tileClass: 'bg-lime-600',
-  },
-  {
-    id: 'developer' as const,
-    label: 'Developer',
-    icon: 'i-lucide-wrench',
-    tileClass: 'bg-zinc-600',
-  },
-];
-
 const route = useRoute();
-const router = useRouter();
 const landingFixtureActive = computed(() => landingFixtureEnabled(import.meta.dev, route.query.fixture));
 
 const showSetupGuide = computed(() => {
@@ -1210,7 +1123,7 @@ const currentSection = computed<PreferenceSection>(() => {
 const snifferProgramRef = ref<HTMLElement | null>(null);
 
 const activeSection = computed(() => {
-  return sections.find((section) => section.id === currentSection.value) ?? sections[0];
+  return PREFERENCE_NAV_ITEMS.find((section) => section.id === currentSection.value) ?? PREFERENCE_NAV_ITEMS[0];
 });
 
 function persistSerialPortSettings(): void {
@@ -1236,15 +1149,6 @@ watch(
   },
   { deep: true },
 );
-
-function selectSection(section: PreferenceSection): void {
-  if (section === 'appearance') {
-    void router.replace({ path: '/preferences' });
-    return;
-  }
-
-  void router.replace({ path: '/preferences', query: { section } });
-}
 
 const versionLabel = computed(() => {
   if (!IS_RELEASE_BUILD) {

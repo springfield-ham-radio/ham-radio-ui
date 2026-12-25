@@ -13,6 +13,7 @@ export interface AprsStationRow {
   position_heard_at: number | null; symbol_table: string | null; symbol_code: string | null;
   comment: string | null; comment_heard_at: number | null; last_path: string | null; last_raw: string | null;
   extras: string | null; updated_at: number;
+  entry_kind: string | null; object_name: string | null; sender: string | null;
 }
 
 export function isoToMs(iso: string | undefined): number | null {
@@ -46,10 +47,10 @@ const UPSERT_SQL = (() => {
     whenNewerTs('last_heard_internet_at', 'last_gate'),
     ...positionCols.map(whenNewerPosition),
     whenNewerTs('comment_heard_at', 'comment'),
-    ...['last_path', 'last_raw', 'extras'].map(whenLatest),
+    ...['last_path', 'last_raw', 'extras', 'entry_kind', 'object_name', 'sender'].map(whenLatest),
     'updated_at = excluded.updated_at',
   ];
-  return `INSERT INTO aprs_stations (callsign, first_heard_at, last_heard_at, packet_count, last_heard_direct_at, last_heard_digi_at, last_digipeater, last_heard_internet_at, last_gate, latitude, longitude, position_heard_at, symbol_table, symbol_code, comment, comment_heard_at, last_path, last_raw, extras, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(callsign) DO UPDATE SET ${updates.join(', ')}`;
+  return `INSERT INTO aprs_stations (callsign, first_heard_at, last_heard_at, packet_count, last_heard_direct_at, last_heard_digi_at, last_digipeater, last_heard_internet_at, last_gate, latitude, longitude, position_heard_at, symbol_table, symbol_code, comment, comment_heard_at, last_path, last_raw, extras, updated_at, entry_kind, object_name, sender) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(callsign) DO UPDATE SET ${updates.join(', ')}`;
 })();
 
 export function buildAprsStationUpsertSql(): string {
@@ -85,6 +86,9 @@ export function aprsStationToRow(station: AprsStation, updatedAtMs = Date.now())
     last_raw: station.lastPacket.raw ?? null,
     extras: Object.keys(extras).length > 0 ? JSON.stringify(extras) : null,
     updated_at: updatedAtMs,
+    entry_kind: station.object?.kind ?? null,
+    object_name: station.object?.name ?? null,
+    sender: station.object?.sender ?? null,
   };
 }
 
@@ -93,12 +97,19 @@ export function aprsRowToStation(row: AprsStationRow): AprsStation | undefined {
   if (!lastHeardAt) return undefined;
   const raw = row.last_raw?.trim() ?? '';
   const lastPacket = raw ? decodeAprsMonitorLine(raw) : { kind: 'unsupported' as const, path: [], raw: '', unsupportedReason: 'Saved station', source: row.callsign };
-  if (!lastPacket.source) lastPacket.source = row.callsign;
+  if (!lastPacket.source) lastPacket.source = row.sender ?? row.callsign;
   const station: AprsStation = {
     callsign: row.callsign, packetCount: row.packet_count, firstHeardAt: msToIso(row.first_heard_at) ?? lastHeardAt, lastHeardAt,
     lastHeardDirectAt: msToIso(row.last_heard_direct_at), lastHeardDigiAt: msToIso(row.last_heard_digi_at), lastHeardDigipeater: row.last_digipeater ?? undefined,
     lastHeardInternetAt: msToIso(row.last_heard_internet_at), lastHeardGate: row.last_gate ?? undefined, lastPacket,
   };
+  if (row.entry_kind === 'object' || row.entry_kind === 'item') {
+    const name = row.object_name?.trim();
+    const sender = row.sender?.trim();
+    if (name && sender) {
+      station.object = { kind: row.entry_kind, name, sender };
+    }
+  }
   if (row.latitude !== null && row.longitude !== null && row.symbol_table && row.symbol_code) {
     station.position = {
       heardAt: msToIso(row.position_heard_at) ?? lastHeardAt,
@@ -125,7 +136,7 @@ export function aprsStationUpsertStatement(station: AprsStation, updatedAtMs = D
     values: [
       row.callsign, row.first_heard_at, row.last_heard_at, row.packet_count, row.last_heard_direct_at, row.last_heard_digi_at, row.last_digipeater,
       row.last_heard_internet_at, row.last_gate, row.latitude, row.longitude, row.position_heard_at, row.symbol_table, row.symbol_code, row.comment,
-      row.comment_heard_at, row.last_path, row.last_raw, row.extras, row.updated_at,
+      row.comment_heard_at, row.last_path, row.last_raw, row.extras, row.updated_at, row.entry_kind, row.object_name, row.sender,
     ],
   };
 }

@@ -15,11 +15,20 @@ import {
   aprsMapOwnBeaconFeature,
   aprsMapPopupLines,
   aprsMapUnlocatedCount,
-  aprsOwnBeaconCirclePaint,
-  aprsStationCirclePaint,
+  APRS_MAP_MARKER_HALO_WIDTH,
+  APRS_MAP_MARKER_SELECTED_HALO_WIDTH,
+  APRS_MAP_TYPE_MARKER_SHAPES,
+  aprsMapMarkerOutlineColor,
+  aprsMapMarkerShapeForType,
+  aprsMapMarkerSdfImage,
+  aprsOwnBeaconAmberRingPaint,
+  aprsOwnBeaconFillPaint,
+  aprsOwnBeaconThemeOutlinePaint,
+  aprsStationMarkerSymbolPaint,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
   aprsStationStalePaintOpacity,
+  aprsStationSelectedHaloPaint,
   isPlottableAprsPosition,
   resolveAprsMapOwnBeaconPosition,
 } from '../../app/utils/aprs-map.ts';
@@ -80,7 +89,7 @@ describe('APRS map caption', () => {
         hasOwnBeacon: false,
         unlocatedCount: 0,
       }),
-    ).toBe('3 on the map.');
+    ).toBe('Showing 3 of 3 on the map');
   });
 
   it('includes unlocated count in the caption line', () => {
@@ -91,7 +100,7 @@ describe('APRS map caption', () => {
         hasOwnBeacon: true,
         unlocatedCount: 1,
       }),
-    ).toBe('2 on the map · 1 without a position.');
+    ).toBe('Showing 2 of 2 on the map · 1 without a position');
   });
 
   it('moves session and legend notes into map help text', () => {
@@ -102,7 +111,7 @@ describe('APRS map caption', () => {
       unlocatedCount: 0,
     };
 
-    expect(aprsMapCaption(input)).toBe('1 on the map.');
+    expect(aprsMapCaption(input)).toBe('Showing 1 of 1 on the map');
     const retention = { expireEnabled: true, expireDays: 15 };
 
     expect(aprsMapHelpText(input, retention)).toContain('saved from earlier sessions');
@@ -153,7 +162,7 @@ describe('APRS map selection dismiss', () => {
   });
 
   it('moves selection when the callsign leaves the filtered list', () => {
-    expect(aprsMapSelectedCallAfterListChange('N0CALL', ['W5XYZ'])).toBe('W5XYZ');
+    expect(aprsMapSelectedCallAfterListChange('N0CALL', ['W5XYZ'])).toBeUndefined();
   });
 });
 
@@ -257,11 +266,95 @@ describe('APRS map own beacon', () => {
     });
   });
 
-  it('styles the own-beacon marker with an accent ring', () => {
-    const paint = aprsOwnBeaconCirclePaint();
+  it('layers own-beacon fill, amber ring, and theme outline', () => {
+    expect(aprsOwnBeaconFillPaint()['circle-color']).toBeDefined();
+    expect(aprsOwnBeaconFillPaint()['circle-stroke-width']).toBe(0);
+    expect(aprsOwnBeaconAmberRingPaint()['circle-stroke-color']).toBe(APRS_OWN_BEACON_RING_COLOR);
+    expect(aprsOwnBeaconThemeOutlinePaint('#1f2937')['circle-stroke-color']).toBe('#1f2937');
+    // Strokes are drawn outside the radius: the amber ring starts at the core edge, the theme outline at the amber edge.
+    const core = aprsOwnBeaconFillPaint()['circle-radius'] as number;
+    const amber = aprsOwnBeaconAmberRingPaint();
+    const outline = aprsOwnBeaconThemeOutlinePaint('#ffffff');
 
-    expect(paint['circle-stroke-color']).toBe(APRS_OWN_BEACON_RING_COLOR);
-    expect(paint['circle-stroke-width']).toBeGreaterThan(2);
+    expect(amber['circle-radius']).toBe(core);
+    expect(outline['circle-radius']).toBe(core + (amber['circle-stroke-width'] as number));
+    expect(outline['circle-stroke-width']).toBeGreaterThanOrEqual(1.5);
+    expect(outline['circle-stroke-width']).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('APRS map marker outline and shapes', () => {
+  it('picks the theme stroke color from basemap brightness', () => {
+    expect(aprsMapMarkerOutlineColor(true)).toBe('#ffffff');
+    expect(aprsMapMarkerOutlineColor(false)).toBe('#1f2937');
+  });
+
+  it('maps each station type to the same marker id as map-marker-shapes', () => {
+    expect(aprsMapMarkerShapeForType('mobile')).toBe('aprs-type-mobile');
+    expect(aprsMapMarkerShapeForType('fixed')).toBe('aprs-type-fixed');
+    expect(aprsMapMarkerShapeForType('wx')).toBe('aprs-type-wx');
+    expect(aprsMapMarkerShapeForType('digi')).toBe('aprs-type-digi');
+    expect(aprsMapMarkerShapeForType('igate')).toBe('aprs-type-igate');
+    expect(aprsMapMarkerShapeForType('other')).toBe('aprs-type-other');
+  });
+
+  it('builds a filled alpha mask per type for SDF registration', () => {
+    for (const shape of [
+      'aprs-type-mobile',
+      'aprs-type-fixed',
+      'aprs-type-wx',
+      'aprs-type-digi',
+      'aprs-type-igate',
+      'aprs-type-other',
+    ] as const) {
+      const { data, width } = aprsMapMarkerSdfImage(shape, 64);
+      expect(width).toBe(64);
+      expect(data).toHaveLength(64 * 64 * 4);
+      expect(data.some((_, index) => index % 4 === 3 && data[index]! > 0)).toBe(true);
+    }
+  });
+
+  it('pads silhouettes so the theme halo is not clipped at the bitmap edge', () => {
+    const size = 64;
+
+    for (const shape of APRS_MAP_TYPE_MARKER_SHAPES) {
+      const { data } = aprsMapMarkerSdfImage(shape, size);
+      const edgeAlpha: number[] = [];
+
+      for (let index = 0; index < size; index += 1) {
+        for (const [x, y] of [[index, 0], [index, size - 1], [0, index], [size - 1, index]] as const) {
+          edgeAlpha.push(data[(y * size + x) * 4 + 3]!);
+        }
+      }
+
+      // MapLibre draws a halo of width w where the SDF alpha is at least (6 - w) / 8.
+      expect(Math.max(...edgeAlpha)).toBeLessThan(255 * ((6 - APRS_MAP_MARKER_SELECTED_HALO_WIDTH) / 8));
+    }
+  });
+
+  it('rings only the selected station in #c2410c behind its theme-outlined marker', () => {
+    const halo = aprsStationSelectedHaloPaint();
+    const selected = ['==', ['get', 'selected'], 1];
+
+    expect(halo['circle-color']).toBe('#c2410c');
+    expect(halo['circle-stroke-color']).toBe('#c2410c');
+    expect(halo['circle-stroke-opacity']).toEqual(['case', selected, 1, 0]);
+    expect(halo['circle-opacity']).toEqual(['case', selected, 0.3, 0]);
+    expect(aprsStationMarkerSymbolPaint('#1f2937')['icon-halo-color']).toBe('#1f2937');
+  });
+
+  it('draws a 1.5–2 px theme halo at 1x on pixelRatio 2 bitmaps', () => {
+    const paint = aprsStationMarkerSymbolPaint('#ffffff');
+
+    expect(paint['icon-halo-width']).toEqual([
+      'case',
+      ['==', ['get', 'selected'], 1],
+      APRS_MAP_MARKER_SELECTED_HALO_WIDTH,
+      APRS_MAP_MARKER_HALO_WIDTH,
+    ]);
+    expect(APRS_MAP_MARKER_HALO_WIDTH / 2).toBeGreaterThanOrEqual(1.5);
+    expect(APRS_MAP_MARKER_SELECTED_HALO_WIDTH / 2).toBeLessThanOrEqual(2);
+    expect(paint['icon-halo-blur']).toBe(0);
   });
 });
 
@@ -274,7 +367,7 @@ describe('APRS map points', () => {
     expect(aprsMapUnlocatedCount(stations)).toBe(2);
     const k5ktf = map.features.find((feature) => feature.properties.callsign === 'K5KTF-4');
 
-    expect(k5ktf?.properties).toMatchObject({ selected: 1, label: '30° 31.12′ N 97° 52.74′ W' });
+    expect(k5ktf?.properties).toMatchObject({ selected: 1, label: 'K5KTF-4' });
     expect(k5ktf?.geometry.coordinates[0]).toBeCloseTo(-(97 + 52.74 / 60), 5);
     expect(k5ktf?.geometry.coordinates[1]).toBeCloseTo(30 + 31.12 / 60, 5);
     expect(k5ktf?.properties.heard).toBe('direct');
@@ -293,26 +386,37 @@ describe('APRS map points', () => {
 
     expect(map.features).toHaveLength(1);
     expect(map.features[0]?.geometry.coordinates[1]).toBeCloseTo(49 + 4 / 60, 5);
-    expect(map.features[0]?.properties.label).toContain('04.00');
+    expect(map.features[0]?.properties.label).toBe('N0CALL');
     expect(aprsMapBounds(map)?.minLatitude).toBeCloseTo(49 + 4 / 60, 5);
   });
 
-  it('does not plot an object position or an empty list', () => {
-    const station: AprsStation = {
-      callsign: 'N0CALL',
+  it('plots object entries and not sender rows without position', () => {
+    const objectEntry: AprsStation = {
+      callsign: 'N0CALL>OBJECT',
       packetCount: 1,
       lastHeardAt: '2026-11-07T18:00:00.000Z',
-      reportedName: { value: 'OBJECT', heardAt: '2026-11-07T18:00:00.000Z' },
-      reportedPosition: {
+      object: { kind: 'object', name: 'OBJECT', sender: 'N0CALL' },
+      position: {
         value: { latitude: 30, longitude: -97, label: '30° 00.00′ N 97° 00.00′ W', symbolTable: '/', symbolCode: '/' },
         heardAt: '2026-11-07T18:00:00.000Z',
       },
       lastPacket: decodeAprsMonitorLine('not a packet'),
     };
 
-    expect(aprsMapFeatures([station]).features).toEqual([]);
+    expect(aprsMapFeatures([objectEntry]).features).toHaveLength(1);
+    expect(aprsMapFeatures([objectEntry]).features[0]?.properties.label).toBe('OBJECT');
+    expect(aprsMapFeatures([objectEntry]).features[0]?.properties.markerIcon).toBe('aprs-type-object');
+
+    const senderOnly: AprsStation = {
+      callsign: 'N0CALL',
+      packetCount: 1,
+      lastHeardAt: '2026-11-07T18:00:00.000Z',
+      lastPacket: decodeAprsMonitorLine('not a packet'),
+    };
+
+    expect(aprsMapFeatures([senderOnly]).features).toEqual([]);
     expect(aprsMapBounds(aprsMapFeatures([]))).toBeUndefined();
-    const popupLines = aprsMapPopupLines(station, mapTimeDisplay, Date.now(), mapTimeZone);
+    const popupLines = aprsMapPopupLines(senderOnly, mapTimeDisplay, Date.now(), mapTimeZone);
 
     expect(popupLines).toEqual([
       { text: 'N0CALL' },
@@ -343,22 +447,21 @@ describe('APRS map points', () => {
     expect(heardPopup.some((line) => line.text === 'K5KTF TX/RX-iGate')).toBe(true);
   });
 
-  it('paints selected markers first, then direct and digipeated fills', () => {
-    const paint = aprsStationCirclePaint();
+  it('paints direct and digipeated heard-path fills on type silhouettes', () => {
+    const paint = aprsStationMarkerSymbolPaint('#1f2937');
 
-    expect(paint['circle-color']).toContain(APRS_STATION_DIRECT_MARKER_COLOR);
-    expect(paint['circle-color']).toContain(APRS_STATION_DIGI_MARKER_COLOR);
-    expect(paint['circle-color']?.[1]).toEqual(['==', ['get', 'selected'], 1]);
+    expect(paint['icon-color']).toContain(APRS_STATION_DIRECT_MARKER_COLOR);
+    expect(paint['icon-color']).toContain(APRS_STATION_DIGI_MARKER_COLOR);
+    expect(paint['icon-halo-color']).toBe('#1f2937');
   });
 
   it('fades stale markers and labels unless selected', () => {
     const staleOpacity = aprsStationStalePaintOpacity();
-    const paint = aprsStationCirclePaint();
+    const paint = aprsStationMarkerSymbolPaint('#ffffff');
     const labelPaint = aprsStationLabelPaint();
 
     expect(staleOpacity).toEqual(['case', ['==', ['get', 'selected'], 1], 1, ['==', ['get', 'stale'], 1], APRS_STATION_STALE_OPACITY, 1]);
-    expect(paint['circle-opacity']).toEqual(staleOpacity);
-    expect(paint['circle-stroke-opacity']).toEqual(staleOpacity);
+    expect(paint['icon-opacity']).toEqual(staleOpacity);
     expect(labelPaint['text-opacity']).toEqual(staleOpacity);
   });
 
@@ -411,7 +514,7 @@ describe('APRS map callsign labels', () => {
     const layout = aprsStationLabelLayout();
 
     expect(layout['text-font']).toEqual(['Noto Sans Bold']);
-    expect(layout['text-field']).toEqual(['get', 'callsign']);
+    expect(layout['text-field']).toEqual(['get', 'label']);
     expect(layout['text-anchor']).toBe('top');
   });
 
@@ -497,14 +600,13 @@ describe('APRS map details card state', () => {
 });
 
 describe('APRS map click-only details wiring', () => {
-  it('dismisses the main Map page APRS popup on a background click', () => {
+  it('closes the Map page inspector on a background click that misses every marker layer', () => {
     const mapPage = readFileSync(new URL('../../app/pages/map.vue', import.meta.url), 'utf8');
 
-    expect(mapPage).toContain('mapAprsDismissPopupOnBackgroundClick');
-    expect(mapPage).toContain('onMapAprsBackgroundClick');
-    expect(mapPage).toContain("instance.on('click', onMapAprsBackgroundClick)");
-    expect(mapPage).toContain('queryRenderedFeatures(event.point, { layers })');
-    expect(mapPage).toMatch(/function onAprsClick[\s\S]*stopPropagation/);
+    expect(mapPage).toContain('MAP_INSPECTOR_HIT_LAYER_IDS');
+    expect(mapPage).toContain('APRS_MARKER_LAYER_ID');
+    expect(mapPage).toContain('queryRenderedFeatures(event.point, { layers: hitLayers })');
+    expect(mapPage).not.toContain('new Popup(');
   });
 
   it('uses detailsCall, dismiss, and no hover popup in AprsMap', () => {
@@ -515,8 +617,10 @@ describe('APRS map click-only details wiring', () => {
     expect(aprsMap).toContain("event.key !== 'Escape'");
     expect(aprsMap).toContain('aprsMapClickResult');
     expect(aprsMap).toMatch(/function onMapClick[\s\S]*stopPropagation[\s\S]*emit\('select'/);
-    expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [CIRCLE_ID, LABEL_ID] })');
-    expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [OWN_CIRCLE_ID, OWN_LABEL_ID] })');
+    expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [HALO_ID, MARKER_ID, LABEL_ID] })');
+    expect(aprsMap).toContain('OWN_OUTLINE_ID');
+    expect(aprsMap).toContain('@style-load="onStyleLoad"');
+    expect(aprsMap).toContain('aprsStationMarkerSymbolLayout');
     expect(aprsMap).toContain('suppressPopupCloseEmit');
     expect(aprsMap).toMatch(/function closePopup\(\)[\s\S]*suppressPopupCloseEmit = true[\s\S]*popup\.remove/);
     expect(aprsMap).toMatch(/popup\.on\('close'[\s\S]*if \(suppressPopupCloseEmit\)/);
@@ -543,20 +647,22 @@ describe('APRS map click-only details wiring', () => {
     expect(radioAprs).toContain(':details-call="detailsCall"');
     expect(radioAprs).toContain('@dismiss="dismissMapDetails"');
     expect(radioAprs).toContain('aprsMapDismissSelection');
-    expect(radioAprs).toContain('aprsMapSelectedCallAfterListChange');
+    expect(radioAprs).toContain('selectionView');
     expect(radioAprs).toContain('aprsMapDetailsCall');
     expect(radioAprs).toMatch(/function dismissMapDetails\(\)[\s\S]*selectedCall\.value = next\.selectedCall/);
     expect(radioAprs).toMatch(/detailsCall\.value = aprsMapDetailsCall[\s\S]*type: 'retain'/);
-    expect(radioAprs).toContain('Direct only');
+    expect(radioAprs).toContain('filterAprsStations');
+    expect(radioAprs).toContain('UiSegmented');
     expect(radioAprs).not.toContain('APRS_MAP_HEARD_LEGEND_FOOTNOTE');
-    expect(radioAprs).toContain('aprsHeardBadgeText');
+    expect(radioAprs).toContain('aprsStaleBadgeVisible');
+    expect(radioAprs).not.toContain('aprsHeardBadgeText');
     expect(radioAprs).toContain(':now-ms="aprsNowMs"');
   });
 
-  it('keeps callsign labels on the symbol layer', () => {
+  it('keeps entry labels on the symbol layer', () => {
     const source = readFileSync(new URL('../../app/utils/aprs-map.ts', import.meta.url), 'utf8');
 
-    expect(source).toContain("'text-field': ['get', 'callsign']");
+    expect(source).toContain("'text-field': ['get', 'label']");
   });
 
   it('syncs the details popup while the style is still settling', () => {

@@ -9,6 +9,7 @@ import {
 import { formatStationLocation } from '~/utils/antenna-station';
 import type { StationLogQso } from '~/utils/station-log-db';
 import {
+  stationLogMapLegendItems,
   QSL_MARKER_COLOR,
   STATION_PIN_COLOR,
   selectedLocationKeysForQsoIds,
@@ -61,12 +62,12 @@ function contactFeatureData() {
 
 const unmappedCount = computed(() => stationLogUnmappedCount(props.qsos));
 
-const unmappedMessage = computed(() => {
+const unmappedLabel = computed(() => {
   if (unmappedCount.value === 1) {
-    return '1 contact has no grid or coordinates and is not on the map.';
+    return '1 unmapped (no grid/coords)';
   }
 
-  return `${unmappedCount.value} contacts have no grid or coordinates and are not on the map.`;
+  return `${unmappedCount.value} unmapped (no grid/coords)`;
 });
 
 function qslCircleColorExpression(): ['match', ...unknown[]] {
@@ -85,24 +86,12 @@ function qslCircleColorExpression(): ['match', ...unknown[]] {
   ];
 }
 
-const legend = computed(() => {
-  const items: { key: string; label: string; color: string; pin: boolean }[] = [
-    { key: 'none', label: 'No card', color: QSL_MARKER_COLOR.none, pin: false },
-    { key: 'sent', label: 'Card sent', color: QSL_MARKER_COLOR.sent, pin: false },
-    { key: 'received', label: 'Card received', color: QSL_MARKER_COLOR.received, pin: false },
-    { key: 'both', label: 'Both', color: QSL_MARKER_COLOR.both, pin: false },
-  ];
-
-  if (points.value.some((point) => point.status === 'mixed')) {
-    items.push({ key: 'mixed', label: 'Mixed', color: QSL_MARKER_COLOR.mixed, pin: false });
-  }
-
-  if (pins.value.length > 0) {
-    items.push({ key: 'station', label: 'Station', color: STATION_PIN_COLOR, pin: true });
-  }
-
-  return items;
-});
+const legend = computed(() =>
+  stationLogMapLegendItems({
+    includeCluster: points.value.some((point) => point.status === 'mixed'),
+    includeStation: pins.value.length > 0,
+  }),
+);
 
 let popup: Popup | undefined;
 let listenersBound = false;
@@ -522,35 +511,41 @@ defineExpose({
 </script>
 
 <template>
-  <section class="station-log-map flex h-full min-h-0 w-full flex-col gap-2" aria-label="Contact map">
-    <MapCanvas
-      ref="mapCanvas"
-      v-model:load-error="loadError"
-      class="station-log-map__canvas min-h-0 w-full flex-1 overflow-hidden rounded-md border border-default"
-      @ready="onMapReady"
-    />
+  <section class="station-log-map relative flex h-full min-h-0 w-full flex-col" aria-label="Contact map">
+    <div class="relative min-h-0 flex-1">
+      <MapCanvas
+        ref="mapCanvas"
+        v-model:load-error="loadError"
+        class="station-log-map__canvas v4-log-map-canvas h-full min-h-0 w-full overflow-hidden rounded-lg border"
+        @ready="onMapReady"
+      />
 
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span
-        v-for="item in legend"
-        :key="item.key"
-        class="inline-flex items-center gap-1.5 text-xs text-muted"
+      <div
+        v-if="legend.length > 0"
+        class="v4-log-map-legend pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-2 py-1.5"
+        aria-label="Map legend"
       >
         <span
-          class="station-log-map__swatch"
-          :class="{ 'station-log-map__swatch--pin': item.pin }"
-          :style="{ backgroundColor: item.color }"
-        />
-        {{ item.label }}
-      </span>
-    </div>
+          v-for="item in legend"
+          :key="item.key"
+          class="pointer-events-auto inline-flex items-center gap-1 text-[11px] font-medium text-highlighted"
+        >
+          <UIcon :name="item.icon" class="size-3.5 shrink-0" :style="{ color: item.color }" aria-hidden="true" />
+          {{ item.label }}
+        </span>
+      </div>
 
-    <p v-if="unmappedCount > 0" class="text-xs text-muted">
-      {{ unmappedMessage }}
-    </p>
+      <p
+        v-if="unmappedCount > 0"
+        class="v4-log-map-unmapped-pill pointer-events-none absolute top-2 right-2 rounded-full px-2.5 py-1 text-[11px] font-medium tabular-nums"
+      >
+        {{ unmappedLabel }}
+      </p>
+    </div>
 
     <UAlert
       v-if="loadError"
+      class="mt-2 shrink-0"
       color="warning"
       variant="subtle"
       icon="i-lucide-circle-alert"
@@ -559,18 +554,3 @@ defineExpose({
     />
   </section>
 </template>
-
-<style scoped>
-.station-log-map__swatch {
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 9999px;
-}
-
-.station-log-map__swatch--pin {
-  width: 0.45rem;
-  height: 0.55rem;
-  border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg);
-}
-</style>

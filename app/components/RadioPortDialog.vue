@@ -117,6 +117,11 @@ watch(snifferVendorPort, () => {
   applyListedPorts(selectedPort.value);
 });
 
+async function applyFinderPort(path: string): Promise<void> {
+  await loadPorts();
+  selectedPort.value = path;
+}
+
 async function loadPorts(): Promise<void> {
   loadingPorts.value = true;
   const previous = selectedPort.value;
@@ -215,7 +220,7 @@ watch(
         :title="setupAlert.title"
         class="mb-4"
       >
-        <template #description>
+        <template v-if="setupAlert.body" #description>
           <p class="whitespace-pre-line">{{ setupAlert.body }}</p>
         </template>
       </UAlert>
@@ -239,6 +244,11 @@ watch(
               @click="loadPorts"
             />
           </UTooltip>
+          <SerialPortFinderOpenButton
+            mode="picker"
+            :disabled="loadingPorts"
+            @port-selected="applyFinderPort"
+          />
         </div>
         <SerialPortProlificHint :path="selectedPort" :hardware-by-path="portHardwareByPath" />
       </UFormField>
@@ -279,6 +289,11 @@ watch(
             @click="loadPorts"
           />
         </UTooltip>
+        <SerialPortFinderOpenButton
+          mode="picker"
+          :disabled="loadingPorts"
+          @port-selected="applyFinderPort"
+        />
       </div>
       <SerialPortProlificHint :path="selectedPort" :hardware-by-path="portHardwareByPath" />
     </UFormField>

@@ -1,21 +1,19 @@
 <script setup lang="ts">
-import type { DropdownMenuItem, TabsItem, ToggleGroupItem } from '@nuxt/ui';
+import type { DropdownMenuItem, ToggleGroupItem } from '@nuxt/ui';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { useImportExportRunner } from '~/importExport/runner';
-import { addRadioMenuItems, persistedBoardOpenIds, type RadioBoardLayout } from '~/utils/radio-board';
+import { addRadioMenuItems, persistedBoardOpenIds } from '~/utils/radio-board';
+import type { RadioBoardArrangement } from '~/utils/radio-board-visibility';
+import { arrangementToggleDisabledGrid } from '~/utils/radio-board-workspace';
 import { savedRadioModelLabel, type SavedRadio, type SavedRadioDraft } from '~/utils/saved-radios';
 import { DEV_FIXTURE_SERIAL_PORT } from '~/utils/add-to-radio-dev-fixture';
 import { LANDING_TM_D710_FIXTURE_MODEL } from '~/utils/landing-tm-d710-dev-fixture';
 import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { useLandingReady } from '~/composables/useLandingReady';
-import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
-import type { ConnectionStatus } from '~/utils/connection-status';
-import {
-  buildCardConnectionStatus,
-  buildCardOpenPillStatus,
-  useCardConnectionLookup,
-} from '~/composables/useCardConnectionLookup';
-import { radioBoardConnectedCount, radioPageStatusLine } from '~/utils/radio-page-status';
+import { openRadioPopoutWindow } from '~/utils/radio-popout-window';
+import { serialPortLabel } from '~/utils/serial-port-list';
+import { readSerialPortSettings } from '~/utils/serial-port-settings';
+import { buildCardConnectionStatus, useCardConnectionLookup } from '~/composables/useCardConnectionLookup';
 import { closeOpenRadioCard } from '~/utils/radio-card-close';
 
 const RADIO_PAGE_HELP =
@@ -39,23 +37,27 @@ const { entry, run } = useImportExportRunner();
 const readFromRadio = entry(IMPORT_EXPORT_IDS.readFromRadio);
 const {
   cards,
-  layout,
+  arrangement,
   focusedCardId,
-  hydrate,
   focusCard,
+  visibleCount,
+  hydrate,
   openCard,
   openGuestCard,
   promoteGuestCard,
   closeCard,
-  setLayout,
+  setArrangement,
+  toggleCardVisibility,
+  soloCard,
   cardById,
 } = useRadioBoard();
 const { disconnect } = useCat();
 const { confirmCloseDiscard } = useUnsavedMemoryConfirm();
 const pageBody = useTemplateRef<HTMLElement>('pageBody');
 const { scrolled, onScroll } = useScrolledShadow(pageBody);
-const radioPillsNav = useTemplateRef<HTMLElement>('radioPillsNav');
+const cardConnectionLookup = useCardConnectionLookup();
 const route = useRoute();
+const isPopout = computed(() => typeof route.query.popout === 'string' && route.query.popout.length > 0);
 const { close: closeOnboarding, settled: onboardingSettled } = useOnboarding();
 const packetFixtureOpened = ref(false);
 const landingFixtureOpened = ref(false);
@@ -112,8 +114,11 @@ const {
   seedWriteFailedDevFixture,
   seedChannelPrintDevFixture,
   seedThD74SettingsDevFixture,
+  seedDriverCodecDevFixture,
 } = useRadio();
+const { setPanel: setDeveloperPanel } = useDeveloperPanels();
 const thD74SettingsFixtureOpened = ref(false);
+const driverCodecFixtureOpened = ref(false);
 
 function maybeOpenWriteReviewFixture(): void {
   if (import.meta.dev && route.query.fixture === 'write-review') {
@@ -171,6 +176,18 @@ function maybeOpenThD74SettingsFixture(): void {
   void seedThD74SettingsDevFixture();
 }
 
+function maybeOpenDriverCodecFixture(): void {
+  if (!import.meta.dev || route.query.fixture !== 'driver-codec' || driverCodecFixtureOpened.value) {
+    return;
+  }
+
+  driverCodecFixtureOpened.value = true;
+  modulesInstallOpen.value = false;
+  closeOnboarding();
+  setDeveloperPanel('radioDriver', true);
+  void seedDriverCodecDevFixture({ empty: route.query.driverEmpty === '1' });
+}
+
 function maybeOpenLandingFixture(): void {
   if (!landingFixtureEnabled(import.meta.dev, route.query.fixture) || landingFixtureOpened.value) {
     return;
@@ -178,7 +195,7 @@ function maybeOpenLandingFixture(): void {
 
   landingFixtureOpened.value = true;
   const id = openGuestCard({
-    name: 'TM-D710A',
+    name: 'Home',
     manufacturer: 'Kenwood',
     model: LANDING_TM_D710_FIXTURE_MODEL,
     serialPort: DEV_FIXTURE_SERIAL_PORT,
@@ -243,6 +260,7 @@ onMounted(() => {
   maybeOpenChannelPrintFixture();
   maybeOpenPacketFixture();
   maybeOpenThD74SettingsFixture();
+  maybeOpenDriverCodecFixture();
   maybeOpenLandingFixture();
 });
 
@@ -255,6 +273,7 @@ watch(() => route.query.fixture, () => {
   maybeOpenChannelPrintFixture();
   maybeOpenPacketFixture();
   maybeOpenThD74SettingsFixture();
+  maybeOpenDriverCodecFixture();
   maybeOpenLandingFixture();
 });
 
@@ -349,97 +368,67 @@ const addRadioItems = computed<DropdownMenuItem[][]>(() =>
   }),
 );
 
-const tabbed = computed(() => layout.value === 'tabs' && openRadios.value.length > 1);
-
-const cardConnectionLookup = useCardConnectionLookup();
-
-const pageSubtitle = computed(() =>
-  radioPageStatusLine(
-    openRadios.value.length,
-    radioBoardConnectedCount(cards.value, (card) =>
-      buildCardConnectionStatus(card.id, cardConnectionLookup.value),
-    ),
-  ),
-);
-
-const activeTabId = computed({
-  get(): string {
-    const focused = focusedCardId.value;
-
-    if (focused && openRadios.value.some((radio) => radio.id === focused)) {
-      return focused;
-    }
-
-    return openRadios.value[0]?.id ?? '';
-  },
-  set(id: string | number) {
-    focusCard(String(id));
-  },
-});
-
-type RadioOpenPillItem = TabsItem & {
-  pillBadge: ConnectionStatus;
-  pillStateSuffix: string | undefined;
-};
-
-const pillItems = computed<RadioOpenPillItem[]>(() =>
-  openRadios.value.map((radio) => {
-    const { badge, suffix } = buildCardOpenPillStatus(
-      radio.id,
-      radio.name,
-      cardConnectionLookup.value,
-    );
-
-    return {
-      label: radio.name,
-      value: radio.id,
-      pillBadge: badge,
-      pillStateSuffix: suffix,
-    };
-  }),
-);
-
-function scrollActivePillIntoView(): void {
-  nextTick(() => {
-    const active = radioPillsNav.value?.querySelector('[data-state="active"]');
-
-    active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  });
-}
-
-watch(activeTabId, scrollActivePillIntoView);
-watch(
-  () => openRadios.value.length,
-  () => scrollActivePillIntoView(),
-);
-
-const panelClass = computed(() => {
-  if (tabbed.value || openRadios.value.length <= 1) {
-    return 'grid-cols-1 grid-rows-1 overflow-hidden';
+const contextRadioId = computed(() => {
+  if (isPopout.value) {
+    return String(route.query.popout);
   }
 
-  return 'grid-cols-1 auto-rows-[minmax(36rem,1fr)] overflow-auto xl:grid-cols-2';
+  return focusedCardId.value ?? openRadios.value[0]?.id;
 });
 
-const layoutToggleItems: ToggleGroupItem[] = [
-  {
-    value: 'tabs',
-    icon: 'i-lucide-gallery-horizontal',
-    title: 'Tabs',
-    'aria-label': 'Show radios in tabs',
-  },
-  {
-    value: 'tile',
-    icon: 'i-lucide-layout-grid',
-    title: 'Tile',
-    'aria-label': 'Tile radios',
-  },
-];
+const contextRadio = computed(() => openRadios.value.find((radio) => radio.id === contextRadioId.value));
 
-const layoutToggle = requiredToggleGroupModel(
-  () => layout.value,
-  (next: RadioBoardLayout) => setLayout(next),
+const contextConnection = computed(() =>
+  contextRadio.value
+    ? buildCardConnectionStatus(contextRadio.value.id, cardConnectionLookup.value)
+    : undefined,
 );
+
+const contextPortLabel = computed(() => {
+  const radio = contextRadio.value;
+
+  if (!radio) {
+    return undefined;
+  }
+
+  return serialPortLabel(radio.serialPort, readSerialPortSettings().portAliases);
+});
+
+const paneStatusLabel = computed(() => `${visibleCount.value} of ${cards.value.length} panes visible`);
+
+const gridToggleDisabled = computed(() => arrangementToggleDisabledGrid(visibleCount.value));
+
+const arrangementToggleItems = computed<ToggleGroupItem[]>(() => [
+  {
+    value: 'columns',
+    label: 'Columns',
+    icon: 'i-lucide-columns-2',
+    'aria-label': 'Columns layout',
+  },
+  {
+    value: 'grid',
+    label: 'Grid',
+    icon: 'i-lucide-layout-grid',
+    'aria-label': 'Grid layout',
+    disabled: gridToggleDisabled.value,
+    title: gridToggleDisabled.value ? 'Grid activates with 3+ visible panes' : undefined,
+  },
+]);
+
+const arrangementToggle = requiredToggleGroupModel(
+  () => arrangement.value,
+  (next: RadioBoardArrangement) => setArrangement(next),
+);
+
+async function popOutFocusedRadio(): Promise<void> {
+  const radio = contextRadio.value;
+
+  if (!radio) {
+    return;
+  }
+
+  await openRadioPopoutWindow(radio.id, radio.name);
+}
 
 async function closeRadio(id: string): Promise<void> {
   await closeOpenRadioCard(id, {
@@ -454,30 +443,50 @@ async function closeRadio(id: string): Promise<void> {
 </script>
 
 <template>
-  <AppPage
-    page="radio"
-    body="fill"
-    :subtitle="pageSubtitle"
-    :help="RADIO_PAGE_HELP"
-    :scrolled="!tabbed && scrolled"
-  >
+  <AppPage page="radio" body="fill" :help="RADIO_PAGE_HELP" :scrolled="scrolled">
+    <template #breadcrumb>
+      <template v-if="contextRadio">
+        <span class="text-sm text-muted">/</span>
+        <span class="truncate text-sm font-semibold text-highlighted">{{ contextRadio.name }}</span>
+        <span
+          v-if="contextConnection?.state === 'connected'"
+          class="v4-status-live v4-control-8 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold"
+        >
+          <UIcon name="i-lucide-check-circle" class="size-3" />
+          Live
+        </span>
+        <span v-if="contextPortLabel" class="truncate font-mono text-xs text-muted">{{ contextPortLabel }}</span>
+      </template>
+    </template>
     <template #secondary>
-      <UToggleGroup
-        v-model="layoutToggle"
-        attached
-        size="md"
-        color="neutral"
-        variant="outline"
-        active-variant="subtle"
-        :items="layoutToggleItems"
-      />
+      <template v-if="!isPopout && openRadios.length >= 2">
+        <span
+          class="v4-control-8 inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-semibold tabular-nums text-muted"
+          style="border-color: var(--v4-control-border)"
+        >
+          {{ paneStatusLabel }}
+        </span>
+        <UToggleGroup
+          v-model="arrangementToggle"
+          class="v4-layout-toggle v4-control-8"
+          attached
+          size="md"
+          color="neutral"
+          variant="outline"
+          active-color="neutral"
+          active-variant="subtle"
+          :items="arrangementToggleItems"
+        />
+      </template>
     </template>
     <template #primary="{ compact }">
-      <UDropdownMenu :items="addRadioItems">
+      <UDropdownMenu v-if="!isPopout" :items="addRadioItems">
         <UButton
           icon="i-lucide-plus"
-          color="primary"
+          color="neutral"
+          variant="outline"
           size="md"
+          class="v4-control-8"
           :label="compact ? undefined : 'Add radio'"
           aria-label="Add radio"
         />
@@ -485,32 +494,6 @@ async function closeRadio(id: string): Promise<void> {
     </template>
 
     <div class="flex h-full min-h-0 flex-col">
-      <ContentToolbar v-if="tabbed" background="canvas" data-test="radio-open-pills-toolbar">
-        <div ref="radioPillsNav" class="min-w-0">
-          <UTabs
-            v-model="activeTabId"
-            v-bind="pageNavPillsProps"
-            :items="pillItems"
-            :ui="pageNavPillsUi"
-          >
-            <template #default="{ item }">{{ item.label }}<span v-if="item.pillStateSuffix" class="sr-only">{{ item.pillStateSuffix }}</span></template>
-            <template #trailing="{ item }">
-              <span
-                v-if="item.pillBadge.state !== 'disconnected'"
-                aria-hidden="true"
-                class="inline-flex shrink-0"
-              >
-                <ConnectionStatusBadge
-                  :status="item.pillBadge"
-                  variant="compact"
-                  size="xs"
-                  :live="false"
-                />
-              </span>
-            </template>
-          </UTabs>
-        </div>
-      </ContentToolbar>
 
       <div
         v-if="openRadios.length === 0 && radios.length === 0"
@@ -541,7 +524,7 @@ async function closeRadio(id: string): Promise<void> {
         class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
       >
       <p class="max-w-md text-center text-sm text-muted">
-        Read from a connected radio, or open one you already saved. Tabs shows one radio at a time. Tile places them side by side.
+        Read from a connected radio, or open one you already saved. Use the sidebar to show, hide, and arrange multiple radios.
       </p>
       <div class="flex flex-wrap items-center justify-center gap-2">
         <UButton
@@ -569,29 +552,25 @@ async function closeRadio(id: string): Promise<void> {
       </div>
       </div>
 
-      <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-4">
-        <div
-          ref="pageBody"
-          class="grid min-h-0 min-w-0 flex-1 gap-3"
-          :class="panelClass"
-          @scroll.passive="onScroll"
-        >
-          <RadioCard
-            v-for="radio in openRadios"
-            v-show="!tabbed || radio.id === activeTabId"
-            :key="radio.id"
-            :radio="radio"
-            :guest="cardById(radio.id)?.guest !== undefined"
-            :focused="focusedCardId === radio.id"
-            :fill="tabbed || openRadios.length === 1"
-            @focus="focusCard(radio.id)"
-            @close="closeRadio(radio.id)"
-            @save-radio="savingGuestCardId = radio.id"
-          />
-        </div>
+      <div
+        v-else
+        ref="pageBody"
+        class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        @scroll.passive="onScroll"
+      >
+        <RadioBoardWorkspace
+          :is-popout="isPopout"
+          :popout-card-id="isPopout ? String(route.query.popout) : undefined"
+          @close="(id) => void closeRadio(id)"
+          @hide="(id) => toggleCardVisibility(id)"
+          @solo="(id) => soloCard(id)"
+          @save-radio="(id) => (savingGuestCardId = id)"
+        />
       </div>
     </div>
   </AppPage>
+
+  <ChannelDragLayer />
 
   <SavedRadioEditor v-model:open="newRadioOpen" @save="onNewRadioSave" />
   <SavedRadioEditor

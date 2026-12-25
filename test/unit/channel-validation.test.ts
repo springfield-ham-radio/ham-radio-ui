@@ -70,7 +70,7 @@ const uv5rSchema = {
   },
 };
 
-const kenwoodSchema = {
+export const kenwoodSchema = {
   properties: {
     name: { maxLength: 16 },
     receiveFrequency: { minimum: 1000, maximum: 1_300_000_000 },
@@ -78,7 +78,7 @@ const kenwoodSchema = {
   },
 };
 
-const thF6NameMap: RadioMemoryMap = {
+export const thF6NameMap: RadioMemoryMap = {
   version: '1.0.0',
   channelBindings: {
     records: 'channels',
@@ -148,6 +148,18 @@ const technicianLicense = {
   label: 'Technician',
 };
 
+const tmD710Radio = radio({
+  bands: ['2m', '1.25m', '70cm', '23cm'],
+  memoryMap: thF6NameMap,
+  channelSchema: kenwoodSchema,
+});
+
+function bandMembershipFindings(findings: ReturnType<typeof validateChannelForRadio>) {
+  return findings.filter(
+    (finding) => finding.code === 'receive-outside-bands' || finding.code === 'transmit-outside-bands',
+  );
+}
+
 describe('validateChannelForRadio', () => {
   it('accepts a 2 m simplex channel on a UV-5R with bands', () => {
     const findings = validateChannelForRadio(
@@ -162,7 +174,7 @@ describe('validateChannelForRadio', () => {
   it('errors on transmit outside declared bands but warns on receive outside bands', () => {
     const findings = validateChannelForRadio(
       channel({
-        receiveFrequency: 162_550_000,
+        receiveFrequency: 100_000_000,
         transmitFrequency: 223_500_000,
       }),
       radio({ bands: ['2m', '70cm'], memoryMap: uv5rMemoryMap, channelSchema: uv5rSchema }),
@@ -401,6 +413,44 @@ describe('validateChannelForRadio', () => {
     );
 
     expect(findings.some((finding) => finding.code === 'transmit-outside-privileges')).toBe(false);
+  });
+
+  it('allows NOAA weather allocations on TM-D710A without band membership findings', () => {
+    const wxFrequencies = [
+      { label: 'WX 1', hz: 162_550_000 },
+      { label: 'WX 8', hz: 161_650_000 },
+      { label: 'WX 10', hz: 163_275_000 },
+      { label: 'WX slot 0', hz: 162_400_000 },
+    ];
+
+    for (const { hz } of wxFrequencies) {
+      const findings = validateChannelForRadio(
+        channel({ receiveFrequency: hz, transmitFrequency: hz }),
+        tmD710Radio,
+      );
+
+      expect(bandMembershipFindings(findings), `expected no band findings at ${hz} Hz`).toHaveLength(0);
+    }
+  });
+
+  it('does not flag transmit-outside-bands for receive-only channels', () => {
+    const findings = validateChannelForRadio(
+      channel({ receiveFrequency: 146_520_000, transmitFrequency: 0 }),
+      tmD710Radio,
+    );
+
+    expect(findings.some((finding) => finding.code === 'transmit-outside-bands')).toBe(false);
+  });
+
+  it('still errors when non-weather transmit is outside TM-D710 bands', () => {
+    const findings = validateChannelForRadio(
+      channel({ receiveFrequency: 130_000_000, transmitFrequency: 130_000_000 }),
+      tmD710Radio,
+    );
+
+    expect(findings.some((finding) => finding.code === 'transmit-outside-bands' && finding.level === 'error')).toBe(
+      true,
+    );
   });
 
   it('rejects lbcd frequencies that need more digits than the field allows', () => {

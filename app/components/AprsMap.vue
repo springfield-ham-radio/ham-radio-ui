@@ -11,10 +11,16 @@ import {
   aprsMapBounds,
   aprsMapClickResult,
   aprsMapFeatures,
+  ensureAprsMapMarkerImages,
+  aprsMapMarkerOutlineColor,
   aprsMapOwnBeaconFeature,
   aprsMapPopupLines,
-  aprsOwnBeaconCirclePaint,
-  aprsStationCirclePaint,
+  aprsOwnBeaconAmberRingPaint,
+  aprsOwnBeaconFillPaint,
+  aprsOwnBeaconThemeOutlinePaint,
+  aprsStationMarkerSymbolLayout,
+  aprsStationMarkerSymbolPaint,
+  aprsStationSelectedHaloPaint,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
   type AprsMapOwnBeaconPosition,
@@ -23,10 +29,13 @@ import type { AprsStation } from '~/utils/aprs-stations';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 
 const SOURCE_ID = 'aprs-stations';
-const CIRCLE_ID = 'aprs-stations-circle';
+const HALO_ID = 'aprs-stations-selected-halo';
+const MARKER_ID = 'aprs-stations-marker';
 const LABEL_ID = 'aprs-stations-label';
 const OWN_SOURCE_ID = 'aprs-own-beacon';
-const OWN_CIRCLE_ID = 'aprs-own-beacon-circle';
+const OWN_FILL_ID = 'aprs-own-beacon-fill';
+const OWN_AMBER_ID = 'aprs-own-beacon-amber';
+const OWN_OUTLINE_ID = 'aprs-own-beacon-outline';
 const OWN_LABEL_ID = 'aprs-own-beacon-label';
 
 const props = defineProps<{
@@ -43,6 +52,8 @@ const emit = defineEmits<{
 }>();
 
 const mapCanvas = useTemplateRef('mapCanvas');
+const colorMode = useColorMode();
+const markerOutlineColor = computed(() => aprsMapMarkerOutlineColor(colorMode.value !== 'light'));
 const { settings: timeDisplay } = useTimeDisplay();
 const heardNowMs = computed(() => props.nowMs ?? Date.now());
 const collection = computed(() => aprsMapFeatures(props.stations, props.selectedCall, heardNowMs.value));
@@ -125,12 +136,22 @@ function ensureLayers(instance: MapLibreMap): void {
     });
   }
 
-  if (!instance.getLayer(CIRCLE_ID)) {
+  if (!instance.getLayer(HALO_ID)) {
     instance.addLayer({
-      id: CIRCLE_ID,
+      id: HALO_ID,
       type: 'circle',
       source: SOURCE_ID,
-      paint: aprsStationCirclePaint(),
+      paint: aprsStationSelectedHaloPaint(),
+    });
+  }
+
+  if (!instance.getLayer(MARKER_ID)) {
+    instance.addLayer({
+      id: MARKER_ID,
+      type: 'symbol',
+      source: SOURCE_ID,
+      layout: aprsStationMarkerSymbolLayout(),
+      paint: aprsStationMarkerSymbolPaint(markerOutlineColor.value),
     });
   }
 
@@ -153,12 +174,30 @@ function ensureOwnLayers(instance: MapLibreMap): void {
     });
   }
 
-  if (!instance.getLayer(OWN_CIRCLE_ID)) {
+  if (!instance.getLayer(OWN_FILL_ID)) {
     instance.addLayer({
-      id: OWN_CIRCLE_ID,
+      id: OWN_FILL_ID,
       type: 'circle',
       source: OWN_SOURCE_ID,
-      paint: aprsOwnBeaconCirclePaint(),
+      paint: aprsOwnBeaconFillPaint(),
+    });
+  }
+
+  if (!instance.getLayer(OWN_AMBER_ID)) {
+    instance.addLayer({
+      id: OWN_AMBER_ID,
+      type: 'circle',
+      source: OWN_SOURCE_ID,
+      paint: aprsOwnBeaconAmberRingPaint(),
+    });
+  }
+
+  if (!instance.getLayer(OWN_OUTLINE_ID)) {
+    instance.addLayer({
+      id: OWN_OUTLINE_ID,
+      type: 'circle',
+      source: OWN_SOURCE_ID,
+      paint: aprsOwnBeaconThemeOutlinePaint(markerOutlineColor.value),
     });
   }
 
@@ -173,7 +212,28 @@ function ensureOwnLayers(instance: MapLibreMap): void {
   }
 }
 
+/** Style changes drop images, so this runs before the shape layers on every style load. */
+function ensureMarkerImages(instance: MapLibreMap): void {
+  ensureAprsMapMarkerImages(instance);
+}
+
+function syncHeardStationPaint(instance: MapLibreMap): void {
+  const outline = markerOutlineColor.value;
+  const markerPaint = aprsStationMarkerSymbolPaint(outline);
+
+  if (instance.getLayer(MARKER_ID)) {
+    for (const [key, value] of Object.entries(markerPaint)) {
+      instance.setPaintProperty(MARKER_ID, key, value);
+    }
+  }
+
+  if (instance.getLayer(OWN_OUTLINE_ID)) {
+    instance.setPaintProperty(OWN_OUTLINE_ID, 'circle-stroke-color', outline);
+  }
+}
+
 function setData(instance: MapLibreMap): void {
+  ensureMarkerImages(instance);
   ensureLayers(instance);
   ensureOwnLayers(instance);
   geoJsonSource(instance)?.setData(collection.value);
@@ -307,8 +367,10 @@ function onMapClick(event: MapLayerMouseEvent): void {
     return;
   }
 
-  const heardHits = instance.queryRenderedFeatures(event.point, { layers: [CIRCLE_ID, LABEL_ID] });
-  const ownHits = instance.queryRenderedFeatures(event.point, { layers: [OWN_CIRCLE_ID, OWN_LABEL_ID] });
+  const heardHits = instance.queryRenderedFeatures(event.point, { layers: [HALO_ID, MARKER_ID, LABEL_ID] });
+  const ownHits = instance.queryRenderedFeatures(event.point, {
+    layers: [OWN_FILL_ID, OWN_AMBER_ID, OWN_OUTLINE_ID, OWN_LABEL_ID],
+  });
   const heardCallsign = heardHits[0]?.properties?.callsign;
   const click = aprsMapClickResult({
     heardCallsign: typeof heardCallsign === 'string' ? heardCallsign : undefined,
@@ -346,7 +408,7 @@ function unbindPointer(instance: MapLibreMap): void {
   instance.off('movestart', onMoveStart);
   instance.off('click', onMapClick);
 
-  for (const layerId of [CIRCLE_ID, LABEL_ID, OWN_CIRCLE_ID, OWN_LABEL_ID]) {
+  for (const layerId of [HALO_ID, MARKER_ID, LABEL_ID, OWN_FILL_ID, OWN_AMBER_ID, OWN_OUTLINE_ID, OWN_LABEL_ID]) {
     instance.off('mouseenter', layerId, onPointerEnter);
     instance.off('mouseleave', layerId, onPointerLeave);
   }
@@ -378,7 +440,7 @@ function bindPointer(instance: MapLibreMap): void {
   instance.on('movestart', onMoveStart);
   instance.on('click', onMapClick);
 
-  for (const layerId of [CIRCLE_ID, LABEL_ID, OWN_CIRCLE_ID, OWN_LABEL_ID]) {
+  for (const layerId of [HALO_ID, MARKER_ID, LABEL_ID, OWN_FILL_ID, OWN_AMBER_ID, OWN_OUTLINE_ID, OWN_LABEL_ID]) {
     instance.on('mouseenter', layerId, onPointerEnter);
     instance.on('mouseleave', layerId, onPointerLeave);
   }
@@ -427,6 +489,16 @@ function fit(): void {
 }
 
 defineExpose({ focus, fit });
+
+watch(markerOutlineColor, () => {
+  const instance = mapInstance();
+
+  if (!instance?.isStyleLoaded()) {
+    return;
+  }
+
+  syncHeardStationPaint(instance);
+});
 
 watch([collection, ownCollection], () => {
   const instance = mapInstance();

@@ -186,6 +186,7 @@ watch(
       />
       <UButton
         color="primary"
+        class="v4-accent-cta"
         :label="primaryAddLabel"
         :disabled="!canAdd || (hasValidationErrors && validRowCount === 0)"
         :loading="pending"

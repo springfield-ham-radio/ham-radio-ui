@@ -6,21 +6,26 @@ describe('toggle group pickers', () => {
     const source = readFileSync(new URL('../../app/components/RadioBoard.vue', import.meta.url), 'utf8');
 
     expect(source).toContain('<UToggleGroup');
-    expect(source).toContain("value: 'tabs'");
-    expect(source).toContain("'aria-label': 'Show radios in tabs'");
+    expect(source).toContain("value: 'columns'");
+    expect(source).toContain("'aria-label': 'Columns layout'");
+    expect(source).toContain("value: 'grid'");
     expect(source).toContain('requiredToggleGroupModel');
     expect(source).not.toContain('selectLayout(');
   });
 
   it('uses toggle groups for channel library filters', () => {
     const source = readFileSync(new URL('../../app/pages/channels.vue', import.meta.url), 'utf8');
-    const filterRow = source.slice(source.indexOf('flex flex-col gap-1'), source.indexOf('Could not load channel library'));
+    const filterRow = source.slice(
+      source.indexOf('data-test="channels-filter-strip"'),
+      source.indexOf('Could not load channel library'),
+    );
 
     expect(filterRow).toContain('v-model="onAirFilterToggle"');
     expect(filterRow).toContain('v-model="linkedFilterToggle"');
     expect(filterRow).toContain('v-model="tripOpenFilterToggle"');
     expect(filterRow).not.toContain('label="On-air" class="w-32');
-    expect(filterRow).not.toMatch(/label="On-air"[\s\S]*?<USelect/);
+    expect(filterRow).not.toMatch(/<UFormField label="On-air"/);
+    expect(filterRow).toContain('v4-channels-segmented');
   });
 
   it('uses icon toggle group for theme preference', () => {

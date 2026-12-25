@@ -3,42 +3,69 @@ import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
 import { clearMenuCaptureStopSessionState } from '~/utils/menu-capture-stop-session';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 import {
+  planOpenRadioBySidebarIndex,
+  planOpenRadioCycle,
+  type OpenRadioActivationPlan,
+  type RadioBoardShortcutContext,
+} from '~/utils/radio-board-open-shortcuts';
+import { moveCardIdInOrder, reorderCardIds } from '~/utils/radio-board-reorder';
+import type { RadioBoardArrangement } from '~/utils/radio-board-visibility';
+import { arrangementToggleDisabledGrid } from '~/utils/radio-board-workspace';
+import {
+  canHideCard,
+  focusAfterVisibilityChange,
+  isCardVisible,
+  pruneHiddenIds,
+  pruneSoloRestoreIds,
+  reconcileHiddenIds,
+  soloEyeToggle,
+  toggleCardHidden,
+  unhideCard,
+  visibleCardIds,
+  visiblePaneCount,
+} from '~/utils/radio-board-visibility';
+import {
   focusedCardAfterHydrate,
   hydratedBoardCards,
+  orderCardsByStoredOpenIds,
   persistedBoardOpenIds,
   readRadioBoardSettings,
   reconcileOpenRadioIds,
   writeRadioBoardSettings,
   type GuestRadio,
-  type RadioBoardLayout,
 } from '~/utils/radio-board';
 
 export interface RadioBoardCard {
   id: string;
-  /** Preferences radio. Absent when this card is a guest clone. */
   savedRadioId?: string;
-  /** Clone that was not added under Preferences. */
   guest?: GuestRadio;
-  /** Serial port used the last time CAT connected for this card. */
   catPort?: string;
 }
 
-/**
- * Which saved radios are open on the Radio page, and how their cards are laid out.
- *
- * Memory for each card lives with `useRadio`. This store only tracks the board.
- */
 export function useRadioBoard() {
   const { clearRadioWorkspaceTab } = useRadioWorkspaceTab();
   const menuCapturePortHolds = useState<Record<string, string>>('menu-capture-port-holds', () => ({}));
   const cards = useState<RadioBoardCard[]>('radio-board-cards', () => []);
-  const layout = useState<RadioBoardLayout>('radio-board-layout', () => 'tabs');
+  const arrangement = useState<RadioBoardArrangement>('radio-board-arrangement', () => 'columns');
+  const hiddenIds = useState<string[]>('radio-board-hidden-ids', () => []);
+  const soloRestoreIds = useState<string[] | null>('radio-board-solo-restore', () => null);
   const focusedCardId = useState<string | undefined>('radio-board-focus', () => undefined);
-  /** Card that Read or Write was opened for, so the dialog does not follow a later click. */
   const transferCardId = useState<string | undefined>('radio-transfer-card', () => undefined);
   const hydrated = useState('radio-board-hydrated', () => false);
+  const scrollCardIntoViewId = useState<string | undefined>('radio-board-scroll-into-view', () => undefined);
 
   const openIds = computed(() => persistedBoardOpenIds(cards.value));
+  const cardIds = computed(() => cards.value.map((card) => card.id));
+  const visibleIds = computed(() => visibleCardIds(cardIds.value, hiddenIds.value));
+  const visibleCount = computed(() => visiblePaneCount(cardIds.value, hiddenIds.value));
+
+  function syncFocusToVisible(): void {
+    focusedCardId.value = focusAfterVisibilityChange(
+      focusedCardId.value,
+      cardIds.value,
+      hiddenIds.value,
+    );
+  }
 
   function persist(): void {
     if (landingFixtureActiveOnClient()) {
@@ -46,15 +73,14 @@ export function useRadioBoard() {
     }
 
     writeRadioBoardSettings({
-      layout: layout.value,
+      arrangement: arrangement.value,
       openIds: openIds.value,
       focusedId: focusedCardId.value,
+      hiddenIds: hiddenIds.value,
+      soloRestoreIds: soloRestoreIds.value,
     });
   }
 
-  /**
-   * Restore layout and open cards once saved-radio ids are known.
-   */
   function hydrate(validIds: readonly string[]): void {
     if (!import.meta.client || hydrated.value) {
       return;
@@ -63,9 +89,12 @@ export function useRadioBoard() {
     const stored = readRadioBoardSettings();
     const open = reconcileOpenRadioIds(stored.openIds, validIds);
     const nextCards = hydratedBoardCards(cards.value, open);
-    layout.value = stored.layout;
-    cards.value = nextCards;
-    focusedCardId.value = focusedCardAfterHydrate(stored.focusedId ?? focusedCardId.value, nextCards);
+    cards.value = orderCardsByStoredOpenIds(nextCards, open);
+    arrangement.value = stored.arrangement;
+    hiddenIds.value = reconcileHiddenIds(stored.hiddenIds, cards.value.map((card) => card.id), stored.focusedId);
+    soloRestoreIds.value = pruneSoloRestoreIds(stored.soloRestoreIds, cards.value.map((card) => card.id));
+    focusedCardId.value = focusedCardAfterHydrate(stored.focusedId, cards.value, hiddenIds.value);
+    syncFocusToVisible();
     hydrated.value = true;
   }
 
@@ -77,40 +106,113 @@ export function useRadioBoard() {
     return cards.value.find((card) => card.id === id);
   }
 
-  function focusCard(id: string): void {
-    if (cards.value.some((card) => card.id === id)) {
-      focusedCardId.value = id;
-      persist();
+  function isVisible(id: string): boolean {
+    return isCardVisible(id, hiddenIds.value);
+  }
+
+  function focusCard(id: string, options?: { scrollIntoView?: boolean }): void {
+    if (!cards.value.some((card) => card.id === id)) {
+      return;
     }
+
+    let nextHidden = hiddenIds.value;
+
+    if (!isCardVisible(id, nextHidden)) {
+      nextHidden = unhideCard(id, nextHidden);
+      hiddenIds.value = nextHidden;
+    }
+
+    focusedCardId.value = id;
+
+    if (options?.scrollIntoView) {
+      scrollCardIntoViewId.value = id;
+    }
+
+    persist();
+  }
+
+  function selectCardFromSidebar(id: string): void {
+    if (!cards.value.some((card) => card.id === id)) {
+      openCard(id);
+      return;
+    }
+
+    focusCard(id, { scrollIntoView: true });
+  }
+
+  function setArrangement(next: RadioBoardArrangement): void {
+    if (next === 'grid' && arrangementToggleDisabledGrid(visibleCount.value)) {
+      return;
+    }
+
+    arrangement.value = next;
+    persist();
+  }
+
+  function setCardHidden(id: string, hidden: boolean): void {
+    if (hidden) {
+      if (!canHideCard(id, cardIds.value, hiddenIds.value)) {
+        return;
+      }
+
+      hiddenIds.value = toggleCardHidden(id, cardIds.value, hiddenIds.value);
+    } else {
+      hiddenIds.value = unhideCard(id, hiddenIds.value);
+    }
+
+    soloRestoreIds.value = null;
+    syncFocusToVisible();
+    persist();
+  }
+
+  function toggleCardVisibility(id: string): void {
+    const visible = isCardVisible(id, hiddenIds.value);
+    setCardHidden(id, visible);
+  }
+
+  function soloCard(id: string): void {
+    const result = soloEyeToggle(id, cardIds.value, hiddenIds.value, soloRestoreIds.value);
+    hiddenIds.value = result.hiddenIds;
+    soloRestoreIds.value = result.soloRestoreIds;
+    syncFocusToVisible();
+    focusedCardId.value = id;
+    persist();
   }
 
   function openCard(savedRadioId: string): void {
     const existing = cards.value.find((card) => card.savedRadioId === savedRadioId);
 
     if (existing) {
-      focusedCardId.value = existing.id;
-      persist();
+      selectCardFromSidebar(existing.id);
       return;
     }
 
     cards.value = [...cards.value, { id: savedRadioId, savedRadioId }];
+    hiddenIds.value = unhideCard(savedRadioId, hiddenIds.value);
     focusedCardId.value = savedRadioId;
     persist();
   }
 
-  /**
-   * Open a card for a clone that is not saved under Preferences.
-   * The card lasts until it is closed or the app reloads.
-   */
+  function ensureCard(card: RadioBoardCard): void {
+    if (cardById(card.id)) {
+      return;
+    }
+
+    cards.value = [...cards.value, card];
+    hiddenIds.value = unhideCard(card.id, hiddenIds.value);
+    focusedCardId.value = card.id;
+    persist();
+  }
+
   function openGuestCard(guest: GuestRadio): string {
     const id = crypto.randomUUID();
     cards.value = [...cards.value, { id, guest }];
+    hiddenIds.value = unhideCard(id, hiddenIds.value);
     focusedCardId.value = id;
     persist();
     return id;
   }
 
-  /** Turn a guest card into a saved-radio card. The id stays the same, so its session and transfers carry over. */
   function promoteGuestCard(id: string): void {
     cards.value = cards.value.map((card) => {
       if (card.id !== id || !card.guest) {
@@ -136,21 +238,50 @@ export function useRadioBoard() {
     }
 
     cards.value = cards.value.filter((entry) => entry.id !== id);
+    const remainingIds = cardIds.value;
+    hiddenIds.value = reconcileHiddenIds(pruneHiddenIds(hiddenIds.value, remainingIds), remainingIds, focusedCardId.value);
+    soloRestoreIds.value = pruneSoloRestoreIds(soloRestoreIds.value, remainingIds);
 
     if (focusedCardId.value === id) {
-      focusedCardId.value = cards.value[0]?.id;
+      syncFocusToVisible();
     }
 
     if (transferCardId.value === id) {
       transferCardId.value = undefined;
     }
 
+    if (arrangement.value === 'grid' && arrangementToggleDisabledGrid(visibleCount.value)) {
+      arrangement.value = 'columns';
+    }
+
     persist();
   }
 
-  function setLayout(next: RadioBoardLayout): void {
-    layout.value = next;
+  function setCardOrder(nextIds: string[]): void {
+    const byId = new Map(cards.value.map((card) => [card.id, card]));
+    const reordered = nextIds.flatMap((id) => {
+      const card = byId.get(id);
+      return card ? [card] : [];
+    });
+    const trailing = cards.value.filter((card) => !nextIds.includes(card.id));
+    cards.value = [...reordered, ...trailing];
     persist();
+  }
+
+  function reorderCards(draggedId: string, targetId: string, placeAfter: boolean): void {
+    const next = reorderCardIds(cardIds.value, draggedId, targetId, placeAfter);
+
+    if (next) {
+      setCardOrder(next);
+    }
+  }
+
+  function moveCardInSidebarOrder(cardId: string, direction: 'up' | 'down'): void {
+    const next = moveCardIdInOrder(cardIds.value, cardId, direction);
+
+    if (next) {
+      setCardOrder(next);
+    }
   }
 
   function setCatPort(id: string, port: string | undefined): void {
@@ -177,22 +308,78 @@ export function useRadioBoard() {
     transferCardId.value = undefined;
   }
 
+  function clearScrollIntoViewRequest(): void {
+    scrollCardIntoViewId.value = undefined;
+  }
+
+  function keyboardShortcutContext(): RadioBoardShortcutContext {
+    return {
+      cardIds: cardIds.value,
+      hiddenIds: hiddenIds.value,
+      focusedCardId: focusedCardId.value,
+    };
+  }
+
+  function applyOpenRadioActivationPlan(plan: OpenRadioActivationPlan): boolean {
+    if (plan.kind === 'noop') {
+      return false;
+    }
+
+    if (plan.hiddenIds) {
+      hiddenIds.value = plan.hiddenIds;
+    }
+
+    focusedCardId.value = focusAfterVisibilityChange(plan.focusedCardId, cardIds.value, hiddenIds.value);
+
+    if (plan.scrollIntoView) {
+      scrollCardIntoViewId.value = plan.cardId;
+    }
+
+    persist();
+    return true;
+  }
+
+  function jumpToOpenRadioBySidebarIndex(oneBasedIndex: number): boolean {
+    return applyOpenRadioActivationPlan(planOpenRadioBySidebarIndex(keyboardShortcutContext(), oneBasedIndex));
+  }
+
+  function cycleOpenRadio(direction: 'next' | 'prev'): boolean {
+    return applyOpenRadioActivationPlan(planOpenRadioCycle(keyboardShortcutContext(), direction));
+  }
+
   return {
     cards,
-    layout,
+    arrangement,
+    hiddenIds,
+    soloRestoreIds,
     focusedCardId,
+    scrollCardIntoViewId,
     transferCardId,
     openIds,
+    visibleIds,
+    visibleCount,
+    hydrated,
     hydrate,
     cardById,
+    isVisible,
     focusCard,
+    selectCardFromSidebar,
+    setArrangement,
+    toggleCardVisibility,
+    setCardHidden,
+    soloCard,
     openCard,
     openGuestCard,
+    ensureCard,
     promoteGuestCard,
     closeCard,
-    setLayout,
+    reorderCards,
+    moveCardInSidebarOrder,
     setCatPort,
     beginTransfer,
     clearTransfer,
+    clearScrollIntoViewRequest,
+    jumpToOpenRadioBySidebarIndex,
+    cycleOpenRadio,
   };
 }

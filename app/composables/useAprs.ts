@@ -4,7 +4,11 @@ import { openAprsReceivePort } from '~/utils/aprs-serial';
 import type { AprsHostFlowControl, AprsHostSerialLines } from '~/utils/aprs-serial-options';
 import { isPortMissingError } from '~/utils/serial-port-reconnect';
 import { aprsMyCallField } from '~/utils/aprs-my-call';
-import { flushAprsStationWritesBestEffort, markHeardAprsStationForPersistence } from '~/utils/aprs-station-persist';
+import {
+  deleteAprsStationRow,
+  flushAprsStationWritesBestEffort,
+  markHeardAprsStationForPersistence,
+} from '~/utils/aprs-station-persist';
 import {
   aprsHoldPaths,
   createAprsReceiveSession,
@@ -35,6 +39,9 @@ function sessionFor(cardId: string): AprsReceiveSession {
 
   const created = createAprsReceiveSession(undefined, {
     onHeardStation: (station) => persistHeardStation(cardId, station),
+    onDeletedStationKey: (key) => {
+      void deleteAprsStationRow(key);
+    },
   });
   sessions.set(cardId, created);
   return created;
@@ -138,9 +145,9 @@ export function useAprs() {
     }
   }
 
-  function receiveText(cardId: string, text: string): void {
+  function receiveText(cardId: string, text: string, receivedAt?: string): void {
     const session = sessionFor(cardId);
-    session.receiveText(text);
+    session.receiveText(text, receivedAt);
     publish(cardId);
   }
 
