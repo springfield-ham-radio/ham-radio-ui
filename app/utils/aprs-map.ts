@@ -625,11 +625,21 @@ export interface AprsMapCaptionInput {
   heardPlottedCount: number;
   hasOwnBeacon: boolean;
   unlocatedCount: number;
+  /** All stations in the map view before filters (for “Showing N of M”). */
+  totalEntries?: number;
 }
 
 /** Station count under the APRS tab map (heard stations plus optional own-beacon pin). */
 export function aprsMapCaption(input: AprsMapCaptionInput): string {
-  return `${input.plottedCount} on the map · ${input.unlocatedCount} without a position`;
+  const total = input.totalEntries ?? input.plottedCount;
+  const shown = input.heardPlottedCount + (input.hasOwnBeacon ? 1 : 0);
+  let text = `Showing ${shown} of ${total} on the map`;
+
+  if (input.unlocatedCount > 0) {
+    text += ` · ${input.unlocatedCount} without a position`;
+  }
+
+  return text;
 }
 
 export interface AprsMapHelpRetention {

@@ -4,7 +4,7 @@ import { createAprsFoldState, foldAprsLine, type AprsStation } from '~/utils/apr
 import {
   aprsHopCount,
   aprsStationIsWx,
-  filterAprsStations,
+  filterAprsStationsByChip,
   stationMatchesAprsQuery,
 } from '~/utils/aprs-station-filter';
 
@@ -30,14 +30,14 @@ describe('filterAprsStations', () => {
   it('filters by chip', () => {
     const stations = [direct, digi, wx];
 
-    expect(filterAprsStations(stations, { query: '', chip: 'all', nowMs }).length).toBe(3);
-    const directRows = filterAprsStations(stations, { query: '', chip: 'direct', nowMs }).map((row) => row.callsign);
+    expect(filterAprsStationsByChip(stations, { query: '', chip: 'all', nowMs }).length).toBe(3);
+    const directRows = filterAprsStationsByChip(stations, { query: '', chip: 'direct', nowMs }).map((row) => row.callsign);
 
     expect(directRows).toContain('N0CALL');
     expect(directRows).not.toContain('W5XYZ');
-    expect(filterAprsStations(stations, { query: '', chip: 'digi', nowMs }).map((row) => row.callsign)).toEqual(['W5XYZ']);
-    expect(filterAprsStations(stations, { query: 'Digi', chip: 'all', nowMs }).map((row) => row.callsign)).toEqual(['W5XYZ']);
-    expect(filterAprsStations(stations, { query: '', chip: 'wx', nowMs }).map((row) => row.callsign)).toEqual(['WX']);
+    expect(filterAprsStationsByChip(stations, { query: '', chip: 'digi', nowMs }).map((row) => row.callsign)).toEqual(['W5XYZ']);
+    expect(filterAprsStationsByChip(stations, { query: 'Digi', chip: 'all', nowMs }).map((row) => row.callsign)).toEqual(['W5XYZ']);
+    expect(filterAprsStationsByChip(stations, { query: '', chip: 'wx', nowMs }).map((row) => row.callsign)).toEqual(['WX']);
   });
 
   it('reports hop count and weather stations', () => {

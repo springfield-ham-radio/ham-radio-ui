@@ -1,4 +1,16 @@
-import { parseAprsHiddenTypes, type AprsStationType } from '~/utils/aprs-type-filter';
+import {
+  APRS_LAST_HEARD_DEFAULT_MS,
+  parseAprsHiddenTypes,
+  parseAprsLastHeardMs,
+  parseAprsHeardFilter,
+  type AprsHeardFilter,
+  type AprsLastHeardMs,
+  type AprsStationType,
+} from '~/utils/aprs-type-filter';
+
+function parseMapAprsHeard(value: unknown): AprsHeardFilter {
+  return parseAprsHeardFilter(value);
+}
 
 export const MAP_PAGE_SETTINGS_STORAGE_KEY = 'ham-radio-map';
 
@@ -23,6 +35,8 @@ export interface MapPageSettings {
   aprs: boolean;
   /** Global APRS station-type visibility on the Map page (hidden types). */
   aprsHiddenTypes: AprsStationType[];
+  aprsHeard: AprsHeardFilter;
+  aprsLastHeardMs: AprsLastHeardMs;
   groupSelection: MapPageGroupSelection;
   camera?: MapPageCamera;
 }
@@ -35,6 +49,8 @@ export const DEFAULT_MAP_PAGE_SETTINGS: MapPageSettings = {
   trips: true,
   aprs: false,
   aprsHiddenTypes: [],
+  aprsHeard: 'any',
+  aprsLastHeardMs: APRS_LAST_HEARD_DEFAULT_MS,
   groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
 };
 
@@ -158,6 +174,8 @@ export function parseMapPageSettings(raw: string | null): MapPageSettings {
       trips?: unknown;
       aprs?: unknown;
       aprsHiddenTypes?: unknown;
+      aprsHeard?: unknown;
+      aprsLastHeardMs?: unknown;
       groupSelection?: unknown;
       groupIds?: unknown;
       camera?: unknown;
@@ -174,6 +192,11 @@ export function parseMapPageSettings(raw: string | null): MapPageSettings {
       trips: record.trips !== false,
       aprs: record.aprs === true,
       aprsHiddenTypes: parseAprsHiddenTypes(record.aprsHiddenTypes),
+      aprsHeard: parseMapAprsHeard(record.aprsHeard),
+      aprsLastHeardMs:
+        record.aprsLastHeardMs === undefined
+          ? APRS_LAST_HEARD_DEFAULT_MS
+          : parseAprsLastHeardMs(record.aprsLastHeardMs),
       groupSelection,
       ...(camera ? { camera } : {}),
     };
@@ -194,6 +217,8 @@ export function serializeMapPageSettings(settings: MapPageSettings): string {
     trips: settings.trips === true,
     aprs: settings.aprs === true,
     aprsHiddenTypes: parseAprsHiddenTypes(settings.aprsHiddenTypes),
+    aprsHeard: parseMapAprsHeard(settings.aprsHeard),
+    aprsLastHeardMs: parseAprsLastHeardMs(settings.aprsLastHeardMs),
     groupSelection,
     ...(camera ? { camera } : {}),
   });

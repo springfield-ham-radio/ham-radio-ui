@@ -61,16 +61,23 @@ import {
   aprsStationSelectedHaloPaint,
   aprsStationStalePaintOpacity,
   ensureAprsMapMarkerImages,
+  APRS_STATION_SENT_MARKER_COLOR,
 } from '~/utils/aprs-map';
 import { aprsStationType } from '~/utils/aprs-station-row';
 import {
   APRS_STATION_TYPE_LABEL,
   APRS_STATION_TYPES,
-  aprsStationTypeCounts,
   aprsStationTypeVisible,
+  defaultAprsViewFilter,
+  type AprsHeardFilter,
+  type AprsStationType,
 } from '~/utils/aprs-type-filter';
+import {
+  aprsHeardFilterCounts,
+  aprsTypeCountsForFilter,
+  filterAprsStations,
+} from '~/utils/aprs-station-filter';
 import { mapAprsTypeShape } from '~/utils/map-marker-shapes';
-import type { AprsStationType } from '~/utils/aprs-type-filter';
 import { aprsStationMapLngLat, type AprsStation } from '~/utils/aprs-stations';
 import { HOME_STATION_ID, type RadioStation } from '~/utils/antenna-station';
 import {
@@ -410,17 +417,80 @@ const aprsTypeChipItems = computed(() =>
   })),
 );
 
-const aprsTypeCounts = computed(() => aprsStationTypeCounts(heardAprsStations.value, aprsStationType));
+const aprsFilterOptions = computed(() => ({
+  query: '',
+  hiddenTypes: pageSettings.value.aprsHiddenTypes,
+  heard: pageSettings.value.aprsHeard,
+  lastHeardMs: pageSettings.value.aprsLastHeardMs,
+  nowMs: aprsNowMs.value,
+}));
+
+const aprsTypeCounts = computed(() => {
+  const counts = aprsTypeCountsForFilter(heardAprsStations.value, aprsFilterOptions.value);
+
+  return Object.fromEntries(Object.entries(counts)) as Record<string, number>;
+});
 
 function aprsTypeShown(type: string): boolean {
   return aprsStationTypeVisible(type as AprsStationType, pageSettings.value.aprsHiddenTypes);
 }
 
-const heardAprsStationsForMap = computed(() =>
-  heardAprsStations.value.filter((station) =>
-    aprsStationTypeVisible(aprsStationType(station), pageSettings.value.aprsHiddenTypes),
-  ),
+const heardAprsStationsForMap = computed(() => filterAprsStations(heardAprsStations.value, aprsFilterOptions.value));
+
+const aprsHeardCounts = computed(() => aprsHeardFilterCounts(heardAprsStations.value, aprsFilterOptions.value));
+
+const aprsHeardFilterItems = computed(() => [
+  { label: 'Any', value: 'any' as const, count: aprsHeardCounts.value.any },
+  {
+    label: 'Direct',
+    value: 'direct' as const,
+    count: aprsHeardCounts.value.direct,
+    swatchColor: APRS_STATION_DIRECT_MARKER_COLOR,
+  },
+  {
+    label: 'Via digi',
+    value: 'digi' as const,
+    count: aprsHeardCounts.value.digi,
+    swatchColor: APRS_STATION_DIGI_MARKER_COLOR,
+  },
+]);
+
+const aprsHeardDropdownLabel = computed(() => {
+  const heard = pageSettings.value.aprsHeard;
+  const item = aprsHeardFilterItems.value.find((entry) => entry.value === heard);
+
+  return heard === 'any' ? 'Heard: Any' : `Heard: ${item?.label ?? heard}`;
+});
+
+const aprsHeardDropdownItems = computed(() =>
+  aprsHeardFilterItems.value.map((item) => ({
+    label: `${item.label} (${item.count})`,
+    onSelect: () => {
+      pageSettings.value = { ...pageSettings.value, aprsHeard: item.value };
+      persistSettings();
+    },
+  })),
 );
+
+const aprsShowingCount = computed(() => heardAprsStationsForMap.value.length);
+
+const aprsTotalCount = computed(() => heardAprsStations.value.length);
+
+const aprsHeardModel = computed({
+  get: () => pageSettings.value.aprsHeard,
+  set: (value: AprsHeardFilter) => {
+    pageSettings.value = { ...pageSettings.value, aprsHeard: value };
+    persistSettings();
+  },
+});
+
+const aprsLastHeardModel = computed({
+  get: () => pageSettings.value.aprsLastHeardMs,
+  set: (value: typeof pageSettings.value.aprsLastHeardMs) => {
+    pageSettings.value = { ...pageSettings.value, aprsLastHeardMs: value };
+    persistSettings();
+  },
+});
 
 const allAprsFeatures = computed(() => mapAprsFeatures(heardAprsStationsForMap.value, aprsNowMs.value));
 
@@ -1769,11 +1839,21 @@ function onAprsTypeToggle(key: string, enabled: boolean): void {
   persistSettings();
 }
 
-function onResetAprsTypes(): void {
+function onResetAprsFilters(): void {
+  const defaults = defaultAprsViewFilter();
+
   pageSettings.value = {
     ...pageSettings.value,
     aprsHiddenTypes: [],
+    aprsHeard: defaults.heard,
+    aprsLastHeardMs: defaults.lastHeardMs,
   };
+  persistSettings();
+}
+
+function toggleAprsLegendHeard(next: AprsHeardFilter): void {
+  const heard = pageSettings.value.aprsHeard === next ? 'any' : next;
+  pageSettings.value = { ...pageSettings.value, aprsHeard: heard };
   persistSettings();
 }
 
@@ -2076,8 +2156,29 @@ watch(colorMode, () => {
           </template>
         </MapLayerChips>
         <template #end>
-          <UButton color="neutral" variant="link" size="sm" label="Reset types" @click="onResetAprsTypes" />
+          <span class="whitespace-nowrap text-xs tabular-nums text-muted" aria-live="polite">
+            Showing {{ aprsShowingCount }} of {{ aprsTotalCount }} APRS stations
+          </span>
+          <UButton color="neutral" variant="link" size="sm" label="Reset APRS filters" @click="onResetAprsFilters" />
         </template>
+      </ContentToolbar>
+      <ContentToolbar
+        v-if="pageSettings.aprs"
+        background="canvas"
+        class="v4-map-layer-toolbar @container shrink-0 flex-wrap gap-2 border-t border-default px-2 py-1.5"
+        data-test="map-aprs-heard-toolbar"
+      >
+        <div class="flex flex-wrap items-center gap-2 @max-[35rem]:hidden">
+          <span class="text-xs font-semibold text-muted">Heard</span>
+          <UiSegmented v-model="aprsHeardModel" :items="aprsHeardFilterItems" aria-label="APRS heard path" />
+        </div>
+        <div class="hidden @max-[35rem]:block">
+          <UDropdownMenu :items="[aprsHeardDropdownItems]" :content="{ align: 'start' }">
+            <UButton color="neutral" variant="outline" size="sm" :label="aprsHeardDropdownLabel" trailing-icon="i-lucide-chevron-down" />
+          </UDropdownMenu>
+        </div>
+        <AprsLastHeardMenu v-model="aprsLastHeardModel" />
+        <span class="text-xs text-muted">Filters APRS on the Map page only</span>
       </ContentToolbar>
 
       <section class="relative min-h-0 flex-1" aria-label="Map">
@@ -2174,13 +2275,27 @@ watch(colorMode, () => {
             <section v-if="pageSettings.aprs" class="flex flex-col gap-1.5">
               <h3 class="font-semibold text-highlighted">APRS</h3>
               <ul class="flex flex-wrap gap-x-3 gap-y-1">
-                <li class="inline-flex items-center gap-1.5 text-toned">
-                  <MapLayerShapeIcon shape="aprs-triangle" :size="12" :style="{ color: APRS_STATION_DIRECT_MARKER_COLOR }" />
-                  Heard direct
+                <li>
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-toned"
+                    :aria-pressed="pageSettings.aprsHeard === 'direct'"
+                    @click="toggleAprsLegendHeard('direct')"
+                  >
+                    <MapLayerShapeIcon shape="aprs-triangle" :size="12" :style="{ color: APRS_STATION_DIRECT_MARKER_COLOR }" />
+                    Heard direct
+                  </button>
                 </li>
-                <li class="inline-flex items-center gap-1.5 text-toned">
-                  <MapLayerShapeIcon shape="aprs-triangle" :size="12" :style="{ color: APRS_STATION_DIGI_MARKER_COLOR }" />
-                  Via digipeater
+                <li>
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-toned"
+                    :aria-pressed="pageSettings.aprsHeard === 'digi'"
+                    @click="toggleAprsLegendHeard('digi')"
+                  >
+                    <MapLayerShapeIcon shape="aprs-triangle" :size="12" :style="{ color: APRS_STATION_DIGI_MARKER_COLOR }" />
+                    Via digipeater
+                  </button>
                 </li>
                 <li class="inline-flex items-center gap-1.5 text-toned">
                   <MapLayerShapeIcon shape="aprs-triangle" :size="12" :style="{ color: APRS_STATION_SENT_MARKER_COLOR }" />

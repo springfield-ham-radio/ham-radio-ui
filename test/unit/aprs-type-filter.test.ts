@@ -5,7 +5,6 @@ import {
   serializeAprsTypeFilterStore,
   readAprsTypeFilterCardState,
   writeAprsTypeFilterCardState,
-  APRS_TYPE_FILTER_STORAGE_KEY,
 } from '~/utils/aprs-type-filter';
 import { parseMapPageSettings, serializeMapPageSettings } from '~/utils/map-page-settings';
 
@@ -15,16 +14,17 @@ describe('aprs type filter persistence', () => {
     expect(readAprsTypeFilterCardState('card-1', null)).toEqual(DEFAULT_APRS_TYPE_FILTER_CARD);
   });
 
-  it('round-trips per-card state and drops unknown types', () => {
+  it('round-trips per-card state through v2 storage', () => {
     const storage = {
-      _data: '' as string,
+      data: {} as Record<string, string>,
       getItem(key: string) {
-        return key === APRS_TYPE_FILTER_STORAGE_KEY ? this._data : null;
+        return this.data[key] ?? null;
       },
       setItem(key: string, value: string) {
-        if (key === APRS_TYPE_FILTER_STORAGE_KEY) {
-          this._data = value;
-        }
+        this.data[key] = value;
+      },
+      removeItem(key: string) {
+        delete this.data[key];
       },
     } as Storage;
 
@@ -33,8 +33,10 @@ describe('aprs type filter persistence', () => {
 
     expect(parsed).toEqual({ hiddenTypes: ['wx', 'object'], heard: 'digi' });
 
-    const again = parseAprsTypeFilterStore(serializeAprsTypeFilterStore({ byCard: { home: parsed } }));
-    expect(again.byCard.home).toEqual(parsed);
+    const v2Raw = storage.getItem('hbench.aprs.filters');
+    expect(v2Raw).toContain('"version":2');
+    expect(v2Raw).toContain('"list"');
+    expect(v2Raw).toContain('"map"');
   });
 
   it('stores map page aprsHiddenTypes in ham-radio-map', () => {
@@ -46,6 +48,8 @@ describe('aprs type filter persistence', () => {
       trips: true,
       aprs: true,
       aprsHiddenTypes: ['mobile', 'bad' as never],
+      aprsHeard: 'any',
+      aprsLastHeardMs: 86_400_000,
       groupSelection: 'all-stored',
     });
 

@@ -16,7 +16,6 @@ import {
   aprsMapHelpText,
   aprsMapDetailsCall,
   aprsMapDismissSelection,
-  aprsMapSelectedCallAfterListChange,
   aprsMapFeatures,
   aprsMapOwnBeaconFeature,
   aprsMapUnlocatedCount,
@@ -36,22 +35,21 @@ import { readAprsStationSettings } from '~/utils/aprs-station-settings';
 import { useScrolledShadow } from '~/composables/useScrolledShadow';
 import { useAprsBeaconActions } from '~/composables/useAprsBeaconActions';
 import {
+  aprsHeardFilterCounts,
   aprsHeardStatusForRow,
   aprsHopCount,
   aprsStaleBadgeVisible,
-  filterAprsStationsByTypeAndHeard,
+  aprsTypeCountsForFilter,
+  filterAprsStations,
   formatAprsAge,
+  stationsMatchingAprsQuery,
 } from '~/utils/aprs-station-filter';
 import {
   aprsStationRowLine2,
   aprsStationSummaryLine,
   aprsStationType,
 } from '~/utils/aprs-station-row';
-import {
-  aprsStationTypeCounts,
-  type AprsHeardFilter,
-  type AprsStationType,
-} from '~/utils/aprs-type-filter';
+import type { AprsHeardFilter, AprsStationType } from '~/utils/aprs-type-filter';
 import { aprsHopsLabel, aprsHopTone } from '~/utils/radio-status-pill';
 import { aprsStationSearchShortcut, aprsStationSearchShortcutLabel } from '~/utils/aprs-search-shortcut';
 import { macKeyboardUi } from '~/utils/runtime-platform';
@@ -367,52 +365,125 @@ const ageNowMs = ref(Date.now());
 const stationQuery = ref('');
 const messageCount = ref(0);
 
-const {
-  hiddenTypes,
-  heard: heardFilter,
-  typeShown,
-  resetTypes,
-  typeChipItems,
-} = useAprsCardTypeFilters(toRef(props, 'cardId'));
+const { list: listFilters, map: mapFilters, typeChipItems } = useAprsCardFilters(toRef(props, 'cardId'));
 
-const heardFilterItems = computed<Array<{ label: string; value: AprsHeardFilter }>>(() => [
-  { label: 'Any', value: 'any' },
-  { label: 'Direct', value: 'direct' },
-  { label: 'Via digi', value: 'digi' },
-]);
+const selectionView = ref<'stations' | 'map'>('stations');
 
-const queryMatchedStations = computed(() =>
-  stations.value.filter((station) => {
-    const needle = stationQuery.value.trim().toLowerCase();
+const listSearchMatchedCount = computed(() =>
+  stationsMatchingAprsQuery(stations.value, stationQuery.value).length,
+);
 
-    if (!needle) {
-      return true;
-    }
-
-    const haystacks = [
-      station.callsign,
-      station.comment?.value,
-      station.position?.value.label,
-      station.position?.value.grid,
-      station.lastPacket.raw,
-    ]
-      .filter((part): part is string => typeof part === 'string')
-      .map((part) => part.toLowerCase());
-
-    return haystacks.some((part) => part.includes(needle));
+const listFilteredStations = computed(() =>
+  filterAprsStations(stations.value, {
+    query: stationQuery.value,
+    hiddenTypes: listFilters.hiddenTypes.value,
+    heard: listFilters.heard.value,
+    lastHeardMs: listFilters.lastHeardMs.value,
+    nowMs: aprsNowMs.value,
   }),
 );
 
-const typeFilterCounts = computed(() => aprsStationTypeCounts(queryMatchedStations.value, aprsStationType));
+const mapFilteredStations = computed(() =>
+  filterAprsStations(stations.value, {
+    query: '',
+    hiddenTypes: mapFilters.hiddenTypes.value,
+    heard: mapFilters.heard.value,
+    lastHeardMs: mapFilters.lastHeardMs.value,
+    nowMs: aprsNowMs.value,
+  }),
+);
 
-const typeChipCounts = computed(() => {
-  const counts: Record<string, number> = {};
+const listTypeChipCounts = computed(() => {
+  const counts = aprsTypeCountsForFilter(stations.value, {
+    query: stationQuery.value,
+    heard: listFilters.heard.value,
+    lastHeardMs: listFilters.lastHeardMs.value,
+    nowMs: aprsNowMs.value,
+  });
 
-  for (const [key, count] of Object.entries(typeFilterCounts.value)) {
-    counts[key] = count;
-  }
+  return Object.fromEntries(Object.entries(counts)) as Record<string, number>;
+});
 
-  return counts;
+const mapTypeChipCounts = computed(() => {
+  const counts = aprsTypeCountsForFilter(stations.value, {
+    query: '',
+    heard: mapFilters.heard.value,
+    lastHeardMs: mapFilters.lastHeardMs.value,
+    nowMs: aprsNowMs.value,
+  });
+
+  return Object.fromEntries(Object.entries(counts)) as Record<string, number>;
+});
+
+const listHeardCounts = computed(() =>
+  aprsHeardFilterCounts(stations.value, {
+    query: stationQuery.value,
+    hiddenTypes: listFilters.hiddenTypes.value,
+    lastHeardMs: listFilters.lastHeardMs.value,
+    nowMs: aprsNowMs.value,
+  }),
+);
+
+const mapHeardCounts = computed(() =>
+  aprsHeardFilterCounts(stations.value, {
+    query: '',
+    hiddenTypes: mapFilters.hiddenTypes.value,
+    lastHeardMs: mapFilters.lastHeardMs.value,
+    nowMs: aprsNowMs.value,
+  }),
+);
+
+function heardSegmentItems(counts: Record<AprsHeardFilter, number>) {
+  return [
+    { label: 'Any', value: 'any' as const, count: counts.any },
+    {
+      label: 'Direct',
+      value: 'direct' as const,
+      count: counts.direct,
+      swatchColor: APRS_STATION_DIRECT_MARKER_COLOR,
+    },
+    {
+      label: 'Via digi',
+      value: 'digi' as const,
+      count: counts.digi,
+      swatchColor: APRS_STATION_DIGI_MARKER_COLOR,
+    },
+  ];
+}
+
+const listHeardFilterItems = computed(() => heardSegmentItems(listHeardCounts.value));
+const mapHeardFilterItems = computed(() => heardSegmentItems(mapHeardCounts.value));
+
+const listHeardDropdownItems = computed(() =>
+  listHeardFilterItems.value.map((item) => ({
+    label: `${item.label} (${item.count})`,
+    onSelect: () => {
+      listFilters.heard.value = item.value;
+    },
+  })),
+);
+
+const mapHeardDropdownItems = computed(() =>
+  mapHeardFilterItems.value.map((item) => ({
+    label: `${item.label} (${item.count})`,
+    onSelect: () => {
+      mapFilters.heard.value = item.value;
+    },
+  })),
+);
+
+const listHeardDropdownLabel = computed(() => {
+  const heard = listFilters.heard.value;
+  const item = listHeardFilterItems.value.find((entry) => entry.value === heard);
+
+  return heard === 'any' ? 'Heard: Any' : `Heard: ${item?.label ?? heard}`;
+});
+
+const mapHeardDropdownLabel = computed(() => {
+  const heard = mapFilters.heard.value;
+  const item = mapHeardFilterItems.value.find((entry) => entry.value === heard);
+
+  return heard === 'any' ? 'Heard: Any' : `Heard: ${item?.label ?? heard}`;
 });
 
 const landingLastBeaconAt = landingFixture.value ? Date.now() - 4 * 60_000 : undefined;
@@ -450,18 +521,9 @@ onBeforeUnmount(() => {
   }
 });
 
-const filteredStations = computed(() =>
-  filterAprsStationsByTypeAndHeard(stations.value, {
-    query: stationQuery.value,
-    hiddenTypes: hiddenTypes.value,
-    heard: heardFilter.value,
-    nowMs: aprsNowMs.value,
-  }),
-);
-
-const visibleTypeShapes = computed(() =>
+const visibleMapTypeShapes = computed(() =>
   typeChipItems.value
-    .filter((item) => typeShown(item.key))
+    .filter((item) => mapFilters.typeShown(item.key))
     .map((item) => item.shape),
 );
 
@@ -470,10 +532,11 @@ const selected = computed(() => {
     return undefined;
   }
 
-  return filteredStations.value.find((station) => station.callsign === selectedCall.value)
-    ?? stations.value.find((station) => station.callsign === selectedCall.value);
+  const pool = selectionView.value === 'map' ? mapFilteredStations.value : listFilteredStations.value;
+
+  return pool.find((station) => station.callsign === selectedCall.value);
 });
-const stationCount = computed(() => filteredStations.value.length);
+const stationCount = computed(() => listFilteredStations.value.length);
 const { virtualRows: stationRows, paddingTop: stationPadTop, paddingBottom: stationPadBottom } = useFixedVirtualRows(
   stationCount,
   stationScroller,
@@ -511,15 +574,16 @@ const ownMapBeacon = computed(() =>
     savedRadio.value?.stationId,
   ),
 );
-const heardPlottedCount = computed(() => aprsMapFeatures(filteredStations.value, undefined, aprsNowMs.value).features.length);
+const heardPlottedCount = computed(() => aprsMapFeatures(mapFilteredStations.value, undefined, aprsNowMs.value).features.length);
 const hasOwnMapBeacon = computed(() => aprsMapOwnBeaconFeature(ownMapBeacon.value) !== undefined);
 const plottedCount = computed(() => heardPlottedCount.value + (hasOwnMapBeacon.value ? 1 : 0));
-const unlocatedCount = computed(() => aprsMapUnlocatedCount(filteredStations.value));
+const unlocatedCount = computed(() => aprsMapUnlocatedCount(mapFilteredStations.value));
 const mapCaptionInput = computed(() => ({
   plottedCount: plottedCount.value,
   heardPlottedCount: heardPlottedCount.value,
   hasOwnBeacon: hasOwnMapBeacon.value,
   unlocatedCount: unlocatedCount.value,
+  totalEntries: stations.value.length,
 }));
 
 const mapCaption = computed(() => aprsMapCaption(mapCaptionInput.value));
@@ -536,7 +600,7 @@ const landingAprsMapIdle = useState('landing-aprs-map-idle', () => false);
 const landingAprsStationsReady = useState('landing-aprs-stations-ready', () => false);
 
 watch(
-  () => [landingFixture.value, activeTab.value, filteredStations.value.length, selected.value?.callsign] as const,
+  () => [landingFixture.value, activeTab.value, listFilteredStations.value.length, selected.value?.callsign] as const,
   ([landing, tab, count, callsign]) => {
     landingAprsStationsReady.value = Boolean(landing && tab === 'stations' && count > 0 && Boolean(callsign));
   },
@@ -634,42 +698,59 @@ watch(
   { immediate: true },
 );
 
-watch([stations, stationQuery, hiddenTypes, heardFilter, aprsNowMs], () => {
-  const rows = filteredStations.value;
-  detailsCall.value = aprsMapDetailsCall(detailsCall.value, {
-    type: 'retain',
-    callsigns: rows.map((station) => station.callsign),
-  });
+watch(
+  [listFilteredStations, mapFilteredStations, selectionView, stations, aprsNowMs],
+  () => {
+    if (!selectedCall.value) {
+      return;
+    }
 
-  selectedCall.value = aprsMapSelectedCallAfterListChange(
-    selectedCall.value,
-    rows.map((station) => station.callsign),
-  );
-});
+    const pool = selectionView.value === 'map' ? mapFilteredStations.value : listFilteredStations.value;
 
-function onTypeChipToggle(key: string, enabled: boolean): void {
-  const type = key as AprsStationType;
-
-  if (enabled) {
-    hiddenTypes.value = hiddenTypes.value.filter((entry) => entry !== type);
-  } else if (!hiddenTypes.value.includes(type)) {
-    hiddenTypes.value = [...hiddenTypes.value, type];
-  }
-
-  const selected = selectedCall.value;
-
-  if (selected) {
-    const station = stations.value.find((entry) => entry.callsign === selected);
-
-    if (station && !typeShown(aprsStationType(station))) {
+    if (!pool.some((station) => station.callsign === selectedCall.value)) {
       selectedCall.value = undefined;
       detailsCall.value = undefined;
+      return;
     }
+
+    detailsCall.value = aprsMapDetailsCall(detailsCall.value, {
+      type: 'retain',
+      callsigns: pool.map((station) => station.callsign),
+    });
+  },
+);
+
+function onListTypesMenuToggle(type: AprsStationType, shown: boolean): void {
+  if (shown !== listFilters.typeShown(type)) {
+    listFilters.toggleType(type);
   }
 }
 
+function onMapTypeChipToggle(key: string, enabled: boolean): void {
+  const type = key as AprsStationType;
+
+  if (enabled === mapFilters.typeShown(type)) {
+    return;
+  }
+
+  mapFilters.toggleType(type);
+}
+
+function resetListFilters(): void {
+  listFilters.reset();
+  stationQuery.value = '';
+}
+
+function resetMapFilters(): void {
+  mapFilters.reset();
+}
+
+function toggleMapLegendHeard(next: AprsHeardFilter): void {
+  mapFilters.heard.value = mapFilters.heard.value === next ? 'any' : next;
+}
+
 watch(
-  () => [landingFixture.value, activeTab.value, filteredStations.value[0]?.callsign] as const,
+  () => [landingFixture.value, activeTab.value, listFilteredStations.value[0]?.callsign] as const,
   ([landing, tab, firstCall]) => {
     if (landing && tab === 'stations' && firstCall && !selectedCall.value) {
       selectStation(firstCall);
@@ -746,7 +827,7 @@ function stationRowView(station: AprsStation) {
 
 const stationRowViews = computed(() =>
   stationRows.value.map((row) => {
-    const station = filteredStations.value[row.index];
+    const station = listFilteredStations.value[row.index];
 
     return { key: station?.callsign ?? String(row.key), view: station ? stationRowView(station) : undefined };
   }),
@@ -757,6 +838,7 @@ function selectStation(callsign: string | undefined): void {
     return;
   }
 
+  selectionView.value = activeTab.value === 'map' ? 'map' : 'stations';
   selectedCall.value = callsign;
   detailsCall.value = aprsMapDetailsCall(detailsCall.value, { type: 'choose', callsign });
   aprsMap.value?.focus(callsign);
@@ -807,7 +889,7 @@ function dismissMapDetails(): void {
               />
             </UTooltip>
             <div class="min-w-0 flex-1" />
-            <RadioStatusPill v-if="lastBeaconLabel" kind="beacon" :label="lastBeaconLabel" />
+            <RadioStatusPill v-if="lastBeaconLabel" class="shrink-0 whitespace-nowrap" kind="beacon" :label="lastBeaconLabel" />
           </template>
         </div>
       </template>
@@ -904,27 +986,33 @@ function dismissMapDetails(): void {
                   class="w-full"
                   autocapitalize="characters"
                 />
-                <MapLayerChips
-                  class="flex-wrap"
-                  aria-label="Station types"
-                  :items="typeChipItems"
-                  :counts="typeChipCounts"
-                  :pressed="typeShown"
-                  compact
-                  @toggle="onTypeChipToggle"
-                />
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="text-xs font-semibold text-muted">Heard</span>
-                  <UiSegmented v-model="heardFilter" :items="heardFilterItems" aria-label="Heard" />
-                  <span class="ms-auto">
-                    <UButton color="neutral" variant="link" size="xs" label="Reset types" @click="resetTypes" />
-                  </span>
+                  <AprsTypesMenu
+                    :items="typeChipItems"
+                    :hidden-types="listFilters.hiddenTypes"
+                    :type-shown="listFilters.typeShown"
+                    @toggle="onListTypesMenuToggle"
+                  />
+                  <AprsLastHeardMenu v-model="listFilters.lastHeardMs" />
                 </div>
+                <div class="flex flex-wrap items-center gap-2 @max-[35rem]:hidden">
+                  <span class="text-xs font-semibold text-muted">Heard</span>
+                  <UiSegmented v-model="listFilters.heard" :items="listHeardFilterItems" aria-label="Heard" />
+                </div>
+                <div class="hidden @max-[35rem]:block">
+                  <UDropdownMenu :items="[listHeardDropdownItems]" :content="{ align: 'start' }">
+                    <UButton color="neutral" variant="outline" size="sm" :label="listHeardDropdownLabel" trailing-icon="i-lucide-chevron-down" />
+                  </UDropdownMenu>
+                </div>
+                <p class="text-xs tabular-nums text-muted" aria-live="polite">
+                  Showing {{ listFilteredStations.length }} of {{ listSearchMatchedCount }} stations
+                </p>
+                <UButton color="neutral" variant="link" size="xs" class="self-start" label="Reset list filters" @click="resetListFilters" />
               </div>
               <p v-if="stations.length === 0" class="px-1 py-6 text-sm text-muted">
                 No stations yet.
               </p>
-              <p v-else-if="filteredStations.length === 0" class="px-1 py-6 text-sm text-muted">
+              <p v-else-if="listFilteredStations.length === 0" class="px-1 py-6 text-sm text-muted">
                 No stations match this filter.
               </p>
               <div v-else :style="{ paddingTop: `${stationPadTop}px`, paddingBottom: `${stationPadBottom}px` }">
@@ -979,21 +1067,21 @@ function dismissMapDetails(): void {
         </div>
       </div>
 
-      <div v-show="activeTab === 'map'" class="flex min-h-0 flex-1 flex-col overflow-hidden pb-2">
-          <ContentToolbar background="canvas" class="v4-map-layer-toolbar shrink-0 border-b border-default">
+      <div v-show="activeTab === 'map'" class="@container flex min-h-0 flex-1 flex-col overflow-hidden pb-2">
+          <ContentToolbar background="canvas" class="v4-map-layer-toolbar shrink-0 overflow-x-auto border-b border-default">
             <MapLayerChips
               aria-label="Station types"
               :items="typeChipItems"
-              :counts="typeChipCounts"
-              :pressed="typeShown"
-              @toggle="onTypeChipToggle"
+              :counts="mapTypeChipCounts"
+              :pressed="mapFilters.typeShown"
+              @toggle="onMapTypeChipToggle"
             >
               <template #leading>
                 <span class="pe-1 text-xs font-semibold text-muted">Types</span>
               </template>
             </MapLayerChips>
             <template #end>
-              <span class="hidden text-xs tabular-nums text-muted @min-[48rem]:inline">{{ mapCaption }}</span>
+              <span class="hidden whitespace-nowrap text-xs tabular-nums text-muted @min-[48rem]:inline" aria-live="polite">{{ mapCaption }}</span>
               <HelpTooltip :text="mapHelp" />
               <UButton
                 icon="i-lucide-locate"
@@ -1004,15 +1092,34 @@ function dismissMapDetails(): void {
                 :disabled="plottedCount === 0"
                 @click="aprsMap?.fit()"
               />
-              <UButton color="neutral" variant="link" size="sm" label="Reset types" @click="resetTypes" />
+              <UButton color="neutral" variant="link" size="sm" label="Reset filters" @click="resetMapFilters" />
             </template>
           </ContentToolbar>
-          <p class="shrink-0 px-2 pt-1 text-xs tabular-nums text-muted @min-[48rem]:hidden">{{ mapCaption }}</p>
+          <p class="shrink-0 px-2 pt-1 text-xs tabular-nums text-muted @min-[48rem]:hidden" aria-live="polite">{{ mapCaption }}</p>
+          <ContentToolbar background="canvas" class="v4-map-layer-toolbar shrink-0 flex-wrap gap-2 border-b border-default px-2 py-1.5">
+            <div class="flex flex-wrap items-center gap-2 @max-[35rem]:hidden">
+              <span class="text-xs font-semibold text-muted">Heard</span>
+              <UiSegmented v-model="mapFilters.heard" :items="mapHeardFilterItems" aria-label="Heard path" />
+            </div>
+            <div class="hidden @max-[35rem]:block">
+              <UDropdownMenu :items="[mapHeardDropdownItems]" :content="{ align: 'start' }">
+                <UButton
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                  :label="mapHeardDropdownLabel"
+                  trailing-icon="i-lucide-chevron-down"
+                />
+              </UDropdownMenu>
+            </div>
+            <AprsLastHeardMenu v-model="mapFilters.lastHeardMs" />
+            <span class="text-xs text-muted">Filters this map only</span>
+          </ContentToolbar>
           <div class="relative min-h-0 flex-1">
           <AprsMap
             ref="aprsMap"
             class="min-h-64 flex-1"
-            :stations="filteredStations"
+            :stations="mapFilteredStations"
             :selected-call="selectedCall"
             :details-call="detailsCall"
             :own-beacon="ownMapBeacon"
@@ -1021,25 +1128,39 @@ function dismissMapDetails(): void {
             @dismiss="dismissMapDetails"
           />
             <div class="pointer-events-none absolute inset-x-0 bottom-2 flex items-end justify-between gap-2 px-2">
-              <MapLegendPill :legend-shapes="visibleTypeShapes">
+              <MapLegendPill :legend-shapes="visibleMapTypeShapes">
                 <section class="flex flex-col gap-1.5">
                   <h3 class="font-semibold text-highlighted">Heard path</h3>
                   <ul class="flex flex-col gap-1 text-toned">
-                    <li class="inline-flex items-center gap-1.5">
-                      <span class="aprs-map__swatch" :style="{ backgroundColor: APRS_STATION_DIRECT_MARKER_COLOR }" />
-                      Direct
+                    <li>
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-left"
+                        :aria-pressed="mapFilters.heard === 'direct'"
+                        @click="toggleMapLegendHeard('direct')"
+                      >
+                        <span class="aprs-map__swatch" :style="{ backgroundColor: APRS_STATION_DIRECT_MARKER_COLOR }" />
+                        Direct
+                      </button>
                     </li>
-                    <li class="inline-flex items-center gap-1.5">
-                      <span class="aprs-map__swatch" :style="{ backgroundColor: APRS_STATION_DIGI_MARKER_COLOR }" />
-                      Digipeated
+                    <li>
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-left"
+                        :aria-pressed="mapFilters.heard === 'digi'"
+                        @click="toggleMapLegendHeard('digi')"
+                      >
+                        <span class="aprs-map__swatch" :style="{ backgroundColor: APRS_STATION_DIGI_MARKER_COLOR }" />
+                        Digipeated
+                      </button>
                     </li>
                   </ul>
                 </section>
-                <section v-if="visibleTypeShapes.length > 0" class="flex flex-col gap-1.5">
+                <section v-if="visibleMapTypeShapes.length > 0" class="flex flex-col gap-1.5">
                   <h3 class="font-semibold text-highlighted">Types shown</h3>
                   <ul class="flex flex-wrap gap-x-3 gap-y-1">
                     <li
-                      v-for="item in typeChipItems.filter((entry) => typeShown(entry.key))"
+                      v-for="item in typeChipItems.filter((entry) => mapFilters.typeShown(entry.key))"
                       :key="item.key"
                       class="inline-flex items-center gap-1.5 text-toned"
                     >

@@ -89,7 +89,7 @@ describe('APRS map caption', () => {
         hasOwnBeacon: false,
         unlocatedCount: 0,
       }),
-    ).toBe('3 on the map · 0 without a position');
+    ).toBe('Showing 3 of 3 on the map');
   });
 
   it('includes unlocated count in the caption line', () => {
@@ -100,7 +100,7 @@ describe('APRS map caption', () => {
         hasOwnBeacon: true,
         unlocatedCount: 1,
       }),
-    ).toBe('2 on the map · 1 without a position');
+    ).toBe('Showing 2 of 2 on the map · 1 without a position');
   });
 
   it('moves session and legend notes into map help text', () => {
@@ -111,7 +111,7 @@ describe('APRS map caption', () => {
       unlocatedCount: 0,
     };
 
-    expect(aprsMapCaption(input)).toBe('1 on the map · 0 without a position');
+    expect(aprsMapCaption(input)).toBe('Showing 1 of 1 on the map');
     const retention = { expireEnabled: true, expireDays: 15 };
 
     expect(aprsMapHelpText(input, retention)).toContain('saved from earlier sessions');
@@ -647,7 +647,7 @@ describe('APRS map click-only details wiring', () => {
     expect(radioAprs).toContain(':details-call="detailsCall"');
     expect(radioAprs).toContain('@dismiss="dismissMapDetails"');
     expect(radioAprs).toContain('aprsMapDismissSelection');
-    expect(radioAprs).toContain('aprsMapSelectedCallAfterListChange');
+    expect(radioAprs).toContain('selectionView');
     expect(radioAprs).toContain('aprsMapDetailsCall');
     expect(radioAprs).toMatch(/function dismissMapDetails\(\)[\s\S]*selectedCall\.value = next\.selectedCall/);
     expect(radioAprs).toMatch(/detailsCall\.value = aprsMapDetailsCall[\s\S]*type: 'retain'/);

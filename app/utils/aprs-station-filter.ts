@@ -7,8 +7,10 @@ import {
 import { aprsStationType } from '~/utils/aprs-station-row';
 import {
   aprsStationPassesHeardFilter,
+  aprsStationTypeCounts,
   aprsStationTypeVisible,
   type AprsHeardFilter,
+  type AprsLastHeardMs,
   type AprsStationType,
 } from '~/utils/aprs-type-filter';
 import type { AprsStation } from '~/utils/aprs-stations';
@@ -67,7 +69,8 @@ export function aprsStationMatchesChip(
   }
 
   if (chip === 'digi') {
-    return aprsStationHeardStatus(station, nowMs) === 'digipeated';
+    const status = aprsStationHeardStatus(station, nowMs);
+    return status === 'digipeated' || status === 'internet';
   }
 
   if (chip === 'wx') {
@@ -75,6 +78,92 @@ export function aprsStationMatchesChip(
   }
 
   return true;
+}
+
+export function aprsStationPassesLastHeard(
+  station: AprsStation,
+  lastHeardMs: AprsLastHeardMs,
+  nowMs: number,
+): boolean {
+  if (lastHeardMs === null) {
+    return true;
+  }
+
+  const heard = Date.parse(station.lastHeardAt);
+
+  if (!Number.isFinite(heard)) {
+    return false;
+  }
+
+  if (heard > nowMs) {
+    return true;
+  }
+
+  return nowMs - heard <= lastHeardMs;
+}
+
+export interface AprsStationFilterOptions {
+  query?: string;
+  hiddenTypes: readonly AprsStationType[];
+  heard: AprsHeardFilter;
+  lastHeardMs: AprsLastHeardMs;
+  nowMs: number;
+}
+
+export function filterAprsStations(
+  stations: readonly AprsStation[],
+  options: AprsStationFilterOptions,
+): AprsStation[] {
+  const query = options.query ?? '';
+
+  return stations.filter((station) => {
+    if (!stationMatchesAprsQuery(station, query)) {
+      return false;
+    }
+
+    if (!aprsStationPassesLastHeard(station, options.lastHeardMs, options.nowMs)) {
+      return false;
+    }
+
+    if (!aprsStationPassesHeardFilter(station, options.heard, options.nowMs)) {
+      return false;
+    }
+
+    return aprsStationTypeVisible(aprsStationType(station), options.hiddenTypes);
+  });
+}
+
+/** Legacy chip filter used by older tests and wx chip UI. */
+export function filterAprsStationsByChip(
+  stations: readonly AprsStation[],
+  options: { query: string; chip: AprsStationFilterChip; nowMs: number },
+): AprsStation[] {
+  return stations.filter((station) => {
+    if (!stationMatchesAprsQuery(station, options.query)) {
+      return false;
+    }
+
+    return aprsStationMatchesChip(station, options.chip, options.nowMs);
+  });
+}
+
+export function filterAprsStationsByTypeAndHeard(
+  stations: readonly AprsStation[],
+  options: {
+    query: string;
+    hiddenTypes: readonly AprsStationType[];
+    heard: AprsHeardFilter;
+    lastHeardMs?: AprsLastHeardMs;
+    nowMs: number;
+  },
+): AprsStation[] {
+  return filterAprsStations(stations, {
+    query: options.query,
+    hiddenTypes: options.hiddenTypes,
+    heard: options.heard,
+    lastHeardMs: options.lastHeardMs ?? null,
+    nowMs: options.nowMs,
+  });
 }
 
 export function aprsStationFilterCounts(
@@ -96,36 +185,6 @@ export function aprsStationFilterCounts(
   }
 
   return counts;
-}
-
-export function filterAprsStations(
-  stations: readonly AprsStation[],
-  options: { query: string; chip: AprsStationFilterChip; nowMs: number },
-): AprsStation[] {
-  return stations.filter((station) => {
-    if (!stationMatchesAprsQuery(station, options.query)) {
-      return false;
-    }
-
-    return aprsStationMatchesChip(station, options.chip, options.nowMs);
-  });
-}
-
-export function filterAprsStationsByTypeAndHeard(
-  stations: readonly AprsStation[],
-  options: { query: string; hiddenTypes: readonly AprsStationType[]; heard: AprsHeardFilter; nowMs: number },
-): AprsStation[] {
-  return stations.filter((station) => {
-    if (!stationMatchesAprsQuery(station, options.query)) {
-      return false;
-    }
-
-    if (!aprsStationPassesHeardFilter(station, options.heard, options.nowMs)) {
-      return false;
-    }
-
-    return aprsStationTypeVisible(aprsStationType(station), options.hiddenTypes);
-  });
 }
 
 export function formatAprsAge(lastHeardAt: string | undefined, nowMs: number): string {
@@ -180,4 +239,31 @@ export function aprsStaleBadgeVisible(station: AprsStation, nowMs: number): bool
 
 export function aprsHeardStatusForRow(station: AprsStation, nowMs: number): AprsHeardStatus | undefined {
   return aprsStationHeardStatus(station, nowMs);
+}
+
+export function stationsMatchingAprsQuery(
+  stations: readonly AprsStation[],
+  query: string,
+): AprsStation[] {
+  return stations.filter((station) => stationMatchesAprsQuery(station, query));
+}
+
+export function aprsTypeCountsForFilter(
+  stations: readonly AprsStation[],
+  options: Omit<AprsStationFilterOptions, 'hiddenTypes'>,
+): Record<AprsStationType, number> {
+  const pool = filterAprsStations(stations, { ...options, hiddenTypes: [] });
+
+  return aprsStationTypeCounts(pool, aprsStationType);
+}
+
+export function aprsHeardFilterCounts(
+  stations: readonly AprsStation[],
+  options: Omit<AprsStationFilterOptions, 'heard'>,
+): Record<AprsHeardFilter, number> {
+  return {
+    any: filterAprsStations(stations, { ...options, heard: 'any' }).length,
+    direct: filterAprsStations(stations, { ...options, heard: 'direct' }).length,
+    digi: filterAprsStations(stations, { ...options, heard: 'digi' }).length,
+  };
 }
