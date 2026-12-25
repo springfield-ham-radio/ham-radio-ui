@@ -47,7 +47,6 @@ import {
 import {
   aprsStationRowLine2,
   aprsStationSummaryLine,
-  aprsStationType,
 } from '~/utils/aprs-station-row';
 import type { AprsHeardFilter, AprsStationType } from '~/utils/aprs-type-filter';
 import { aprsHopsLabel, aprsHopTone } from '~/utils/radio-status-pill';
