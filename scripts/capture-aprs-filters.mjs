@@ -42,7 +42,7 @@ const shots = [
     path: '/?fixture=landing&tab=aprs&aprs=map',
     async prepare(page) {
       await waitLandingReady(page, 'aprs-map');
-      await page.getByText(/Showing \d+ of \d+ on the map/).waitFor({ timeout: 30_000 });
+      await page.getByText(/Showing \d+ of \d+ on the map/).first().waitFor({ timeout: 30_000 });
       await page.getByText('Filters this map only').waitFor({ timeout: 15_000 });
     },
   },
