@@ -364,7 +364,21 @@ const ageNowMs = ref(Date.now());
 const stationQuery = ref('');
 const messageCount = ref(0);
 
-const { list: listFilters, map: mapFilters, typeChipItems } = useAprsCardFilters(toRef(props, 'cardId'));
+const {
+  listHiddenTypes,
+  listHeard,
+  listLastHeardMs,
+  listTypeShown,
+  listToggleType,
+  listReset,
+  mapHiddenTypes,
+  mapHeard,
+  mapLastHeardMs,
+  mapTypeShown,
+  mapToggleType,
+  mapReset,
+  typeChipItems,
+} = useAprsCardFilters(toRef(props, 'cardId'));
 
 const selectionView = ref<'stations' | 'map'>('stations');
 
@@ -375,9 +389,9 @@ const listSearchMatchedCount = computed(() =>
 const listFilteredStations = computed(() =>
   filterAprsStations(stations.value, {
     query: stationQuery.value,
-    hiddenTypes: listFilters.hiddenTypes.value,
-    heard: listFilters.heard.value,
-    lastHeardMs: listFilters.lastHeardMs.value,
+    hiddenTypes: listHiddenTypes.value,
+    heard: listHeard.value,
+    lastHeardMs: listLastHeardMs.value,
     nowMs: aprsNowMs.value,
   }),
 );
@@ -385,9 +399,9 @@ const listFilteredStations = computed(() =>
 const mapFilteredStations = computed(() =>
   filterAprsStations(stations.value, {
     query: '',
-    hiddenTypes: mapFilters.hiddenTypes.value,
-    heard: mapFilters.heard.value,
-    lastHeardMs: mapFilters.lastHeardMs.value,
+    hiddenTypes: mapHiddenTypes.value,
+    heard: mapHeard.value,
+    lastHeardMs: mapLastHeardMs.value,
     nowMs: aprsNowMs.value,
   }),
 );
@@ -395,8 +409,8 @@ const mapFilteredStations = computed(() =>
 const listTypeChipCounts = computed(() => {
   const counts = aprsTypeCountsForFilter(stations.value, {
     query: stationQuery.value,
-    heard: listFilters.heard.value,
-    lastHeardMs: listFilters.lastHeardMs.value,
+    heard: listHeard.value,
+    lastHeardMs: listLastHeardMs.value,
     nowMs: aprsNowMs.value,
   });
 
@@ -406,8 +420,8 @@ const listTypeChipCounts = computed(() => {
 const mapTypeChipCounts = computed(() => {
   const counts = aprsTypeCountsForFilter(stations.value, {
     query: '',
-    heard: mapFilters.heard.value,
-    lastHeardMs: mapFilters.lastHeardMs.value,
+    heard: mapHeard.value,
+    lastHeardMs: mapLastHeardMs.value,
     nowMs: aprsNowMs.value,
   });
 
@@ -417,8 +431,8 @@ const mapTypeChipCounts = computed(() => {
 const listHeardCounts = computed(() =>
   aprsHeardFilterCounts(stations.value, {
     query: stationQuery.value,
-    hiddenTypes: listFilters.hiddenTypes.value,
-    lastHeardMs: listFilters.lastHeardMs.value,
+    hiddenTypes: listHiddenTypes.value,
+    lastHeardMs: listLastHeardMs.value,
     nowMs: aprsNowMs.value,
   }),
 );
@@ -426,8 +440,8 @@ const listHeardCounts = computed(() =>
 const mapHeardCounts = computed(() =>
   aprsHeardFilterCounts(stations.value, {
     query: '',
-    hiddenTypes: mapFilters.hiddenTypes.value,
-    lastHeardMs: mapFilters.lastHeardMs.value,
+    hiddenTypes: mapHiddenTypes.value,
+    lastHeardMs: mapLastHeardMs.value,
     nowMs: aprsNowMs.value,
   }),
 );
@@ -457,7 +471,7 @@ const listHeardDropdownItems = computed(() =>
   listHeardFilterItems.value.map((item) => ({
     label: `${item.label} (${item.count})`,
     onSelect: () => {
-      listFilters.heard.value = item.value;
+      listHeard.value = item.value;
     },
   })),
 );
@@ -466,20 +480,20 @@ const mapHeardDropdownItems = computed(() =>
   mapHeardFilterItems.value.map((item) => ({
     label: `${item.label} (${item.count})`,
     onSelect: () => {
-      mapFilters.heard.value = item.value;
+      mapHeard.value = item.value;
     },
   })),
 );
 
 const listHeardDropdownLabel = computed(() => {
-  const heard = listFilters.heard.value;
+  const heard = listHeard.value;
   const item = listHeardFilterItems.value.find((entry) => entry.value === heard);
 
   return heard === 'any' ? 'Heard: Any' : `Heard: ${item?.label ?? heard}`;
 });
 
 const mapHeardDropdownLabel = computed(() => {
-  const heard = mapFilters.heard.value;
+  const heard = mapHeard.value;
   const item = mapHeardFilterItems.value.find((entry) => entry.value === heard);
 
   return heard === 'any' ? 'Heard: Any' : `Heard: ${item?.label ?? heard}`;
@@ -522,7 +536,7 @@ onBeforeUnmount(() => {
 
 const visibleMapTypeShapes = computed(() =>
   typeChipItems.value
-    .filter((item) => mapFilters.typeShown(item.key))
+    .filter((item) => mapTypeShown(item.key))
     .map((item) => item.shape),
 );
 
@@ -720,32 +734,32 @@ watch(
 );
 
 function onListTypesMenuToggle(type: AprsStationType, shown: boolean): void {
-  if (shown !== listFilters.typeShown(type)) {
-    listFilters.toggleType(type);
+  if (shown !== listTypeShown(type)) {
+    listToggleType(type);
   }
 }
 
 function onMapTypeChipToggle(key: string, enabled: boolean): void {
   const type = key as AprsStationType;
 
-  if (enabled === mapFilters.typeShown(type)) {
+  if (enabled === mapTypeShown(type)) {
     return;
   }
 
-  mapFilters.toggleType(type);
+  mapToggleType(type);
 }
 
 function resetListFilters(): void {
-  listFilters.reset();
+  listReset();
   stationQuery.value = '';
 }
 
 function resetMapFilters(): void {
-  mapFilters.reset();
+  mapReset();
 }
 
 function toggleMapLegendHeard(next: AprsHeardFilter): void {
-  mapFilters.heard.value = mapFilters.heard.value === next ? 'any' : next;
+  mapHeard.value = mapHeard.value === next ? 'any' : next;
 }
 
 watch(
@@ -985,23 +999,23 @@ function dismissMapDetails(): void {
                   class="w-full"
                   autocapitalize="characters"
                 />
-                <div class="flex flex-wrap items-center gap-2">
-                  <AprsTypesMenu
-                    :items="typeChipItems"
-                    :hidden-types="listFilters.hiddenTypes"
-                    :type-shown="listFilters.typeShown"
-                    @toggle="onListTypesMenuToggle"
-                  />
-                  <AprsLastHeardMenu v-model="listFilters.lastHeardMs" />
-                </div>
                 <div class="flex flex-wrap items-center gap-2 @max-[35rem]:hidden">
                   <span class="text-xs font-semibold text-muted">Heard</span>
-                  <UiSegmented v-model="listFilters.heard" :items="listHeardFilterItems" aria-label="Heard" />
+                  <UiSegmented v-model="listHeard" :items="listHeardFilterItems" aria-label="Heard" />
                 </div>
                 <div class="hidden @max-[35rem]:block">
                   <UDropdownMenu :items="[listHeardDropdownItems]" :content="{ align: 'start' }">
                     <UButton color="neutral" variant="outline" size="sm" :label="listHeardDropdownLabel" trailing-icon="i-lucide-chevron-down" />
                   </UDropdownMenu>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <AprsTypesMenu
+                    :items="typeChipItems"
+                    :hidden-types="listHiddenTypes"
+                    :type-shown="listTypeShown"
+                    @toggle="onListTypesMenuToggle"
+                  />
+                  <AprsLastHeardMenu v-model="listLastHeardMs" />
                 </div>
                 <p class="text-xs tabular-nums text-muted" aria-live="polite">
                   Showing {{ listFilteredStations.length }} of {{ listSearchMatchedCount }} stations
@@ -1067,22 +1081,25 @@ function dismissMapDetails(): void {
       </div>
 
       <div v-show="activeTab === 'map'" class="@container flex min-h-0 flex-1 flex-col overflow-hidden pb-2">
-          <ContentToolbar background="canvas" class="v4-map-layer-toolbar shrink-0 overflow-x-auto border-b border-default">
-            <MapLayerChips
-              aria-label="Station types"
-              :items="typeChipItems"
-              :counts="mapTypeChipCounts"
-              :pressed="mapFilters.typeShown"
-              @toggle="onMapTypeChipToggle"
-            >
-              <template #leading>
-                <span class="pe-1 text-xs font-semibold text-muted">Types</span>
-              </template>
-            </MapLayerChips>
-            <template #end>
-              <span class="hidden whitespace-nowrap text-xs tabular-nums text-muted @min-[48rem]:inline" aria-live="polite">{{ mapCaption }}</span>
+          <div class="flex shrink-0 items-stretch border-b border-default bg-muted">
+            <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-4 py-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <MapLayerChips
+                aria-label="Station types"
+                :items="typeChipItems"
+                :counts="mapTypeChipCounts"
+                :pressed="mapTypeShown"
+                @toggle="onMapTypeChipToggle"
+              >
+                <template #leading>
+                  <span class="pe-1 text-xs font-semibold text-muted">Types</span>
+                </template>
+              </MapLayerChips>
+            </div>
+            <div class="flex shrink-0 items-center gap-1.5 border-s border-default px-3 py-2">
+              <span class="hidden max-w-[14rem] truncate whitespace-nowrap text-xs tabular-nums text-muted xl:inline" aria-live="polite">{{ mapCaption }}</span>
               <HelpTooltip :text="mapHelp" />
               <UButton
+                class="shrink-0"
                 icon="i-lucide-locate"
                 color="neutral"
                 variant="outline"
@@ -1091,14 +1108,21 @@ function dismissMapDetails(): void {
                 :disabled="plottedCount === 0"
                 @click="aprsMap?.fit()"
               />
-              <UButton color="neutral" variant="link" size="sm" label="Reset filters" @click="resetMapFilters" />
-            </template>
-          </ContentToolbar>
+              <UButton
+                class="shrink-0 whitespace-nowrap"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                label="Reset filters"
+                @click="resetMapFilters"
+              />
+            </div>
+          </div>
           <p class="shrink-0 px-2 pt-1 text-xs tabular-nums text-muted @min-[48rem]:hidden" aria-live="polite">{{ mapCaption }}</p>
           <ContentToolbar background="canvas" class="v4-map-layer-toolbar shrink-0 flex-wrap gap-2 border-b border-default px-2 py-1.5">
             <div class="flex flex-wrap items-center gap-2 @max-[35rem]:hidden">
               <span class="text-xs font-semibold text-muted">Heard</span>
-              <UiSegmented v-model="mapFilters.heard" :items="mapHeardFilterItems" aria-label="Heard path" />
+              <UiSegmented v-model="mapHeard" :items="mapHeardFilterItems" aria-label="Heard path" />
             </div>
             <div class="hidden @max-[35rem]:block">
               <UDropdownMenu :items="[mapHeardDropdownItems]" :content="{ align: 'start' }">
@@ -1111,7 +1135,7 @@ function dismissMapDetails(): void {
                 />
               </UDropdownMenu>
             </div>
-            <AprsLastHeardMenu v-model="mapFilters.lastHeardMs" />
+            <AprsLastHeardMenu v-model="mapLastHeardMs" />
             <span class="text-xs text-muted">Filters this map only</span>
           </ContentToolbar>
           <div class="relative min-h-0 flex-1">
@@ -1135,7 +1159,7 @@ function dismissMapDetails(): void {
                       <button
                         type="button"
                         class="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-left"
-                        :aria-pressed="mapFilters.heard === 'direct'"
+                        :aria-pressed="mapHeard === 'direct'"
                         @click="toggleMapLegendHeard('direct')"
                       >
                         <span class="aprs-map__swatch" :style="{ backgroundColor: APRS_STATION_DIRECT_MARKER_COLOR }" />
@@ -1146,7 +1170,7 @@ function dismissMapDetails(): void {
                       <button
                         type="button"
                         class="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-left"
-                        :aria-pressed="mapFilters.heard === 'digi'"
+                        :aria-pressed="mapHeard === 'digi'"
                         @click="toggleMapLegendHeard('digi')"
                       >
                         <span class="aprs-map__swatch" :style="{ backgroundColor: APRS_STATION_DIGI_MARKER_COLOR }" />
@@ -1159,7 +1183,7 @@ function dismissMapDetails(): void {
                   <h3 class="font-semibold text-highlighted">Types shown</h3>
                   <ul class="flex flex-wrap gap-x-3 gap-y-1">
                     <li
-                      v-for="item in typeChipItems.filter((entry) => mapFilters.typeShown(entry.key))"
+                      v-for="item in typeChipItems.filter((entry) => mapTypeShown(entry.key))"
                       :key="item.key"
                       class="inline-flex items-center gap-1.5 text-toned"
                     >

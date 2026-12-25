@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { DropdownMenuItem } from '@nuxt/ui';
 import {
   APRS_STATION_TYPE_LABEL,

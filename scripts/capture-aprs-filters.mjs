@@ -33,8 +33,10 @@ const shots = [
     path: '/?fixture=landing&tab=aprs&aprs=stations',
     async prepare(page) {
       await waitLandingReady(page, 'aprs-stations');
-      await page.getByText(/Showing \d+ of \d+ stations/).waitFor({ timeout: 30_000 });
+      await page.getByText('All 7 shown').waitFor({ timeout: 30_000 });
+      await page.getByRole('button', { name: /Last heard: 24 hours/ }).waitFor({ timeout: 15_000 });
       await page.getByRole('radio', { name: /Direct/ }).click();
+      await page.getByText('Showing 9 of 11 stations').waitFor({ timeout: 30_000 });
     },
   },
   {
@@ -42,7 +44,9 @@ const shots = [
     path: '/?fixture=landing&tab=aprs&aprs=map',
     async prepare(page) {
       await waitLandingReady(page, 'aprs-map');
-      await page.getByText(/Showing \d+ of \d+ on the map/).first().waitFor({ timeout: 30_000 });
+      await page.getByRole('button', { name: /Last heard: 24 hours/ }).waitFor({ timeout: 30_000 });
+      await page.getByText('Showing 11 of 11 on the map').first().waitFor({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'Reset filters' }).waitFor({ state: 'visible', timeout: 15_000 });
       await page.getByText('Filters this map only').waitFor({ timeout: 15_000 });
     },
   },

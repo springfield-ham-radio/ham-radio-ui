@@ -1,3 +1,4 @@
+import { computed, ref, watch, type Ref } from 'vue';
 import {
   APRS_STATION_TYPE_LABEL,
   APRS_STATION_TYPES,
@@ -74,14 +75,6 @@ export function useAprsCardFilters(cardId: Ref<string | undefined>) {
       source.value = { ...source.value, hiddenTypes: [...hidden, type] };
     }
 
-    function setHeard(heard: AprsHeardFilter): void {
-      source.value = { ...source.value, heard };
-    }
-
-    function setLastHeardMs(lastHeardMs: AprsLastHeardMs): void {
-      source.value = { ...source.value, lastHeardMs };
-    }
-
     function reset(): void {
       source.value = cloneViewFilter(defaultAprsViewFilter());
     }
@@ -108,20 +101,17 @@ export function useAprsCardFilters(cardId: Ref<string | undefined>) {
     });
 
     return {
-      filter: source,
       hiddenTypes,
       heard,
       lastHeardMs,
       typeShown,
       toggleType,
-      setHeard,
-      setLastHeardMs,
       reset,
     };
   }
 
-  const list = bindViewFilter(listFilter);
-  const map = bindViewFilter(mapFilter);
+  const listView = bindViewFilter(listFilter);
+  const mapView = bindViewFilter(mapFilter);
 
   const typeChipItems = computed(() =>
     APRS_STATION_TYPES.map((key) => ({
@@ -132,8 +122,18 @@ export function useAprsCardFilters(cardId: Ref<string | undefined>) {
   );
 
   return {
-    list,
-    map,
+    listHiddenTypes: listView.hiddenTypes,
+    listHeard: listView.heard,
+    listLastHeardMs: listView.lastHeardMs,
+    listTypeShown: listView.typeShown,
+    listToggleType: listView.toggleType,
+    listReset: listView.reset,
+    mapHiddenTypes: mapView.hiddenTypes,
+    mapHeard: mapView.heard,
+    mapLastHeardMs: mapView.lastHeardMs,
+    mapTypeShown: mapView.typeShown,
+    mapToggleType: mapView.toggleType,
+    mapReset: mapView.reset,
     typeChipItems,
     load,
   };
@@ -141,18 +141,18 @@ export function useAprsCardFilters(cardId: Ref<string | undefined>) {
 
 /** @deprecated Use {@link useAprsCardFilters}. */
 export function useAprsCardTypeFilters(cardId: Ref<string | undefined>) {
-  const { list, map, typeChipItems, load } = useAprsCardFilters(cardId);
+  const filters = useAprsCardFilters(cardId);
 
   return {
-    hiddenTypes: list.hiddenTypes,
-    heard: list.heard,
-    typeShown: list.typeShown,
-    toggleType: list.toggleType,
-    resetTypes: () => list.reset(),
-    typeChipItems,
-    load,
-    mapHiddenTypes: map.hiddenTypes,
-    mapHeard: map.heard,
-    mapLastHeardMs: map.lastHeardMs,
+    hiddenTypes: filters.listHiddenTypes,
+    heard: filters.listHeard,
+    typeShown: filters.listTypeShown,
+    toggleType: filters.listToggleType,
+    resetTypes: filters.listReset,
+    typeChipItems: filters.typeChipItems,
+    load: filters.load,
+    mapHiddenTypes: filters.mapHiddenTypes,
+    mapHeard: filters.mapHeard,
+    mapLastHeardMs: filters.mapLastHeardMs,
   };
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue';
 import type { DropdownMenuItem } from '@nuxt/ui';
 import {
   APRS_LAST_HEARD_DEFAULT_MS,
