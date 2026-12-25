@@ -111,6 +111,20 @@ function compileBindings(map: DriverMemoryMapDraft, issues: DriverIssue[]): Reco
     bindings.extras = extras;
   }
 
+  if (map.specials && map.specials.labels.length > 0) {
+    const start = parseDriverInteger(map.specials.start.trim());
+
+    if (start === undefined) {
+      issues.push({
+        level: 'warning',
+        path: 'memory.specials.start',
+        message: 'Special channel start index must be a non-negative integer.',
+      });
+    } else {
+      bindings.specials = { start, labels: [...map.specials.labels] };
+    }
+  }
+
   warnBindings(map, issues);
   return bindings;
 }
