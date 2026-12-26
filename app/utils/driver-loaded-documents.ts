@@ -8,6 +8,7 @@ import {
   createMemoryStruct,
   createMemorySubgroup,
   formatDriverAddress,
+  normalizeStructUiDraft,
   type DriverChannelSchemaDraft,
   type DriverMemoryFieldDraft,
   type DriverMemoryFieldKind,
@@ -204,6 +205,13 @@ function draftStruct(value: unknown, warnings: string[]): DriverMemoryStructDraf
     return drafted ? [drafted] : [];
   }) : [];
 
+  const ui = isRecord(value.ui)
+    ? normalizeStructUiDraft({
+        label: textOf(value.ui.label) || undefined,
+        group: textOf(value.ui.group) || undefined,
+      })
+    : undefined;
+
   return createMemoryStruct({
     structId: value.id.trim(),
     seek: seekText(value.seek),
@@ -214,6 +222,7 @@ function draftStruct(value: unknown, warnings: string[]): DriverMemoryStructDraf
     emptyEquals: emptyWhen ? byteText(emptyWhen.equals) : '',
     clearEmpty: value.clearEmpty === true,
     fields,
+    ui,
   });
 }
 

@@ -8,6 +8,7 @@ import {
   type DriverMemoryFieldKind,
   type DriverMemoryGroupDraft,
   type DriverMemoryMapDraft,
+  normalizeStructUiDraft,
   type DriverMemoryStructDraft,
   type DriverMemorySubgroupDraft,
 } from './driver-draft';
@@ -350,6 +351,12 @@ function compileStruct(struct: DriverMemoryStructDraft, groups: DriverMemoryGrou
 
   if (struct.clearEmpty) {
     compiled.clearEmpty = true;
+  }
+
+  const ui = normalizeStructUiDraft(struct.ui);
+
+  if (ui) {
+    compiled.ui = ui;
   }
 
   compiled.fields = fields;

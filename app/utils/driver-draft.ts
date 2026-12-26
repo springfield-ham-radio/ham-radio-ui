@@ -1,3 +1,5 @@
+import type { RadioMemoryMapStructUi } from '@springfield/ham-radio-api';
+
 export const DRIVER_DRAFT_STORAGE_KEY = 'ham-radio-driver-draft';
 
 export const DRIVER_PLACEHOLDERS = [
@@ -187,6 +189,39 @@ export interface DriverMemoryStructDraft {
   emptyEquals: string;
   clearEmpty: boolean;
   fields: DriverMemoryFieldDraft[];
+  /** Pass-through struct labels for the Settings rail; not edited on the Memory tab. */
+  ui?: RadioMemoryMapStructUi;
+}
+
+export function normalizeStructUiDraft(ui: RadioMemoryMapStructUi | undefined): RadioMemoryMapStructUi | undefined {
+  if (!ui) {
+    return undefined;
+  }
+
+  const label = ui.label?.trim() ?? '';
+  const group = ui.group?.trim() ?? '';
+
+  if (!label && !group) {
+    return undefined;
+  }
+
+  return {
+    ...(label ? { label } : {}),
+    ...(group ? { group } : {}),
+  };
+}
+
+function parseStructUiRecord(value: unknown): RadioMemoryMapStructUi | undefined {
+  const record = asRecord(value);
+
+  if (!record) {
+    return undefined;
+  }
+
+  return normalizeStructUiDraft({
+    label: asString(record.label) || undefined,
+    group: asString(record.group) || undefined,
+  });
 }
 
 /** Pass-through of `channelBindings.specials` from imported maps; not edited on the Memory tab. */
@@ -1101,6 +1136,7 @@ function coerceMemoryStructs(value: unknown): DriverMemoryStructDraft[] {
         emptyEquals: asString(record.emptyEquals),
         clearEmpty: asBoolean(record.clearEmpty, false),
         fields: coerceMemoryFields(record.fields),
+        ui: record.ui === undefined ? undefined : parseStructUiRecord(record.ui),
       },
     ];
   });

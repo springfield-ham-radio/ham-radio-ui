@@ -77,6 +77,46 @@ describe('installed driver documents', () => {
     );
   });
 
+  it('passes struct ui through import and compile', () => {
+    const warnings: string[] = [];
+    const inlined = {
+      version: '1.0.0',
+      structs: [
+        {
+          id: 'block1',
+          seek: 0,
+          fields: [{ id: 'sql', type: 'u8', value: { kind: 'integer', min: 0, max: 9 } }],
+          ui: { label: '  Radio settings  ', group: 'radio' },
+        },
+        {
+          id: 'blankUi',
+          seek: 16,
+          fields: [{ id: 'pad', type: 'u8', value: { kind: 'integer', min: 0, max: 1 } }],
+          ui: { label: '   ', group: '\t' },
+        },
+      ],
+      channelBindings: {
+        records: 'block1',
+        receiveFrequency: 'rx',
+        transmitFrequency: 'tx',
+        receiveTone: 'rxt',
+        transmitTone: 'txt',
+      },
+    };
+
+    const drafted = draftMemoryMap(inlined, warnings);
+    expect(warnings).toEqual([]);
+    expect(drafted?.structs[0]?.ui).toEqual({ label: 'Radio settings', group: 'radio' });
+    expect(drafted?.structs[1]?.ui).toBeUndefined();
+
+    const compiled = JSON.parse(compileMemoryMap(drafted!).json) as {
+      structs: Array<{ id: string; ui?: { label?: string; group?: string } }>;
+    };
+
+    expect(compiled.structs[0]?.ui).toEqual({ label: 'Radio settings', group: 'radio' });
+    expect(compiled.structs.find((struct) => struct.id === 'blankUi')?.ui).toBeUndefined();
+  });
+
   it('passes channelBindings.specials through import and compile', () => {
     const warnings: string[] = [];
     const inlined = {

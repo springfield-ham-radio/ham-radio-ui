@@ -51,8 +51,6 @@ export interface DriverSettingsRailGroup {
   rows: DriverSettingsRailRow[];
 }
 
-type StructWithUi = RadioMemoryMapStruct & { ui?: { label?: string; group?: string } };
-
 const SETTINGS_GROUP_RULES: { id: string; label: string; match: (structId: string) => boolean }[] = [
   { id: 'radio', label: 'Radio', match: (id) => id === 'block1' },
   { id: 'dtmf', label: 'DTMF', match: (id) => id.startsWith('dtmf') },
@@ -328,7 +326,7 @@ function specialSubgroupRangeTitle(prefix: string, rows: readonly DriverChannelR
   return ids.length > 1 ? `${prefix} ${first}–${last}` : `${prefix} ${first}`;
 }
 
-function structFriendlyLabel(struct: StructWithUi): string {
+function structFriendlyLabel(struct: RadioMemoryMapStruct): string {
   return struct.ui?.label?.trim() || struct.id;
 }
 
@@ -354,7 +352,7 @@ export function settingsStructCopyChip(memoryMap: RadioMemoryMap, struct: CodecS
   return stride > struct.layout.recordSize ? struct.count : undefined;
 }
 
-function settingsStructGroupId(struct: StructWithUi): string {
+function settingsStructGroupId(struct: RadioMemoryMapStruct): string {
   const fromUi = struct.ui?.group?.trim();
 
   if (fromUi) {
@@ -375,7 +373,7 @@ export function buildDriverSettingsRailGroups(view: CodecMemoryMapView, memoryMa
   const buckets = new Map<string, DriverSettingsRailRow[]>();
 
   for (const struct of structs) {
-    const source = memoryMap.structs.find((entry) => entry.id === struct.id) as StructWithUi | undefined;
+    const source = memoryMap.structs.find((entry) => entry.id === struct.id);
 
     if (!source) {
       continue;
