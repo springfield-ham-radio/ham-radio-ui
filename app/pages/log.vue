@@ -185,6 +185,16 @@
                   <span v-if="row.original.theirName" class="block truncate text-[11px] text-muted">
                     {{ row.original.theirName }}
                   </span>
+                  <UTooltip
+                    v-else-if="lookedUpLogName(row.original)"
+                    :text="lookedUpLogTooltip(row.original)"
+                    class="block min-w-0"
+                  >
+                    <span class="flex min-w-0 items-center gap-1 truncate text-[11px] italic text-muted">
+                      <span class="truncate">{{ lookedUpLogName(row.original) }}</span>
+                      <span class="shrink-0 rounded bg-muted px-1 text-[9px] font-medium not-italic text-toned">Lookup</span>
+                    </span>
+                  </UTooltip>
                 </div>
               </template>
 
@@ -257,6 +267,14 @@
                     :items="
                       stationLogRowMenuItems({
                         qso: row.original,
+                        lookedUpName: lookedUpLogName(row.original),
+                        onSaveLookedUpName: () => {
+                          const name = lookedUpLogName(row.original);
+
+                          if (name) {
+                            void updateQso({ ...row.original, theirName: name });
+                          }
+                        },
                         onDuplicate: () => openDuplicate(row.original),
                         onMarkQslSent: () => markQsl([row.original.id], { sent: true }),
                         onMarkQslReceived: () => markQsl([row.original.id], { received: true }),
@@ -354,6 +372,8 @@ import {
   summarizeStationLog,
 } from '~/utils/station-log-summary';
 import { LOG_PAGE_HELP, logPageStatusLine } from '~/utils/log-page-status';
+import { useCallsignNames } from '~/composables/useCallsignNames';
+import { lookupSourceLabel } from '~/utils/callsign-names-display';
 
 const UCheckbox = resolveComponent('UCheckbox');
 
@@ -379,6 +399,37 @@ const {
   exportAdif,
   importAdif,
 } = useStationLog();
+
+const { settings: callsignSettings, entryFor, requestVisible } = useCallsignNames();
+
+function lookedUpLogName(qso: StationLogQso): string | undefined {
+  if (qso.theirName?.trim() || !callsignSettings.value.enabled) {
+    return undefined;
+  }
+
+  return entryFor(qso.theirCallsign)?.name?.trim();
+}
+
+function lookedUpLogTooltip(qso: StationLogQso): string | undefined {
+  const entry = callsignSettings.value.enabled ? entryFor(qso.theirCallsign) : undefined;
+  const name = entry?.name?.trim();
+
+  if (!name) {
+    return undefined;
+  }
+
+  const source = entry?.source ? lookupSourceLabel(entry.source) : 'Lookup';
+
+  return `${name} (from ${source}, not saved to this contact)`;
+}
+
+watch(
+  filteredQsos,
+  (rows) => {
+    requestVisible(rows.map((qso) => qso.theirCallsign));
+  },
+  { immediate: true },
+);
 
 const { antennas, stations, selected: selectedAntenna, selectedStation } = useStationAntennas();
 const { radios } = useSavedRadios();

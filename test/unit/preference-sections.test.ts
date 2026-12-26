@@ -17,6 +17,7 @@ describe('preference sections', () => {
       'backups',
       'serial',
       'aprs',
+      'callsign-lookups',
       'developer',
     ]);
   });

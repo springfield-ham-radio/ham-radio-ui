@@ -37,7 +37,11 @@ export function aprsStationIsWx(station: AprsStation): boolean {
   return Boolean(station.weather) || station.lastPacket.position?.symbolCode === '_';
 }
 
-export function stationMatchesAprsQuery(station: AprsStation, query: string): boolean {
+export function stationMatchesAprsQuery(
+  station: AprsStation,
+  query: string,
+  extraHaystacks?: readonly string[],
+): boolean {
   const needle = query.trim().toLowerCase();
 
   if (!needle) {
@@ -52,6 +56,7 @@ export function stationMatchesAprsQuery(station: AprsStation, query: string): bo
     station.position?.value.label,
     station.position?.value.grid,
     station.lastPacket.raw,
+    ...(extraHaystacks ?? []),
   ]
     .filter((part): part is string => typeof part === 'string')
     .map((part) => part.toLowerCase());
@@ -108,6 +113,8 @@ export interface AprsStationFilterOptions {
   heard: AprsHeardFilter;
   lastHeardMs: AprsLastHeardMs;
   nowMs: number;
+  /** Optional per-station strings included in the filter query (e.g. looked-up operator names). */
+  queryExtraHaystacks?: (station: AprsStation) => readonly string[];
 }
 
 export function filterAprsStations(
@@ -117,7 +124,7 @@ export function filterAprsStations(
   const query = options.query ?? '';
 
   return stations.filter((station) => {
-    if (!stationMatchesAprsQuery(station, query)) {
+    if (!stationMatchesAprsQuery(station, query, options.queryExtraHaystacks?.(station))) {
       return false;
     }
 
@@ -136,10 +143,15 @@ export function filterAprsStations(
 /** Legacy chip filter used by older tests and wx chip UI. */
 export function filterAprsStationsByChip(
   stations: readonly AprsStation[],
-  options: { query: string; chip: AprsStationFilterChip; nowMs: number },
+  options: {
+    query: string;
+    chip: AprsStationFilterChip;
+    nowMs: number;
+    queryExtraHaystacks?: (station: AprsStation) => readonly string[];
+  },
 ): AprsStation[] {
   return stations.filter((station) => {
-    if (!stationMatchesAprsQuery(station, options.query)) {
+    if (!stationMatchesAprsQuery(station, options.query, options.queryExtraHaystacks?.(station))) {
       return false;
     }
 
@@ -168,9 +180,11 @@ export function filterAprsStationsByTypeAndHeard(
 
 export function aprsStationFilterCounts(
   stations: readonly AprsStation[],
-  options: { query: string; nowMs: number },
+  options: { query: string; nowMs: number; queryExtraHaystacks?: (station: AprsStation) => readonly string[] },
 ): Record<AprsStationFilterChip, number> {
-  const matched = stations.filter((station) => stationMatchesAprsQuery(station, options.query));
+  const matched = stations.filter((station) =>
+    stationMatchesAprsQuery(station, options.query, options.queryExtraHaystacks?.(station)),
+  );
   const chips: AprsStationFilterChip[] = ['all', 'direct', 'digi', 'wx'];
   const counts = Object.fromEntries(chips.map((chip) => [chip, 0])) as Record<AprsStationFilterChip, number>;
 
@@ -244,8 +258,9 @@ export function aprsHeardStatusForRow(station: AprsStation, nowMs: number): Aprs
 export function stationsMatchingAprsQuery(
   stations: readonly AprsStation[],
   query: string,
+  queryExtraHaystacks?: (station: AprsStation) => readonly string[],
 ): AprsStation[] {
-  return stations.filter((station) => stationMatchesAprsQuery(station, query));
+  return stations.filter((station) => stationMatchesAprsQuery(station, query, queryExtraHaystacks?.(station)));
 }
 
 export function aprsTypeCountsForFilter(

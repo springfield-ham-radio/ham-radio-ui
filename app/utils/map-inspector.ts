@@ -205,6 +205,7 @@ export function mapInspectorForStation(
 export function mapInspectorForAprs(
   station: AprsStation,
   ctx: MapInspectorContext,
+  operatorLine?: string,
 ): MapInspectorModel {
   const lines = mapAprsPopupLines(
     {
@@ -215,6 +216,8 @@ export function mapInspectorForAprs(
     ctx.timeDisplay,
     station,
     ctx.aprsNowMs,
+    undefined,
+    operatorLine,
   );
 
   const rows = lines.slice(1).map((line, index) => ({

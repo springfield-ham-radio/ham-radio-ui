@@ -42,6 +42,7 @@ describe('preferences mode', () => {
       'Backups',
       'Serial ports',
       'APRS',
+      'Callsign lookups',
       'Developer',
     ]);
     expect(resolvePreferenceSection('sniffer')).toBe('developer');

@@ -27,6 +27,12 @@ describe('filterAprsStations', () => {
     expect(stationMatchesAprsQuery(direct, 'missing')).toBe(false);
   });
 
+  it('matches looked-up operator names passed as extra haystacks', () => {
+    expect(stationMatchesAprsQuery(direct, 'bryan', ['Bryan Smith'])).toBe(true);
+    expect(stationMatchesAprsQuery(direct, 'smith', ['Bryan Smith'])).toBe(true);
+    expect(stationMatchesAprsQuery(direct, 'bryan')).toBe(false);
+  });
+
   it('filters by chip', () => {
     const stations = [direct, digi, wx];
 

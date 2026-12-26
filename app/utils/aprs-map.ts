@@ -21,6 +21,8 @@ import {
 import { expireDayLabel } from '~/utils/aprs-station-ui';
 import { aprsStationType } from '~/utils/aprs-station-row';
 import type { AprsStationType } from '~/utils/aprs-type-filter';
+import { callsignMapLabelText } from '~/utils/callsign-names-display';
+import type { CallsignNameKind } from '~/utils/callsign-names-db';
 import { aprsEntryDisplayName, type AprsStation } from '~/utils/aprs-stations';
 import { alphaMaskToSdf } from '~/utils/map-marker-images';
 
@@ -153,22 +155,24 @@ export function aprsOwnBeaconThemeOutlinePaint(outlineColor: string): NonNullabl
   };
 }
 
+const APRS_STATION_LABEL_TEXT_SIZE: NonNullable<SymbolLayerSpecification['layout']>['text-size'] = [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  8,
+  ['case', ['==', ['get', 'selected'], 1], 14, 12],
+  12,
+  ['case', ['==', ['get', 'selected'], 1], 16, 14],
+  16,
+  ['case', ['==', ['get', 'selected'], 1], 18, 16],
+];
+
 /** Entry label under the station marker (callsign or object name). */
 export function aprsStationLabelLayout(): NonNullable<SymbolLayerSpecification['layout']> {
   return {
     'text-field': ['get', 'label'],
     'text-font': ['Noto Sans Bold'],
-    'text-size': [
-      'interpolate',
-      ['linear'],
-      ['zoom'],
-      8,
-      ['case', ['==', ['get', 'selected'], 1], 14, 12],
-      12,
-      ['case', ['==', ['get', 'selected'], 1], 16, 14],
-      16,
-      ['case', ['==', ['get', 'selected'], 1], 18, 16],
-    ],
+    'text-size': APRS_STATION_LABEL_TEXT_SIZE,
     'text-offset': [0, 1.4],
     'text-anchor': 'top',
   };
@@ -184,9 +188,126 @@ export function aprsStationLabelPaint(): NonNullable<SymbolLayerSpecification['p
   };
 }
 
+export const APRS_MAP_LABEL_PILL_IMAGE_ID = 'aprs-label-pill';
+
+const APRS_LABEL_PILL_WIDTH = 128;
+const APRS_LABEL_PILL_HEIGHT = 48;
+const APRS_LABEL_PILL_RADIUS = 8;
+
+/** Stretchable rounded rect for operator-name map labels (dark fill + subtle border). */
+export function aprsMapLabelPillImage(): {
+  width: number;
+  height: number;
+  data: Uint8Array;
+  stretchX: [number, number][];
+  stretchY: [number, number][];
+  content: [number, number, number, number];
+} {
+  const width = APRS_LABEL_PILL_WIDTH;
+  const height = APRS_LABEL_PILL_HEIGHT;
+  const data = new Uint8Array(width * height * 4);
+  const fill = { r: 12, g: 12, b: 16, a: 235 };
+  const border = { r: 248, g: 250, b: 252, a: 38 };
+  const r = APRS_LABEL_PILL_RADIUS;
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const insetX = Math.min(x, width - 1 - x);
+      const insetY = Math.min(y, height - 1 - y);
+      const inset = Math.min(insetX, insetY);
+
+      if (inset >= r) {
+        const offset = (y * width + x) * 4;
+        const edge = insetX < 2 || insetY < 2;
+        const color = edge ? border : fill;
+
+        data[offset] = color.r;
+        data[offset + 1] = color.g;
+        data[offset + 2] = color.b;
+        data[offset + 3] = color.a;
+        continue;
+      }
+
+      const cornerX = insetX < r ? (insetX < x ? r : width - r - 1) : x;
+      const cornerY = insetY < r ? (insetY < y ? r : height - r - 1) : y;
+      const dx = x - cornerX;
+      const dy = y - cornerY;
+
+      if (Math.hypot(dx, dy) > r) {
+        continue;
+      }
+
+      const offset = (y * width + x) * 4;
+      const edge = r - Math.hypot(dx, dy) < 2;
+      const color = edge ? border : fill;
+
+      data[offset] = color.r;
+      data[offset + 1] = color.g;
+      data[offset + 2] = color.b;
+      data[offset + 3] = color.a;
+    }
+  }
+
+  const pad = r + 2;
+
+  return {
+    width,
+    height,
+    data,
+    stretchX: [[pad, width - pad]],
+    stretchY: [[pad, height - pad]],
+    content: [pad, pad, width - pad, height - pad],
+  };
+}
+
+export function aprsStationLabelPillLayout(): NonNullable<SymbolLayerSpecification['layout']> {
+  return {
+    'icon-image': APRS_MAP_LABEL_PILL_IMAGE_ID,
+    'icon-text-fit': 'both',
+    'icon-text-fit-padding': [4, 6, 4, 6],
+    'text-field': ['get', 'label'],
+    'text-font': ['Noto Sans Bold'],
+    'text-size': APRS_STATION_LABEL_TEXT_SIZE,
+    'text-offset': [0, 1.4],
+    'text-anchor': 'top',
+    'text-max-width': 18,
+  };
+}
+
+export function aprsStationLabelPillPaint(): NonNullable<SymbolLayerSpecification['paint']> {
+  return {
+    'text-color': '#f8fafc',
+    'text-halo-width': 0,
+    'text-halo-blur': 0,
+    'text-opacity': aprsStationStalePaintOpacity(),
+    'icon-opacity': aprsStationStalePaintOpacity(),
+  };
+}
+
+/** MapLibre layer filter: plain halo labels (no operator name pill). */
+export const APRS_MAP_LABEL_PLAIN_FILTER: NonNullable<SymbolLayerSpecification['filter']> = [
+  'any',
+  ['==', ['get', 'labelPill'], 0],
+  ['!', ['has', 'labelPill']],
+];
+
+/** MapLibre layer filter: dark pill labels with operator first name. */
+export const APRS_MAP_LABEL_PILL_FILTER: NonNullable<SymbolLayerSpecification['filter']> = [
+  '==',
+  ['get', 'labelPill'],
+  1,
+];
+
+export type AprsMapLabelResolver = (
+  station: AprsStation,
+  defaultLabel: string,
+) => { operatorName: string; operatorKind?: CallsignNameKind | null } | undefined;
+
 export interface AprsMapFeatureProperties {
   callsign: string;
   label: string;
+  /** 1 when the label uses the dark operator-name pill style. */
+  labelPill: 0 | 1;
   lastHeardAt: string;
   /** 1 when this callsign is the selected station. */
   selected: 0 | 1;
@@ -393,6 +514,7 @@ export function aprsMapFeatures(
   stations: readonly AprsStation[],
   selectedCall?: string,
   nowMs: number = Date.now(),
+  labelResolver?: AprsMapLabelResolver,
 ): AprsMapFeatureCollection {
   const features: AprsMapFeature[] = [];
   const seen = new Set<string>();
@@ -405,6 +527,15 @@ export function aprsMapFeatures(
     }
 
     seen.add(station.callsign);
+    const defaultLabel = aprsEntryDisplayName(station);
+    const resolved = labelResolver?.(station, defaultLabel);
+    const operatorName = resolved?.operatorName.trim();
+    const labelPill = operatorName ? (1 as const) : (0 as const);
+    const label =
+      labelPill === 1
+        ? callsignMapLabelText(defaultLabel, operatorName, resolved?.operatorKind)
+        : defaultLabel;
+
     features.push({
       type: 'Feature',
       geometry: {
@@ -413,7 +544,8 @@ export function aprsMapFeatures(
       },
       properties: {
         callsign: station.callsign,
-        label: aprsEntryDisplayName(station),
+        label,
+        labelPill,
         lastHeardAt: station.position?.heardAt ?? station.lastHeardAt,
         selected: station.callsign === selectedCall ? 1 : 0,
         heard: aprsMapHeardProperty(aprsStationHeardStatus(station, nowMs)),
@@ -489,6 +621,7 @@ export function aprsMapOwnBeaconFeature(position: AprsMapOwnBeaconPosition | und
     properties: {
       callsign: position.callsign,
       label: position.label,
+      labelPill: 0,
       lastHeardAt: '',
       selected: 0,
       heard: 'none',
@@ -560,6 +693,18 @@ export function ensureAprsMapMarkerImages(instance: MapLibreMap): void {
     if (!instance.hasImage(shape)) {
       instance.addImage(shape, aprsMapMarkerSdfImage(shape, 64), { pixelRatio: 2, sdf: true });
     }
+  }
+
+  if (!instance.hasImage(APRS_MAP_LABEL_PILL_IMAGE_ID)) {
+    const pill = aprsMapLabelPillImage();
+    const { stretchX, stretchY, content, ...image } = pill;
+
+    instance.addImage(APRS_MAP_LABEL_PILL_IMAGE_ID, image, {
+      pixelRatio: 2,
+      stretchX,
+      stretchY,
+      content,
+    });
   }
 }
 
@@ -767,12 +912,17 @@ export function aprsMapPopupLines(
   timeDisplay: TimeDisplaySettings,
   nowMs: number = Date.now(),
   timeZone?: string,
+  operatorLine?: string,
 ): MapPopupLine[] {
   const lines: MapPopupLine[] = [{ text: aprsEntryDisplayName(station) }];
   const objectBy = station.object ? `${station.object.kind === 'item' ? 'Item' : 'Object'} by ${station.object.sender}` : undefined;
 
   if (objectBy) {
     lines.push({ text: objectBy });
+  }
+
+  if (operatorLine) {
+    lines.push({ text: operatorLine });
   }
 
   if (station.position) {

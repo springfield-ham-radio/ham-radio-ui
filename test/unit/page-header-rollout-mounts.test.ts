@@ -21,6 +21,16 @@ vi.mock('@vueuse/core', () => ({
   useElementSize: () => ({ width: ref(800), height: ref(0) }),
 }));
 
+vi.mock('../../app/composables/useCallsignNames.ts', () => ({
+  useCallsignNames: () => ({
+    settings: ref({ enabled: false, mapLabels: false, hamqth: false }),
+    entryFor: () => undefined,
+    requestVisible: vi.fn(),
+    hamqthUnauthorized: ref(false),
+    updateSettings: vi.fn(),
+  }),
+}));
+
 describe('page header rollout mounts', () => {
   beforeEach(() => {
     vi.stubGlobal('computed', computed);
@@ -65,6 +75,7 @@ describe('page header rollout mounts', () => {
     }));
     vi.stubGlobal('useSavedRadios', () => ({ radios: ref([]) }));
     vi.stubGlobal('useRoute', () => ({ query: {} }));
+    vi.stubGlobal('useState', (_key: string, init: () => unknown) => ref(init()));
   });
 
   afterEach(() => {

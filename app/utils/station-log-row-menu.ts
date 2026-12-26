@@ -8,14 +8,25 @@ export function stationLogRowMenuItems(options: {
   onMarkQslReceived: () => void;
   onCopyAdif: () => void;
   onDelete: () => void;
+  lookedUpName?: string;
+  onSaveLookedUpName?: () => void;
 }): DropdownMenuItem[][] {
-  return [
-    [
-      {
-        label: 'Duplicate QSO',
-        icon: 'i-lucide-copy',
-        onSelect: () => options.onDuplicate(),
-      },
+  const primary: DropdownMenuItem[] = [];
+
+  if (options.lookedUpName && options.onSaveLookedUpName && !options.qso.theirName?.trim()) {
+    primary.push({
+      label: 'Save looked-up name to contact',
+      icon: 'i-lucide-user-plus',
+      onSelect: () => options.onSaveLookedUpName?.(),
+    });
+  }
+
+  primary.push(
+    {
+      label: 'Duplicate QSO',
+      icon: 'i-lucide-copy',
+      onSelect: () => options.onDuplicate(),
+    },
       {
         label: 'Mark QSL Sent',
         icon: 'i-lucide-arrow-up',
@@ -26,12 +37,15 @@ export function stationLogRowMenuItems(options: {
         icon: 'i-lucide-arrow-down',
         onSelect: () => options.onMarkQslReceived(),
       },
-      {
-        label: 'Copy ADIF',
-        icon: 'i-lucide-clipboard-copy',
-        onSelect: () => options.onCopyAdif(),
-      },
-    ],
+    {
+      label: 'Copy ADIF',
+      icon: 'i-lucide-clipboard-copy',
+      onSelect: () => options.onCopyAdif(),
+    },
+  );
+
+  return [
+    primary,
     [
       {
         label: 'Delete',

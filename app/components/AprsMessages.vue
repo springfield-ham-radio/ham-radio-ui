@@ -16,6 +16,7 @@ import {
   aprsMessageSendShortcutLabel,
 } from '~/utils/aprs-message-shortcut';
 import { macKeyboardUi } from '~/utils/runtime-platform';
+import { useCallsignNames } from '~/composables/useCallsignNames';
 
 const props = defineProps<{
   cardId?: string;
@@ -33,6 +34,7 @@ const landingFixture = computed(() => landingFixtureEnabled(import.meta.dev, rou
 const example = computed(() => import.meta.dev && (route.query.fixture === 'aprs-messages' || route.query.fixture === 'aprs-host-trace'));
 const landingAprsMessagesReady = useState('landing-aprs-messages-ready', () => false);
 const host = useAprsHost();
+const { settings: callsignSettings, entryFor, requestVisible } = useCallsignNames();
 const { send, cancel } = host;
 const snapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
 
@@ -140,9 +142,18 @@ watch(
   conversations,
   (rows) => {
     emit('count', rows.length);
+    requestVisible(rows.map((row) => row.callsign));
   },
   { immediate: true },
 );
+
+function conversationName(call: string): string | undefined {
+  if (!callsignSettings.value.enabled) {
+    return undefined;
+  }
+
+  return entryFor(call)?.name?.trim();
+}
 
 watch(
   () => [landingFixture.value, conversations.value.length, drafting.value, selectedCall.value] as const,
@@ -272,7 +283,10 @@ function onCancel(key: string): void {
               @click="openCall(row.callsign)"
             >
               <span class="flex items-baseline justify-between gap-2">
-                <span class="truncate font-mono text-sm text-highlighted">{{ row.callsign }}</span>
+                <span class="min-w-0 truncate text-sm">
+                  <span class="font-mono text-highlighted">{{ row.callsign }}</span>
+                  <span v-if="conversationName(row.callsign)" class="text-muted"> · {{ conversationName(row.callsign) }}</span>
+                </span>
                 <TimeText class="shrink-0 text-xs text-muted" variant="time" :value="row.latest.at" />
               </span>
               <span class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
@@ -295,7 +309,10 @@ function onCancel(key: string): void {
         >
           <div class="flex items-center gap-2">
             <UButton v-if="selectedCall" size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" label="Back" @click="onBack" />
-            <p class="min-w-0 truncate font-mono text-sm text-highlighted">{{ selectedCall ?? 'No callsign selected' }}</p>
+            <p class="min-w-0 truncate text-sm">
+              <span class="font-mono text-highlighted">{{ selectedCall ?? 'No callsign selected' }}</span>
+              <span v-if="selectedCall && conversationName(selectedCall)" class="text-muted"> · {{ conversationName(selectedCall) }}</span>
+            </p>
           </div>
           <div class="flex min-h-24 flex-1 flex-col gap-2 overflow-auto pb-6">
             <p v-if="!selectedCall" class="text-sm text-muted">Choose a callsign. That does not send.</p>

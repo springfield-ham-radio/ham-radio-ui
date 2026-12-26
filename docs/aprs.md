@@ -58,6 +58,8 @@ HamBench saves heard stations and live object/item entries on this computer so t
 
 Under **Preferences → APRS**, choose how long to keep stations and objects you have not heard (default 15 days), turn that expiry off while keeping the day count, see how many entries are saved, or clear every saved station and object.
 
+Under **Preferences → Callsign lookups**, turn on operator-name lookup (off by default). US calls use Callook.info; non-US calls can use HamQTH when you save an API key. Optional **Show names on map labels** adds a first name to APRS pin labels on the radio APRS map and the Map page. Looked-up names show beside callsigns in stations, messages, maps, and the log; they are not written into QSOs until you choose **Save looked-up name to contact** on the Log page.
+
 ## Decoded fields
 
 Stations are AX.25 sources. A later packet replaces only fields it actually contains, so a message keeps the last position. An object or item report updates or creates its own entry (keyed `sender>name`) with the reported position and comment; the sender row keeps its own position if any, and is not labeled as an object. Course is omitted for Mic-E when the decoded course is 0, which the protocol uses for unknown. Weather uses the packet's own units (mph, °F, inches, hPa). Mic-E altitude is meters. Uncompressed `/A=` altitude is feet.

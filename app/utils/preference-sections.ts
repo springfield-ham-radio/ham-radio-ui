@@ -10,6 +10,7 @@ export const PREFERENCE_SECTION_IDS = [
   'backups',
   'serial',
   'aprs',
+  'callsign-lookups',
   'developer',
 ] as const;
 
@@ -33,6 +34,7 @@ export const PREFERENCE_NAV_ITEMS: readonly PreferenceNavItem[] = [
   { id: 'backups', label: 'Backups', icon: 'i-lucide-archive' },
   { id: 'serial', label: 'Serial ports', icon: 'i-lucide-usb' },
   { id: 'aprs', label: 'APRS', icon: 'i-lucide-antenna' },
+  { id: 'callsign-lookups', label: 'Callsign lookups', icon: 'i-lucide-user-search' },
   { id: 'developer', label: 'Developer', icon: 'i-lucide-wrench' },
 ];
 

@@ -54,15 +54,22 @@ import {
 } from '~/utils/aprs-heard';
 import {
   aprsMapMarkerOutlineColor,
+  APRS_MAP_LABEL_PILL_FILTER,
+  APRS_MAP_LABEL_PLAIN_FILTER,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
+  aprsStationLabelPillLayout,
+  aprsStationLabelPillPaint,
   aprsStationMarkerSymbolLayout,
   aprsStationMarkerSymbolPaint,
   aprsStationSelectedHaloPaint,
   aprsStationStalePaintOpacity,
   ensureAprsMapMarkerImages,
   APRS_STATION_SENT_MARKER_COLOR,
+  type AprsMapLabelResolver,
 } from '~/utils/aprs-map';
+import { useCallsignNames } from '~/composables/useCallsignNames';
+import { callsignNameHoverLine } from '~/utils/callsign-names-display';
 import { aprsStationType } from '~/utils/aprs-station-row';
 import {
   APRS_STATION_TYPE_LABEL,
@@ -182,6 +189,7 @@ const APRS_SOURCE_ID = 'map-aprs';
 const APRS_HALO_LAYER_ID = 'map-aprs-halo';
 const APRS_MARKER_LAYER_ID = 'map-aprs-marker';
 const APRS_LABEL_LAYER_ID = 'map-aprs-label';
+const APRS_LABEL_PILL_LAYER_ID = 'map-aprs-label-pill';
 
 const MAP_INSPECTOR_HIT_LAYER_IDS = [
   REPEATER_LAYER_IDS.clusterLayerId,
@@ -197,6 +205,7 @@ const MAP_INSPECTOR_HIT_LAYER_IDS = [
   APRS_HALO_LAYER_ID,
   APRS_MARKER_LAYER_ID,
   APRS_LABEL_LAYER_ID,
+  APRS_LABEL_PILL_LAYER_ID,
 ];
 
 /** Past the sources' `clusterMaxZoom` (12) so a searched marker is drawn on its own. */
@@ -212,6 +221,24 @@ const { qsos: libraryQsos, refresh: refreshStationLog } = useStationLog();
 const { stations: libraryStations, antennas: libraryAntennas, selectedStationId } = useStationAntennas();
 const { snapshots: aprsSnapshots, watchCard: watchAprsCard } = useAprs();
 const sharedAprsStations = useAprsSharedStations();
+const { settings: callsignSettings, entryFor, requestVisible, updateSettings: updateCallsignSettings } = useCallsignNames();
+
+const aprsMapLabelResolver = computed((): AprsMapLabelResolver | undefined => {
+  if (!callsignSettings.value.enabled || !callsignSettings.value.mapLabels) {
+    return undefined;
+  }
+
+  return (station) => {
+    const entry = entryFor(station.callsign);
+    const name = entry?.name?.trim();
+
+    if (!name) {
+      return undefined;
+    }
+
+    return { operatorName: name, operatorKind: entry?.kind };
+  };
+});
 const { settings: timeDisplay } = useTimeDisplay();
 const { unit: distanceUnit } = useDistanceUnit();
 const { addTargets, addChannels } = useRadio();
@@ -492,7 +519,17 @@ const aprsLastHeardModel = computed({
   },
 });
 
-const allAprsFeatures = computed(() => mapAprsFeatures(heardAprsStationsForMap.value, aprsNowMs.value));
+const allAprsFeatures = computed(() =>
+  mapAprsFeatures(heardAprsStationsForMap.value, aprsNowMs.value, aprsMapLabelResolver.value),
+);
+
+watch(
+  heardAprsStationsForMap,
+  (stations) => {
+    requestVisible(stations.map((station) => station.callsign));
+  },
+  { immediate: true },
+);
 
 const aprsFeatureCollection = computed(() =>
   pageSettings.value.aprs ? allAprsFeatures.value : emptyFeatureCollection(allAprsFeatures.value),
@@ -1044,11 +1081,17 @@ function bindAprsLayerPointer(instance: MapLibreMap, layerId: string): void {
   });
 }
 
-function ensureAprsLabelLayer(instance: MapLibreMap, showSymbols: boolean): void {
-  if (instance.getLayer(APRS_LABEL_LAYER_ID)) {
-    instance.removeLayer(APRS_LABEL_LAYER_ID);
-    aprsPointerBound.delete(APRS_LABEL_LAYER_ID);
+function removeAprsLabelLayers(instance: MapLibreMap): void {
+  for (const layerId of [APRS_LABEL_LAYER_ID, APRS_LABEL_PILL_LAYER_ID]) {
+    if (instance.getLayer(layerId)) {
+      instance.removeLayer(layerId);
+      aprsPointerBound.delete(layerId);
+    }
   }
+}
+
+function ensureAprsLabelLayer(instance: MapLibreMap, showSymbols: boolean): void {
+  removeAprsLabelLayers(instance);
 
   if (!showSymbols) {
     return;
@@ -1058,8 +1101,18 @@ function ensureAprsLabelLayer(instance: MapLibreMap, showSymbols: boolean): void
     id: APRS_LABEL_LAYER_ID,
     type: 'symbol',
     source: APRS_SOURCE_ID,
+    filter: APRS_MAP_LABEL_PLAIN_FILTER,
     layout: aprsStationLabelLayout(),
     paint: aprsStationLabelPaint(),
+  });
+
+  instance.addLayer({
+    id: APRS_LABEL_PILL_LAYER_ID,
+    type: 'symbol',
+    source: APRS_SOURCE_ID,
+    filter: APRS_MAP_LABEL_PILL_FILTER,
+    layout: aprsStationLabelPillLayout(),
+    paint: aprsStationLabelPillPaint(),
   });
 }
 
@@ -1108,7 +1161,7 @@ function ensureAprsLayers(instance: MapLibreMap, showSymbols: boolean): void {
     syncAprsMarkerLayerPaint(instance);
   }
 
-  if (!instance.getLayer(APRS_LABEL_LAYER_ID)) {
+  if (!instance.getLayer(APRS_LABEL_LAYER_ID) && !instance.getLayer(APRS_LABEL_PILL_LAYER_ID)) {
     aprsLabelsShown = undefined;
   }
 
@@ -1121,6 +1174,7 @@ function ensureAprsLayers(instance: MapLibreMap, showSymbols: boolean): void {
     bindAprsLayerPointer(instance, APRS_HALO_LAYER_ID);
     bindAprsLayerPointer(instance, APRS_MARKER_LAYER_ID);
     bindAprsLayerPointer(instance, APRS_LABEL_LAYER_ID);
+    bindAprsLayerPointer(instance, APRS_LABEL_PILL_LAYER_ID);
   }
 }
 
@@ -1402,7 +1456,13 @@ function openAprsInspector(callsign: string): void {
     return;
   }
 
-  openInspector(mapInspectorForAprs(station, inspectorContext.value), aprsStationMapLngLat(station), {
+  const entry = callsignSettings.value.enabled ? entryFor(callsign) : undefined;
+  const operatorName = entry?.name?.trim();
+  const operatorLine = operatorName
+    ? callsignNameHoverLine(operatorName, entry?.city, entry?.state)
+    : undefined;
+
+  openInspector(mapInspectorForAprs(station, inspectorContext.value, operatorLine), aprsStationMapLngLat(station), {
     aprsCall: callsign,
   });
 }
@@ -1647,6 +1707,7 @@ function bindPointer(instance: MapLibreMap): void {
   bindAprsLayerPointer(instance, APRS_HALO_LAYER_ID);
   bindAprsLayerPointer(instance, APRS_MARKER_LAYER_ID);
   bindAprsLayerPointer(instance, APRS_LABEL_LAYER_ID);
+  bindAprsLayerPointer(instance, APRS_LABEL_PILL_LAYER_ID);
 }
 
 function onMapReady(instance: MapLibreMap): void {
@@ -2303,6 +2364,16 @@ watch(colorMode, () => {
                 </li>
               </ul>
               <p class="text-muted">Faded markers have not been heard recently.</p>
+              <p v-if="callsignSettings.enabled">
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-toned"
+                  :aria-pressed="callsignSettings.mapLabels"
+                  @click="updateCallsignSettings({ mapLabels: !callsignSettings.mapLabels })"
+                >
+                  Show operator first names on map pins
+                </button>
+              </p>
             </section>
           </MapLegendPill>
           <MapCursorReadout :readout="cursorReadout" />

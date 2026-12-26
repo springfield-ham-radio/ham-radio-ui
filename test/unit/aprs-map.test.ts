@@ -510,6 +510,27 @@ const EXPECTED_LABEL_LAYOUT_SIZE = [
 const EXPECTED_LABEL_HALO_WIDTH = ['case', ['==', ['get', 'selected'], 1], 2, 1.75] as const;
 
 describe('APRS map callsign labels', () => {
+  it('marks operator-name labels with labelPill and plain labels with 0', () => {
+    const stations = [
+      {
+        callsign: 'N0CALL',
+        lastHeardAt: new Date().toISOString(),
+        lastPacket: { raw: '', path: [] },
+        position: { heardAt: new Date().toISOString(), value: { latitude: 30, longitude: -97, label: 'Austin', grid: 'EM12' } },
+      },
+    ] as import('../../app/utils/aprs-stations.ts').AprsStation[];
+
+    const plain = aprsMapFeatures(stations).features[0];
+    const named = aprsMapFeatures(stations, undefined, Date.now(), () => ({
+      operatorName: 'Bryan',
+      operatorKind: 'person',
+    })).features[0];
+
+    expect(plain?.properties.labelPill).toBe(0);
+    expect(named?.properties.labelPill).toBe(1);
+    expect(named?.properties.label).toBe('N0CALL · Bryan');
+  });
+
   it('uses Noto Sans Bold and keeps callsign field layout', () => {
     const layout = aprsStationLabelLayout();
 
@@ -617,7 +638,8 @@ describe('APRS map click-only details wiring', () => {
     expect(aprsMap).toContain("event.key !== 'Escape'");
     expect(aprsMap).toContain('aprsMapClickResult');
     expect(aprsMap).toMatch(/function onMapClick[\s\S]*stopPropagation[\s\S]*emit\('select'/);
-    expect(aprsMap).toContain('queryRenderedFeatures(event.point, { layers: [HALO_ID, MARKER_ID, LABEL_ID] })');
+    expect(aprsMap).toContain('queryRenderedFeatures(event.point, {');
+    expect(aprsMap).toContain('LABEL_PILL_ID');
     expect(aprsMap).toContain('OWN_OUTLINE_ID');
     expect(aprsMap).toContain('@style-load="onStyleLoad"');
     expect(aprsMap).toContain('aprsStationMarkerSymbolLayout');

@@ -251,6 +251,9 @@
 import { contactAntennaLabel, formatAntennaBands, formatStationAntennaLogLabel } from '~/utils/antenna-station';
 import { formatFrequencyMHz, frequencyMHzFieldError, parseFrequencyMHz } from '~/utils/channel-edit';
 import { fetchCallookLicense, qthFromCallook, resolveCallookGrid } from '~/utils/callook';
+import { cacheCallookLicense, readCallsignNameFromCache } from '~/utils/callsign-lookup';
+import { callsignNameLocationPart } from '~/utils/callsign-names-display';
+import { readCallsignNamesSettings } from '~/utils/callsign-names-settings';
 import { parseLocatedPoint } from '~/utils/location-format';
 import { coordinatesOutsideGrid, gridsquareFromCoordinatesIfEmpty } from '~/utils/station-log-qso-location';
 import {
@@ -728,10 +731,39 @@ async function onCallsignBlur(): Promise<void> {
   isLookingUp.value = true;
 
   try {
+    const callsignSettings = readCallsignNamesSettings(localStorage);
+
+    if (callsignSettings.enabled) {
+      const cached = await readCallsignNameFromCache(call);
+
+      if (cached?.name) {
+        callsignLookupOk.value = true;
+
+        if (!theirName.value.trim()) {
+          theirName.value = cached.name;
+        }
+
+        if (!theirQth.value.trim()) {
+          const qth = callsignNameLocationPart(cached.city, cached.state);
+
+          if (qth) {
+            theirQth.value = qth;
+          }
+        }
+
+        return;
+      }
+    }
+
     const response = await fetchCallookLicense(call);
 
     if (response.status !== 'VALID') {
       callsignLookupOk.value = false;
+
+      if (callsignSettings.enabled) {
+        await cacheCallookLicense(call, response);
+      }
+
       return;
     }
 
@@ -755,6 +787,10 @@ async function onCallsignBlur(): Promise<void> {
       if (grid) {
         theirGridsquare.value = grid;
       }
+    }
+
+    if (callsignSettings.enabled) {
+      await cacheCallookLicense(call, response);
     }
   } catch {
     // Lookup is best-effort; leave fields as entered.

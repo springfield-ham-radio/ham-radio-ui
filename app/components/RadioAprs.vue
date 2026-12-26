@@ -56,6 +56,7 @@ import { aprsCardConnectionKey } from '~/composables/aprs-card-connection-contex
 import { HOME_STATION_ID } from '~/utils/antenna-station';
 import { createBlankStationLogQso, type StationLogQsoInput } from '~/utils/station-log-db';
 import { useDistanceUnit } from '~/composables/useDistanceUnit';
+import { useCallsignNames } from '~/composables/useCallsignNames';
 import { aprsEntryDisplayName, type AprsStation } from '~/utils/aprs-stations';
 
 const props = defineProps<{
@@ -359,6 +360,17 @@ const activeMode = computed<AprsConnectionMode>(() => {
 });
 const sharedStations = useAprsSharedStations();
 const stations = computed(() => sharedStations.value);
+const { settings: callsignSettings, entryFor, requestVisible, updateSettings: updateCallsignSettings } = useCallsignNames();
+
+function aprsQueryExtraHaystacks(station: AprsStation): readonly string[] {
+  if (!callsignSettings.value.enabled) {
+    return [];
+  }
+
+  const name = entryFor(station.callsign)?.name?.trim();
+
+  return name ? [name] : [];
+}
 const aprsNowMs = ref(Date.now());
 const ageNowMs = ref(Date.now());
 const stationQuery = ref('');
@@ -383,7 +395,7 @@ const {
 const selectionView = ref<'stations' | 'map'>('stations');
 
 const listSearchMatchedCount = computed(() =>
-  stationsMatchingAprsQuery(stations.value, stationQuery.value).length,
+  stationsMatchingAprsQuery(stations.value, stationQuery.value, aprsQueryExtraHaystacks).length,
 );
 
 const listFilteredStations = computed(() =>
@@ -393,6 +405,7 @@ const listFilteredStations = computed(() =>
     heard: listHeard.value,
     lastHeardMs: listLastHeardMs.value,
     nowMs: aprsNowMs.value,
+    queryExtraHaystacks: aprsQueryExtraHaystacks,
   }),
 );
 
@@ -412,6 +425,7 @@ const listTypeChipCounts = computed(() => {
     heard: listHeard.value,
     lastHeardMs: listLastHeardMs.value,
     nowMs: aprsNowMs.value,
+    queryExtraHaystacks: aprsQueryExtraHaystacks,
   });
 
   return Object.fromEntries(Object.entries(counts)) as Record<string, number>;
@@ -846,6 +860,14 @@ const stationRowViews = computed(() =>
   }),
 );
 
+watch(
+  [listFilteredStations, mapFilteredStations],
+  ([list, map]) => {
+    requestVisible([...list, ...map].map((station) => station.callsign));
+  },
+  { immediate: true },
+);
+
 function selectStation(callsign: string | undefined): void {
   if (!callsign) {
     return;
@@ -1040,8 +1062,9 @@ function dismissMapDetails(): void {
                 >
                   <template v-if="view">
                     <span class="flex w-full items-center justify-between gap-2">
-                      <span class="flex min-w-0 items-center gap-1.5">
+                      <span class="flex min-w-0 flex-1 items-center gap-1.5">
                         <span class="truncate font-mono text-sm font-semibold text-highlighted">{{ view.displayName }}</span>
+                        <CallsignLabel :callsign="view.callsign" class="min-w-0 truncate" />
                         <RadioStatusPill v-if="view.hops > 0" kind="hops" :label="aprsHopsLabel(view.hops)" :tone="aprsHopTone(view.hops)" />
                         <RadioStatusPill v-else-if="view.direct" kind="direct" label="Direct" />
                         <RadioStatusPill v-if="view.stale" kind="stale" label="Stale" />
@@ -1204,6 +1227,17 @@ function dismissMapDetails(): void {
                     />
                     My beacon
                   </p>
+                </section>
+                <section v-if="callsignSettings.enabled" class="flex flex-col gap-1.5">
+                  <h3 class="font-semibold text-highlighted">Names on labels</h3>
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-left text-toned"
+                    :aria-pressed="callsignSettings.mapLabels"
+                    @click="updateCallsignSettings({ mapLabels: !callsignSettings.mapLabels })"
+                  >
+                    Show operator first names on map pins
+                  </button>
                 </section>
               </MapLegendPill>
             </div>

@@ -21,10 +21,17 @@ import {
   aprsStationMarkerSymbolLayout,
   aprsStationMarkerSymbolPaint,
   aprsStationSelectedHaloPaint,
+  APRS_MAP_LABEL_PILL_FILTER,
+  APRS_MAP_LABEL_PLAIN_FILTER,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
+  aprsStationLabelPillLayout,
+  aprsStationLabelPillPaint,
+  type AprsMapLabelResolver,
   type AprsMapOwnBeaconPosition,
 } from '~/utils/aprs-map';
+import { callsignNameHoverLine } from '~/utils/callsign-names-display';
+import { useCallsignNames } from '~/composables/useCallsignNames';
 import type { AprsStation } from '~/utils/aprs-stations';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 
@@ -32,6 +39,7 @@ const SOURCE_ID = 'aprs-stations';
 const HALO_ID = 'aprs-stations-selected-halo';
 const MARKER_ID = 'aprs-stations-marker';
 const LABEL_ID = 'aprs-stations-label';
+const LABEL_PILL_ID = 'aprs-stations-label-pill';
 const OWN_SOURCE_ID = 'aprs-own-beacon';
 const OWN_FILL_ID = 'aprs-own-beacon-fill';
 const OWN_AMBER_ID = 'aprs-own-beacon-amber';
@@ -55,8 +63,37 @@ const mapCanvas = useTemplateRef('mapCanvas');
 const colorMode = useColorMode();
 const markerOutlineColor = computed(() => aprsMapMarkerOutlineColor(colorMode.value !== 'light'));
 const { settings: timeDisplay } = useTimeDisplay();
+const { settings: callsignSettings, entryFor, requestVisible } = useCallsignNames();
 const heardNowMs = computed(() => props.nowMs ?? Date.now());
-const collection = computed(() => aprsMapFeatures(props.stations, props.selectedCall, heardNowMs.value));
+
+const mapLabelResolver = computed((): AprsMapLabelResolver | undefined => {
+  if (!callsignSettings.value.enabled || !callsignSettings.value.mapLabels) {
+    return undefined;
+  }
+
+  return (station) => {
+    const entry = entryFor(station.callsign);
+    const name = entry?.name?.trim();
+
+    if (!name) {
+      return undefined;
+    }
+
+    return { operatorName: name, operatorKind: entry?.kind };
+  };
+});
+
+const collection = computed(() =>
+  aprsMapFeatures(props.stations, props.selectedCall, heardNowMs.value, mapLabelResolver.value),
+);
+
+watch(
+  () => props.stations.map((station) => station.callsign),
+  (calls) => {
+    requestVisible(calls);
+  },
+  { immediate: true },
+);
 const ownCollection = computed(() => {
   const feature = aprsMapOwnBeaconFeature(props.ownBeacon);
 
@@ -160,8 +197,20 @@ function ensureLayers(instance: MapLibreMap): void {
       id: LABEL_ID,
       type: 'symbol',
       source: SOURCE_ID,
+      filter: APRS_MAP_LABEL_PLAIN_FILTER,
       layout: aprsStationLabelLayout(),
       paint: aprsStationLabelPaint(),
+    });
+  }
+
+  if (!instance.getLayer(LABEL_PILL_ID)) {
+    instance.addLayer({
+      id: LABEL_PILL_ID,
+      type: 'symbol',
+      source: SOURCE_ID,
+      filter: APRS_MAP_LABEL_PILL_FILTER,
+      layout: aprsStationLabelPillLayout(),
+      paint: aprsStationLabelPillPaint(),
     });
   }
 }
@@ -260,7 +309,13 @@ function buildPopupContent(station: AprsStation): HTMLDivElement {
   root.style.fontSize = '12px';
   root.style.lineHeight = '1.4';
 
-  for (const [index, line] of aprsMapPopupLines(station, timeDisplay.value, heardNowMs.value).entries()) {
+  const entry = entryFor(station.callsign);
+  const operatorName = callsignSettings.value.enabled ? entry?.name?.trim() : undefined;
+  const operatorLine = operatorName
+    ? callsignNameHoverLine(operatorName, entry?.city, entry?.state)
+    : undefined;
+
+  for (const [index, line] of aprsMapPopupLines(station, timeDisplay.value, heardNowMs.value, undefined, operatorLine).entries()) {
     const row = document.createElement('div');
 
     if (index === 0) {
@@ -367,7 +422,9 @@ function onMapClick(event: MapLayerMouseEvent): void {
     return;
   }
 
-  const heardHits = instance.queryRenderedFeatures(event.point, { layers: [HALO_ID, MARKER_ID, LABEL_ID] });
+  const heardHits = instance.queryRenderedFeatures(event.point, {
+    layers: [HALO_ID, MARKER_ID, LABEL_ID, LABEL_PILL_ID],
+  });
   const ownHits = instance.queryRenderedFeatures(event.point, {
     layers: [OWN_FILL_ID, OWN_AMBER_ID, OWN_OUTLINE_ID, OWN_LABEL_ID],
   });
@@ -408,7 +465,16 @@ function unbindPointer(instance: MapLibreMap): void {
   instance.off('movestart', onMoveStart);
   instance.off('click', onMapClick);
 
-  for (const layerId of [HALO_ID, MARKER_ID, LABEL_ID, OWN_FILL_ID, OWN_AMBER_ID, OWN_OUTLINE_ID, OWN_LABEL_ID]) {
+  for (const layerId of [
+    HALO_ID,
+    MARKER_ID,
+    LABEL_ID,
+    LABEL_PILL_ID,
+    OWN_FILL_ID,
+    OWN_AMBER_ID,
+    OWN_OUTLINE_ID,
+    OWN_LABEL_ID,
+  ]) {
     instance.off('mouseenter', layerId, onPointerEnter);
     instance.off('mouseleave', layerId, onPointerLeave);
   }
@@ -440,7 +506,16 @@ function bindPointer(instance: MapLibreMap): void {
   instance.on('movestart', onMoveStart);
   instance.on('click', onMapClick);
 
-  for (const layerId of [HALO_ID, MARKER_ID, LABEL_ID, OWN_FILL_ID, OWN_AMBER_ID, OWN_OUTLINE_ID, OWN_LABEL_ID]) {
+  for (const layerId of [
+    HALO_ID,
+    MARKER_ID,
+    LABEL_ID,
+    LABEL_PILL_ID,
+    OWN_FILL_ID,
+    OWN_AMBER_ID,
+    OWN_OUTLINE_ID,
+    OWN_LABEL_ID,
+  ]) {
     instance.on('mouseenter', layerId, onPointerEnter);
     instance.on('mouseleave', layerId, onPointerLeave);
   }

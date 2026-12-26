@@ -29,6 +29,8 @@ import {
 import type { GeoPoint } from '@springfield/ham-radio-api';
 import type { DistanceUnit } from '~/utils/trip-channels';
 import type { AprsStation } from '~/utils/aprs-stations';
+import { useCallsignNames } from '~/composables/useCallsignNames';
+import { callsignNameLocationPart } from '~/utils/callsign-names-display';
 
 const props = defineProps<{
   station?: AprsStation;
@@ -52,6 +54,23 @@ const emit = defineEmits<{
 }>();
 
 const { settings: timeDisplay } = useTimeDisplay();
+const { settings: callsignSettings, entryFor, requestVisible } = useCallsignNames();
+
+const operatorEntry = computed(() => (props.station && callsignSettings.value.enabled ? entryFor(props.station.callsign) : undefined));
+const operatorName = computed(() => operatorEntry.value?.name?.trim());
+const operatorLocation = computed(() =>
+  callsignNameLocationPart(operatorEntry.value?.city, operatorEntry.value?.state),
+);
+
+watch(
+  () => props.station?.callsign,
+  (call) => {
+    if (call) {
+      requestVisible([call]);
+    }
+  },
+  { immediate: true },
+);
 
 const rawSegments = computed(() => (props.station ? aprsRawSegments(props.station.lastPacket.raw) : []));
 const coordinates = computed(() => (props.station ? formatAprsCoordinates(props.station) : undefined));
@@ -155,6 +174,9 @@ function submitQuickMessage(): void {
           </div>
         </div>
         <p v-if="objectByLine" class="text-xs text-muted">{{ objectByLine }}</p>
+        <p v-if="operatorName" class="text-sm text-highlighted">
+          {{ operatorName }}<span v-if="operatorLocation" class="text-muted"> · {{ operatorLocation }}</span>
+        </p>
         <p v-if="subtitle" class="text-xs text-muted">{{ subtitle }}</p>
       </header>
 
@@ -237,8 +259,10 @@ function submitQuickMessage(): void {
     </div>
 
     <form v-if="!isObjectEntry" class="v4-radio-surface-inset flex shrink-0 items-center gap-2 p-2" @submit.prevent="submitQuickMessage">
-      <label :for="quickMessageId" class="shrink-0 text-xs font-medium text-toned">
-        Quick APRS message → <span class="font-mono text-highlighted">{{ quickMessageTarget }}</span>
+      <label :for="quickMessageId" class="min-w-0 shrink-0 text-xs font-medium text-toned">
+        Quick APRS message →
+        <span class="font-mono text-highlighted">{{ quickMessageTarget }}</span>
+        <span v-if="operatorName" class="text-muted"> · {{ operatorName }}</span>
       </label>
       <UInput
         :id="quickMessageId"

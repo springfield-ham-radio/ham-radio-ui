@@ -15,7 +15,7 @@ import {
   type StationAntenna,
 } from '~/utils/antenna-station';
 import { aprsHeardPopupLine } from '~/utils/aprs-heard';
-import { aprsMapFeatures, type AprsMapFeatureProperties, type MapPopupLine } from '~/utils/aprs-map';
+import { aprsMapFeatures, type AprsMapFeatureProperties, type AprsMapLabelResolver, type MapPopupLine } from '~/utils/aprs-map';
 import { mergeAprsStationHeardFields } from '~/utils/aprs-stations';
 import type { TimeDisplaySettings } from '~/utils/time-display';
 import { formatDateTime, tooltip } from '~/utils/time-format';
@@ -780,9 +780,13 @@ export function mapAprsHeardStations(groups: readonly (readonly AprsStation[])[]
  * Entries without a plottable position are omitted.
  * `lastHeardAt` is the station's latest packet, and `comment` is the decoded comment.
  */
-export function mapAprsFeatures(stations: readonly AprsStation[], nowMs: number = Date.now()): MapPageAprsFeatureCollection {
+export function mapAprsFeatures(
+  stations: readonly AprsStation[],
+  nowMs: number = Date.now(),
+  labelResolver?: AprsMapLabelResolver,
+): MapPageAprsFeatureCollection {
   const byCall = new Map(stations.map((station) => [station.callsign, station]));
-  const plotted = aprsMapFeatures(stations, undefined, nowMs);
+  const plotted = aprsMapFeatures(stations, undefined, nowMs, labelResolver);
 
   return {
     type: 'FeatureCollection',
@@ -795,6 +799,7 @@ export function mapAprsFeatures(stations: readonly AprsStation[], nowMs: number 
         properties: {
           callsign: feature.properties.callsign,
           label: feature.properties.label,
+          labelPill: feature.properties.labelPill,
           lastHeardAt: station?.lastHeardAt ?? feature.properties.lastHeardAt,
           selected: 0,
           heard: feature.properties.heard,
@@ -817,6 +822,7 @@ export function mapAprsPopupLines(
   station?: AprsStation,
   nowMs: number = Date.now(),
   timeZone?: string,
+  operatorLine?: string,
 ): MapPopupLine[] {
   const title = station ? (station.object?.name ?? input.callsign) : input.callsign;
   const lines: MapPopupLine[] = [{ text: title }];
@@ -824,6 +830,10 @@ export function mapAprsPopupLines(
   if (station?.object) {
     const kind = station.object.kind === 'item' ? 'Item' : 'Object';
     lines.push({ text: `${kind} by ${station.object.sender}` });
+  }
+
+  if (operatorLine) {
+    lines.push({ text: operatorLine });
   }
 
   if (station) {

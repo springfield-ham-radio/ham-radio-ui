@@ -1,4 +1,5 @@
 mod channel_pack_fetch;
+mod hamqth;
 mod menu_capture;
 mod radio_image_backup;
 mod radio_modules;
@@ -687,6 +688,23 @@ ALTER TABLE aprs_stations ADD COLUMN sender TEXT;
 "#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 20,
+            description: "add_callsign_names",
+            sql: r#"
+CREATE TABLE callsign_names (
+  callsign   TEXT PRIMARY KEY NOT NULL,
+  name       TEXT,
+  kind       TEXT,
+  city       TEXT,
+  state      TEXT,
+  source     TEXT NOT NULL,
+  not_found  INTEGER NOT NULL DEFAULT 0,
+  fetched_at INTEGER NOT NULL
+);
+"#,
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
@@ -742,6 +760,11 @@ ALTER TABLE aprs_stations ADD COLUMN sender TEXT;
             menu_capture::menu_capture_delete_images,
             menu_capture::menu_capture_discard_session,
             fetch_repeaterbook_search,
+            hamqth::hamqth_key_set,
+            hamqth::hamqth_key_status,
+            hamqth::hamqth_key_delete,
+            hamqth::hamqth_lookup,
+            hamqth::hamqth_test,
             channel_pack_fetch::fetch_channel_pack,
             radio_modules::download_and_install_radio_module,
             radio_modules::sha256_file,
