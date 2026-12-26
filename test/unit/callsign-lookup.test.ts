@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCallsignLookupEngine } from '../../app/utils/callsign-lookup.ts';
+import * as callsignNamesDb from '../../app/utils/callsign-names-db.ts';
 import { resetCallsignNamesMemoryStore } from '../../app/utils/callsign-names-db.ts';
 import {
   CALLSIGN_NAMES_ENABLED_KEY,
@@ -59,6 +60,41 @@ describe('callsign-lookup engine', () => {
     expect(fetchCallookLicense).toHaveBeenCalledWith('W5ABC');
     expect(fetchCallookLicense).not.toHaveBeenCalledWith('VE3ABC');
     expect(engine.entryFor('VE3ABC')).toBeUndefined();
+  });
+
+  it('dedupes overlapping requestVisible while readCallsignNames is in flight', async () => {
+    const { fetchCallookLicense } = await import('../../app/utils/callook.ts');
+
+    let releaseRead!: () => void;
+
+    const readGate = new Promise<Map<string, callsignNamesDb.CallsignNameRow>>((resolve) => {
+      releaseRead = () => resolve(new Map());
+    });
+
+    const readSpy = vi.spyOn(callsignNamesDb, 'readCallsignNames').mockImplementation(() => readGate);
+
+    vi.mocked(fetchCallookLicense).mockResolvedValue({
+      status: 'VALID',
+      name: 'OPERATOR',
+      type: 'INDIVIDUAL',
+    });
+
+    enableLookup();
+    const engine = createCallsignLookupEngine(storage);
+
+    engine.requestVisible(['KI5YIT']);
+    engine.requestVisible(['KI5YIT']);
+
+    expect(readSpy).toHaveBeenCalledTimes(1);
+    expect(readSpy).toHaveBeenCalledWith(['KI5YIT']);
+
+    releaseRead();
+    await vi.waitFor(() => expect(engine.entryFor('KI5YIT')?.name).toBe('Operator'));
+
+    expect(fetchCallookLicense).toHaveBeenCalledTimes(1);
+    expect(fetchCallookLicense).toHaveBeenCalledWith('KI5YIT');
+
+    readSpy.mockRestore();
   });
 
   it('dedupes concurrent requestVisible calls for the same normalized callsign', async () => {

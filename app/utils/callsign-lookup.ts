@@ -389,6 +389,12 @@ export function createCallsignLookupEngine(storage: Storage = localStorage): Cal
     return rows;
   }
 
+  function releaseLookupClaims(keys: readonly string[]): void {
+    for (const key of keys) {
+      lookupClaims.delete(key);
+    }
+  }
+
   function requestVisible(calls: readonly string[], nextSettings?: CallsignNamesSettings): void {
     settings = nextSettings ?? readCallsignNamesSettings(storage);
 
@@ -405,33 +411,44 @@ export function createCallsignLookupEngine(storage: Storage = localStorage): Cal
           return key ? [key] : [];
         }),
       ),
-    ];
+    ].filter((key) => !lookupClaims.has(key) && !inflightKeys.has(key));
 
-    for (const key of keys) {
-      if (routeSource(key) && !inflightKeys.has(key)) {
-        lookupClaims.add(key);
-      }
+    if (keys.length === 0) {
+      return;
     }
 
-    void syncCache(keys).then((rows) => {
-      const nowMs = Date.now();
+    for (const key of keys) {
+      lookupClaims.add(key);
+    }
 
-      for (const key of keys) {
-        const row = rows.get(key);
-
-        if (row && callsignNameCacheFresh(row, nowMs)) {
-          lookupClaims.delete(key);
-          continue;
+    void syncCache(keys)
+      .then((rows) => {
+        if (runGeneration !== generation || !settings.enabled) {
+          releaseLookupClaims(keys);
+          return;
         }
 
-        if (!routeSource(key)) {
-          lookupClaims.delete(key);
-          continue;
-        }
+        const nowMs = Date.now();
 
-        scheduleLookup(key, runGeneration);
-      }
-    });
+        for (const key of keys) {
+          const row = rows.get(key);
+
+          if (row && callsignNameCacheFresh(row, nowMs)) {
+            lookupClaims.delete(key);
+            continue;
+          }
+
+          if (!routeSource(key)) {
+            lookupClaims.delete(key);
+            continue;
+          }
+
+          scheduleLookup(key, runGeneration);
+        }
+      })
+      .catch(() => {
+        releaseLookupClaims(keys);
+      });
   }
 
   function entryFor(call: string): CallsignNameEntry | undefined {
