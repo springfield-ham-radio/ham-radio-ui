@@ -1,15 +1,28 @@
 const ROMAN_NUMERAL = /^(?:X{0,3})(?:IX|IV|V?I{0,3})$/;
 
+/** Remove Callook's stray trailing space+dot without touching suffixes like Jr. or Ph.D. */
+export function sanitizeCallookLookupName(name: string): string {
+  let text = name.trim();
+
+  while (/\s\.$/.test(text)) {
+    text = text.slice(0, -2).trimEnd();
+  }
+
+  return text;
+}
+
 /**
  * FCC and ULS lookup names arrive in all capitals. A name that already has
  * lowercase letters is returned unchanged.
  */
 export function mixedCaseLookupName(name: string): string {
-  if (!shouldConvert(name)) {
-    return name;
+  const cleaned = sanitizeCallookLookupName(name);
+
+  if (!shouldConvert(cleaned)) {
+    return cleaned;
   }
 
-  return name.trim().split(/\s+/).map(formatToken).join(' ');
+  return cleaned.split(/\s+/).map(formatToken).join(' ');
 }
 
 function shouldConvert(name: string): boolean {

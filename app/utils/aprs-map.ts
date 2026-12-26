@@ -194,6 +194,31 @@ const APRS_LABEL_PILL_WIDTH = 128;
 const APRS_LABEL_PILL_HEIGHT = 48;
 const APRS_LABEL_PILL_RADIUS = 8;
 
+/** Inward distance from the rounded-rectangle edge in pixels (negative when outside). */
+export function roundedRectInsetDistance(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+): number {
+  const maxX = width - 1;
+  const maxY = height - 1;
+
+  if (x >= radius && x <= maxX - radius) {
+    return Math.min(y, maxY - y);
+  }
+
+  if (y >= radius && y <= maxY - radius) {
+    return Math.min(x, maxX - x);
+  }
+
+  const cornerX = x < radius ? radius : maxX - radius;
+  const cornerY = y < radius ? radius : maxY - radius;
+
+  return radius - Math.hypot(x - cornerX, y - cornerY);
+}
+
 /** Stretchable rounded rect for operator-name map labels (dark fill + subtle border). */
 export function aprsMapLabelPillImage(): {
   width: number;
@@ -212,34 +237,14 @@ export function aprsMapLabelPillImage(): {
 
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      const insetX = Math.min(x, width - 1 - x);
-      const insetY = Math.min(y, height - 1 - y);
-      const inset = Math.min(insetX, insetY);
+      const inset = roundedRectInsetDistance(x, y, width, height, r);
 
-      if (inset >= r) {
-        const offset = (y * width + x) * 4;
-        const edge = insetX < 2 || insetY < 2;
-        const color = edge ? border : fill;
-
-        data[offset] = color.r;
-        data[offset + 1] = color.g;
-        data[offset + 2] = color.b;
-        data[offset + 3] = color.a;
-        continue;
-      }
-
-      const cornerX = insetX < r ? (insetX < x ? r : width - r - 1) : x;
-      const cornerY = insetY < r ? (insetY < y ? r : height - r - 1) : y;
-      const dx = x - cornerX;
-      const dy = y - cornerY;
-
-      if (Math.hypot(dx, dy) > r) {
+      if (inset < 0) {
         continue;
       }
 
       const offset = (y * width + x) * 4;
-      const edge = r - Math.hypot(dx, dy) < 2;
-      const color = edge ? border : fill;
+      const color = inset < 1 ? border : fill;
 
       data[offset] = color.r;
       data[offset + 1] = color.g;

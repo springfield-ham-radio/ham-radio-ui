@@ -21,6 +21,7 @@ import {
   aprsMapMarkerOutlineColor,
   aprsMapMarkerShapeForType,
   aprsMapMarkerSdfImage,
+  aprsMapLabelPillImage,
   aprsOwnBeaconAmberRingPaint,
   aprsOwnBeaconFillPaint,
   aprsOwnBeaconThemeOutlinePaint,
@@ -727,6 +728,45 @@ describe('APRS map click-only details wiring', () => {
     expect(syncWhenDetailsSource.length).toBeGreaterThan(0);
     expect(syncWhenDetailsSource).toContain("instance.once('idle', attempt)");
     expect(syncWhenDetailsSource).toContain('syncPopup(instance)');
+  });
+});
+
+describe('aprsMapLabelPillImage', () => {
+  it('draws border pixels at alpha 140 and fill at 235', () => {
+    const { data } = aprsMapLabelPillImage();
+    let borderAlpha140 = 0;
+    let fillAlpha235 = 0;
+
+    for (let index = 3; index < data.length; index += 4) {
+      const alpha = data[index];
+
+      if (alpha === 140) {
+        borderAlpha140 += 1;
+      }
+
+      if (alpha === 235) {
+        fillAlpha235 += 1;
+      }
+    }
+
+    expect(borderAlpha140).toBeGreaterThan(0);
+    expect(fillAlpha235).toBeGreaterThan(0);
+  });
+
+  it('places border pixels on the top edge next to fill pixels', () => {
+    const { data, width } = aprsMapLabelPillImage();
+
+    for (let x = 9; x < width - 9; x += 1) {
+      const topOffset = (0 * width + x) * 4 + 3;
+      const belowOffset = (1 * width + x) * 4 + 3;
+
+      if (data[topOffset] === 140) {
+        expect(data[belowOffset]).toBe(235);
+        return;
+      }
+    }
+
+    expect.fail('expected border pixels along the top edge');
   });
 });
 

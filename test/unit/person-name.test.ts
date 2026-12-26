@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { amateurLicenseFromCallook, gmrsLicenseFromLookup } from '../../app/utils/license-people.ts';
-import { mixedCaseLookupName } from '../../app/utils/person-name.ts';
+import { mixedCaseLookupName, sanitizeCallookLookupName } from '../../app/utils/person-name.ts';
+
+describe('sanitizeCallookLookupName', () => {
+  it('trims stray trailing space+dot from callook names', () => {
+    expect(sanitizeCallookLookupName('Joseph C Pollet, Jr. .')).toBe('Joseph C Pollet, Jr.');
+    expect(sanitizeCallookLookupName('Alex Rivera .')).toBe('Alex Rivera');
+  });
+
+  it('keeps legitimate suffix punctuation', () => {
+    expect(sanitizeCallookLookupName('Jane Doe, Sr.')).toBe('Jane Doe, Sr.');
+    expect(sanitizeCallookLookupName('Bryan Hunt Ph.D.')).toBe('Bryan Hunt Ph.D.');
+    expect(sanitizeCallookLookupName('Bryan Hunt')).toBe('Bryan Hunt');
+  });
+
+  it('sanitizes through mixedCaseLookupName for all-caps callook payloads', () => {
+    expect(mixedCaseLookupName('ALEX RIVERA .')).toBe('Alex Rivera');
+    expect(mixedCaseLookupName('JOSEPH C POLLET, JR. .')).toBe('Joseph C Pollet, Jr.');
+  });
+});
 
 describe('mixedCaseLookupName', () => {
   it('should title-case an all-uppercase lookup name', () => {

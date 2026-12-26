@@ -61,6 +61,37 @@ describe('callsign-lookup engine', () => {
     expect(engine.entryFor('VE3ABC')).toBeUndefined();
   });
 
+  it('dedupes concurrent requestVisible calls for the same normalized callsign', async () => {
+    const { fetchCallookLicense } = await import('../../app/utils/callook.ts');
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = () => resolve();
+    });
+
+    vi.mocked(fetchCallookLicense).mockImplementation(async () => {
+      await gate;
+      return { status: 'VALID', name: 'OPERATOR', type: 'INDIVIDUAL' };
+    });
+
+    enableLookup();
+    const engine = createCallsignLookupEngine(storage);
+
+    engine.requestVisible(['KI5YIT']);
+    engine.requestVisible(['KI5YIT']);
+    engine.requestVisible(['N0PFE-3', 'WA5TRO', 'N5MNW']);
+    engine.requestVisible(['N0PFE', 'WA5TRO', 'N5MNW']);
+
+    release();
+    await vi.waitFor(() => expect(engine.entryFor('KI5YIT')?.name).toBe('Operator'));
+
+    expect(fetchCallookLicense).toHaveBeenCalledTimes(4);
+    expect(fetchCallookLicense).toHaveBeenCalledWith('KI5YIT');
+    expect(fetchCallookLicense).toHaveBeenCalledWith('N0PFE');
+    expect(fetchCallookLicense).toHaveBeenCalledWith('WA5TRO');
+    expect(fetchCallookLicense).toHaveBeenCalledWith('N5MNW');
+  });
+
   it('backs off after repeated callook failures', async () => {
     const { fetchCallookLicense } = await import('../../app/utils/callook.ts');
 

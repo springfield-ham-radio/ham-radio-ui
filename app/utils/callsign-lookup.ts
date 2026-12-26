@@ -138,6 +138,7 @@ export function createCallsignLookupEngine(storage: Storage = localStorage): Cal
   const entries = ref<Map<string, CallsignNameEntry>>(new Map());
   const hamqthUnauthorized = ref(false);
   const inflightKeys = new Set<string>();
+  const lookupClaims = new Set<string>();
   const limiters: Record<CallsignLookupSource, SourceLimiter> = {
     callook: createLimiter(),
     hamqth: createLimiter(),
@@ -346,12 +347,13 @@ export function createCallsignLookupEngine(storage: Storage = localStorage): Cal
     } catch {
       noteBackoff(source);
     } finally {
+      lookupClaims.delete(key);
       inflightKeys.delete(key);
       setEntry(key, { ...(entries.value.get(key) ?? { key }), pending: false });
     }
   }
 
-  function queueKey(key: string, runGeneration: number): void {
+  function scheduleLookup(key: string, runGeneration: number): void {
     if (inflightKeys.has(key)) {
       return;
     }
@@ -359,9 +361,11 @@ export function createCallsignLookupEngine(storage: Storage = localStorage): Cal
     const source = routeSource(key);
 
     if (!source) {
+      lookupClaims.delete(key);
       return;
     }
 
+    lookupClaims.add(key);
     inflightKeys.add(key);
     setEntry(key, { ...(entries.value.get(key) ?? { key }), pending: true });
 
@@ -403,6 +407,12 @@ export function createCallsignLookupEngine(storage: Storage = localStorage): Cal
       ),
     ];
 
+    for (const key of keys) {
+      if (routeSource(key) && !inflightKeys.has(key)) {
+        lookupClaims.add(key);
+      }
+    }
+
     void syncCache(keys).then((rows) => {
       const nowMs = Date.now();
 
@@ -410,14 +420,16 @@ export function createCallsignLookupEngine(storage: Storage = localStorage): Cal
         const row = rows.get(key);
 
         if (row && callsignNameCacheFresh(row, nowMs)) {
+          lookupClaims.delete(key);
           continue;
         }
 
         if (!routeSource(key)) {
+          lookupClaims.delete(key);
           continue;
         }
 
-        queueKey(key, runGeneration);
+        scheduleLookup(key, runGeneration);
       }
     });
   }
@@ -442,7 +454,7 @@ export function createCallsignLookupEngine(storage: Storage = localStorage): Cal
     }
 
     generation += 1;
-    queueKey(key, generation);
+    scheduleLookup(key, generation);
   }
 
   function onSettingsChanged(next: CallsignNamesSettings): void {
@@ -450,6 +462,7 @@ export function createCallsignLookupEngine(storage: Storage = localStorage): Cal
 
     if (!next.enabled) {
       generation += 1;
+      lookupClaims.clear();
       inflightKeys.clear();
 
       for (const source of Object.keys(limiters) as CallsignLookupSource[]) {
