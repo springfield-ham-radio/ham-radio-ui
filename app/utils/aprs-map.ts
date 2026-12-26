@@ -207,7 +207,7 @@ export function aprsMapLabelPillImage(): {
   const height = APRS_LABEL_PILL_HEIGHT;
   const data = new Uint8Array(width * height * 4);
   const fill = { r: 12, g: 12, b: 16, a: 235 };
-  const border = { r: 248, g: 250, b: 252, a: 38 };
+  const border = { r: 248, g: 250, b: 252, a: 140 };
   const r = APRS_LABEL_PILL_RADIUS;
 
   for (let y = 0; y < height; y += 1) {

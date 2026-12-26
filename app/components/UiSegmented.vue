@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends string | number">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
 export interface UiSegmentedItem<T extends string | number> {
   label: string;
@@ -47,13 +47,29 @@ function itemTabIndex(index: number): number {
   return index === target ? 0 : -1;
 }
 
-function moveFocus(delta: number): void {
+function buttonAt(index: number): HTMLButtonElement | undefined {
+  return groupRef.value?.querySelectorAll<HTMLButtonElement>('.v4-ui-segmented__btn')[index];
+}
+
+function focusChoiceIndex(index: number): void {
+  void nextTick(() => {
+    const button = buttonAt(index);
+
+    if (button && !button.disabled) {
+      button.focus();
+    }
+  });
+}
+
+function moveSelection(delta: number): void {
   const items = props.items;
+
   if (items.length === 0) {
     return;
   }
 
   let index = items.findIndex((item) => item.value === props.modelValue);
+
   if (index < 0) {
     index = focusIndex.value;
   }
@@ -64,8 +80,8 @@ function moveFocus(delta: number): void {
 
     if (!props.disabled && !item.disabled) {
       focusIndex.value = index;
-      const button = groupRef.value?.querySelectorAll<HTMLButtonElement>('.v4-ui-segmented__btn')[index];
-      button?.focus();
+      select(item.value);
+      focusChoiceIndex(index);
       return;
     }
   }
@@ -78,25 +94,13 @@ function onKeydown(event: KeyboardEvent): void {
 
   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
     event.preventDefault();
-    moveFocus(1);
-    const next = props.items[focusIndex.value];
-
-    if (next && !next.disabled) {
-      select(next.value);
-    }
-
+    moveSelection(1);
     return;
   }
 
   if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
     event.preventDefault();
-    moveFocus(-1);
-    const next = props.items[focusIndex.value];
-
-    if (next && !next.disabled) {
-      select(next.value);
-    }
-
+    moveSelection(-1);
     return;
   }
 
@@ -107,6 +111,7 @@ function onKeydown(event: KeyboardEvent): void {
     if (first >= 0) {
       focusIndex.value = first;
       select(props.items[first]!.value);
+      focusChoiceIndex(first);
     }
 
     return;
@@ -121,6 +126,7 @@ function onKeydown(event: KeyboardEvent): void {
       if (!item.disabled) {
         focusIndex.value = index;
         select(item.value);
+        focusChoiceIndex(index);
         return;
       }
     }
@@ -145,7 +151,7 @@ const groupActive = computed(() => props.items.some((item) => item.value === pro
 
 <template>
   <div
-    ref="group"
+    ref="groupRef"
     class="v4-ui-segmented"
     :class="groupActive ? 'v4-ui-segmented--active' : undefined"
     role="radiogroup"
