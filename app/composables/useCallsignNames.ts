@@ -1,3 +1,4 @@
+import { markRaw } from 'vue';
 import { createCallsignLookupEngine } from '~/utils/callsign-lookup';
 import { clearCallsignNames, countCallsignNames } from '~/utils/callsign-names-db';
 import {
@@ -10,7 +11,7 @@ const ENGINE_KEY = 'callsign-lookup-engine';
 const SETTINGS_REVISION_KEY = 'callsign-names-settings-revision';
 
 export function useCallsignNames() {
-  const engine = useState(ENGINE_KEY, () => createCallsignLookupEngine());
+  const engine = useState(ENGINE_KEY, () => markRaw(createCallsignLookupEngine()));
   const settingsRevision = useState(SETTINGS_REVISION_KEY, () => 0);
 
   const settings = computed(() => {
@@ -20,7 +21,7 @@ export function useCallsignNames() {
 
   function bumpSettings(): void {
     settingsRevision.value += 1;
-    engine.onSettingsChanged(readCallsignNamesSettings(localStorage));
+    engine.value.onSettingsChanged(readCallsignNamesSettings(localStorage));
   }
 
   function updateSettings(partial: Partial<CallsignNamesSettings>): void {
@@ -37,7 +38,7 @@ export function useCallsignNames() {
 
   async function clearCache(): Promise<void> {
     await clearCallsignNames();
-    engine.entries.value = new Map();
+    engine.value.entries.value = new Map();
   }
 
   async function cacheCount(): Promise<number> {
@@ -46,10 +47,10 @@ export function useCallsignNames() {
 
   return {
     settings,
-    hamqthUnauthorized: engine.hamqthUnauthorized,
-    requestVisible: (calls: readonly string[]) => engine.requestVisible(calls, settings.value),
-    entryFor: engine.entryFor,
-    refresh: (call: string) => engine.refresh(call, settings.value),
+    hamqthUnauthorized: engine.value.hamqthUnauthorized,
+    requestVisible: (calls: readonly string[]) => engine.value.requestVisible(calls, settings.value),
+    entryFor: (call: string) => engine.value.entryFor(call),
+    refresh: (call: string) => engine.value.refresh(call, settings.value),
     clearCache,
     cacheCount,
     updateSettings,

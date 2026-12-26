@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { computed, ref, type Ref } from 'vue';
+import { computed, isRef, ref, toValue, type Ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const useStateStore = vi.hoisted(() => new Map<string, Ref<unknown>>());
@@ -31,7 +31,8 @@ describe('useCallsignNames', () => {
 
     expect(() => api.requestVisible(['W5ABC-7'])).not.toThrow();
     expect(api.entryFor('W5ABC-7')).toBeUndefined();
-    expect(api.hamqthUnauthorized.value).toBe(false);
+    expect(isRef(api.hamqthUnauthorized)).toBe(true);
+    expect(toValue(api.hamqthUnauthorized)).toBe(false);
 
     await expect(api.clearCache()).resolves.toBeUndefined();
     await expect(api.cacheCount()).resolves.toBe(0);
