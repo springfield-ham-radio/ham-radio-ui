@@ -13,6 +13,7 @@ import {
   DRIVER_PLACEHOLDER_VALUES,
   DRIVER_READ_STEP_KINDS,
   DRIVER_WRITE_STEP_KINDS,
+  coerceDriverPassThrough,
   formatDriverAddress,
   parseDriverAddress,
   parseDriverInteger,
@@ -37,6 +38,7 @@ export interface CompiledDriverStep {
 }
 
 export interface DriverModuleDocument {
+  [key: string]: unknown;
   id: {
     model: string;
     name: string;
@@ -45,6 +47,7 @@ export interface DriverModuleDocument {
   version: string;
   description: string;
   capabilities: {
+    [key: string]: unknown;
     memoryRead: boolean;
     memoryWrite: boolean;
     channelProgramming: boolean;
@@ -62,7 +65,7 @@ export interface DriverModuleDocument {
     channelSchema: { $ref: string };
   };
   memoryMap?: { $ref: string };
-  codec?: { type: 'memoryMap' };
+  codec?: { type: 'memoryMap' } | Record<string, unknown>;
 }
 
 export interface CompiledDriver {
@@ -825,6 +828,7 @@ function compileOnErrorExchangeSteps(
  */
 export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
   const issues: DriverIssue[] = [];
+  const passThrough = coerceDriverPassThrough(draft.passThrough);
   const id = compileIdentity(draft, issues);
   const serial = compileSerial(draft, issues);
   const memory = compileMemory(draft, issues);
@@ -894,6 +898,7 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
     version: draft.version.trim(),
     description: draft.description.trim(),
     capabilities: {
+      ...passThrough?.capabilities,
       memoryRead: draft.memoryRead,
       memoryWrite: draft.memoryWrite,
       channelProgramming: draft.channelProgramming,
@@ -914,7 +919,10 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
   if (channelPath) {
     document.settingsSchema = {
       model: id.model,
-      settingsSchema: { type: 'object', additionalProperties: true },
+      settingsSchema:
+        passThrough?.settingsSchemaInner !== undefined
+          ? (passThrough.settingsSchemaInner as { type: 'object'; additionalProperties: true })
+          : { type: 'object', additionalProperties: true },
       channelSchema: { $ref: channelPath },
     };
   }
@@ -924,6 +932,10 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
     document.codec = { type: 'memoryMap' };
   }
 
+  if (!memoryMapPath && passThrough?.codec !== undefined) {
+    document.codec = passThrough.codec as Record<string, unknown>;
+  }
+
   if (onErrorRead.exchanges.length > 0 || onErrorWrite.exchanges.length > 0) {
     document.onError = {
       ...(onErrorRead.exchanges.length > 0 ? { readMemory: onErrorRead.exchanges } : {}),
@@ -931,13 +943,15 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
     };
   }
 
+  const output: DriverModuleDocument = { ...passThrough?.topLevel, ...document };
+
   const stepIssues = [...read, ...write].flatMap((item) => item.issues);
   const onErrorIssues = [...onErrorRead.issues, ...onErrorWrite.issues];
   const allIssues = [...issues, ...stepIssues, ...onErrorIssues];
 
   return {
-    document,
-    json: JSON.stringify(document, null, 2),
+    document: output,
+    json: JSON.stringify(output, null, 2),
     issues: allIssues,
     read,
     write,

@@ -3,6 +3,7 @@ import { draftChannelSchema, draftMemoryMap } from './driver-loaded-documents';
 import { listedProgrammingBaudRates } from './radio-baud-rate';
 import {
   DRIVER_PLACEHOLDER_VALUES,
+  collectDriverPassThrough,
   createDriverDraft,
   createDriverExpect,
   createDriverId,
@@ -323,6 +324,12 @@ export function importDriverModule(value: unknown): DriverImportResult {
   if (isRecord(value.onError)) {
     draft.onErrorReadSteps = draftSteps(value.onError.readMemory, warnings);
     draft.onErrorWriteSteps = draftSteps(value.onError.writeMemory, warnings);
+  }
+
+  const passThrough = collectDriverPassThrough(value);
+
+  if (passThrough) {
+    draft.passThrough = passThrough;
   }
 
   return { draft, warnings };

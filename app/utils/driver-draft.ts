@@ -250,6 +250,37 @@ export interface DriverMemoryMapDraft {
   structs: DriverMemoryStructDraft[];
 }
 
+export const DRIVER_EDITOR_OWNED_KEYS = [
+  'id',
+  'version',
+  'description',
+  'capabilities',
+  'settingsSchema',
+  'serialConfig',
+  'memoryConfig',
+  'readMemory',
+  'writeMemory',
+  'onError',
+  'memoryMap',
+  'codec',
+] as const;
+
+export const DRIVER_EDITOR_OWNED_CAPABILITIES = [
+  'memoryRead',
+  'memoryWrite',
+  'channelProgramming',
+  'settingsProgramming',
+  'liveControl',
+] as const;
+
+/** Module JSON the editor does not own, kept as imported so export does not drop it. */
+export interface DriverPassThrough {
+  topLevel: Record<string, unknown>;
+  capabilities: Record<string, unknown>;
+  settingsSchemaInner?: unknown;
+  codec?: unknown;
+}
+
 export interface DriverDraft {
   manufacturer: string;
   model: string;
@@ -283,6 +314,8 @@ export interface DriverDraft {
   onErrorWriteSteps: DriverStepDraft[];
   channelSchema: DriverChannelSchemaDraft;
   memoryMap: DriverMemoryMapDraft;
+  /** Present only when an import carried keys the editor does not own. */
+  passThrough?: DriverPassThrough;
 }
 
 export const DRIVER_EDITOR_SECTIONS = ['setup', 'channel', 'memory', 'read', 'write', 'debug'] as const;
@@ -807,6 +840,109 @@ function asString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
 }
 
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const OWNED_KEYS = new Set<string>(DRIVER_EDITOR_OWNED_KEYS);
+const OWNED_CAPABILITIES = new Set<string>(DRIVER_EDITOR_OWNED_CAPABILITIES);
+
+function copyJson(value: unknown): unknown {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  try {
+    const text = JSON.stringify(value);
+    return text === undefined ? undefined : (JSON.parse(text) as unknown);
+  } catch {
+    return undefined;
+  }
+}
+
+function pickUnowned(value: unknown, owned: ReadonlySet<string>): Record<string, unknown> {
+  const record = asRecord(value);
+  const kept: Record<string, unknown> = {};
+
+  if (!record) {
+    return kept;
+  }
+
+  for (const [key, item] of Object.entries(record)) {
+    if (owned.has(key) || FORBIDDEN_KEYS.has(key)) {
+      continue;
+    }
+
+    const copy = copyJson(item);
+
+    if (copy !== undefined) {
+      kept[key] = copy;
+    }
+  }
+
+  return kept;
+}
+
+function isOpenSettingsSchema(value: unknown): boolean {
+  const record = asRecord(value);
+
+  return (
+    !!record &&
+    Object.keys(record).length === 2 &&
+    record.type === 'object' &&
+    record.additionalProperties === true
+  );
+}
+
+function buildPassThrough(
+  topLevel: Record<string, unknown>,
+  capabilities: Record<string, unknown>,
+  settingsSchemaInner: unknown,
+  codec: unknown,
+): DriverPassThrough | undefined {
+  const inner = isOpenSettingsSchema(settingsSchemaInner) ? undefined : copyJson(settingsSchemaInner);
+  const codecCopy = copyJson(codec);
+
+  if (
+    Object.keys(topLevel).length === 0 &&
+    Object.keys(capabilities).length === 0 &&
+    inner === undefined &&
+    codecCopy === undefined
+  ) {
+    return undefined;
+  }
+
+  return {
+    topLevel,
+    capabilities,
+    ...(inner !== undefined ? { settingsSchemaInner: inner } : {}),
+    ...(codecCopy !== undefined ? { codec: codecCopy } : {}),
+  };
+}
+
+/** Unowned keys from an imported module, as deep JSON copies. */
+export function collectDriverPassThrough(value: Record<string, unknown>): DriverPassThrough | undefined {
+  return buildPassThrough(
+    pickUnowned(value, OWNED_KEYS),
+    pickUnowned(value.capabilities, OWNED_CAPABILITIES),
+    asRecord(value.settingsSchema)?.settingsSchema,
+    value.codec,
+  );
+}
+
+/** Re-filter a stored or in-memory bag so it can never override owned keys. Returns fresh copies. */
+export function coerceDriverPassThrough(value: unknown): DriverPassThrough | undefined {
+  const record = asRecord(value);
+
+  if (!record) {
+    return undefined;
+  }
+
+  return buildPassThrough(
+    pickUnowned(record.topLevel, OWNED_KEYS),
+    pickUnowned(record.capabilities, OWNED_CAPABILITIES),
+    record.settingsSchemaInner,
+    record.codec,
+  );
+}
+
 function asBoolean(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
@@ -1204,7 +1340,7 @@ function coerceChannelSchema(value: unknown): DriverChannelSchemaDraft {
 function coerceDraftRecord(record: Record<string, unknown>): DriverDraft {
   const fallback = createDriverDraft();
 
-  return {
+  const draft: DriverDraft = {
     ...fallback,
     manufacturer: asString(record.manufacturer),
     model: asString(record.model),
@@ -1237,6 +1373,14 @@ function coerceDraftRecord(record: Record<string, unknown>): DriverDraft {
     onErrorReadSteps: coerceSteps(record.onErrorReadSteps),
     onErrorWriteSteps: coerceSteps(record.onErrorWriteSteps),
   };
+
+  const passThrough = coerceDriverPassThrough(record.passThrough);
+
+  if (passThrough) {
+    draft.passThrough = passThrough;
+  }
+
+  return draft;
 }
 
 /**
