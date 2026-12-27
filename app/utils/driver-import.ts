@@ -8,6 +8,7 @@ import {
   createDriverId,
   createDriverSegment,
   createDriverStep,
+  collectDriverPassThrough,
   createDriverToken,
   formatDriverAddress,
   formatDriverBaudRates,
@@ -323,6 +324,12 @@ export function importDriverModule(value: unknown): DriverImportResult {
   if (isRecord(value.onError)) {
     draft.onErrorReadSteps = draftSteps(value.onError.readMemory, warnings);
     draft.onErrorWriteSteps = draftSteps(value.onError.writeMemory, warnings);
+  }
+
+  const passThrough = collectDriverPassThrough(value);
+
+  if (passThrough) {
+    draft.passThrough = passThrough;
   }
 
   return { draft, warnings };
