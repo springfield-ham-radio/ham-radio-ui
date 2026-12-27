@@ -165,6 +165,33 @@ describe('driver pass-through (#402)', () => {
     expect(unfiltered.document.memoryMap).not.toEqual({ $ref: 'x.json' });
   });
 
+  it('strips __proto__, constructor, and prototype from imported and stored bags', () => {
+    const module = JSON.parse(
+      '{"__proto__":{"polluted":true},"constructor":{"x":1},"prototype":{"y":2},"keep":1,' +
+        '"capabilities":{"memoryRead":true,"aprsReceive":true,"__proto__":{"polluted":true},"constructor":1}}',
+    ) as Record<string, unknown>;
+
+    const draft = importDraft(module);
+
+    expect(Object.keys(draft.passThrough?.topLevel ?? {})).toEqual(['keep']);
+    expect(Object.keys(draft.passThrough?.capabilities ?? {})).toEqual(['aprsReceive']);
+
+    const stored = JSON.parse(
+      '{"version":1,"draft":{"passThrough":{"topLevel":{"__proto__":{"polluted":true},"constructor":1,"keep":2},"capabilities":{"__proto__":{"polluted":true},"prototype":1,"aprsReceive":true}}}}',
+    ) as unknown;
+    const coerced = coerceDriverDraft(stored);
+
+    expect(Object.keys(coerced.passThrough?.topLevel ?? {})).toEqual(['keep']);
+    expect(Object.keys(coerced.passThrough?.capabilities ?? {})).toEqual(['aprsReceive']);
+
+    const document = compileDriverDraft(coerced).document;
+
+    expect(Object.prototype.hasOwnProperty.call(document, '__proto__')).toBe(false);
+    expect(Object.getPrototypeOf(document)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(document.capabilities)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
   it('reload keeps passThrough; compiled output mutations do not affect the draft', () => {
     const draft = reload(importDraft(tmD710Fixture));
     const twice = reload(draft);
@@ -311,8 +338,8 @@ describe('driver pass-through (#402)', () => {
 
     const draft = importDraft(module);
     expect(draft.passThrough).toBeUndefined();
+    expect(draft.channelSchemaPath).toBe('channel-schema.json');
 
-    draft.channelSchemaPath = 'channel-schema.json';
     const compiled = compileDriverDraft(draft);
     const caps = compiled.document.capabilities as Record<string, unknown>;
 

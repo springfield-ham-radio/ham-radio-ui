@@ -3,12 +3,12 @@ import { draftChannelSchema, draftMemoryMap } from './driver-loaded-documents';
 import { listedProgrammingBaudRates } from './radio-baud-rate';
 import {
   DRIVER_PLACEHOLDER_VALUES,
+  collectDriverPassThrough,
   createDriverDraft,
   createDriverExpect,
   createDriverId,
   createDriverSegment,
   createDriverStep,
-  collectDriverPassThrough,
   createDriverToken,
   formatDriverAddress,
   formatDriverBaudRates,
