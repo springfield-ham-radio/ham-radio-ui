@@ -61,7 +61,8 @@ let pollInFlightGeneration: number | undefined;
 let pollRerunRequested = false;
 let settleStartedAt: number | undefined;
 
-const serialSettings = computed(() => readSerialPortSettings());
+// localStorage is not reactive; refresh explicitly when the wizard resets or shows results.
+const serialSettings = shallowRef(readSerialPortSettings());
 
 function scanOptions(): SerialPortFinderScanOptions {
   const settings = readSerialPortSettings();
@@ -105,6 +106,7 @@ function resetWizard(): void {
   detectStartedAt.value = 0;
   showTroubleshootHint.value = false;
   pollError.value = undefined;
+  serialSettings.value = readSerialPortSettings();
 }
 
 function schedulePoll(generation: number): void {
@@ -122,6 +124,7 @@ function finishDetection(): void {
   visibleNewPorts.value = [...pendingVisible.value];
   hiddenNewPorts.value = [...pendingHidden.value];
   const settings = readSerialPortSettings();
+  serialSettings.value = settings;
   const firstVisible = visibleNewPorts.value[0];
   const firstUnhideableHidden = hiddenNewPorts.value.find((path) => canUnhideSerialPort(path, settings));
 
@@ -207,6 +210,7 @@ async function runDetectPoll(options?: { rerunIfBusy?: boolean }): Promise<void>
       if (settleStartedAt === undefined) {
         settleStartedAt = Date.now();
         settling.value = true;
+        showTroubleshootHint.value = false;
       }
 
       pendingVisible.value = mergeSerialPortFinderPorts(pendingVisible.value, diff.visibleNewPorts);
@@ -260,7 +264,7 @@ function portRowMeta(path: string) {
 }
 
 function hiddenPortAlertDescription(path: string): string | undefined {
-  const reasons = serialPortHiddenReasons(path, readSerialPortSettings());
+  const reasons = serialPortHiddenReasons(path, serialSettings.value);
 
   if (reasons.commonSystem && reasons.excludedNames.length === 0) {
     return 'This is a macOS system port. Turn off Hide common system ports in Preferences → Serial ports to show it.';
@@ -386,10 +390,11 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else-if="phase === 'detect'" class="flex flex-col gap-4">
-        <p class="text-sm text-muted">
-          Plug the cable into your computer now.
-          <template v-if="settling">Port found. Checking for a second port…</template>
-          <template v-else>Waiting for a new port…</template>
+        <p v-if="settling" class="text-sm text-muted">
+          Port found. Checking for a second port…
+        </p>
+        <p v-else class="text-sm text-muted">
+          Plug the cable into your computer now. Waiting for a new port…
         </p>
         <UAlert
           v-if="pollError"

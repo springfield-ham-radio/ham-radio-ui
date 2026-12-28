@@ -81,9 +81,24 @@ describe('SerialPortFinderDialog', () => {
     await flushPromises();
   }
 
-  async function finishSettle(wrapper: ReturnType<typeof mount>): Promise<void> {
+  async function finishSettle(): Promise<void> {
     await advance(SERIAL_PORT_FINDER_SETTLE_MS + SERIAL_PORT_FINDER_POLL_MS);
-    await flushPromises();
+  }
+
+  function deferred() {
+    let resolve!: () => void;
+    const promise = new Promise<void>((done) => {
+      resolve = done;
+    });
+
+    return { promise, resolve };
+  }
+
+  function clickButton(wrapper: ReturnType<typeof mount>, text: string) {
+    const button = wrapper.findAll('button').find((candidate) => candidate.text().includes(text));
+
+    expect(button, `button "${text}"`).toBeDefined();
+    return button!.trigger('click');
   }
 
   const buttonStub = defineComponent({
@@ -150,7 +165,7 @@ describe('SerialPortFinderDialog', () => {
 
     const wrapper = mountDialog('picker');
     await clickNext(wrapper);
-    await finishSettle(wrapper);
+    await finishSettle();
 
     expect(wrapper.text()).toContain('Port detected');
 
@@ -203,7 +218,7 @@ describe('SerialPortFinderDialog', () => {
       .filter((button) => button.text().includes('Check again'))[0];
 
     await checkAgain!.trigger('click');
-    await finishSettle(wrapper);
+    await finishSettle();
 
     expect(wrapper.text()).toContain('COM7');
   });
@@ -259,7 +274,7 @@ describe('SerialPortFinderDialog', () => {
       .findAll('button')
       .filter((button) => button.text().includes('Check again'))[0];
     await checkAgain!.trigger('click');
-    await finishSettle(wrapper);
+    await finishSettle();
 
     expect(wrapper.text()).toContain('hidden by Preferences → Serial ports');
   });
@@ -291,7 +306,7 @@ describe('SerialPortFinderDialog', () => {
       .findAll('button')
       .filter((button) => button.text().includes('Check again'))[0];
     await checkAgain!.trigger('click');
-    await finishSettle(wrapper);
+    await finishSettle();
 
     expect(wrapper.text()).toContain('Multiple ports detected');
 
@@ -339,7 +354,7 @@ describe('SerialPortFinderDialog', () => {
     expect(wrapper.text()).toContain('Checking for a second port');
     expect(wrapper.text()).not.toContain('Multiple ports detected');
 
-    await finishSettle(wrapper);
+    await finishSettle();
 
     expect(wrapper.text()).toContain('Multiple ports detected');
     expect(wrapper.text()).toContain('COM10');
@@ -376,7 +391,7 @@ describe('SerialPortFinderDialog', () => {
       .findAll('button')
       .filter((button) => button.text().includes('Check again'))[0];
     await checkAgain!.trigger('click');
-    await finishSettle(wrapper);
+    await finishSettle();
 
     const input = wrapper.find('input');
     await input.setValue('Field radio');
@@ -412,7 +427,7 @@ describe('SerialPortFinderDialog', () => {
 
     const wrapper = mountDialog('picker');
     await clickNext(wrapper);
-    await finishSettle(wrapper);
+    await finishSettle();
 
     const input = wrapper.find('input');
 
@@ -488,7 +503,7 @@ describe('SerialPortFinderDialog', () => {
 
     resolvePoll!();
     await flushPromises();
-    await finishSettle(wrapper);
+    await finishSettle();
 
     expect(calls).toBeGreaterThan(2);
     expect(wrapper.text()).toContain('COM8');
@@ -560,7 +575,7 @@ describe('SerialPortFinderDialog', () => {
     await flushPromises();
 
     await wrapper.findAll('button').filter((b) => b.text().includes('Check again'))[0]!.trigger('click');
-    await finishSettle(wrapper);
+    await finishSettle();
 
     const input = wrapper.find('input');
     await input.setValue('Headset rig');
@@ -612,7 +627,7 @@ describe('SerialPortFinderDialog', () => {
     await flushPromises();
 
     await wrapper.findAll('button').filter((b) => b.text().includes('Check again'))[0]!.trigger('click');
-    await finishSettle(wrapper);
+    await finishSettle();
 
     const unhide = wrapper.findAll('button').find((b) => b.text().includes('Unhide'));
     expect(unhide).toBeDefined();
@@ -623,6 +638,270 @@ describe('SerialPortFinderDialog', () => {
     expect(stored.excludedPortNames).toEqual([]);
     expect(wrapper.emitted('preferences-updated')).toHaveLength(1);
     expect(wrapper.emitted('port-selected')).toBeUndefined();
+  });
+
+  it('drops stale poll results after close and after unmount without leaking timers', async () => {
+    for (const teardown of ['close', 'unmount'] as const) {
+      const gate = deferred();
+      let calls = 0;
+
+      listSerialPorts.mockReset();
+      listSerialPorts.mockImplementation(async () => {
+        calls += 1;
+
+        if (calls === 1) {
+          return { paths: [], info: {} };
+        }
+
+        await gate.promise;
+        return { paths: ['COM5'], info: { COM5: { path: 'COM5', kind: 'usb' } } };
+      });
+
+      const wrapper = mountDialog('picker');
+      await clickNext(wrapper);
+
+      if (teardown === 'close') {
+        await wrapper.setProps({ open: false });
+      } else {
+        wrapper.unmount();
+      }
+
+      gate.resolve();
+      await advance(SERIAL_PORT_FINDER_SETTLE_MS * 2);
+
+      expect(vi.getTimerCount()).toBe(0);
+      expect(calls).toBe(2);
+
+      if (teardown === 'close') {
+        expect(wrapper.text()).not.toContain('Port detected');
+        expect(wrapper.emitted('port-selected')).toBeUndefined();
+      }
+    }
+  });
+
+  it('ignores a baseline snapshot that resolves after the dialog closes', async () => {
+    const gate = deferred();
+
+    listSerialPorts.mockImplementation(async () => {
+      await gate.promise;
+      return { paths: [], info: {} };
+    });
+
+    const wrapper = mountDialog();
+    await clickNext(wrapper);
+    await wrapper.setProps({ open: false });
+
+    gate.resolve();
+    await advance(SERIAL_PORT_FINDER_POLL_MS * 4);
+
+    expect(listSerialPorts).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('resumes polling after Back during an in-flight poll then Next', async () => {
+    const gate = deferred();
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      if (calls === 2) {
+        await gate.promise;
+      }
+
+      return { paths: [], info: {} };
+    });
+
+    const wrapper = mountDialog();
+    await clickNext(wrapper);
+    expect(calls).toBe(2);
+
+    await clickButton(wrapper, 'Back');
+    await clickNext(wrapper);
+    const afterRestart = calls;
+
+    expect(afterRestart).toBe(4);
+
+    await advance(SERIAL_PORT_FINDER_POLL_MS * 2);
+    expect(calls).toBeGreaterThan(afterRestart);
+
+    gate.resolve();
+    await flushPromises();
+  });
+
+  it('shows a single port only after the settle window elapses', async () => {
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      return calls === 1
+        ? { paths: [], info: {} }
+        : { paths: ['COM5'], info: { COM5: { path: 'COM5', kind: 'usb' } } };
+    });
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+
+    expect(wrapper.text()).toContain('Port found. Checking for a second port');
+
+    await advance(SERIAL_PORT_FINDER_SETTLE_MS - 1);
+    expect(wrapper.text()).not.toContain('Port detected');
+
+    await advance(SERIAL_PORT_FINDER_POLL_MS);
+    expect(wrapper.text()).toContain('Port detected');
+    expect(calls).toBe(5);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not restart the settle clock when Check again runs during settle', async () => {
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      return calls === 1
+        ? { paths: [], info: {} }
+        : { paths: ['COM5'], info: { COM5: { path: 'COM5', kind: 'usb' } } };
+    });
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+
+    await advance(SERIAL_PORT_FINDER_SETTLE_MS - 100);
+    await clickButton(wrapper, 'Check again');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Port detected');
+
+    // A restarted clock would finish at about 1400 + SETTLE_MS, not at the next poll.
+    await advance(SERIAL_PORT_FINDER_POLL_MS);
+    expect(wrapper.text()).toContain('Port detected');
+  });
+
+  it('finishes settle even when a poll fails during the settle window', async () => {
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      if (calls === 1) {
+        return { paths: [], info: {} };
+      }
+
+      if (calls >= 3) {
+        throw new Error('poll failed');
+      }
+
+      return { paths: ['COM5'], info: { COM5: { path: 'COM5', kind: 'usb' } } };
+    });
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+    await finishSettle();
+
+    expect(wrapper.text()).toContain('Port detected');
+    expect(wrapper.text()).toContain('COM5');
+  });
+
+  it('clears the troubleshoot hint once a port starts settling', async () => {
+    vi.setSystemTime(new Date(1_000));
+    let plugged = false;
+
+    listSerialPorts.mockImplementation(async () =>
+      plugged
+        ? { paths: ['COM5'], info: { COM5: { path: 'COM5', kind: 'usb' } } }
+        : { paths: [], info: {} },
+    );
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+    await advance(20_000 + SERIAL_PORT_FINDER_POLL_MS);
+    expect(wrapper.text()).toContain('Still waiting for a port');
+
+    plugged = true;
+    await advance(SERIAL_PORT_FINDER_POLL_MS);
+
+    expect(wrapper.text()).toContain('Port found. Checking for a second port');
+    expect(wrapper.text()).not.toContain('Still waiting for a port');
+  });
+
+  it('shows settle copy for hidden-only detections', async () => {
+    localStorage.setItem(
+      SERIAL_PORT_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ filterCommonPorts: false, excludedPortNames: ['BryansHeadphones'], portAliases: [] }),
+    );
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      return calls === 1
+        ? { paths: [], info: {} }
+        : { paths: ['/dev/cu.BryansHeadphones'], info: {} };
+    });
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+
+    expect(wrapper.text()).toContain('Port found. Checking for a second port');
+  });
+
+  it('offers no unhide action for ports hidden by Hide common system ports', async () => {
+    localStorage.setItem(
+      SERIAL_PORT_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ filterCommonPorts: true, excludedPortNames: ['bluetooth-incoming'], portAliases: [] }),
+    );
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      return calls === 1
+        ? { paths: [], info: {} }
+        : { paths: ['/dev/cu.Bluetooth-Incoming-Port'], info: {} };
+    });
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+    await finishSettle();
+
+    expect(wrapper.text()).toContain('hidden by Preferences → Serial ports');
+    expect(wrapper.text()).toContain('Hide common system ports');
+    expect(wrapper.findAll('button').some((button) => button.text().includes('Unhide'))).toBe(false);
+    expect(wrapper.find('input').exists()).toBe(false);
+  });
+
+  it('re-reads serial settings when the dialog reopens', async () => {
+    let plugged = '';
+
+    listSerialPorts.mockImplementation(async () =>
+      plugged ? { paths: [plugged], info: {} } : { paths: [], info: {} },
+    );
+
+    localStorage.setItem(
+      SERIAL_PORT_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ filterCommonPorts: false, excludedPortNames: ['FirstAdapter'], portAliases: [] }),
+    );
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+    plugged = '/dev/cu.FirstAdapter';
+    await finishSettle();
+    expect(wrapper.text()).toContain('Unhide and use');
+
+    await wrapper.setProps({ open: false });
+    plugged = '';
+    localStorage.setItem(
+      SERIAL_PORT_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ filterCommonPorts: false, excludedPortNames: ['SecondAdapter'], portAliases: [] }),
+    );
+    await wrapper.setProps({ open: true });
+    await clickNext(wrapper);
+    plugged = '/dev/cu.SecondAdapter';
+    await finishSettle();
+
+    expect(wrapper.text()).toContain('Found /dev/cu.SecondAdapter');
+    expect(wrapper.text()).toContain('Unhide and use');
   });
 
   it('wires preferences serial filters sync from finder unhide', () => {
