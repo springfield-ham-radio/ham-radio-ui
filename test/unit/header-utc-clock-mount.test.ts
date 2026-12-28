@@ -107,6 +107,21 @@ describe('AppUnifiedPageHeader UTC clock', () => {
     expect(wrapper.find('[data-test="header-utc-clock"]').exists()).toBe(false);
   });
 
+  it('should keep the clock but omit the divider when the header has no actions', () => {
+    actionsWidthRef.value = 0;
+
+    const wrapper = mountHeader({ primary: '' });
+    const clock = wrapper.find('[data-test="header-utc-clock"]');
+
+    expect(clock.exists()).toBe(true);
+    expect(clock.find('.v4-header-utc-divider').exists()).toBe(false);
+    expect(clock.attributes('data-tauri-drag-region')).toBeDefined();
+    expect(clock.find('time').attributes('data-tauri-drag-region')).toBeDefined();
+    expect(clock.find('time').attributes('aria-label')).toBe('UTC time 16:44:12');
+    expect(clock.find('[data-tooltip]').attributes('data-tooltip')).toMatch(/^Mon Dec 28, 2026 · 16:44:12 UTC · /);
+    expect(wrapper.find('.v4-no-drag [data-test="header-utc-clock"]').exists()).toBe(false);
+  });
+
   it('should show HH:MM without seconds between 560 and 719px', () => {
     widthRef.value = 600;
 

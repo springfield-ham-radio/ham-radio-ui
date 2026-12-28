@@ -16,16 +16,32 @@ describe('useUtcClockNow', () => {
   });
 
   it('should align the first tick to the next whole second with a small buffer', () => {
+    const start = Date.now();
     const scope = effectScope();
-    scope.run(() => {
-      useUtcClockNow();
-    });
+    const clock = scope.run(() => useUtcClockNow())!;
 
+    expect(clock.now.value).toBe(start);
     expect(vi.getTimerCount()).toBe(1);
+
     vi.advanceTimersByTime(704);
-    expect(vi.getTimerCount()).toBe(1);
+    expect(clock.now.value).toBe(start);
 
     vi.advanceTimersByTime(1);
+    expect(clock.now.value).toBe(start + 705);
+    expect(vi.getTimerCount()).toBe(1);
+
+    vi.advanceTimersByTime(1000);
+    expect(clock.now.value).toBe(start + 1705);
+
+    scope.stop();
+  });
+
+  it('should make release idempotent per subscriber', () => {
+    const first = useUtcClockNow();
+    useUtcClockNow();
+
+    first.release();
+    first.release();
     expect(vi.getTimerCount()).toBe(1);
   });
 
@@ -46,10 +62,7 @@ describe('useUtcClockNow', () => {
 
   it('should pause on hidden visibility and resume on visible', () => {
     const scope = effectScope();
-
-    scope.run(() => {
-      useUtcClockNow();
-    });
+    const clock = scope.run(() => useUtcClockNow())!;
 
     expect(vi.getTimerCount()).toBe(1);
 
@@ -64,7 +77,9 @@ describe('useUtcClockNow', () => {
       configurable: true,
       get: () => 'visible',
     });
+    vi.setSystemTime(Date.UTC(2026, 11, 28, 16, 50, 0, 100));
     document.dispatchEvent(new Event('visibilitychange'));
+    expect(clock.now.value).toBe(Date.UTC(2026, 11, 28, 16, 50, 0, 100));
     expect(vi.getTimerCount()).toBe(1);
 
     scope.stop();

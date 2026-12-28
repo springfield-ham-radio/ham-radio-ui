@@ -55,7 +55,7 @@ function detachVisibilityListener(): void {
   }
 }
 
-export function useUtcClockNow(): { now: DeepReadonly<Ref<number>> } {
+export function useUtcClockNow(): { now: DeepReadonly<Ref<number>>; release: () => void } {
   subscribers += 1;
 
   if (subscribers === 1) {
@@ -67,11 +67,14 @@ export function useUtcClockNow(): { now: DeepReadonly<Ref<number>> } {
     }
   }
 
+  let released = false;
+
   const release = (): void => {
-    if (subscribers <= 0) {
+    if (released || subscribers <= 0) {
       return;
     }
 
+    released = true;
     subscribers -= 1;
 
     if (subscribers === 0) {
@@ -88,7 +91,7 @@ export function useUtcClockNow(): { now: DeepReadonly<Ref<number>> } {
     onScopeDispose(release);
   }
 
-  return { now: readonly(now) };
+  return { now: readonly(now), release };
 }
 
 /** Vitest: reset module timer state between cases. */

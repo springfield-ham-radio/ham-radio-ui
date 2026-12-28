@@ -98,7 +98,7 @@ function onHeaderClockSecondsChange(value: unknown): void {
       </div>
     </div>
 
-    <div class="overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
+    <div class="v4-time-pref-card overflow-hidden rounded-xl bg-default shadow-sm ring-1 ring-default">
       <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div class="min-w-0 flex-1">
           <p class="text-sm font-medium text-highlighted">Header UTC clock</p>
@@ -130,10 +130,7 @@ function onHeaderClockSecondsChange(value: unknown): void {
           <p class="v4-time-pref-seconds-title">Show seconds</p>
           <p class="v4-time-pref-seconds-desc">{{ secondsDescription }}</p>
         </div>
-        <div
-          class="v4-time-pref-seconds-switch shrink-0"
-          :aria-disabled="headerClock ? undefined : 'true'"
-        >
+        <div class="shrink-0">
           <ClientOnly>
             <USwitch
               :model-value="headerClockSeconds"

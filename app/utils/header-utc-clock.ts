@@ -1,4 +1,3 @@
-import type { TimeDisplaySettings } from '~/utils/time-display';
 import { formatTime, type TimeFormatCallOptions, type TimeFormatSettings } from '~/utils/time-format';
 
 export function headerClockMode(width: number): 'full' | 'no-seconds' | 'hidden' {
@@ -50,7 +49,7 @@ export function headerUtcTooltip(
   settings: TimeFormatSettings,
   options: TimeFormatCallOptions = {},
 ): string {
-  const localSettings: Pick<TimeDisplaySettings, 'zone' | 'clock'> = { ...settings, zone: 'local' };
+  const localSettings: TimeFormatSettings = { zone: 'local', clock: settings.clock };
   const localTail = formatTime(ms, localSettings, { ...options, seconds: false });
 
   return `${utcTooltipDate(ms)} · ${formatHeaderUtc(ms, true)} UTC · ${localTail}`;
