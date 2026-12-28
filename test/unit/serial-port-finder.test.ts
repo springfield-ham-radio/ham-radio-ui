@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canUnhideSerialPort,
   diffSerialPortFinderPorts,
   isSerialPortHiddenByPreferences,
+  mergeSerialPortFinderPorts,
   serialPortFinderBaselineKeys,
   serialPortFinderPhysicalPaths,
+  serialPortHiddenReasons,
   shrinkSerialPortFinderBaseline,
   serialPortFinderShouldShowTroubleshootHint,
+  unhideSerialPortInSettings,
   upsertSerialPortAlias,
 } from '../../app/utils/serial-port-finder.ts';
+import type { SerialPortSettings } from '../../app/utils/serial-port-settings.ts';
 import { COMMON_SYSTEM_SERIAL_PORT_NAMES } from '../../app/utils/serial-port-list.ts';
 
 const defaultSettings = {
@@ -181,5 +186,61 @@ describe('serial-port-finder helpers', () => {
       { systemName: 'COM3', name: 'Bench' },
       { systemName: 'COM9', name: 'Yaesu' },
     ]);
+  });
+
+  it('merges pending port lists by match key without reordering first-seen paths', () => {
+    expect(mergeSerialPortFinderPorts(['COM10'], ['COM10', 'COM11'])).toEqual(['COM10', 'COM11']);
+    expect(mergeSerialPortFinderPorts(['COM10'], ['/dev/cu.usbserial-A'])).toEqual([
+      'COM10',
+      '/dev/cu.usbserial-A',
+    ]);
+  });
+
+  it('classifies hidden-port reasons for named exclusions and common system ports', () => {
+    const namedOnly: SerialPortSettings = {
+      filterCommonPorts: false,
+      excludedPortNames: ['BryansHeadphones', 'KeepMe'],
+      portAliases: [],
+    };
+    const hiddenPath = '/dev/cu.BryansHeadphones';
+
+    expect(serialPortHiddenReasons(hiddenPath, namedOnly)).toEqual({
+      excludedNames: ['BryansHeadphones'],
+      commonSystem: false,
+    });
+    expect(canUnhideSerialPort(hiddenPath, namedOnly)).toBe(true);
+
+    const bluetooth = '/dev/cu.Bluetooth-Incoming-Port';
+    const commonOnly: SerialPortSettings = {
+      filterCommonPorts: true,
+      excludedPortNames: [],
+      portAliases: [],
+    };
+
+    expect(serialPortHiddenReasons(bluetooth, commonOnly).commonSystem).toBe(true);
+    expect(canUnhideSerialPort(bluetooth, commonOnly)).toBe(false);
+
+    const both: SerialPortSettings = {
+      filterCommonPorts: true,
+      excludedPortNames: ['bluetooth-incoming'],
+      portAliases: [],
+    };
+
+    expect(canUnhideSerialPort(bluetooth, both)).toBe(false);
+  });
+
+  it('unhides only matching excluded names and preserves other serial settings', () => {
+    const settings: SerialPortSettings = {
+      filterCommonPorts: true,
+      excludedPortNames: ['BryansHeadphones', 'KeepMe'],
+      portAliases: [{ systemName: 'COM3', name: 'Bench' }],
+    };
+    const path = '/dev/cu.BryansHeadphones';
+    const next = unhideSerialPortInSettings(settings, path);
+
+    expect(next.excludedPortNames).toEqual(['KeepMe']);
+    expect(next.filterCommonPorts).toBe(true);
+    expect(next.portAliases).toEqual(settings.portAliases);
+    expect(settings.excludedPortNames).toEqual(['BryansHeadphones', 'KeepMe']);
   });
 });

@@ -3,6 +3,8 @@ import { isUnixVirtualSerialCanonical } from '~/utils/serial-path-classify';
 import { usbSerialChipset } from '~/utils/usb-serial-chipset';
 import {
   findSerialPortAlias,
+  isCommonSystemSerialPort,
+  isExcludedCustomSerialPort,
   isMacDialInSerialPort,
   serialPortMatchKey,
   serialPortSelectItems,
@@ -11,6 +13,7 @@ import {
 import type { SerialPortSettings } from '~/utils/serial-port-settings';
 
 export const SERIAL_PORT_FINDER_POLL_MS = 500;
+export const SERIAL_PORT_FINDER_SETTLE_MS = 1500;
 export const SERIAL_PORT_FINDER_TROUBLESHOOT_HINT_MS = 20_000;
 
 export function serialPortFinderShouldShowTroubleshootHint(
@@ -101,6 +104,61 @@ function serialPortWouldListWithoutPreferenceFilters(path: string): boolean {
 /**
  * True when the path exists but is hidden only by serial preferences (common/system/excluded filters).
  */
+export interface SerialPortHiddenByPreferencesReasons {
+  excludedNames: string[];
+  commonSystem: boolean;
+}
+
+/** Which preference filters hide this path (for unhide UX). */
+export function serialPortHiddenReasons(
+  path: string,
+  settings: SerialPortFinderSelectSettings,
+): SerialPortHiddenByPreferencesReasons {
+  const excludedNames = (settings.excludedPortNames ?? []).filter((name) =>
+    isExcludedCustomSerialPort(path, [name]),
+  );
+
+  return {
+    excludedNames,
+    commonSystem: settings.filterCommonPorts === true && isCommonSystemSerialPort(path),
+  };
+}
+
+export function canUnhideSerialPort(path: string, settings: SerialPortFinderSelectSettings): boolean {
+  const reasons = serialPortHiddenReasons(path, settings);
+
+  return reasons.excludedNames.length > 0 && !reasons.commonSystem;
+}
+
+export function unhideSerialPortInSettings(settings: SerialPortSettings, path: string): SerialPortSettings {
+  const excludedPortNames = (settings.excludedPortNames ?? []).filter(
+    (name) => !isExcludedCustomSerialPort(path, [name]),
+  );
+
+  return {
+    ...settings,
+    excludedPortNames,
+  };
+}
+
+export function mergeSerialPortFinderPorts(prev: readonly string[], next: readonly string[]): string[] {
+  const seen = new Set(prev.map((path) => serialPortMatchKey(path)));
+  const merged = [...prev];
+
+  for (const path of next) {
+    const key = serialPortMatchKey(path);
+
+    if (key.length === 0 || seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    merged.push(path);
+  }
+
+  return merged;
+}
+
 export function isSerialPortHiddenByPreferences(
   path: string,
   settings: SerialPortFinderSelectSettings,
