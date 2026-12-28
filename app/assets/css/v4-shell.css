@@ -1324,3 +1324,153 @@ html.dark .v4-shell .v4-log-pota-pill {
   border: 1px solid var(--ui-border-muted, var(--ui-border, #e4e4e7));
   color: var(--ui-text-muted, #71717a);
 }
+
+/* Header UTC clock (plain selectors so radio pop-outs inherit). */
+.v4-header-utc {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.v4-header-utc-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 12px;
+  flex-shrink: 0;
+  background: #6e6e7c;
+}
+
+:root:not(.dark) .v4-header-utc-divider {
+  background: #7c7c88;
+}
+
+.v4-header-utc-readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.v4-header-utc-digits,
+.v4-header-utc-suffix {
+  pointer-events: none;
+}
+
+.v4-header-utc-digits {
+  font-size: 13px;
+  font-weight: 500;
+  color: #f4f4f6;
+}
+
+:root:not(.dark) .v4-header-utc-digits {
+  color: #111113;
+}
+
+.v4-header-utc-suffix {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #a8a8b3;
+}
+
+:root:not(.dark) .v4-header-utc-suffix {
+  color: #4b4b55;
+}
+
+/* Preferences → Header UTC clock */
+.v4-time-pref-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid #23232b;
+  font-variant-numeric: tabular-nums;
+}
+
+:root:not(.dark) .v4-time-pref-preview {
+  border-color: #f4f4f6;
+}
+
+.v4-time-pref-preview-label {
+  font-size: 11px;
+  color: #a8a8b3;
+}
+
+:root:not(.dark) .v4-time-pref-preview-label {
+  color: #4b4b55;
+}
+
+.v4-time-pref-preview-digits {
+  font-size: 13px;
+  font-weight: 500;
+  color: #f4f4f6;
+}
+
+:root:not(.dark) .v4-time-pref-preview-digits {
+  color: #111113;
+}
+
+.v4-time-pref-preview-suffix {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #a8a8b3;
+}
+
+:root:not(.dark) .v4-time-pref-preview-suffix {
+  color: #4b4b55;
+}
+
+.v4-time-pref-seconds-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 16px 12px;
+  padding: 10px 12px 10px 14px;
+  border-left: 2px solid #6e6e7c;
+  border-radius: 0 8px 8px 0;
+  background: #18181c;
+}
+
+:root:not(.dark) .v4-time-pref-seconds-row {
+  border-left-color: #7c7c88;
+  background: #f7f7f9;
+}
+
+.v4-time-pref-seconds-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #f4f4f6;
+}
+
+:root:not(.dark) .v4-time-pref-seconds-title {
+  color: #111113;
+}
+
+.v4-time-pref-seconds-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #a8a8b3;
+}
+
+:root:not(.dark) .v4-time-pref-seconds-desc {
+  color: #4b4b55;
+}
+
+.v4-time-pref-seconds-switch [data-slot='base'] {
+  border-width: 2px;
+  border-style: solid;
+  border-color: #6e6e7c;
+}
+
+:root:not(.dark) .v4-time-pref-seconds-switch [data-slot='base'] {
+  border-color: #7c7c88;
+}
+

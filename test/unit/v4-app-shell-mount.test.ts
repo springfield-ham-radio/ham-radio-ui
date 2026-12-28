@@ -28,6 +28,10 @@ describe('v4 app shell mount', () => {
     vi.stubGlobal('useTemplateRef', useTemplateRef);
     vi.stubGlobal('useScrolledShadow', useScrolledShadow);
     vi.stubGlobal('watchEffect', watchEffect);
+    vi.stubGlobal('useTimeDisplay', () => ({
+      headerClock: computed(() => false),
+      headerClockSeconds: computed(() => false),
+    }));
   });
 
   afterEach(() => {

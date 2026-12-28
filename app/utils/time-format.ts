@@ -1,5 +1,7 @@
 import type { TimeDisplaySettings } from '~/utils/time-display';
 
+export type TimeFormatSettings = Pick<TimeDisplaySettings, 'zone' | 'clock'>;
+
 export type TimeInput = string | number | Date;
 
 export interface TimeFormatCallOptions {
@@ -52,7 +54,7 @@ function rawInput(input: TimeInput): string {
   return String(input);
 }
 
-function formatToParts(date: Date, settings: TimeDisplaySettings, options: TimeFormatCallOptions, withTime: boolean) {
+function formatToParts(date: Date, settings: TimeFormatSettings, options: TimeFormatCallOptions, withTime: boolean) {
   return new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
     month: '2-digit',
@@ -70,7 +72,7 @@ function isoDate(parts: Intl.DateTimeFormatPart[]): string {
   return [part(parts, 'year'), part(parts, 'month'), part(parts, 'day')].join('-');
 }
 
-function clockLabel(parts: Intl.DateTimeFormatPart[], settings: TimeDisplaySettings, seconds: boolean): string {
+function clockLabel(parts: Intl.DateTimeFormatPart[], settings: TimeFormatSettings, seconds: boolean): string {
   const hour = part(parts, 'hour');
   const minute = part(parts, 'minute');
   const second = part(parts, 'second');
@@ -87,7 +89,7 @@ function clockLabel(parts: Intl.DateTimeFormatPart[], settings: TimeDisplaySetti
 
 function formatParts(
   date: Date,
-  settings: TimeDisplaySettings,
+  settings: TimeFormatSettings,
   options: TimeFormatCallOptions,
   scope: 'date' | 'time' | 'datetime',
 ): string {
@@ -103,13 +105,13 @@ function formatParts(
   return scope === 'time' ? clock : `${isoDate(parts)} ${clock}`;
 }
 
-export function formatDate(input: TimeInput, settings: TimeDisplaySettings, options: TimeFormatCallOptions = {}): string {
+export function formatDate(input: TimeInput, settings: TimeFormatSettings, options: TimeFormatCallOptions = {}): string {
   const date = parseTimeInstant(input);
 
   return date ? formatParts(date, settings, options, 'date') : rawInput(input);
 }
 
-export function formatTime(input: TimeInput, settings: TimeDisplaySettings, options: TimeFormatCallOptions = {}): string {
+export function formatTime(input: TimeInput, settings: TimeFormatSettings, options: TimeFormatCallOptions = {}): string {
   const date = parseTimeInstant(input);
 
   return date ? formatParts(date, settings, options, 'time') : rawInput(input);
@@ -117,7 +119,7 @@ export function formatTime(input: TimeInput, settings: TimeDisplaySettings, opti
 
 export function formatDateTime(
   input: TimeInput,
-  settings: TimeDisplaySettings,
+  settings: TimeFormatSettings,
   options: TimeFormatCallOptions = {},
 ): string {
   const date = parseTimeInstant(input);
@@ -125,7 +127,7 @@ export function formatDateTime(
   return date ? formatParts(date, settings, options, 'datetime') : rawInput(input);
 }
 
-export function zoneLabel(settings: TimeDisplaySettings, options: TimeFormatCallOptions = {}, at: TimeInput = Date.now()): string {
+export function zoneLabel(settings: TimeFormatSettings, options: TimeFormatCallOptions = {}, at: TimeInput = Date.now()): string {
   const date = parseTimeInstant(at);
 
   if (!date) {
@@ -137,8 +139,8 @@ export function zoneLabel(settings: TimeDisplaySettings, options: TimeFormatCall
   return part(parts, 'timeZoneName') || (settings.zone === 'utc' ? 'UTC' : '');
 }
 
-export function tooltip(input: TimeInput, settings: TimeDisplaySettings, options: TimeFormatCallOptions = {}): string {
-  const other: TimeDisplaySettings = {
+export function tooltip(input: TimeInput, settings: TimeFormatSettings, options: TimeFormatCallOptions = {}): string {
+  const other: TimeFormatSettings = {
     zone: settings.zone === 'utc' ? 'local' : 'utc',
     clock: settings.clock,
   };

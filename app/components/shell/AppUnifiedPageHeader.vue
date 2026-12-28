@@ -15,8 +15,12 @@ const props = defineProps<{
   connection?: ConnectionStatus;
 }>();
 
+const { headerClock } = useTimeDisplay();
+
 const root = useTemplateRef<HTMLElement>('root');
+const actions = useTemplateRef<HTMLElement>('actions');
 const { width } = useElementSize(root);
+const { width: actionsWidth } = useElementSize(actions);
 
 const compactPrimaryAction = computed(() => width.value > 0 && width.value < CONNECTION_BADGE_COMPACT_BELOW_PX);
 const compactSecondaryAction = computed(
@@ -61,9 +65,16 @@ const compactSecondaryAction = computed(
         />
       </slot>
     </div>
-    <div class="v4-no-drag flex shrink-0 items-center gap-2">
-      <slot name="secondary" :compact="compactSecondaryAction" />
-      <slot name="primary" :compact="compactPrimaryAction" />
+    <div class="flex shrink-0 items-center" data-tauri-drag-region>
+      <div ref="actions" class="v4-no-drag flex shrink-0 items-center gap-2">
+        <slot name="secondary" :compact="compactSecondaryAction" />
+        <slot name="primary" :compact="compactPrimaryAction" />
+      </div>
+      <HeaderUtcClock
+        v-if="headerClock"
+        :header-width="width"
+        :has-actions="actionsWidth > 0"
+      />
     </div>
   </header>
 </template>

@@ -76,6 +76,10 @@ describe('page header rollout mounts', () => {
     vi.stubGlobal('useSavedRadios', () => ({ radios: ref([]) }));
     vi.stubGlobal('useRoute', () => ({ query: {} }));
     vi.stubGlobal('useState', (_key: string, init: () => unknown) => ref(init()));
+    vi.stubGlobal('useTimeDisplay', () => ({
+      headerClock: computed(() => false),
+      headerClockSeconds: computed(() => false),
+    }));
   });
 
   afterEach(() => {
