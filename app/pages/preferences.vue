@@ -259,7 +259,7 @@
             </div>
           </div>
 
-          <SerialPortNamesPreference v-model="portAliases" />
+          <SerialPortNamesPreference v-model="portAliases" @aliases-synced="syncSerialFiltersFromStorage" />
         </section>
 
         <section v-else-if="currentSection === 'developer'" class="flex flex-col gap-4">
@@ -1139,6 +1139,20 @@ function persistSerialPortSettings(): void {
     excludedPortNames: excludedPortNames.value,
     portAliases: portAliases.value,
   });
+}
+
+/** Refresh filter toggles from storage after finder unhide (avoid stale watcher writes). */
+function syncSerialFiltersFromStorage(): void {
+  const stored = readSerialPortSettings();
+  filterCommonPorts.value = stored.filterCommonPorts;
+
+  const storedExcluded = [...stored.excludedPortNames];
+  const currentSerialized = excludedPortNames.value.join('\0');
+  const storedSerialized = storedExcluded.join('\0');
+
+  if (currentSerialized !== storedSerialized) {
+    excludedPortNames.value = storedExcluded;
+  }
 }
 
 function setFilterCommonPorts(enabled: boolean): void {

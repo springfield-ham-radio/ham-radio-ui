@@ -4,7 +4,10 @@ import { computed, defineComponent, h, ref, shallowRef, watch, onBeforeUnmount, 
 import { mount, flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SerialPortFinderDialog from '../../app/components/SerialPortFinderDialog.vue';
-import { SERIAL_PORT_FINDER_POLL_MS } from '../../app/utils/serial-port-finder.ts';
+import {
+  SERIAL_PORT_FINDER_POLL_MS,
+  SERIAL_PORT_FINDER_SETTLE_MS,
+} from '../../app/utils/serial-port-finder.ts';
 import { SERIAL_PORT_SETTINGS_STORAGE_KEY } from '../../app/utils/serial-port-settings.ts';
 
 const listSerialPorts = vi.fn();
@@ -52,7 +55,7 @@ describe('SerialPortFinderDialog', () => {
     vi.stubGlobal('watch', watch);
     vi.stubGlobal('onBeforeUnmount', onBeforeUnmount);
     vi.stubGlobal('useTemplateRef', useTemplateRef);
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     vi.setSystemTime(new Date(0));
     localStorage.clear();
     listSerialPorts.mockReset();
@@ -65,16 +68,28 @@ describe('SerialPortFinderDialog', () => {
     vi.unstubAllGlobals();
   });
 
+  async function advance(ms: number): Promise<void> {
+    await vi.advanceTimersByTimeAsync(ms);
+    await flushPromises();
+  }
+
   async function clickNext(wrapper: ReturnType<typeof mount>) {
     const next = wrapper.findAll('button').find((button) => button.text().includes('Next'));
 
     expect(next).toBeDefined();
     await next!.trigger('click');
+    await flushPromises();
+  }
+
+  async function finishSettle(wrapper: ReturnType<typeof mount>): Promise<void> {
+    await advance(SERIAL_PORT_FINDER_SETTLE_MS + SERIAL_PORT_FINDER_POLL_MS);
+    await flushPromises();
   }
 
   const buttonStub = defineComponent({
     props: {
       label: { type: String, default: undefined },
+      loading: { type: Boolean, default: false },
     },
     setup(props, { attrs, slots }) {
       return () =>
@@ -82,6 +97,7 @@ describe('SerialPortFinderDialog', () => {
           'button',
           {
             type: 'button',
+            disabled: props.loading,
             onClick: attrs.onClick as (() => void) | undefined,
           },
           slots.default ? slots.default() : props.label,
@@ -104,14 +120,15 @@ describe('SerialPortFinderDialog', () => {
           UButton: buttonStub,
           UAlert: {
             props: ['title', 'description'],
-            template: '<div class="u-alert"><p>{{ title }}</p><p>{{ description }}</p></div>',
+            template:
+              '<div class="u-alert"><p>{{ title }}</p><p>{{ description }}</p><slot name="actions" /></div>',
           },
           UFormField: { template: '<div><slot /></div>' },
           UInput: {
-            props: ['modelValue'],
+            props: ['modelValue', 'placeholder'],
             emits: ['update:modelValue'],
             template:
-              '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+              '<input :placeholder="placeholder" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
           },
         },
       },
@@ -133,7 +150,7 @@ describe('SerialPortFinderDialog', () => {
 
     const wrapper = mountDialog('picker');
     await clickNext(wrapper);
-    await flushPromises();
+    await finishSettle(wrapper);
 
     expect(wrapper.text()).toContain('Port detected');
 
@@ -154,13 +171,13 @@ describe('SerialPortFinderDialog', () => {
     await clickNext(wrapper);
     await flushPromises();
 
-    await vi.advanceTimersByTimeAsync(SERIAL_PORT_FINDER_POLL_MS);
+    await advance(SERIAL_PORT_FINDER_POLL_MS);
 
     await wrapper.setProps({ open: false });
     await flushPromises();
 
     const timersBefore = vi.getTimerCount();
-    await vi.advanceTimersByTimeAsync(SERIAL_PORT_FINDER_POLL_MS * 4);
+    await advance(SERIAL_PORT_FINDER_POLL_MS * 4);
     expect(vi.getTimerCount()).toBe(timersBefore);
   });
 
@@ -186,7 +203,7 @@ describe('SerialPortFinderDialog', () => {
       .filter((button) => button.text().includes('Check again'))[0];
 
     await checkAgain!.trigger('click');
-    await flushPromises();
+    await finishSettle(wrapper);
 
     expect(wrapper.text()).toContain('COM7');
   });
@@ -199,7 +216,7 @@ describe('SerialPortFinderDialog', () => {
     await flushPromises();
     const callsAfterStart = listSerialPorts.mock.calls.length;
 
-    await vi.advanceTimersByTimeAsync(SERIAL_PORT_FINDER_POLL_MS * 3);
+    await advance(SERIAL_PORT_FINDER_POLL_MS * 3);
     await flushPromises();
 
     expect(listSerialPorts.mock.calls.length).toBeGreaterThan(callsAfterStart);
@@ -242,12 +259,12 @@ describe('SerialPortFinderDialog', () => {
       .findAll('button')
       .filter((button) => button.text().includes('Check again'))[0];
     await checkAgain!.trigger('click');
-    await flushPromises();
+    await finishSettle(wrapper);
 
     expect(wrapper.text()).toContain('hidden by Preferences → Serial ports');
   });
 
-  it('lets the user pick between dual-port detections', async () => {
+  it('lets the user pick between dual-port detections after the settle window', async () => {
     let calls = 0;
 
     listSerialPorts.mockImplementation(async () => {
@@ -274,7 +291,7 @@ describe('SerialPortFinderDialog', () => {
       .findAll('button')
       .filter((button) => button.text().includes('Check again'))[0];
     await checkAgain!.trigger('click');
-    await flushPromises();
+    await finishSettle(wrapper);
 
     expect(wrapper.text()).toContain('Multiple ports detected');
 
@@ -287,6 +304,46 @@ describe('SerialPortFinderDialog', () => {
     await usePort!.trigger('click');
 
     expect(wrapper.emitted('port-selected')).toEqual([['COM11']]);
+  });
+
+  it('merges staggered dual-port adapters before showing the result', async () => {
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      if (calls <= 2) {
+        return { paths: [], info: {} };
+      }
+
+      if (calls === 3) {
+        return { paths: ['COM10'], info: { COM10: { path: 'COM10', kind: 'usb' } } };
+      }
+
+      return {
+        paths: ['COM10', 'COM11'],
+        info: {
+          COM10: { path: 'COM10', kind: 'usb' },
+          COM11: { path: 'COM11', kind: 'usb' },
+        },
+      };
+    });
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+    await flushPromises();
+
+    await advance(600);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Checking for a second port');
+    expect(wrapper.text()).not.toContain('Multiple ports detected');
+
+    await finishSettle(wrapper);
+
+    expect(wrapper.text()).toContain('Multiple ports detected');
+    expect(wrapper.text()).toContain('COM10');
+    expect(wrapper.text()).toContain('COM11');
   });
 
   it('writes optional aliases without clobbering unrelated settings', async () => {
@@ -319,7 +376,7 @@ describe('SerialPortFinderDialog', () => {
       .findAll('button')
       .filter((button) => button.text().includes('Check again'))[0];
     await checkAgain!.trigger('click');
-    await flushPromises();
+    await finishSettle(wrapper);
 
     const input = wrapper.find('input');
     await input.setValue('Field radio');
@@ -338,5 +395,240 @@ describe('SerialPortFinderDialog', () => {
       { systemName: 'COM9', name: 'Field radio' },
     ]);
     expect(wrapper.emitted('preferences-updated')).toHaveLength(1);
+  });
+
+  it('uses the Kenwood cable placeholder for optional labels', async () => {
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      if (calls <= 2) {
+        return { paths: [], info: {} };
+      }
+
+      return { paths: ['COM5'], info: { COM5: { path: 'COM5', kind: 'usb' } } };
+    });
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+    await finishSettle(wrapper);
+
+    const input = wrapper.find('input');
+
+    expect(input.attributes('placeholder')).toBe('Kenwood cable');
+    expect(readFileSync('app/components/SerialPortFinderDialog.vue', 'utf8')).not.toContain('Living room D74');
+  });
+
+  it('clears poll errors after a later successful poll', async () => {
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      if (calls === 2) {
+        throw new Error('poll failed');
+      }
+
+      return { paths: [], info: {} };
+    });
+
+    const wrapper = mountDialog();
+    await clickNext(wrapper);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Serial port polling failed');
+
+    await advance(SERIAL_PORT_FINDER_POLL_MS);
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain('Serial port polling failed');
+  });
+
+  it('coalesces Check again during an in-flight poll without overlapping listSerialPorts', async () => {
+    let resolvePoll: (() => void) | undefined;
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      if (calls === 1) {
+        return { paths: [], info: {} };
+      }
+
+      if (calls === 2) {
+        await new Promise<void>((resolve) => {
+          resolvePoll = resolve;
+        });
+
+        return { paths: [], info: {} };
+      }
+
+      return { paths: ['COM8'], info: { COM8: { path: 'COM8', kind: 'usb' } } };
+    });
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+    await flushPromises();
+
+    const checkButtons = () =>
+      wrapper.findAll('button').filter((button) => button.text().includes('Check again'));
+
+    await checkButtons()[0]!.trigger('click');
+    await flushPromises();
+
+    expect(calls).toBe(2);
+
+    await checkButtons()[0]!.trigger('click');
+    await checkButtons()[0]!.trigger('click');
+    await advance(SERIAL_PORT_FINDER_POLL_MS * 3);
+    await flushPromises();
+
+    expect(calls).toBe(2);
+
+    resolvePoll!();
+    await flushPromises();
+    await finishSettle(wrapper);
+
+    expect(calls).toBeGreaterThan(2);
+    expect(wrapper.text()).toContain('COM8');
+  });
+
+  it('drops stale poll results after Back', async () => {
+    let resolvePoll: (() => void) | undefined;
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      if (calls === 1) {
+        return { paths: [], info: {} };
+      }
+
+      if (calls === 2) {
+        await new Promise<void>((resolve) => {
+          resolvePoll = resolve;
+        });
+
+        return { paths: ['COM5'], info: { COM5: { path: 'COM5', kind: 'usb' } } };
+      }
+
+      return { paths: [], info: {} };
+    });
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+    await flushPromises();
+
+    const back = wrapper.findAll('button').find((button) => button.text().includes('Back'));
+    await back!.trigger('click');
+
+    resolvePoll!();
+    await flushPromises();
+    await advance(SERIAL_PORT_FINDER_SETTLE_MS * 2);
+
+    expect(wrapper.text()).not.toContain('Port detected');
+  });
+
+  it('unhides and uses a hidden port in picker mode without clobbering other settings', async () => {
+    localStorage.setItem(
+      SERIAL_PORT_SETTINGS_STORAGE_KEY,
+      JSON.stringify({
+        filterCommonPorts: false,
+        excludedPortNames: ['BryansHeadphones', 'KeepMe'],
+        portAliases: [{ systemName: 'COM3', name: 'Bench' }],
+      }),
+    );
+
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      if (calls <= 2) {
+        return { paths: [], info: {} };
+      }
+
+      return {
+        paths: ['/dev/cu.BryansHeadphones'],
+        info: { '/dev/cu.BryansHeadphones': { path: '/dev/cu.BryansHeadphones', kind: 'usb' } },
+      };
+    });
+
+    const wrapper = mountDialog('picker');
+    await clickNext(wrapper);
+    await flushPromises();
+
+    await wrapper.findAll('button').filter((b) => b.text().includes('Check again'))[0]!.trigger('click');
+    await finishSettle(wrapper);
+
+    const input = wrapper.find('input');
+    await input.setValue('Headset rig');
+    await input.trigger('input');
+    await flushPromises();
+
+    const unhide = wrapper.findAll('button').find((b) => b.text().includes('Unhide and use'));
+    expect(unhide).toBeDefined();
+    await unhide!.trigger('click');
+
+    const stored = JSON.parse(localStorage.getItem(SERIAL_PORT_SETTINGS_STORAGE_KEY)!);
+
+    expect(stored.excludedPortNames).toEqual(['KeepMe']);
+    expect(stored.filterCommonPorts).toBe(false);
+    expect(stored.portAliases).toEqual([
+      { systemName: 'COM3', name: 'Bench' },
+      { systemName: '/dev/cu.BryansHeadphones', name: 'Headset rig' },
+    ]);
+    expect(wrapper.emitted('port-selected')).toEqual([['/dev/cu.BryansHeadphones']]);
+  });
+
+  it('unhides a hidden port in preferences mode and emits preferences-updated', async () => {
+    localStorage.setItem(
+      SERIAL_PORT_SETTINGS_STORAGE_KEY,
+      JSON.stringify({
+        filterCommonPorts: false,
+        excludedPortNames: ['BryansHeadphones'],
+        portAliases: [],
+      }),
+    );
+
+    let calls = 0;
+
+    listSerialPorts.mockImplementation(async () => {
+      calls += 1;
+
+      if (calls <= 2) {
+        return { paths: [], info: {} };
+      }
+
+      return {
+        paths: ['/dev/cu.BryansHeadphones'],
+        info: { '/dev/cu.BryansHeadphones': { path: '/dev/cu.BryansHeadphones', kind: 'usb' } },
+      };
+    });
+
+    const wrapper = mountDialog('preferences');
+    await clickNext(wrapper);
+    await flushPromises();
+
+    await wrapper.findAll('button').filter((b) => b.text().includes('Check again'))[0]!.trigger('click');
+    await finishSettle(wrapper);
+
+    const unhide = wrapper.findAll('button').find((b) => b.text().includes('Unhide'));
+    expect(unhide).toBeDefined();
+    await unhide!.trigger('click');
+
+    const stored = JSON.parse(localStorage.getItem(SERIAL_PORT_SETTINGS_STORAGE_KEY)!);
+
+    expect(stored.excludedPortNames).toEqual([]);
+    expect(wrapper.emitted('preferences-updated')).toHaveLength(1);
+    expect(wrapper.emitted('port-selected')).toBeUndefined();
+  });
+
+  it('wires preferences serial filters sync from finder unhide', () => {
+    const source = readFileSync('app/pages/preferences.vue', 'utf8');
+
+    expect(source).toContain('syncSerialFiltersFromStorage');
+    expect(source).toContain('@aliases-synced="syncSerialFiltersFromStorage"');
   });
 });

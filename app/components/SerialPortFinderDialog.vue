@@ -3,12 +3,17 @@ import { listSerialPorts, type SerialPortHardware } from '~/utils/serial-port-in
 import { findSerialPortAlias, serialPortLabel } from '~/utils/serial-port-list';
 import { isTauriRuntime } from '~/utils/radio-memory-file-io';
 import {
+  canUnhideSerialPort,
   diffSerialPortFinderPorts,
   mergeSerialPortAliasIntoSettings,
+  mergeSerialPortFinderPorts,
   SERIAL_PORT_FINDER_POLL_MS,
+  SERIAL_PORT_FINDER_SETTLE_MS,
   serialPortFinderBaselineKeys,
   serialPortFinderShouldShowTroubleshootHint,
   serialPortFinderDisplayMeta,
+  serialPortHiddenReasons,
+  unhideSerialPortInSettings,
   type SerialPortFinderScanOptions,
 } from '~/utils/serial-port-finder';
 import { readSerialPortSettings, writeSerialPortSettings } from '~/utils/serial-port-settings';
@@ -37,6 +42,9 @@ const baselineKeys = shallowRef<Set<string>>(new Set());
 const hardwareByPath = shallowRef<Record<string, SerialPortHardware>>({});
 const visibleNewPorts = shallowRef<string[]>([]);
 const hiddenNewPorts = shallowRef<string[]>([]);
+const pendingVisible = shallowRef<string[]>([]);
+const pendingHidden = shallowRef<string[]>([]);
+const settling = shallowRef(false);
 const selectedPath = shallowRef<string | undefined>();
 const optionalLabel = shallowRef('');
 const initialAlias = shallowRef('');
@@ -47,8 +55,11 @@ const pollError = shallowRef<string | undefined>();
 
 const { vendorPort: snifferVendorPort } = useSnifferLocalCaptureState();
 
-let pollTimer: ReturnType<typeof setInterval> | undefined;
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
 let pollGeneration = 0;
+let pollInFlightGeneration: number | undefined;
+let pollRerunRequested = false;
+let settleStartedAt: number | undefined;
 
 const serialSettings = computed(() => readSerialPortSettings());
 
@@ -64,7 +75,7 @@ function scanOptions(): SerialPortFinderScanOptions {
 
 function clearPollTimer(): void {
   if (pollTimer !== undefined) {
-    clearInterval(pollTimer);
+    clearTimeout(pollTimer);
     pollTimer = undefined;
   }
 }
@@ -72,6 +83,13 @@ function clearPollTimer(): void {
 function stopPolling(): void {
   pollGeneration += 1;
   clearPollTimer();
+  pollInFlightGeneration = undefined;
+  pollRerunRequested = false;
+  pollBusy.value = false;
+  settleStartedAt = undefined;
+  settling.value = false;
+  pendingVisible.value = [];
+  pendingHidden.value = [];
 }
 
 function resetWizard(): void {
@@ -86,8 +104,31 @@ function resetWizard(): void {
   initialAlias.value = '';
   detectStartedAt.value = 0;
   showTroubleshootHint.value = false;
-  pollBusy.value = false;
   pollError.value = undefined;
+}
+
+function schedulePoll(generation: number): void {
+  if (generation !== pollGeneration) {
+    return;
+  }
+
+  clearPollTimer();
+  pollTimer = setTimeout(() => {
+    void runDetectPoll();
+  }, SERIAL_PORT_FINDER_POLL_MS);
+}
+
+function finishDetection(): void {
+  visibleNewPorts.value = [...pendingVisible.value];
+  hiddenNewPorts.value = [...pendingHidden.value];
+  const settings = readSerialPortSettings();
+  const firstVisible = visibleNewPorts.value[0];
+  const firstUnhideableHidden = hiddenNewPorts.value.find((path) => canUnhideSerialPort(path, settings));
+
+  selectedPath.value = firstVisible ?? firstUnhideableHidden;
+  prefillLabelForPath(selectedPath.value);
+  stopPolling();
+  phase.value = 'result';
 }
 
 function prefillLabelForPath(path: string | undefined): void {
@@ -104,24 +145,44 @@ function prefillLabelForPath(path: string | undefined): void {
 }
 
 async function captureBaseline(): Promise<void> {
+  stopPolling();
+  const generation = pollGeneration;
   pollError.value = undefined;
 
   try {
     const { paths, info } = await listSerialPorts();
+
+    if (generation !== pollGeneration) {
+      return;
+    }
+
     hardwareByPath.value = info;
     baselineKeys.value = serialPortFinderBaselineKeys(paths, scanOptions());
     phase.value = 'detect';
     detectStartedAt.value = Date.now();
     showTroubleshootHint.value = false;
-    startPolling();
+    void runDetectPoll();
   } catch (cause) {
     console.error('Failed to snapshot serial ports', cause);
-    pollError.value = 'Could not read the serial port list. Try Refresh on the port picker, then run Find port again.';
+
+    if (generation === pollGeneration) {
+      pollError.value = 'Could not read the serial port list. Try Refresh on the port picker, then run Find port again.';
+    }
   }
 }
 
-async function runDetectPoll(): Promise<void> {
+async function runDetectPoll(options?: { rerunIfBusy?: boolean }): Promise<void> {
+  if (pollInFlightGeneration === pollGeneration) {
+    if (options?.rerunIfBusy) {
+      pollRerunRequested = true;
+    }
+
+    return;
+  }
+
+  clearPollTimer();
   const generation = pollGeneration;
+  pollInFlightGeneration = generation;
   pollBusy.value = true;
 
   try {
@@ -131,6 +192,7 @@ async function runDetectPoll(): Promise<void> {
       return;
     }
 
+    pollError.value = undefined;
     hardwareByPath.value = { ...hardwareByPath.value, ...info };
 
     const diff = diffSerialPortFinderPorts({
@@ -142,16 +204,14 @@ async function runDetectPoll(): Promise<void> {
     baselineKeys.value = diff.baselineKeys;
 
     if (diff.visibleNewPorts.length > 0 || diff.hiddenNewPorts.length > 0) {
-      stopPolling();
-      visibleNewPorts.value = diff.visibleNewPorts;
-      hiddenNewPorts.value = diff.hiddenNewPorts;
-      selectedPath.value = diff.visibleNewPorts[0];
-      prefillLabelForPath(selectedPath.value);
-      phase.value = 'result';
-      return;
-    }
+      if (settleStartedAt === undefined) {
+        settleStartedAt = Date.now();
+        settling.value = true;
+      }
 
-    if (serialPortFinderShouldShowTroubleshootHint(detectStartedAt.value, Date.now())) {
+      pendingVisible.value = mergeSerialPortFinderPorts(pendingVisible.value, diff.visibleNewPorts);
+      pendingHidden.value = mergeSerialPortFinderPorts(pendingHidden.value, diff.hiddenNewPorts);
+    } else if (settleStartedAt === undefined && serialPortFinderShouldShowTroubleshootHint(detectStartedAt.value, Date.now())) {
       showTroubleshootHint.value = true;
     }
   } catch (cause) {
@@ -161,18 +221,28 @@ async function runDetectPoll(): Promise<void> {
       pollError.value = 'Serial port polling failed. Use Check again or Back to retry.';
     }
   } finally {
-    if (generation === pollGeneration) {
+    if (pollInFlightGeneration === generation) {
+      pollInFlightGeneration = undefined;
       pollBusy.value = false;
     }
   }
-}
 
-function startPolling(): void {
-  clearPollTimer();
-  void runDetectPoll();
-  pollTimer = setInterval(() => {
+  if (generation !== pollGeneration) {
+    return;
+  }
+
+  if (settleStartedAt !== undefined && Date.now() - settleStartedAt >= SERIAL_PORT_FINDER_SETTLE_MS) {
+    finishDetection();
+    return;
+  }
+
+  if (pollRerunRequested) {
+    pollRerunRequested = false;
     void runDetectPoll();
-  }, SERIAL_PORT_FINDER_POLL_MS);
+    return;
+  }
+
+  schedulePoll(generation);
 }
 
 function goBackToDisconnect(): void {
@@ -187,6 +257,26 @@ function goBackToDisconnect(): void {
 
 function portRowMeta(path: string) {
   return serialPortFinderDisplayMeta(path, scanOptions());
+}
+
+function hiddenPortAlertDescription(path: string): string | undefined {
+  const reasons = serialPortHiddenReasons(path, readSerialPortSettings());
+
+  if (reasons.commonSystem && reasons.excludedNames.length === 0) {
+    return 'This is a macOS system port. Turn off Hide common system ports in Preferences → Serial ports to show it.';
+  }
+
+  if (reasons.commonSystem) {
+    return 'Also hidden by Hide common system ports. Turn that off in Preferences → Serial ports.';
+  }
+
+  if (reasons.excludedNames.length > 0) {
+    const names = reasons.excludedNames.map((name) => `“${name}”`).join(', ');
+
+    return `Removes ${names} from Hide named ports.`;
+  }
+
+  return undefined;
 }
 
 const labelChanged = computed(() => optionalLabel.value.trim() !== initialAlias.value.trim());
@@ -228,6 +318,25 @@ function finishPreferences(): void {
     emit('preferences-updated');
   }
 
+  isOpen.value = false;
+}
+
+function unhidePath(path: string): void {
+  let next = unhideSerialPortInSettings(readSerialPortSettings(), path);
+
+  if (path === selectedPath.value?.trim() && labelChanged.value) {
+    next = mergeSerialPortAliasIntoSettings(next, path, optionalLabel.value);
+  }
+
+  writeSerialPortSettings(next);
+
+  if (props.mode === 'picker') {
+    emit('port-selected', path);
+    isOpen.value = false;
+    return;
+  }
+
+  emit('preferences-updated');
   isOpen.value = false;
 }
 
@@ -278,7 +387,9 @@ onBeforeUnmount(() => {
 
       <div v-else-if="phase === 'detect'" class="flex flex-col gap-4">
         <p class="text-sm text-muted">
-          Plug the cable into your computer now. Waiting for a new port…
+          Plug the cable into your computer now.
+          <template v-if="settling">Port found. Checking for a second port…</template>
+          <template v-else>Waiting for a new port…</template>
         </p>
         <UAlert
           v-if="pollError"
@@ -307,7 +418,7 @@ onBeforeUnmount(() => {
             color="neutral"
             variant="soft"
             :loading="pollBusy"
-            @click="runDetectPoll()"
+            @click="runDetectPoll({ rerunIfBusy: true })"
           />
         </div>
       </div>
@@ -324,7 +435,18 @@ onBeforeUnmount(() => {
           variant="subtle"
           icon="i-lucide-eye-off"
           :title="`Found ${path}, but it is hidden by Preferences → Serial ports`"
-        />
+          :description="hiddenPortAlertDescription(path)"
+        >
+          <template v-if="canUnhideSerialPort(path, serialSettings)" #actions>
+            <UButton
+              :label="mode === 'picker' ? 'Unhide and use' : 'Unhide'"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              @click="unhidePath(path)"
+            />
+          </template>
+        </UAlert>
 
         <div v-if="visibleNewPorts.length > 1" class="flex flex-col gap-2" role="radiogroup" aria-label="Detected ports">
           <button
@@ -362,11 +484,11 @@ onBeforeUnmount(() => {
         </template>
 
         <UFormField
-          v-if="visibleNewPorts.length > 0"
+          v-if="selectedPath"
           label="Label this port (optional)"
           class="w-full"
         >
-          <UInput v-model="optionalLabel" placeholder="Living room D74" class="w-full" />
+          <UInput v-model="optionalLabel" placeholder="Kenwood cable" class="w-full" />
         </UFormField>
       </div>
     </template>
