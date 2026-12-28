@@ -992,9 +992,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@maplibre/maplibre-gl-style-spec@npm:^27.0.0":
-  version: 27.2.0
-  resolution: "@maplibre/maplibre-gl-style-spec@npm:27.2.0"
+"@maplibre/maplibre-gl-style-spec@npm:^27.6.0":
+  version: 27.7.0
+  resolution: "@maplibre/maplibre-gl-style-spec@npm:27.7.0"
   dependencies:
     "@mapbox/jsonlint-lines-primitives": "npm:^2.0.3"
     "@mapbox/unitbezier": "npm:^1.0.0"
@@ -1006,27 +1006,27 @@ __metadata:
     gl-style-format: dist/gl-style-format.mjs
     gl-style-migrate: dist/gl-style-migrate.mjs
     gl-style-validate: dist/gl-style-validate.mjs
-  checksum: 10c0/3d004a91a5b7c5adf6e9840776523b3a9e8748ab6a845567a2c19714d687ccc3be3fb1f1ce4def6b07b20214eb5d71b76733c20bf889a40e68906df5185001cd
+  checksum: 10c0/68d89bb76e8d038181de6fab37ce80b0111d82d04e3997adf9e724fd267aeb96bb19370ee828f5fcc0ba85671da0597f308571b42ba93a89dd435f9698803b6c
   languageName: node
   linkType: hard
 
-"@maplibre/mlt@npm:^1.4.0":
-  version: 1.4.0
-  resolution: "@maplibre/mlt@npm:1.4.0"
+"@maplibre/mlt@npm:^1.6.0":
+  version: 1.6.1
+  resolution: "@maplibre/mlt@npm:1.6.1"
   dependencies:
     "@mapbox/point-geometry": "npm:^1.1.0"
-  checksum: 10c0/8c6c71a798afdc30ef6cd314f3e1cd7d5c977fa3593f6c3f719236305316b48fc2809f8076065fccb0da661fbb5c00928bffa65c6bad8cdf3394679b40acd7d7
+  checksum: 10c0/ce69faef694e7a23876f6b2ad4f982ac9c382975fd30d1c3732426b24f2a0dd7a5b8d8bd6ba651d152f54963072afff545d95e53b75e977f1e2c0bca5b520335
   languageName: node
   linkType: hard
 
-"@maplibre/vt-pbf@npm:^4.3.3":
-  version: 4.3.3
-  resolution: "@maplibre/vt-pbf@npm:4.3.3"
+"@maplibre/vt-pbf@npm:^4.3.5":
+  version: 4.3.5
+  resolution: "@maplibre/vt-pbf@npm:4.3.5"
   dependencies:
     "@mapbox/point-geometry": "npm:^1.1.0"
     "@types/geojson": "npm:^7946.0.16"
-    pbf: "npm:^5.1.2"
-  checksum: 10c0/62cf2e714c819f9448302d922e9fd415c5182fd208d1a3e38cb453641aea7d8b740c3d9225dec4594435d4952a9ca0aee87fd538aecd3698572bb6e7598ac17f
+    pbf: "npm:^5.2.1"
+  checksum: 10c0/1e84f793a0ab26a00eb2c4e9a86b27a4e81e2e40112dfeaefc4d484c73b08e6b532dae76263036d9a365d2a9e068a4e92da37f6dfc54cb9c52a006170a50d16b
   languageName: node
   linkType: hard
 
@@ -2616,37 +2616,37 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-api@npm:^18.10.0":
-  version: 18.10.0
-  resolution: "@springfield/ham-radio-api@npm:18.10.0"
+"@springfield/ham-radio-api@npm:^18.12.0":
+  version: 18.13.0
+  resolution: "@springfield/ham-radio-api@npm:18.13.0"
   dependencies:
     loglayer: "npm:^9.4.0"
     ts-brand: "npm:^0.2.0"
-  checksum: 10c0/86a4846803f23f803ee62f16dc65c17a5de38e1287e1d2a06fb815964a6db15bc528448a6756f4733a781fb9a855acf681d7eaba8a5f027c8ec9bbe200718d92
+  checksum: 10c0/8c0b9647bf03e21917dffdad4ef9adcbd5c6d815f02662106a7c191980bd11f7ddbc00482b33ea23ab314ccd88cdb218a2009f38a302c4a28ed7a7dfd059fce1
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-driver@npm:^3.10.1":
-  version: 3.10.1
-  resolution: "@springfield/ham-radio-driver@npm:3.10.1"
+"@springfield/ham-radio-driver@npm:^3.10.2":
+  version: 3.10.2
+  resolution: "@springfield/ham-radio-driver@npm:3.10.2"
   dependencies:
     "@springfield/ham-radio-api": "npm:^18.9.1"
-    "@springfield/ham-radio-utils": "npm:^4.24.0"
+    "@springfield/ham-radio-utils": "npm:^4.25.1"
     loglayer: "npm:^9.4.0"
     semver: "npm:^7.8.6"
     serialport: "npm:^13.0.0"
-  checksum: 10c0/69f9eb0e085f86f900e5477d14225460e2a1ca1f540401aef69ab651caebbbb0e2d297f09fa8371b992621a3e8c67d3f7512592ead5609b4eee8922368b0b96a
+  checksum: 10c0/40e1e953616ed91922302072e334819214ca8657b8d2f95ba89c0073cc7483e74aae5aff1d428bd968b934708380c55585104ce7d3199f2adf1405a4fee7c505
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-registry@npm:2.3.2":
-  version: 2.3.2
-  resolution: "@springfield/ham-radio-registry@npm:2.3.2"
+"@springfield/ham-radio-registry@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@springfield/ham-radio-registry@npm:2.4.0"
   dependencies:
-    "@springfield/ham-radio-api": "npm:^18.9.1"
+    "@springfield/ham-radio-api": "npm:^18.12.0"
     "@springfield/ham-radio-utils": "npm:^4.25.0"
     loglayer: "npm:^9.4.0"
-  checksum: 10c0/de5ca0c048c61da7f1841cc7f3155e3b5ff1891f56ac1120e62f13384260582679eff7f88a26a580653051188d6b3f8629ff1998c916bb7a34d40f5bc619e008
+  checksum: 10c0/4418378b2b005b6494e2656e03682371ef79005ad33fb90abd0d1b8dcad21676db75444d5d22f41d31e0f0f26e6cbb5d2fe8d83fea539c0f96bfd5becb848522
   languageName: node
   linkType: hard
 
@@ -2656,12 +2656,12 @@ __metadata:
   dependencies:
     "@iconify-json/lucide": "npm:^1.2.169"
     "@nuxt/ui": "npm:4.13.3"
-    "@springfield/ham-radio-api": "npm:^18.10.0"
-    "@springfield/ham-radio-driver": "npm:^3.10.1"
-    "@springfield/ham-radio-registry": "npm:2.3.2"
-    "@springfield/ham-radio-utils": "npm:^4.27.0"
+    "@springfield/ham-radio-api": "npm:^18.12.0"
+    "@springfield/ham-radio-driver": "npm:^3.10.2"
+    "@springfield/ham-radio-registry": "npm:2.4.0"
+    "@springfield/ham-radio-utils": "npm:^4.28.0"
     "@springfield/radio-module-baofeng": "npm:^3.1.0"
-    "@tanstack/vue-virtual": "npm:^3.14.3"
+    "@tanstack/vue-virtual": "npm:^3.14.4"
     "@tauri-apps/api": "npm:^2.13.0"
     "@tauri-apps/cli": "npm:^2.13.1"
     "@tauri-apps/plugin-dialog": "npm:^2.9.0"
@@ -2681,7 +2681,7 @@ __metadata:
     happy-dom: "npm:^21.0.4"
     katex: "npm:^0.19.1"
     loglayer: "npm:^9.4.0"
-    maplibre-gl: "npm:^6.22.0"
+    maplibre-gl: "npm:^6.23.1"
     nuxt: "npm:^4.7.1"
     oxlint: "npm:1.99.0"
     sortablejs: "npm:^1.15.7"
@@ -2689,30 +2689,14 @@ __metadata:
     tauri-plugin-serialplugin-api: "npm:4.2.6"
     typescript: "npm:7.1.2"
     vitest: "npm:^5.1.2"
-    vue: "npm:^3.5.47"
+    vue: "npm:^3.5.48"
     vue-echarts: "npm:^8.4.0"
-    vue-router: "npm:^5.7.5"
+    vue-router: "npm:^5.7.7"
     vue-tsc: "npm:^3.4.4"
   languageName: unknown
   linkType: soft
 
-"@springfield/ham-radio-utils@npm:^4.24.0":
-  version: 4.26.0
-  resolution: "@springfield/ham-radio-utils@npm:4.26.0"
-  dependencies:
-    "@springfield/ham-radio-api": "npm:^18.9.1"
-    ajv: "npm:^8.20.0"
-    ajv-formats: "npm:^3.0.1"
-    fishery: "npm:^2.4.0"
-    loglayer: "npm:^9.4.0"
-    sprintf-js: "npm:^1.1.3"
-  bin:
-    ham-radio-pack-beta: dist/pack/pack-beta-cli.js
-  checksum: 10c0/e97521daf1af11e2ee48709c6e74d99905bf151e0b01fc60e9c4fb3e86cdc670eb7d8599a4553f5de0cae35ced51809e047c29bc824f35c6b2e90337c3e4ceb0
-  languageName: node
-  linkType: hard
-
-"@springfield/ham-radio-utils@npm:^4.25.0, @springfield/ham-radio-utils@npm:^4.27.0":
+"@springfield/ham-radio-utils@npm:^4.25.0":
   version: 4.27.0
   resolution: "@springfield/ham-radio-utils@npm:4.27.0"
   dependencies:
@@ -2725,6 +2709,38 @@ __metadata:
   bin:
     ham-radio-pack-beta: dist/pack/pack-beta-cli.js
   checksum: 10c0/e641325a54b67bdd36f0ecb03f59a8d091929ec7c2267e0f71272168d63b333bdf0728fb90b63595f119061339fb3f7576ad0fc2cab7e48a24b54b64a938b722
+  languageName: node
+  linkType: hard
+
+"@springfield/ham-radio-utils@npm:^4.25.1":
+  version: 4.29.0
+  resolution: "@springfield/ham-radio-utils@npm:4.29.0"
+  dependencies:
+    "@springfield/ham-radio-api": "npm:^18.13.0"
+    ajv: "npm:^8.20.0"
+    ajv-formats: "npm:^3.0.1"
+    fishery: "npm:^2.4.0"
+    loglayer: "npm:^9.4.0"
+    sprintf-js: "npm:^1.1.3"
+  bin:
+    ham-radio-pack-beta: dist/pack/pack-beta-cli.js
+  checksum: 10c0/72f4cfcd1020e9d0677502c44df1bcef3cb2d569112b85f538abf6e45b38e318839daebf83f49bcb160828b5028e80ea7c5b31edfd197798ac71557a33d9804e
+  languageName: node
+  linkType: hard
+
+"@springfield/ham-radio-utils@npm:^4.28.0":
+  version: 4.28.0
+  resolution: "@springfield/ham-radio-utils@npm:4.28.0"
+  dependencies:
+    "@springfield/ham-radio-api": "npm:^18.11.0"
+    ajv: "npm:^8.20.0"
+    ajv-formats: "npm:^3.0.1"
+    fishery: "npm:^2.4.0"
+    loglayer: "npm:^9.4.0"
+    sprintf-js: "npm:^1.1.3"
+  bin:
+    ham-radio-pack-beta: dist/pack/pack-beta-cli.js
+  checksum: 10c0/a01f0a812b4d62edaa0f9ed79f2c97fe93d56b4d383b14b0d15379b2f178d14c0dbd8ddcb4423ec48c55bc9601109195c2f0532cf4ed57e913fe99b4af916f05
   languageName: node
   linkType: hard
 
@@ -2949,10 +2965,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/virtual-core@npm:3.22.1":
-  version: 3.22.1
-  resolution: "@tanstack/virtual-core@npm:3.22.1"
-  checksum: 10c0/6839455ced53f5ac2f598fbfffea695f050b0ec2903283531ae64e05379a4f7a62209b9c1a27854fd6d372d2ceb919ed08402360104dae74b8be9e33cdf3d7c4
+"@tanstack/virtual-core@npm:3.22.2":
+  version: 3.22.2
+  resolution: "@tanstack/virtual-core@npm:3.22.2"
+  checksum: 10c0/2cd6e19bf369c2140742684887a99d74fa56913d2e86e3babd19d1f3c51885e6132a2226bc09c72b5d7157dc413cb68bb97b3b493a30914fef6c23d7c338a5bb
   languageName: node
   linkType: hard
 
@@ -2989,14 +3005,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/vue-virtual@npm:^3.14.3":
-  version: 3.14.3
-  resolution: "@tanstack/vue-virtual@npm:3.14.3"
+"@tanstack/vue-virtual@npm:^3.14.4":
+  version: 3.14.4
+  resolution: "@tanstack/vue-virtual@npm:3.14.4"
   dependencies:
-    "@tanstack/virtual-core": "npm:3.22.1"
+    "@tanstack/virtual-core": "npm:3.22.2"
   peerDependencies:
     vue: ^2.7.0 || ^3.0.0
-  checksum: 10c0/054535d3ae47fe0e4f2786348c6f4b0b54a3bc95a4a6125cc64a3b8081efdbf7147022844efd249ffb93dc0630c49c270cf8191cd8adc41bf793302000d879a0
+  checksum: 10c0/c1d940480d384531dbe05212d27e074879a112a5fbb0bdb4cf33f866ca6916f515e4857147e31d12ea6f07a64c865cf9b7a8f1d64e99b0bd488f45274bdd3b66
   languageName: node
   linkType: hard
 
@@ -4221,16 +4237,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/compiler-core@npm:3.5.47":
-  version: 3.5.47
-  resolution: "@vue/compiler-core@npm:3.5.47"
+"@vue/compiler-core@npm:3.5.48":
+  version: 3.5.48
+  resolution: "@vue/compiler-core@npm:3.5.48"
   dependencies:
     "@babel/parser": "npm:^7.29.12"
-    "@vue/shared": "npm:3.5.47"
+    "@vue/shared": "npm:3.5.48"
     entities: "npm:^7.0.1"
     estree-walker: "npm:^2.0.2"
     source-map-js: "npm:^1.3.0"
-  checksum: 10c0/15f415106051eef5d566226c265230613efd6e1377a3df6fa2a452d581e8d929225c6717a4102b8f9fc5558f430f38a17d7a6f555ae5371ef8b18b1d0632e0da
+  checksum: 10c0/856bc751dd37b14715c80497161b11a90cf8e1f931dc7040392ccff1079bc77ab7d41f7723511e314e770d8bcd55d280e88397892f67e8d09deff75f6dd76285
   languageName: node
   linkType: hard
 
@@ -4254,13 +4270,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/compiler-dom@npm:3.5.47":
-  version: 3.5.47
-  resolution: "@vue/compiler-dom@npm:3.5.47"
+"@vue/compiler-dom@npm:3.5.48":
+  version: 3.5.48
+  resolution: "@vue/compiler-dom@npm:3.5.48"
   dependencies:
-    "@vue/compiler-core": "npm:3.5.47"
-    "@vue/shared": "npm:3.5.47"
-  checksum: 10c0/2f978eeab319092d60074b147e4ef08a401baf632df43c6a38774f853522ea7e6bed0f4b951eb4aed880a4787ee27eca205826561b3ef49347dab10a4b0e035e
+    "@vue/compiler-core": "npm:3.5.48"
+    "@vue/shared": "npm:3.5.48"
+  checksum: 10c0/1579210d45976bccb7ddb628d86e647d285cd0230667894287a067f481dd426041e5a1cb2f41782f9b5d9a32aae1c1644ece2720f591a9a4a41acf0690869abb
   languageName: node
   linkType: hard
 
@@ -4308,20 +4324,20 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/compiler-sfc@npm:3.5.47":
-  version: 3.5.47
-  resolution: "@vue/compiler-sfc@npm:3.5.47"
+"@vue/compiler-sfc@npm:3.5.48":
+  version: 3.5.48
+  resolution: "@vue/compiler-sfc@npm:3.5.48"
   dependencies:
     "@babel/parser": "npm:^7.29.12"
-    "@vue/compiler-core": "npm:3.5.47"
-    "@vue/compiler-dom": "npm:3.5.47"
-    "@vue/compiler-ssr": "npm:3.5.47"
-    "@vue/shared": "npm:3.5.47"
+    "@vue/compiler-core": "npm:3.5.48"
+    "@vue/compiler-dom": "npm:3.5.48"
+    "@vue/compiler-ssr": "npm:3.5.48"
+    "@vue/shared": "npm:3.5.48"
     estree-walker: "npm:^2.0.2"
     magic-string: "npm:^0.30.21"
     postcss: "npm:^8.5.32"
     source-map-js: "npm:^1.3.0"
-  checksum: 10c0/7ba454127490bfb355ba737de67e7c19d19530bab4150cdfaeaa84ee4835b7364a221513296f958184bc22c6b6458ddfd30c845b175fd8ef4aa4600dae6a9d9c
+  checksum: 10c0/6148b0b05c40b055474c24e0f8666016314f8b65ed1f77160aec1c0130f775eb33bf3bc6e7f94ef689eed5847ff36b57aaf564d132745d1e4d35fa27c179823d
   languageName: node
   linkType: hard
 
@@ -4345,13 +4361,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/compiler-ssr@npm:3.5.47":
-  version: 3.5.47
-  resolution: "@vue/compiler-ssr@npm:3.5.47"
+"@vue/compiler-ssr@npm:3.5.48":
+  version: 3.5.48
+  resolution: "@vue/compiler-ssr@npm:3.5.48"
   dependencies:
-    "@vue/compiler-dom": "npm:3.5.47"
-    "@vue/shared": "npm:3.5.47"
-  checksum: 10c0/29ef046e8a900daa90c9b5f1a55ddd761381a669c5578c8a4f33a4f81803e7d32f9ef56b8b0ad9c52bf09eeed461c918ac2e1a88eff53e2c84695eacd5d6bed4
+    "@vue/compiler-dom": "npm:3.5.48"
+    "@vue/shared": "npm:3.5.48"
+  checksum: 10c0/638b44bfc752e0bd55498ad54cfa67b5e486b18a32401cc691f8c6bc6425a5d6a6373f6418de1e51aaf9ead50574eda9e6ff37a2730d06d37dba325baad11e40
   languageName: node
   linkType: hard
 
@@ -4417,12 +4433,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/reactivity@npm:3.5.47":
-  version: 3.5.47
-  resolution: "@vue/reactivity@npm:3.5.47"
+"@vue/reactivity@npm:3.5.48":
+  version: 3.5.48
+  resolution: "@vue/reactivity@npm:3.5.48"
   dependencies:
-    "@vue/shared": "npm:3.5.47"
-  checksum: 10c0/1c87db06bc21b95686594cf8129458596061b9e104e38976e5d90ca6c0820d091fe29f5f07c5212a432750634ba4d0b82c4d8431abd6c02d8bf8acdaeaacb7b3
+    "@vue/shared": "npm:3.5.48"
+  checksum: 10c0/de5a2f513461e734f1388c162ad4191bc6f85485654b091d6a35b5fb8545e14f509a147c8aba65d246d1b6595b16caa8b5ccdd7eb7c172052b0792f638fea9e0
   languageName: node
   linkType: hard
 
@@ -4446,13 +4462,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/runtime-core@npm:3.5.47":
-  version: 3.5.47
-  resolution: "@vue/runtime-core@npm:3.5.47"
+"@vue/runtime-core@npm:3.5.48":
+  version: 3.5.48
+  resolution: "@vue/runtime-core@npm:3.5.48"
   dependencies:
-    "@vue/reactivity": "npm:3.5.47"
-    "@vue/shared": "npm:3.5.47"
-  checksum: 10c0/54f12d01c46e01cab77392c8805ca3d7ac643c3934007acd801c152c667d0359c4ec68f0b9f18d7e8d0e6c6add4c4eafbda94b38cf9e639dc5a60e3bfeb3bbed
+    "@vue/reactivity": "npm:3.5.48"
+    "@vue/shared": "npm:3.5.48"
+  checksum: 10c0/b3aeb6382a82c9497808f63a13736eb7868ba74aa12f35fbc7602d2f8096fb0f11167af1244109093798cfd5ce748d12d4a2c1d58e0859768a7888598da2dd75
   languageName: node
   linkType: hard
 
@@ -4480,15 +4496,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/runtime-dom@npm:3.5.47":
-  version: 3.5.47
-  resolution: "@vue/runtime-dom@npm:3.5.47"
+"@vue/runtime-dom@npm:3.5.48":
+  version: 3.5.48
+  resolution: "@vue/runtime-dom@npm:3.5.48"
   dependencies:
-    "@vue/reactivity": "npm:3.5.47"
-    "@vue/runtime-core": "npm:3.5.47"
-    "@vue/shared": "npm:3.5.47"
+    "@vue/reactivity": "npm:3.5.48"
+    "@vue/runtime-core": "npm:3.5.48"
+    "@vue/shared": "npm:3.5.48"
     csstype: "npm:^3.2.4"
-  checksum: 10c0/f26e5db873d409f17f968d2e14619b0668fc12b963eaa682dfb4fea27e2c24e9499d997e3516dd8e89e49e6ad32420e5c9b35bca6cab25d7ded5495f3cc72d40
+  checksum: 10c0/f1ac588811c28f6a0988dd538e64151a730277c85b7035839f454f1f6191df716b3655a07d72f75c59d25716ec491b839c61a5af0379ebc7541ec1b856e7757f
   languageName: node
   linkType: hard
 
@@ -4514,14 +4530,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/server-renderer@npm:3.5.47":
-  version: 3.5.47
-  resolution: "@vue/server-renderer@npm:3.5.47"
+"@vue/server-renderer@npm:3.5.48":
+  version: 3.5.48
+  resolution: "@vue/server-renderer@npm:3.5.48"
   dependencies:
-    "@vue/compiler-ssr": "npm:3.5.47"
-    "@vue/runtime-dom": "npm:3.5.47"
-    "@vue/shared": "npm:3.5.47"
-  checksum: 10c0/ff61429026de5ac572ff99ad162a884513b27a54f832613b225e972636bc249314720f047ed7029a54bbb7ead6339e637f8cf0094f73ac1d844e9ca89e6b9df1
+    "@vue/compiler-ssr": "npm:3.5.48"
+    "@vue/runtime-dom": "npm:3.5.48"
+    "@vue/shared": "npm:3.5.48"
+  checksum: 10c0/e8e64c18bc677b94aa83876f68481c3589eb0a88a95015b1f55418e858345492c3900fb0f4ba3c9e8dd835373769a7962f8acfa60c8969b441cdcbd5509bfa14
   languageName: node
   linkType: hard
 
@@ -4546,10 +4562,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/shared@npm:3.5.47":
-  version: 3.5.47
-  resolution: "@vue/shared@npm:3.5.47"
-  checksum: 10c0/a4046b2db083aa25f75db3243b29fbe1cc472f3d8c6b8a51a2035e22b7a7d57bc94045b547cdff403bedfcdf88265a4918438607ce5e1b1c4b7746ee4b16079e
+"@vue/shared@npm:3.5.48":
+  version: 3.5.48
+  resolution: "@vue/shared@npm:3.5.48"
+  checksum: 10c0/4558e5851c4425a4bf7dc8274166c92295f699965979cca1691242778c3e696197d49d24b7e615c7beeda0e36b345014bc8eb9ca3616fb0222013f7f0c140d2f
   languageName: node
   linkType: hard
 
@@ -5679,10 +5695,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"earcut@npm:^3.2.4":
-  version: 3.2.4
-  resolution: "earcut@npm:3.2.4"
-  checksum: 10c0/c50c93a6a0b56aadbe9d225322184f93b6b6dff81f2ca6e6bd8bb1141eaefc5116aac4c969f576bc2569d9c6ddd5108d74bf3825b3fd5529ebcc59c9f2b55e5a
+"earcut@npm:^3.2.5":
+  version: 3.3.0
+  resolution: "earcut@npm:3.3.0"
+  checksum: 10c0/051e359d78c764881629fe147b06fc559e3f25c598c7b37f3271b243dcbbd8b6a306689e1da6085e3fc8e45f94e154f1a3e062b594f4f19678dc5c013815af52
   languageName: node
   linkType: hard
 
@@ -7287,30 +7303,29 @@ __metadata:
   languageName: node
   linkType: hard
 
-"maplibre-gl@npm:^6.22.0":
-  version: 6.22.0
-  resolution: "maplibre-gl@npm:6.22.0"
+"maplibre-gl@npm:^6.23.1":
+  version: 6.23.1
+  resolution: "maplibre-gl@npm:6.23.1"
   dependencies:
     "@mapbox/point-geometry": "npm:^1.1.0"
     "@mapbox/tiny-sdf": "npm:^2.3.0"
     "@mapbox/unitbezier": "npm:^1.0.0"
     "@mapbox/vector-tile": "npm:^3.0.0"
     "@maplibre/geojson-vt": "npm:^7.0.1"
-    "@maplibre/maplibre-gl-style-spec": "npm:^27.0.0"
-    "@maplibre/mlt": "npm:^1.4.0"
-    "@maplibre/vt-pbf": "npm:^4.3.3"
+    "@maplibre/maplibre-gl-style-spec": "npm:^27.6.0"
+    "@maplibre/mlt": "npm:^1.6.0"
+    "@maplibre/vt-pbf": "npm:^4.3.5"
     "@types/geojson": "npm:^7946.0.16"
     bidi-js: "npm:^1.1.0"
-    earcut: "npm:^3.2.4"
+    earcut: "npm:^3.2.5"
     gl-matrix: "npm:^3.4.4"
     kdbush: "npm:^4.1.0"
     murmurhash-js: "npm:^1.0.0"
     pbf: "npm:^5.2.1"
     potpack: "npm:^2.1.0"
-    quickselect: "npm:^3.0.0"
     tinyqueue: "npm:^3.0.0"
     zustand: "npm:^5.1.0"
-  checksum: 10c0/bd70f33865941babc3ac4fa9ae847c00ecd7ced8270affbb1a792ccb6e7aac3f1b193cbaebf2ff8b36d18ef1ee389583140ee1c86f8e9598cce9bd6ef0f642e4
+  checksum: 10c0/eb71bde31cfd2d6e463a6a13991eda1d23ea24866dae82f9eec93a75d380518e43092090bd45c6937e6d22abf7a92e7e313488c899e21c03d800847a98e579dc
   languageName: node
   linkType: hard
 
@@ -7547,13 +7562,6 @@ __metadata:
   version: 1.0.5
   resolution: "muggle-string@npm:1.0.5"
   checksum: 10c0/c357d7f8bf4641422c6052ddf3500ba267e417828fa3968fbfa5320cf9c56743d510c0693365512509177a5350f928e9f4b3c5c735c5058ab2370bc8e35cbf16
-  languageName: node
-  linkType: hard
-
-"muggle-string@npm:^1.0.6":
-  version: 1.0.6
-  resolution: "muggle-string@npm:1.0.6"
-  checksum: 10c0/156b9a9010c06cd80601463c321a38348e4b24f19f4b475e886d8d72e10f77664665d6a810357da8c019fd4ec369f03676a719997239cb411bfd613161928c75
   languageName: node
   linkType: hard
 
@@ -8177,7 +8185,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pbf@npm:^5.0.0, pbf@npm:^5.1.2":
+"pbf@npm:^5.0.0":
   version: 5.1.2
   resolution: "pbf@npm:5.1.2"
   dependencies:
@@ -10732,26 +10740,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-router@npm:^5.7.5":
-  version: 5.7.5
-  resolution: "vue-router@npm:5.7.5"
+"vue-router@npm:^5.7.7":
+  version: 5.7.7
+  resolution: "vue-router@npm:5.7.7"
   dependencies:
-    "@vue-macros/common": "npm:^3.1.4"
     "@vue/devtools-api": "npm:^8.2.1"
-    ast-walker-scope: "npm:^0.10.0"
-    chokidar: "npm:^6.0.0"
     confbox: "npm:^0.3.2"
-    local-pkg: "npm:^2.0.0"
-    magic-string: "npm:^1.4.5"
-    mlly: "npm:^1.8.2"
-    muggle-string: "npm:^1.0.6"
     nostics: "npm:^1.4.0"
     pathe: "npm:^2.0.3"
     picomatch: "npm:^4.0.7"
-    scule: "npm:^1.3.0"
     tinyglobby: "npm:^0.2.17"
     unplugin: "npm:^3.7.0"
-    unplugin-utils: "npm:^0.3.2"
   peerDependencies:
     "@pinia/colada": ^2.0.2
     "@vue/compiler-sfc": ^3.5.34 || ^3.6.0-0 || ^4.0.0-0
@@ -10767,7 +10766,7 @@ __metadata:
       optional: true
     vite:
       optional: true
-  checksum: 10c0/70b821cd1a4d65c259884d68caa362f1e7f05e39b64aac210d2de315be5e45e5eac0b69c0046ed97fe4c6fa043deed61d45e6c66d89c45841cce3d659ea1670b
+  checksum: 10c0/75d53dfc723c9ef9276e75332a89b02371d963ec61d87e6537fe1652b5c09e83e5a5af07f3629a1bcebe623c3c4bf9862c1e3bc6a6c4998a9054976103674375
   languageName: node
   linkType: hard
 
@@ -10821,21 +10820,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue@npm:^3.5.47":
-  version: 3.5.47
-  resolution: "vue@npm:3.5.47"
+"vue@npm:^3.5.48":
+  version: 3.5.48
+  resolution: "vue@npm:3.5.48"
   dependencies:
-    "@vue/compiler-dom": "npm:3.5.47"
-    "@vue/compiler-sfc": "npm:3.5.47"
-    "@vue/runtime-dom": "npm:3.5.47"
-    "@vue/server-renderer": "npm:3.5.47"
-    "@vue/shared": "npm:3.5.47"
+    "@vue/compiler-dom": "npm:3.5.48"
+    "@vue/compiler-sfc": "npm:3.5.48"
+    "@vue/runtime-dom": "npm:3.5.48"
+    "@vue/server-renderer": "npm:3.5.48"
+    "@vue/shared": "npm:3.5.48"
   peerDependencies:
     typescript: "*"
   peerDependenciesMeta:
     typescript:
       optional: true
-  checksum: 10c0/ff7500ff88f2300b0efef5f7a5d0205c959b1155a9ad69152eb67095874590a0ebd68c4b2a562922308288255c4aea302e385788990b7f81b55551eae766ac9f
+  checksum: 10c0/017f00c165944d60b646616093f126685f20bb58b1e6ce7d444111256a04b5a0b79fe59145e7cb674cdac151689f908d48e1d81fbc4709cff5a5a884a10f3904
   languageName: node
   linkType: hard
 
