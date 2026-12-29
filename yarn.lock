@@ -2639,14 +2639,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@springfield/ham-radio-registry@npm:2.3.2":
-  version: 2.3.2
-  resolution: "@springfield/ham-radio-registry@npm:2.3.2"
+"@springfield/ham-radio-registry@npm:2.4.1":
+  version: 2.4.1
+  resolution: "@springfield/ham-radio-registry@npm:2.4.1"
   dependencies:
-    "@springfield/ham-radio-api": "npm:^18.9.1"
+    "@springfield/ham-radio-api": "npm:^18.12.0"
     "@springfield/ham-radio-utils": "npm:^4.25.0"
     loglayer: "npm:^9.4.0"
-  checksum: 10c0/de5ca0c048c61da7f1841cc7f3155e3b5ff1891f56ac1120e62f13384260582679eff7f88a26a580653051188d6b3f8629ff1998c916bb7a34d40f5bc619e008
+  checksum: 10c0/f8bafd14e3f89451c73ccd28f551812893e78ac20ac905bd7c1e4ddb5a89eda28cfa662bba9f29ad0c618d417fd28bef5b49f6812110e46157d8e7e39da21ed6
   languageName: node
   linkType: hard
 
@@ -2658,7 +2658,7 @@ __metadata:
     "@nuxt/ui": "npm:4.13.3"
     "@springfield/ham-radio-api": "npm:^18.13.0"
     "@springfield/ham-radio-driver": "npm:^3.10.1"
-    "@springfield/ham-radio-registry": "npm:2.3.2"
+    "@springfield/ham-radio-registry": "npm:2.4.1"
     "@springfield/ham-radio-utils": "npm:^4.29.0"
     "@springfield/radio-module-baofeng": "npm:^3.1.0"
     "@tanstack/vue-virtual": "npm:^3.14.3"

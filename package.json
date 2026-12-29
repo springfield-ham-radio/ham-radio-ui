@@ -36,7 +36,7 @@
     "@nuxt/ui": "4.13.3",
     "@springfield/ham-radio-api": "^18.13.0",
     "@springfield/ham-radio-driver": "^3.10.1",
-    "@springfield/ham-radio-registry": "2.3.2",
+    "@springfield/ham-radio-registry": "2.4.1",
     "@springfield/ham-radio-utils": "^4.29.0",
     "@tanstack/vue-virtual": "^3.14.3",
     "@tauri-apps/api": "^2.13.0",
