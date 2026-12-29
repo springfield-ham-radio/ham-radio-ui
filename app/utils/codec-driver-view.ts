@@ -378,7 +378,14 @@ function buildStructFieldRows(input: {
       decoded:
         record === null ? input.emptyLabel : formatDriverFieldValue({ value, field, slot, frequencyIds }),
       rawHex: input.contents
-        ? formatCodecFieldHex(input.contents, input.struct, input.index, slot, input.memoryConfig)
+        ? formatCodecFieldHex(
+            input.contents,
+            input.struct,
+            input.index,
+            slot,
+            input.memoryConfig,
+            Boolean(input.memoryMap.pageTable),
+          )
         : '',
       reserved,
       section: input.struct.id,

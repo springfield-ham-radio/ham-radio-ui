@@ -1,0 +1,93 @@
+{
+  "version": "1.0.0",
+  "description": "DM-32UV channel records (paged logical addresses)",
+  "pageTable": { "segment": "mainConfig", "pageSize": 4096, "tagOffset": 4095 },
+  "channelBindings": {
+    "records": "channels",
+    "receiveFrequency": "rxFreq",
+    "transmitFrequency": "txFreq",
+    "receiveTone": "rxTone",
+    "transmitTone": "txTone",
+    "nameField": "name"
+  },
+  "structs": [
+    {
+      "id": "channels",
+      "seek": "0x12010",
+      "count": 4000,
+      "stride": 48,
+      "firstGroup": { "size": 84, "pad": 48 },
+      "groupSize": 85,
+      "groupPad": 16,
+      "countFrom": "0x12000",
+      "emptyWhen": { "offset": 19, "equals": [0, 255] },
+      "fields": [
+        { "id": "name", "type": "u8", "value": { "kind": "ascii", "length": 16 } },
+        { "id": "rxFreq", "type": "u8", "value": { "kind": "lbcd", "length": 4, "scale": 10 } },
+        { "id": "txFreq", "type": "u8", "value": { "kind": "lbcd", "length": 4, "scale": 10 } },
+        {
+          "id": "channelMode",
+          "type": "bits",
+          "width": 4,
+          "value": { "kind": "enum", "values": ["Analog", "Digital", "Fixed Analog", "Fixed Digital"] },
+          "ui": { "group": "channel", "label": "Mode", "widget": "select", "writable": false }
+        },
+        {
+          "id": "txForbid",
+          "type": "bits",
+          "width": 1,
+          "value": { "kind": "boolean" },
+          "ui": { "group": "channel", "label": "TX Inhibit", "widget": "switch", "writable": false }
+        },
+        {
+          "id": "powerLevel",
+          "type": "bits",
+          "width": 2,
+          "value": { "kind": "enum", "values": ["Low", "Medium", "High"] },
+          "ui": { "group": "channel", "label": "Power", "widget": "select", "writable": false }
+        },
+        { "id": "_modePad", "type": "bits", "width": 1, "reserved": true },
+        {
+          "id": "bandwidth",
+          "type": "bits",
+          "width": 1,
+          "value": { "kind": "enum", "values": ["12.5 kHz", "25 kHz"] },
+          "ui": { "group": "channel", "label": "Bandwidth", "widget": "select", "writable": false }
+        },
+        { "id": "_bwPad", "type": "bits", "width": 7, "reserved": true },
+        { "id": "_mid", "type": "u8", "reserved": true, "value": { "kind": "bbcd", "length": 3 } },
+        { "id": "_tsPad", "type": "bits", "width": 3, "reserved": true },
+        {
+          "id": "timeslot",
+          "type": "bits",
+          "width": 1,
+          "value": { "kind": "enum", "values": ["TS1", "TS2"] },
+          "ui": {
+            "group": "channel",
+            "label": "Timeslot",
+            "widget": "select",
+            "writable": false,
+            "description": "DMR channels only"
+          }
+        },
+        {
+          "id": "colorCode",
+          "type": "bits",
+          "width": 4,
+          "value": { "kind": "integer", "min": 0, "max": 15 },
+          "ui": {
+            "group": "channel",
+            "label": "Color Code",
+            "widget": "integer",
+            "writable": false,
+            "description": "DMR channels only"
+          }
+        },
+        { "id": "_preTone", "type": "u8", "reserved": true, "value": { "kind": "bbcd", "length": 3 } },
+        { "id": "rxTone", "type": "u16", "value": { "kind": "bcd-tone" } },
+        { "id": "txTone", "type": "u16", "value": { "kind": "bcd-tone" } },
+        { "id": "_tail", "type": "u8", "reserved": true, "value": { "kind": "bbcd", "length": 11 } }
+      ]
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import { hydrateRadioConfigFromDocuments } from '../../app/utils/radio-catalog-d
 
 const fixtureRoot = join(dirname(fileURLToPath(import.meta.url)), '../fixtures/baofeng');
 const config = JSON.parse(readFileSync(join(fixtureRoot, 'baofeng-dm32uv.json'), 'utf8'));
+const dm32ChannelMap = JSON.parse(readFileSync(join(fixtureRoot, 'dm32uv-channels.json'), 'utf8'));
 
 const ascii = (text: string) => [...text].map((character) => character.charCodeAt(0));
 const hexKey = (bytes: Uint8Array | number[]) => Buffer.from(bytes).toString('hex');
@@ -190,13 +191,14 @@ describe('Baofeng DM-32UV read-only config', () => {
   });
 
   it('hydrateRadioConfigFromDocuments accepts the fixture', () => {
-    const radio = hydrateRadioConfigFromDocuments(config);
+    const radio = hydrateRadioConfigFromDocuments(config, { './dm32uv-channels.json': dm32ChannelMap });
     expect(radio.id.model).toBe('baofeng-dm32uv');
     expect(radio.writeMemory).toEqual([]);
+    expect(radio.codec).toEqual({ type: 'memoryMap' });
   });
 
   it('driverWriteSupport returns read-only', () => {
-    const radio = hydrateRadioConfigFromDocuments(config);
+    const radio = hydrateRadioConfigFromDocuments(config, { './dm32uv-channels.json': dm32ChannelMap });
     expect(driverWriteSupport(radio)).toEqual({ supported: false, reason: 'read-only' });
   });
 });

@@ -101,7 +101,7 @@ describe('codec-display', () => {
       expect(described.structs[0]?.id).toBe('channels');
       expect(described.structs[0]?.role).toBe('records');
       expect(described.structs[0]?.span).toEqual({ start: 0, end: 2047 });
-      expect(described.structs[0]?.notes).toContain('Empty when first byte is 0xFF');
+      expect(described.structs[0]?.notes).toContain('Empty when byte at offset 0 is 0xFF');
       expect(described.structs[1]?.role).toBe('names');
       expect(described.structs[1]?.span.start).toBe(0x1000);
     });
