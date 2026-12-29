@@ -191,14 +191,14 @@ describe('Baofeng DM-32UV read-only config', () => {
   });
 
   it('hydrateRadioConfigFromDocuments accepts the fixture', () => {
-    const radio = hydrateRadioConfigFromDocuments(config, { './dm32uv-channels.json': dm32ChannelMap });
+    const radio = hydrateRadioConfigFromDocuments(config, { '../src/shared/memory-maps/dm32uv-channels.json': dm32ChannelMap });
     expect(radio.id.model).toBe('baofeng-dm32uv');
     expect(radio.writeMemory).toEqual([]);
     expect(radio.codec).toEqual({ type: 'memoryMap' });
   });
 
   it('driverWriteSupport returns read-only', () => {
-    const radio = hydrateRadioConfigFromDocuments(config, { './dm32uv-channels.json': dm32ChannelMap });
+    const radio = hydrateRadioConfigFromDocuments(config, { '../src/shared/memory-maps/dm32uv-channels.json': dm32ChannelMap });
     expect(driverWriteSupport(radio)).toEqual({ supported: false, reason: 'read-only' });
   });
 });

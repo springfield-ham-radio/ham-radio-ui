@@ -92,7 +92,7 @@ function fieldByteLength(field: RadioMemoryMapField): number {
     return field.value.length;
   }
 
-  if (field.value?.kind === 'tone' || field.value?.kind === 'bcd-tone') {
+  if (field.value?.kind === 'tone') {
     return 2;
   }
 
@@ -278,25 +278,18 @@ function bindingRoles(bindings: RadioMemoryMapChannelBindings | undefined): Map<
   return roles;
 }
 
-function formatEmptyWhenEquals(equals: number | number[]): string {
-  const values = Array.isArray(equals) ? equals : [equals];
-
-  return values
-    .map((value) => `0x${value.toString(16).toUpperCase().padStart(2, '0')}`)
-    .join(Array.isArray(equals) ? ' or ' : '');
+function formatEmptyByte(value: number): string {
+  return `0x${value.toString(16).toUpperCase().padStart(2, '0')}`;
 }
 
 function structNotes(struct: RadioMemoryMapStruct): string[] {
   const notes: string[] = [];
 
   if (struct.emptyWhen) {
-    const offset = struct.emptyWhen.offset ?? 0;
-    const equalsText = formatEmptyWhenEquals(struct.emptyWhen.equals);
-    notes.push(
-      offset === 0
-        ? `Empty when byte at offset 0 is ${equalsText}`
-        : `Empty when byte at offset ${offset} is ${equalsText}`,
-    );
+    const { offset, equals } = struct.emptyWhen;
+    const where = offset === undefined ? 'first byte' : `byte +${offset}`;
+    const values = Array.isArray(equals) ? equals.map(formatEmptyByte).join(' or ') : formatEmptyByte(equals);
+    notes.push(`Empty when ${where} is ${values}`);
   }
 
   if (struct.clearEmpty) {
@@ -319,7 +312,7 @@ export function describeMemoryMap(memoryMap: RadioMemoryMap): CodecMemoryMapView
   return {
     version: memoryMap.version,
     description: memoryMap.description,
-    paged: memoryMap.pageTable !== undefined,
+    ...(memoryMap.pageTable ? { paged: true } : {}),
     structs: (memoryMap.structs ?? []).map((struct) => {
       const layout = layoutStructFields(struct.fields);
 

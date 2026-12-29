@@ -90,7 +90,7 @@ const byteCells = computed(() =>
     ? recordByteCells({
         struct: selectedStruct.value,
         copyIndex: copyIndex.value,
-        contents: props.contents,
+        contents: props.memoryMap.pageTable ? undefined : props.contents,
         memoryConfig: props.memoryConfig,
         selectedFieldId: selectedFieldId.value,
         linkedFieldId: hoveredFieldId.value,
