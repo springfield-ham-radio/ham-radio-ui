@@ -6,8 +6,8 @@
     "manufacturer": "Baofeng"
   },
   "version": "1.0.0",
-  "minApiVersion": "18.8.0",
-  "description": "DM-32UV read-only raw backup of the codeplug area 0x001000-0x0C8FFF (819,200 bytes). No channel decode and no write support.",
+  "minApiVersion": "18.14.0",
+  "description": "DM-32UV read-only backup of the codeplug area 0x001000-0x0C8FFF (819,200 bytes) with read-only memory channel decode. No write support.",
   "readMessage": {
     "title": "Use a non-CH340 programming cable",
     "body": "The DM-32UV protocol has no checksums. CH340 USB-serial cables can flip bits and silently corrupt the backup. Use an FTDI cable (Prolific PL2303 and CP2102 are also reported to work) on the K1 jack, with the radio powered on. The USB-C port on the battery is for charging only.",
@@ -24,6 +24,8 @@
     "settingsSchema": { "type": "object", "properties": {} },
     "channelSchema": { "type": "object", "properties": {} }
   },
+  "memoryMap": { "$ref": "../src/shared/memory-maps/dm32uv-channels.json" },
+  "codec": { "type": "memoryMap" },
   "serialConfig": {
     "baudRate": 115200,
     "dataBits": 8,
@@ -60,10 +62,10 @@
     { "description": "PASSSTA", "send": ["P", "A", "S", "S", "S", "T", "A"], "expect": { "bytes": 3 }, "delay": 50 },
     { "description": "SYSINFO", "send": ["S", "Y", "S", "I", "N", "F", "O"], "expect": "0x06", "delay": 10 },
     {
-      "description": "V-frame 0x01: firmware version (16-character string)",
+      "description": "V-frame 0x01: firmware version",
       "send": ["V", "0x00", "0x00", "0x00", "0x01"],
-      "expect": { "bytes": 19 },
-      "extract": { "firmwareVersion": { "offset": 3, "type": "ascii", "trim": "nul" } }
+      "expect": ["V", "0x01", "$length", "$data"],
+      "extract": { "firmwareVersion": { "offset": 0, "type": "ascii", "trim": "nul" } }
     },
     {
       "description": "V-frame 0x0A: main config range must be 0x001000-0x0C8FFF",

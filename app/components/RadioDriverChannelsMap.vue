@@ -72,7 +72,7 @@ const strips = computed(() =>
     cells: recordByteCells({
       struct,
       copyIndex: recordIndex.value,
-      contents: props.contents,
+      contents: props.memoryMap.pageTable ? undefined : props.contents,
       memoryConfig: props.memoryConfig,
       selectedFieldId: selected.value?.structId === struct.id ? selected.value.fieldId : undefined,
       linkedFieldId: hovered.value?.structId === struct.id ? hovered.value.fieldId : undefined,

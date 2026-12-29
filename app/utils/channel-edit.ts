@@ -200,7 +200,13 @@ export function memoryMapSupportsInvertedDcs(memoryMap: RadioMemoryMap | undefin
 
   for (const struct of memoryMap.structs) {
     for (const field of struct.fields) {
-      if (field.value?.kind === 'tone' && field.value.reverseOffset !== undefined) {
+      const kind = field.value?.kind;
+
+      if (kind === 'bcd-tone') {
+        return true;
+      }
+
+      if (kind === 'tone' && field.value.reverseOffset !== undefined) {
         return true;
       }
     }

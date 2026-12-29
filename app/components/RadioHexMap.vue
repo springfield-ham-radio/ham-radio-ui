@@ -383,7 +383,7 @@ const BIT_INDEXES = [7, 6, 5, 4, 3, 2, 1, 0];
                   <td class="py-1 pr-3 font-mono tabular-nums">
                     {{
                       contents
-                        ? formatCodecFieldHex(contents, selectedStruct, instanceIndex, slot, memoryConfig)
+                        ? formatCodecFieldHex(contents, selectedStruct, instanceIndex, slot, memoryConfig, described.paged)
                         : slot.typeLabel
                     }}
                   </td>

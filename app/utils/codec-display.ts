@@ -64,6 +64,8 @@ export interface CodecByteHit {
 export interface CodecMemoryMapView {
   version?: string;
   description?: string;
+  /** True when the map uses `pageTable` (logical addresses do not map into a raw backup). */
+  paged?: boolean;
   structs: CodecStructView[];
 }
 
@@ -112,8 +114,8 @@ function fieldTypeLabel(field: RadioMemoryMapField): string {
     return `${field.value.kind}×${field.value.length}`;
   }
 
-  if (field.value?.kind === 'tone') {
-    return 'tone';
+  if (field.value?.kind === 'tone' || field.value?.kind === 'bcd-tone') {
+    return field.value.kind;
   }
 
   return field.type;
@@ -276,11 +278,18 @@ function bindingRoles(bindings: RadioMemoryMapChannelBindings | undefined): Map<
   return roles;
 }
 
+function formatEmptyByte(value: number): string {
+  return `0x${value.toString(16).toUpperCase().padStart(2, '0')}`;
+}
+
 function structNotes(struct: RadioMemoryMapStruct): string[] {
   const notes: string[] = [];
 
   if (struct.emptyWhen) {
-    notes.push(`Empty when first byte is 0x${struct.emptyWhen.equals.toString(16).toUpperCase().padStart(2, '0')}`);
+    const { offset, equals } = struct.emptyWhen;
+    const where = offset === undefined ? 'first byte' : `byte +${offset}`;
+    const values = Array.isArray(equals) ? equals.map(formatEmptyByte).join(' or ') : formatEmptyByte(equals);
+    notes.push(`Empty when ${where} is ${values}`);
   }
 
   if (struct.clearEmpty) {
@@ -303,6 +312,7 @@ export function describeMemoryMap(memoryMap: RadioMemoryMap): CodecMemoryMapView
   return {
     version: memoryMap.version,
     description: memoryMap.description,
+    ...(memoryMap.pageTable ? { paged: true } : {}),
     structs: (memoryMap.structs ?? []).map((struct) => {
       const layout = layoutStructFields(struct.fields);
 
@@ -376,11 +386,14 @@ export function filterMemoryMap(memoryMap: RadioMemoryMap, scope: MemoryMapScope
     return scope === 'channels' ? isChannel : !isChannel;
   });
 
+  const pageTable = memoryMap.pageTable ? { pageTable: memoryMap.pageTable } : {};
+
   if (scope === 'channels') {
     return {
       version: memoryMap.version,
       description: memoryMap.description,
       structs,
+      ...pageTable,
       ...(memoryMap.channelBindings ? { channelBindings: memoryMap.channelBindings } : {}),
     };
   }
@@ -389,6 +402,7 @@ export function filterMemoryMap(memoryMap: RadioMemoryMap, scope: MemoryMapScope
     version: memoryMap.version,
     description: memoryMap.description,
     structs,
+    ...pageTable,
     ...(memoryMap.groups ? { groups: memoryMap.groups } : {}),
     ...(memoryMap.profiles ? { profiles: memoryMap.profiles } : {}),
   };
@@ -493,6 +507,10 @@ export function collectCodecByteHits(
   bufferLength: number,
   memoryConfig?: RadioMemoryConfig,
 ): Map<number, CodecByteHit[]> {
+  if (view.paged) {
+    return new Map();
+  }
+
   const hits = new Map<number, CodecByteHit[]>();
 
   for (const struct of view.structs) {
@@ -552,7 +570,7 @@ export function codecSelectionOffsets(
   const instance: number[] = [];
   const field: number[] = [];
 
-  if (!struct) {
+  if (!struct || view.paged) {
     return { instance, field };
   }
 
@@ -679,12 +697,18 @@ export function formatCodecFieldHex(
   instanceIndex: number,
   slot: CodecFieldSlot,
   memoryConfig?: RadioMemoryConfig,
+  paged = false,
 ): string {
   const base = codecStructInstanceAddress(struct, instanceIndex);
   const size = Math.max(slot.size, 1);
   const bytes: string[] = [];
 
   for (let byteIndex = 0; byteIndex < size; byteIndex += 1) {
+    if (paged) {
+      bytes.push('??');
+      continue;
+    }
+
     const offset = toBufferOffset(base + slot.offset + byteIndex, contents.length, memoryConfig);
 
     if (offset === undefined) {
