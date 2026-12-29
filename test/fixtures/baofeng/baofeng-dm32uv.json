@@ -1,0 +1,98 @@
+{
+  "$schema": "https://springfield-ham-radio.com/schemas/radio-config-v1.json",
+  "id": {
+    "model": "baofeng-dm32uv",
+    "name": "Baofeng DM-32UV",
+    "manufacturer": "Baofeng"
+  },
+  "version": "1.0.0",
+  "minApiVersion": "18.8.0",
+  "description": "DM-32UV read-only raw backup of the codeplug area 0x001000-0x0C8FFF (819,200 bytes). No channel decode and no write support.",
+  "readMessage": {
+    "title": "Use a non-CH340 programming cable",
+    "body": "The DM-32UV protocol has no checksums. CH340 USB-serial cables can flip bits and silently corrupt the backup. Use an FTDI cable (Prolific PL2303 and CP2102 are also reported to work) on the K1 jack, with the radio powered on. The USB-C port on the battery is for charging only.",
+    "severity": "warning"
+  },
+  "capabilities": {
+    "memoryRead": true,
+    "memoryWrite": false,
+    "channelProgramming": false,
+    "settingsProgramming": false
+  },
+  "settingsSchema": {
+    "model": "baofeng-dm32uv",
+    "settingsSchema": { "type": "object", "properties": {} },
+    "channelSchema": { "type": "object", "properties": {} }
+  },
+  "serialConfig": {
+    "baudRate": 115200,
+    "dataBits": 8,
+    "stopBits": 1,
+    "parity": "none",
+    "rtscts": false,
+    "dtr": true,
+    "rts": true
+  },
+  "memoryConfig": {
+    "chunkSize": 4096,
+    "addressSize": 3,
+    "addressEndianness": "little",
+    "segments": {
+      "mainConfig": { "startAddress": 4096, "endAddress": 823295 }
+    }
+  },
+  "firmware": {
+    "variable": "firmwareVersion",
+    "label": "Firmware",
+    "match": { "prefix": "DM32." },
+    "onMismatch": { "read": "warn", "write": "refuse" }
+  },
+  "readMemory": [
+    { "description": "Settle after opening the port", "setBaudRate": 115200, "delay": 500 },
+    {
+      "description": "PSEARCH",
+      "send": ["P", "S", "E", "A", "R", "C", "H"],
+      "expect": ["0x06", "D", "P", "5", "7", "0", "U", "V"],
+      "timeout": 2000,
+      "delay": 50,
+      "retry": { "attempts": 5, "delayMs": 200, "on": ["timeout", "mismatch"] }
+    },
+    { "description": "PASSSTA", "send": ["P", "A", "S", "S", "S", "T", "A"], "expect": { "bytes": 3 }, "delay": 50 },
+    { "description": "SYSINFO", "send": ["S", "Y", "S", "I", "N", "F", "O"], "expect": "0x06", "delay": 10 },
+    {
+      "description": "V-frame 0x01: firmware version (14-character string)",
+      "send": ["V", "0x00", "0x00", "0x00", "0x01"],
+      "expect": { "bytes": 17 },
+      "extract": { "firmwareVersion": { "offset": 3, "type": "ascii", "trim": "nul" } }
+    },
+    {
+      "description": "V-frame 0x0A: main config range must be 0x001000-0x0C8FFF",
+      "send": ["V", "0x00", "0x00", "0x00", "0x0A"],
+      "expect": ["V", "0x0A", "0x08", "0x00", "0x10", "0x00", "0x00", "0xFF", "0x8F", "0x0C", "0x00"]
+    },
+    {
+      "description": "V-frame 0x0F: contacts range (ignored)",
+      "send": ["V", "0x00", "0x00", "0x00", "0x0F"],
+      "expect": { "bytes": 11 }
+    },
+    {
+      "description": "Enter programming mode",
+      "send": ["0xFF", "0xFF", "0xFF", "0xFF", "0x0C", "P", "R", "O", "G", "R", "A", "M"],
+      "expect": "0x06",
+      "delay": 10
+    },
+    { "description": "Mode 0x02", "send": ["0x02"], "expect": { "bytes": 8 }, "delay": 10 },
+    { "description": "ACK", "send": ["0x06"], "expect": "0x06", "delay": 10 },
+    {
+      "description": "Read main config in 4 KiB blocks",
+      "read": {
+        "segments": ["mainConfig"],
+        "send": ["R", "$address:u24le", "$length:u16le"],
+        "expect": ["W", "$address:u24le", "0x00", "0x10", "$data"],
+        "timeout": 5000,
+        "delay": 5
+      }
+    }
+  ],
+  "writeMemory": []
+}
