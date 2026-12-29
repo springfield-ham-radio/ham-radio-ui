@@ -174,6 +174,7 @@ describe('Baofeng DM-32UV read-only config', () => {
       /Invalid response pattern/,
     );
 
+    expect(hexKey(driver.port.writes.at(-1) ?? [])).toBe('560000000a');
     expect(driver.port.writes.some((frame) => frame[0] === 0xff)).toBe(false);
     expect(driver.port.writes.some((frame) => frame[0] === 0x52)).toBe(false);
   });
