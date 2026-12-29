@@ -69,7 +69,7 @@ class Dm32MockPort extends EventEmitter {
     }
 
     if (key === '5600000001') {
-      return [0x56, 0x01, 0x0e, ...ascii('DM32.01.01.046')];
+      return [0x56, 0x01, 0x10, ...ascii('DM32.NRFB.01.050')];
     }
 
     if (key === '560000000a') {
@@ -155,10 +155,10 @@ describe('Baofeng DM-32UV read-only config', () => {
     expect(driver.port.writes.some((frame) => frame[0] === 0x57)).toBe(false);
 
     const session = driver.getLastSessionInfo();
-    expect(session?.extracts?.firmwareVersion).toBe('DM32.01.01.046');
+    expect(session?.extracts?.firmwareVersion).toBe('DM32.NRFB.01.050');
     expect(session?.firmware).toMatchObject({
       variable: 'firmwareVersion',
-      value: 'DM32.01.01.046',
+      value: 'DM32.NRFB.01.050',
       matched: true,
       action: 'pass',
     });

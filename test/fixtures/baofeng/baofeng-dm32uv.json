@@ -60,9 +60,9 @@
     { "description": "PASSSTA", "send": ["P", "A", "S", "S", "S", "T", "A"], "expect": { "bytes": 3 }, "delay": 50 },
     { "description": "SYSINFO", "send": ["S", "Y", "S", "I", "N", "F", "O"], "expect": "0x06", "delay": 10 },
     {
-      "description": "V-frame 0x01: firmware version (14-character string)",
+      "description": "V-frame 0x01: firmware version (16-character string)",
       "send": ["V", "0x00", "0x00", "0x00", "0x01"],
-      "expect": { "bytes": 17 },
+      "expect": { "bytes": 19 },
       "extract": { "firmwareVersion": { "offset": 3, "type": "ascii", "trim": "nul" } }
     },
     {
