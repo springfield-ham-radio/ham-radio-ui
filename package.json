@@ -79,7 +79,7 @@
     "@springfield/ham-radio-api": "^18.10.0",
     "esbuild@npm:^0.27.0": "0.28.2",
     "glob": "14.0.3",
-    "minimatch": "11.0.3",
+    "minimatch": "11.0.31",
     "vite": "^8.4.4"
   },
   "packageManager": "yarn@4.18.0"
