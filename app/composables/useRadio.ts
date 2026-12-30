@@ -423,6 +423,8 @@ export function useRadio() {
       patchSession(cardId.value, { program: value });
     },
   });
+  /** Baseline of the last image loaded into the open card; edits leave it alone. */
+  const loadedProgram = computed(() => readSession(cardId.value)?.loadedProgram);
   const comparison = computed(() => comparisonForSession(readSession(cardId.value)));
   /** Program the open card is compared with. Radio image when this session has one, otherwise the loaded memory. */
   const comparisonBaseline = computed(() => comparison.value.program);
@@ -2497,6 +2499,7 @@ export function useRadio() {
       toNumber,
       capacity,
       capacityRefusal,
+      memoryMap,
     );
 
     if (result.refused) {
@@ -2555,6 +2558,7 @@ export function useRadio() {
       toNumber,
       capacity,
       capacityRefusal,
+      memoryMap,
     );
 
     if (result.refused) {
@@ -3760,6 +3764,7 @@ export function useRadio() {
     channels,
     program,
     comparisonBaseline,
+    loadedProgram,
     comparisonSource,
     settingsMemoryMap,
     activeRadioId,

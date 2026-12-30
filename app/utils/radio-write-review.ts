@@ -11,9 +11,9 @@ import { RadioToneType } from '@springfield/ham-radio-api';
 import {
   collectChannelMemoryMapUiFields,
   formatMemoryMapFieldValue,
+  memoryMapChannelDisplayLabel,
   type RadioMemoryMapUiField,
 } from '@springfield/ham-radio-utils';
-import { memoryMapChannelDisplayLabel } from '@springfield/ham-radio-utils';
 import { duplexFromFrequencies, formatFrequencyMHz } from '~/utils/channel-edit';
 import { formatRadioToneDisplay } from '~/utils/tone-display';
 import {

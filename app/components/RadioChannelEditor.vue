@@ -340,16 +340,17 @@ function updateSlotNumber(value: number | undefined | null): void {
     return;
   }
 
-  slotNumber.value = value - displayOffset.value;
+  const index = value - displayOffset.value;
+  slotNumber.value = index;
 
-  if (pendingSlotMove.value !== undefined && value !== pendingSlotMove.value) {
+  if (pendingSlotMove.value !== undefined && index !== pendingSlotMove.value) {
     pendingSlotMove.value = undefined;
   }
 
   if (isCreate.value && draftChannel.value) {
     draftChannel.value = {
       ...draftChannel.value,
-      channelNumber: value,
+      channelNumber: index,
     };
   }
 }

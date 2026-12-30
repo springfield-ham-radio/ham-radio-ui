@@ -1,6 +1,9 @@
 export interface RadioMemorySearchRow {
   channelNumber: number;
   slotLabel?: string;
+  /** Replaces the internal 0-based number in the haystack when the radio numbers slots differently. */
+  memorySlotLabel?: string;
+  zoneLabel?: string;
   name: string;
   transmit: string;
   receive: string;
@@ -13,9 +16,10 @@ export interface RadioMemorySearchRow {
 
 function searchHaystack(row: RadioMemorySearchRow): string {
   return [
-    String(row.channelNumber),
+    row.memorySlotLabel ?? String(row.channelNumber),
     row.slotLabel ?? '',
     row.name,
+    row.zoneLabel ?? '',
     row.transmit,
     row.receive,
     row.band,

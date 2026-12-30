@@ -36,10 +36,7 @@ import { matchesRadioMemorySearch } from '~/utils/radio-memory-search';
 import { memoryMapChannelDisplayLabel } from '~/utils/ham-radio-utils-shim';
 import {
   applyZoneFilterToRows,
-  parseZoneFilterValue,
-  programmedChannelNumbers,
   ZONE_FILTER_ALL,
-  zoneFilterNarrowsTable,
   zoneFilterSelectItems,
   type ZoneFilterValue,
 } from '~/utils/radio-zone-filter';
@@ -162,6 +159,7 @@ const {
   menuCaptureActive,
   firmwareWarnReadOnly,
   firmwareWarnReadOnlyMessage,
+  loadedProgram,
 } = useRadio();
 const { radioById } = useSavedRadios();
 const {
@@ -589,7 +587,10 @@ function toDisplayChannel(
   return {
     ...channel,
     ...(channelDisplayOffset.value > 0
-      ? { slotLabel: formatChannelSlotDisplay(channel.channelNumber) }
+      ? {
+          slotLabel: formatChannelSlotDisplay(channel.channelNumber),
+          memorySlotLabel: formatChannelSlotDisplay(channel.channelNumber),
+        }
       : {}),
     privilegeWarning: baselineOnly
       ? undefined
@@ -655,58 +656,43 @@ const channelSearch = shallowRef('');
 const zoneFilterByCardId = useState<Record<string, ZoneFilterValue>>('radio-channels-zone-filter', () => ({}));
 const warningsOnlyByCardId = useState<Record<string, boolean>>('radio-channels-warnings-only', () => ({}));
 const activeCardIdForUi = computed(() => injectedCardId?.value ?? focusedCardId.value ?? '');
+const zoneFilterItems = computed(() =>
+  zoneFilterSelectItems(
+    program.value?.zones ?? [],
+    (program.value?.channels ?? []).map((channel) => channel.channelNumber),
+  ),
+);
 const channelZoneFilter = computed<ZoneFilterValue>({
   get: () => {
-    const id = activeCardIdForUi.value;
+    const value = zoneFilterByCardId.value[activeCardIdForUi.value] ?? ZONE_FILTER_ALL;
 
-    return id ? (zoneFilterByCardId.value[id] ?? ZONE_FILTER_ALL) : ZONE_FILTER_ALL;
+    return zoneFilterItems.value.some((item) => item.value === value) ? value : ZONE_FILTER_ALL;
   },
   set: (value: ZoneFilterValue) => {
-    const id = activeCardIdForUi.value;
-
-    if (!id) {
-      return;
-    }
-
-    zoneFilterByCardId.value = { ...zoneFilterByCardId.value, [id]: value };
+    zoneFilterByCardId.value = { ...zoneFilterByCardId.value, [activeCardIdForUi.value]: value };
   },
 });
 
-watch(memory, () => {
-  const id = activeCardIdForUi.value;
-
-  if (id && zoneFilterByCardId.value[id] && zoneFilterByCardId.value[id] !== ZONE_FILTER_ALL) {
-    zoneFilterByCardId.value = { ...zoneFilterByCardId.value, [id]: ZONE_FILTER_ALL };
+watch(loadedProgram, () => {
+  if (zoneFilterByCardId.value[activeCardIdForUi.value] !== undefined) {
+    zoneFilterByCardId.value = { ...zoneFilterByCardId.value, [activeCardIdForUi.value]: ZONE_FILTER_ALL };
   }
 });
 
 const showZoneFilterUi = computed(() => (program.value?.zones?.length ?? 0) > 0);
-const zoneFilterItems = computed(() =>
-  zoneFilterSelectItems(program.value?.zones ?? [], programmedChannelNumbers(program.value)),
-);
-const zoneTableFilterActive = computed(() =>
-  showZoneFilterUi.value ? zoneFilterNarrowsTable(parseZoneFilterValue(channelZoneFilter.value)) : false,
-);
+const zoneTableFilterActive = computed(() => channelZoneFilter.value !== ZONE_FILTER_ALL);
 
 const zoneScopedTableChannels = computed<DisplayChannelRow[]>(() => {
   const zones = program.value?.zones;
-  const base = tableChannels.value;
 
   if (!zones?.length) {
-    return base;
+    return tableChannels.value;
   }
 
-  return applyZoneFilterToRows(
-    base,
-    parseZoneFilterValue(channelZoneFilter.value),
-    zones,
-    settingsMemoryMap.value,
-  ).map((entry) => ({
+  return applyZoneFilterToRows(tableChannels.value, channelZoneFilter.value, zones).map((entry) => ({
     ...entry.row,
-    slotLabel:
-      entry.zonePosition !== undefined ? String(entry.zonePosition) : entry.row.slotLabel,
+    slotLabel: entry.zonePosition !== undefined ? String(entry.zonePosition) : entry.row.slotLabel,
     zoneLabel: entry.zoneLabel,
-    memorySlotLabel: entry.memorySlotLabel,
   }));
 });
 const warningsOnly = computed({
@@ -909,10 +895,8 @@ const selectedChannelNumbers = computed(() => {
 const selectedCount = computed(() => selectedChannelNumbers.value.length);
 
 const columns = computed<TableColumn<DisplayChannelRow>[]>(() => {
-  const zones = program.value?.zones ?? [];
-  const narrowZone = zones.length > 0 && zoneFilterNarrowsTable(parseZoneFilterValue(channelZoneFilter.value));
-  const showMemoryColumn = zones.length > 0 && narrowZone;
-  const showZoneColumn = zones.length > 0 && !narrowZone;
+  const showMemoryColumn = showZoneFilterUi.value && zoneTableFilterActive.value;
+  const showZoneColumn = showZoneFilterUi.value && !zoneTableFilterActive.value;
 
   const core: TableColumn<DisplayChannelRow>[] = [
     {
@@ -1710,6 +1694,7 @@ const movePreview = computed(() => {
     moveTargetSlot.value,
     radioChannelCapacity.value,
     hasMemoryMapSpecialChannels(settingsMemoryMap.value) ? 'specials-boundary' : 'default',
+    settingsMemoryMap.value,
   );
 });
 const movePreviewText = computed(() => {

@@ -739,6 +739,7 @@ export function moveProgrammedChannel(
   toNumber: number,
   capacity: number,
   capacityRefusal: ChannelMoveCapacityRefusal = 'default',
+  memoryMap?: RadioMemoryMap,
 ): ChannelReorder {
   if (
     fromNumber === toNumber ||
@@ -799,7 +800,7 @@ export function moveProgrammedChannel(
     slot += 1;
 
     if (slot >= capacity) {
-      const refused = channelMoveRefusal(toNumber, capacityRefusal);
+      const refused = channelMoveRefusal(toNumber, capacityRefusal, memoryMap);
 
       return {
         channels,
@@ -828,10 +829,11 @@ export function moveProgrammedChannel(
 function channelMoveRefusal(
   toNumber: number,
   capacityRefusal: ChannelMoveCapacityRefusal,
+  memoryMap?: RadioMemoryMap,
 ): string {
   return capacityRefusal === 'specials-boundary'
     ? 'Radio memory is full; no free slot after that position.'
-    : `No free memory slot after ${toNumber}. Clear a slot or choose another destination.`;
+    : `No free memory slot after ${memoryMapChannelDisplayLabel(memoryMap, toNumber)}. Clear a slot or choose another destination.`;
 }
 
 /**
@@ -847,6 +849,7 @@ export function moveProgrammedChannels(
   toNumber: number,
   capacity: number,
   capacityRefusal: ChannelMoveCapacityRefusal = 'default',
+  memoryMap?: RadioMemoryMap,
 ): ChannelReorder {
   const selectedNumbers = [...new Set(fromNumbers)]
     .filter((channelNumber) => Number.isInteger(channelNumber) && channelNumber >= 0 && channelNumber < capacity)
@@ -860,19 +863,19 @@ export function moveProgrammedChannels(
     return {
       channels,
       previousToNext: new Map(),
-      refused: channelMoveRefusal(toNumber, capacityRefusal),
+      refused: channelMoveRefusal(toNumber, capacityRefusal, memoryMap),
     };
   }
 
   if (selectedNumbers.length === 1) {
-    return moveProgrammedChannel(channels, selectedNumbers[0]!, toNumber, capacity, capacityRefusal);
+    return moveProgrammedChannel(channels, selectedNumbers[0]!, toNumber, capacity, capacityRefusal, memoryMap);
   }
 
   if (toNumber + selectedNumbers.length > capacity) {
     return {
       channels,
       previousToNext: new Map(),
-      refused: channelMoveRefusal(toNumber, capacityRefusal),
+      refused: channelMoveRefusal(toNumber, capacityRefusal, memoryMap),
     };
   }
 
@@ -905,7 +908,7 @@ export function moveProgrammedChannels(
       return {
         channels,
         previousToNext: new Map(),
-        refused: channelMoveRefusal(toNumber, capacityRefusal),
+        refused: channelMoveRefusal(toNumber, capacityRefusal, memoryMap),
       };
     }
 
@@ -916,7 +919,7 @@ export function moveProgrammedChannels(
     return {
       channels,
       previousToNext: new Map(),
-      refused: channelMoveRefusal(toNumber, capacityRefusal),
+      refused: channelMoveRefusal(toNumber, capacityRefusal, memoryMap),
     };
   }
 
