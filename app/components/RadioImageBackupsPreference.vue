@@ -285,7 +285,7 @@ const defaults = defaultRadioImageBackupSettings();
           <div class="min-w-0">
             <p class="text-sm font-medium text-highlighted">Saved backups</p>
             <p class="text-xs text-muted">
-              Restore loads an image into the open radio. Write it to the radio to put that image back.
+              Restore loads an image into the open radio. To put it back on the radio, write it afterward if the driver supports writing.
               File → Show Backups opens this folder.
             </p>
           </div>

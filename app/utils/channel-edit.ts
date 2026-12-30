@@ -11,7 +11,11 @@ import {
   RadioToneType,
 } from '@springfield/ham-radio-api';
 import type { RadioMemoryMapUiField } from '@springfield/ham-radio-utils';
-import { memoryMapChannelRecordCount, memoryMapRegularChannelCapacity } from '~/utils/ham-radio-utils-shim';
+import {
+  memoryMapChannelDisplayLabel,
+  memoryMapChannelRecordCount,
+  memoryMapRegularChannelCapacity,
+} from '~/utils/ham-radio-utils-shim';
 
 /** Encode derives these from frequencies/tones; do not seed them on a new channel. */
 const DERIVED_CHANNEL_SETTING_IDS = new Set([
@@ -518,7 +522,7 @@ export function assignLibraryChannelsToSlots(
   return programLibraryChannelsIntoSlots(sources, slots, memoryMap);
 }
 
-function formatOccupiedSlotGroups(slots: readonly number[]): string {
+function formatOccupiedSlotGroups(slots: readonly number[], memoryMap?: RadioMemoryMap): string {
   if (slots.length === 0) {
     return '';
   }
@@ -536,8 +540,9 @@ function formatOccupiedSlotGroups(slots: readonly number[]): string {
     groups.push({ start: slot, end: slot });
   }
 
+  const label = (index: number) => memoryMapChannelDisplayLabel(memoryMap, index);
   const parts = groups.map((group) =>
-    group.start === group.end ? String(group.start) : `${group.start} to ${group.end}`,
+    group.start === group.end ? label(group.start) : `${label(group.start)} to ${label(group.end)}`,
   );
 
   if (parts.length === 1) {
@@ -551,16 +556,16 @@ function formatOccupiedSlotGroups(slots: readonly number[]): string {
   return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
 }
 
-function formatMemorySlotLabel(slots: readonly number[]): string {
+function formatMemorySlotLabel(slots: readonly number[], memoryMap?: RadioMemoryMap): string {
   if (slots.length === 0) {
     return 'memory slots';
   }
 
   if (slots.length === 1) {
-    return `memory slot ${slots[0]}`;
+    return `memory slot ${memoryMapChannelDisplayLabel(memoryMap, slots[0]!)}`;
   }
 
-  return `memory slots ${formatOccupiedSlotGroups(slots)}`;
+  return `memory slots ${formatOccupiedSlotGroups(slots, memoryMap)}`;
 }
 
 /**
@@ -570,8 +575,9 @@ export function describeLibrarySlotAssignment(options: {
   radioName: string;
   sourceCount: number;
   slotNumbers: readonly number[];
+  memoryMap?: RadioMemoryMap;
 }): string {
-  const { radioName, sourceCount, slotNumbers } = options;
+  const { radioName, sourceCount, slotNumbers, memoryMap } = options;
 
   if (slotNumbers.length === 0) {
     return `There are no unused memory slots on ${radioName}.`;
@@ -583,7 +589,7 @@ export function describeLibrarySlotAssignment(options: {
   }
 
   const take = Math.min(sourceCount, slotNumbers.length);
-  const slotLabel = formatMemorySlotLabel(slotNumbers.slice(0, take));
+  const slotLabel = formatMemorySlotLabel(slotNumbers.slice(0, take), memoryMap);
 
   if (take < sourceCount) {
     return `Only ${slotNumbers.length} unused slots remain on ${radioName}. Add the first ${take} selected channels to ${slotLabel}? Write to the radio to apply the change on the device.`;

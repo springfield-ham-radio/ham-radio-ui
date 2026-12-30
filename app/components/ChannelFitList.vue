@@ -14,7 +14,7 @@ function rowSummary(row: AddToRadioValidationRow): string {
   const name = row.channel.name?.trim() || 'Unnamed';
   const tx = row.channel.transmitFrequency;
   const freq = tx !== undefined ? formatFrequencyMHz(tx) : '—';
-  return `Slot ${row.slotNumber} · ${name} · ${freq}`;
+  return `Slot ${row.slotLabel} · ${name} · ${freq}`;
 }
 </script>
 

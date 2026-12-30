@@ -33,6 +33,16 @@ import {
   programLibraryChannelsIntoSlots,
 } from '~/utils/channel-edit';
 import { matchesRadioMemorySearch } from '~/utils/radio-memory-search';
+import { memoryMapChannelDisplayLabel } from '~/utils/ham-radio-utils-shim';
+import {
+  applyZoneFilterToRows,
+  parseZoneFilterValue,
+  programmedChannelNumbers,
+  ZONE_FILTER_ALL,
+  zoneFilterNarrowsTable,
+  zoneFilterSelectItems,
+  type ZoneFilterValue,
+} from '~/utils/radio-zone-filter';
 import { copyTargetsExcludingCard, portableChannelsFromMemory } from '~/utils/radio-channel-copy';
 import { isSpecialChannelIndex } from '@springfield/ham-radio-utils';
 import {
@@ -181,9 +191,35 @@ interface DisplayChannelRow extends ChannelRow {
   changedColumnIds: string[];
   /** Filled in the baseline and empty in the editor. Shown so a clear or move-out stays visible. */
   baselineOnly: boolean;
+  zoneLabel?: string;
+  memorySlotLabel?: string;
 }
 
-const PLAIN_CHANNEL_COLUMNS = new Set(['drag', 'select', 'privilege', 'pending', 'actions']);
+const PLAIN_CHANNEL_COLUMNS = new Set(['drag', 'select', 'privilege', 'pending', 'actions', 'zone', 'memorySlot']);
+
+const channelDisplayOffset = computed(
+  () => settingsMemoryMap.value?.channelBindings?.displayNumberOffset ?? 0,
+);
+
+function formatChannelSlotDisplay(index: number): string {
+  return memoryMapChannelDisplayLabel(settingsMemoryMap.value, index);
+}
+
+function parseDisplaySlotInput(text: string): number | undefined {
+  const trimmed = text.trim();
+
+  if (!trimmed) {
+    return undefined;
+  }
+
+  const parsed = Number(trimmed);
+
+  if (!Number.isInteger(parsed)) {
+    return undefined;
+  }
+
+  return parsed - channelDisplayOffset.value;
+}
 
 function modelSupportsCat(model: string | undefined): boolean {
   if (!model) {
@@ -552,6 +588,9 @@ function toDisplayChannel(
 
   return {
     ...channel,
+    ...(channelDisplayOffset.value > 0
+      ? { slotLabel: formatChannelSlotDisplay(channel.channelNumber) }
+      : {}),
     privilegeWarning: baselineOnly
       ? undefined
       : getTransmitPrivilegeWarning(channel.transmitFrequencyHz, radioPrivilege.value),
@@ -613,8 +652,63 @@ const tableSlotKey = computed(() =>
 );
 
 const channelSearch = shallowRef('');
+const zoneFilterByCardId = useState<Record<string, ZoneFilterValue>>('radio-channels-zone-filter', () => ({}));
 const warningsOnlyByCardId = useState<Record<string, boolean>>('radio-channels-warnings-only', () => ({}));
 const activeCardIdForUi = computed(() => injectedCardId?.value ?? focusedCardId.value ?? '');
+const channelZoneFilter = computed<ZoneFilterValue>({
+  get: () => {
+    const id = activeCardIdForUi.value;
+
+    return id ? (zoneFilterByCardId.value[id] ?? ZONE_FILTER_ALL) : ZONE_FILTER_ALL;
+  },
+  set: (value: ZoneFilterValue) => {
+    const id = activeCardIdForUi.value;
+
+    if (!id) {
+      return;
+    }
+
+    zoneFilterByCardId.value = { ...zoneFilterByCardId.value, [id]: value };
+  },
+});
+
+watch(memory, () => {
+  const id = activeCardIdForUi.value;
+
+  if (id && zoneFilterByCardId.value[id] && zoneFilterByCardId.value[id] !== ZONE_FILTER_ALL) {
+    zoneFilterByCardId.value = { ...zoneFilterByCardId.value, [id]: ZONE_FILTER_ALL };
+  }
+});
+
+const showZoneFilterUi = computed(() => (program.value?.zones?.length ?? 0) > 0);
+const zoneFilterItems = computed(() =>
+  zoneFilterSelectItems(program.value?.zones ?? [], programmedChannelNumbers(program.value)),
+);
+const zoneTableFilterActive = computed(() =>
+  showZoneFilterUi.value ? zoneFilterNarrowsTable(parseZoneFilterValue(channelZoneFilter.value)) : false,
+);
+
+const zoneScopedTableChannels = computed<DisplayChannelRow[]>(() => {
+  const zones = program.value?.zones;
+  const base = tableChannels.value;
+
+  if (!zones?.length) {
+    return base;
+  }
+
+  return applyZoneFilterToRows(
+    base,
+    parseZoneFilterValue(channelZoneFilter.value),
+    zones,
+    settingsMemoryMap.value,
+  ).map((entry) => ({
+    ...entry.row,
+    slotLabel:
+      entry.zonePosition !== undefined ? String(entry.zonePosition) : entry.row.slotLabel,
+    zoneLabel: entry.zoneLabel,
+    memorySlotLabel: entry.memorySlotLabel,
+  }));
+});
 const warningsOnly = computed({
   get: () => {
     const id = activeCardIdForUi.value;
@@ -631,14 +725,21 @@ const warningsOnly = computed({
     warningsOnlyByCardId.value = { ...warningsOnlyByCardId.value, [id]: next };
   },
 });
-const channelFilterActive = computed(() => isChannelFilterActive(channelSearch.value, warningsOnly.value));
+const channelFilterActive = computed(() =>
+  isChannelFilterActive(channelSearch.value, warningsOnly.value, zoneTableFilterActive.value),
+);
 const filteredTableChannels = computed(() =>
-  filterChannelTableRows(tableChannels.value, channelSearch.value, warningsOnly.value, matchesRadioMemorySearch),
+  filterChannelTableRows(
+    zoneScopedTableChannels.value,
+    channelSearch.value,
+    warningsOnly.value,
+    matchesRadioMemorySearch,
+  ),
 );
 const channelSearchSummary = computed(() =>
   formatChannelFilterSummary(
     filteredTableChannels.value.length,
-    tableChannels.value.length,
+    zoneScopedTableChannels.value.length,
     channelFilterActive.value,
   ),
 );
@@ -808,6 +909,11 @@ const selectedChannelNumbers = computed(() => {
 const selectedCount = computed(() => selectedChannelNumbers.value.length);
 
 const columns = computed<TableColumn<DisplayChannelRow>[]>(() => {
+  const zones = program.value?.zones ?? [];
+  const narrowZone = zones.length > 0 && zoneFilterNarrowsTable(parseZoneFilterValue(channelZoneFilter.value));
+  const showMemoryColumn = zones.length > 0 && narrowZone;
+  const showZoneColumn = zones.length > 0 && !narrowZone;
+
   const core: TableColumn<DisplayChannelRow>[] = [
     {
       id: 'drag',
@@ -842,7 +948,7 @@ const columns = computed<TableColumn<DisplayChannelRow>[]>(() => {
           'onUpdate:modelValue': (value: boolean | 'indeterminate') => {
             onChannelCheckboxUpdate(row, value);
           },
-          'aria-label': `Select channel ${row.original.channelNumber}`,
+          'aria-label': `Select channel ${row.original.slotLabel ?? formatChannelSlotDisplay(row.original.channelNumber)}`,
           onClick: (event: Event) => {
             onChannelCheckboxClick(event, row.original.channelNumber);
           },
@@ -873,7 +979,26 @@ const columns = computed<TableColumn<DisplayChannelRow>[]>(() => {
       header: '#',
       cell: ({ row }) => row.original.slotLabel ?? row.original.channelNumber,
     },
+    ...(showMemoryColumn
+      ? [
+          {
+            id: 'memorySlot',
+            header: 'Memory #',
+            accessorFn: (row: DisplayChannelRow) =>
+              row.memorySlotLabel ?? formatChannelSlotDisplay(row.channelNumber),
+          } satisfies TableColumn<DisplayChannelRow>,
+        ]
+      : []),
     { accessorKey: 'name', header: 'Name' },
+    ...(showZoneColumn
+      ? [
+          {
+            id: 'zone',
+            header: 'Zone',
+            accessorFn: (row: DisplayChannelRow) => row.zoneLabel ?? '—',
+          } satisfies TableColumn<DisplayChannelRow>,
+        ]
+      : []),
     { id: 'bandName', accessorKey: 'band', header: 'Band' },
     { accessorKey: 'transmit', header: 'TX' },
     { accessorKey: 'receive', header: 'RX' },
@@ -1054,10 +1179,11 @@ const removeDescription = computed(() => {
 
   if (numbers.length === 1) {
     const programmed = program.value?.channels.find((channel) => channel.channelNumber === numbers[0]);
+    const slot = formatChannelSlotDisplay(numbers[0]!);
     const label =
       programmed && typeof programmed.radioChannel === 'object' && programmed.radioChannel.name
-        ? `${numbers[0]} (${programmed.radioChannel.name})`
-        : String(numbers[0]);
+        ? `${slot} (${programmed.radioChannel.name})`
+        : slot;
     return `Clear memory slot ${label} from the loaded image? Write to the radio to apply the change on the device.`;
   }
 
@@ -1403,8 +1529,8 @@ const radioDuplicateSlideoverGroups = computed(() =>
 
       return {
         id: String(entry.channelNumber),
-        label: entry.name || `Channel ${entry.channelNumber}`,
-        sublabel: `Slot ${entry.channelNumber} · RX ${row?.receive ?? ''} · TX ${row?.transmit ?? ''}`,
+        label: entry.name || `Channel ${formatChannelSlotDisplay(entry.channelNumber)}`,
+        sublabel: `Slot ${formatChannelSlotDisplay(entry.channelNumber)} · RX ${row?.receive ?? ''} · TX ${row?.transmit ?? ''}`,
         removable: true,
       };
     }),
@@ -1572,16 +1698,7 @@ const moveTargetSlotText = shallowRef('0');
 const selectedMoveNumbers = computed(() =>
   [...selectedChannelNumbers.value].sort((left, right) => left - right),
 );
-const moveTargetSlot = computed(() => {
-  const text = String(moveTargetSlotText.value ?? '').trim();
-
-  if (!text) {
-    return undefined;
-  }
-
-  const parsed = Number(text);
-  return Number.isInteger(parsed) ? parsed : undefined;
-});
+const moveTargetSlot = computed(() => parseDisplaySlotInput(String(moveTargetSlotText.value ?? '')));
 const movePreview = computed(() => {
   if (moveTargetSlot.value === undefined || selectedMoveNumbers.value.length === 0 || !program.value) {
     return undefined;
@@ -1600,8 +1717,10 @@ const movePreviewText = computed(() => {
   const target = moveTargetSlot.value;
   const count = selectedMoveNumbers.value.length;
 
+  const maxIndex = Math.max(radioChannelCapacity.value - 1, 0);
+
   if (target === undefined || target < 0) {
-    return `Enter a slot from 0 to ${Math.max(radioChannelCapacity.value - 1, 0)}.`;
+    return `Enter a slot from ${formatChannelSlotDisplay(0)} to ${formatChannelSlotDisplay(maxIndex)}.`;
   }
 
   if (!preview) {
@@ -1613,15 +1732,18 @@ const movePreviewText = computed(() => {
   }
 
   if (target >= radioChannelCapacity.value) {
-    return `Enter a slot from 0 to ${Math.max(radioChannelCapacity.value - 1, 0)}.`;
+    return `Enter a slot from ${formatChannelSlotDisplay(0)} to ${formatChannelSlotDisplay(maxIndex)}.`;
   }
 
   const destinations = selectedMoveNumbers.value
-    .map((fromNumber) => preview.previousToNext.get(fromNumber) ?? fromNumber)
+    .map((fromNumber) => formatChannelSlotDisplay(preview.previousToNext.get(fromNumber) ?? fromNumber))
     .join(', ');
   const shifted = [...preview.previousToNext.entries()]
     .filter(([fromNumber]) => !selectedMoveNumbers.value.includes(fromNumber))
-    .map(([fromNumber, nextNumber]) => `${fromNumber}→${nextNumber}`);
+    .map(
+      ([fromNumber, nextNumber]) =>
+        `${formatChannelSlotDisplay(fromNumber)}→${formatChannelSlotDisplay(nextNumber)}`,
+    );
 
   const packed =
     count === 1
@@ -1644,7 +1766,7 @@ function requestMoveSelected(): void {
     return;
   }
 
-  moveTargetSlotText.value = String(selectedMoveNumbers.value[0] ?? 0);
+  moveTargetSlotText.value = formatChannelSlotDisplay(selectedMoveNumbers.value[0] ?? 0);
   moveToSlotOpen.value = true;
 }
 
@@ -1728,6 +1850,7 @@ const savingSerialLog = ref(false);
 const radioPrintRows = computed<ChannelPrintRadioRow[]>(() =>
   displayChannels.value.map((channel) => ({
     channelNumber: channel.channelNumber,
+    slotLabel: channel.slotLabel,
     name: channel.name,
     band: channel.band,
     transmit: channel.transmit,
@@ -2020,6 +2143,14 @@ async function onSaveSerialLog(): Promise<void> {
                   />
                 </template>
               </UInput>
+              <USelect
+                v-if="showZoneFilterUi"
+                v-model="channelZoneFilter"
+                :items="zoneFilterItems"
+                value-key="value"
+                class="w-52 shrink-0"
+                size="sm"
+              />
               <p v-if="channelSearchSummary" class="shrink-0 text-xs text-muted tabular-nums">
                 {{ channelSearchSummary }}
               </p>
@@ -2616,12 +2747,14 @@ async function onSaveSerialLog(): Promise<void> {
     >
       <template #body>
         <div class="space-y-3">
-          <UFormField :label="`Target slot (0–${Math.max(radioChannelCapacity - 1, 0)})`">
+          <UFormField
+            :label="`Target slot (${formatChannelSlotDisplay(0)}–${formatChannelSlotDisplay(Math.max(radioChannelCapacity - 1, 0))})`"
+          >
             <UInput
               v-model="moveTargetSlotText"
               type="number"
-              min="0"
-              :max="Math.max(radioChannelCapacity - 1, 0)"
+              :min="channelDisplayOffset"
+              :max="channelDisplayOffset + Math.max(radioChannelCapacity - 1, 0)"
               size="sm"
               class="w-32"
             />

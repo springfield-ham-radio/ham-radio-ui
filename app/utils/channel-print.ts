@@ -34,6 +34,8 @@ export interface ChannelPrintDocument {
 
 export interface ChannelPrintRadioRow {
   channelNumber: number;
+  /** User-visible slot label when displayNumberOffset is set. */
+  slotLabel?: string;
   name: string;
   band: string;
   transmit: string;
@@ -323,7 +325,7 @@ export function libraryRowCells(channel: ChannelPrintLibraryRow, columnIds: read
 
 function radioRowCells(channel: ChannelPrintRadioRow, columnIds: readonly string[]): Record<string, string> {
   const cells: Record<string, string> = {
-    channelNumber: String(channel.channelNumber),
+    channelNumber: channel.slotLabel ?? String(channel.channelNumber),
     name: channel.name,
     band: channel.band,
     transmit: channel.transmit,
@@ -346,7 +348,7 @@ function radioRowCells(channel: ChannelPrintRadioRow, columnIds: readonly string
 
 function walletLineFromRadio(channel: ChannelPrintRadioRow): ChannelPrintWalletLine {
   return {
-    slot: String(channel.channelNumber),
+    slot: channel.slotLabel ?? String(channel.channelNumber),
     name: channel.name,
     rx: channel.receive,
     offset: formatPrintOffset({

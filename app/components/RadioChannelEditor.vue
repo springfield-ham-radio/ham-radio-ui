@@ -41,7 +41,7 @@ import {
   validateChannelForRadio,
   type ChannelValidationRadio,
 } from '~/utils/channel-validation';
-import { isSpecialChannelIndex, memoryMapSpecialChannelLabel } from '@springfield/ham-radio-utils';
+import { isSpecialChannelIndex, memoryMapChannelDisplayLabel, memoryMapSpecialChannelLabel } from '@springfield/ham-radio-utils';
 
 const props = defineProps<{
   open: boolean;
@@ -192,7 +192,7 @@ const title = computed(() => {
     return `Special ${label}`;
   }
 
-  return `Channel ${props.channel?.channelNumber}`;
+  return `Channel ${memoryMapChannelDisplayLabel(props.memoryMap, props.channel?.channelNumber ?? 0)}`;
 });
 
 const slideoverOpen = computed({
@@ -206,9 +206,17 @@ const slideoverOpen = computed({
   },
 });
 
+const displayOffset = computed(() => props.memoryMap?.channelBindings?.displayNumberOffset ?? 0);
+
+const slotDisplayMax = computed(() =>
+  capacity.value > 0 ? memoryMapChannelDisplayLabel(props.memoryMap, capacity.value - 1) : '0',
+);
+
 const slotRangeError = computed(() => {
   if (!Number.isInteger(slotNumber.value) || slotNumber.value < 0 || slotNumber.value >= capacity.value) {
-    return capacity.value > 0 ? `Enter a memory slot from 0 to ${capacity.value - 1}` : 'This radio has no memory slots';
+    return capacity.value > 0
+      ? `Enter a memory slot from ${memoryMapChannelDisplayLabel(props.memoryMap, 0)} to ${slotDisplayMax.value}`
+      : 'This radio has no memory slots';
   }
 
   return undefined;
@@ -224,7 +232,7 @@ const slotError = computed(() => {
   }
 
   if (occupiedSlots.value.has(slotNumber.value)) {
-    return `Memory slot ${slotNumber.value} is already programmed`;
+    return `Memory slot ${memoryMapChannelDisplayLabel(props.memoryMap, slotNumber.value)} is already programmed`;
   }
 
   return undefined;
@@ -235,11 +243,14 @@ const slotHint = computed(() => {
     return undefined;
   }
 
+  const maxLabel = slotDisplayMax.value;
+  const minLabel = memoryMapChannelDisplayLabel(props.memoryMap, 0);
+
   if (isCreate.value) {
-    return `0 to ${capacity.value - 1}`;
+    return `${minLabel} to ${maxLabel}`;
   }
 
-  return `0 to ${capacity.value - 1}. An empty slot moves this channel. An occupied slot inserts here and shifts later slots until the first gap (or is refused if memory is full).`;
+  return `${minLabel} to ${maxLabel}. An empty slot moves this channel. An occupied slot inserts here and shifts later slots until the first gap (or is refused if memory is full).`;
 });
 
 const pendingSlotMove = ref<number | undefined>();
@@ -329,7 +340,7 @@ function updateSlotNumber(value: number | undefined | null): void {
     return;
   }
 
-  slotNumber.value = value;
+  slotNumber.value = value - displayOffset.value;
 
   if (pendingSlotMove.value !== undefined && value !== pendingSlotMove.value) {
     pendingSlotMove.value = undefined;
@@ -657,9 +668,9 @@ function submitCreate(): void {
         >
           <UInputNumber
             v-if="!slotLocked"
-            :model-value="slotNumber"
-            :min="0"
-            :max="Math.max(capacity - 1, 0)"
+            :model-value="slotNumber + displayOffset"
+            :min="displayOffset"
+            :max="displayOffset + Math.max(capacity - 1, 0)"
             class="w-full"
             @update:model-value="updateSlotNumber"
             @blur="commitSlotNumber"

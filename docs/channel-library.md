@@ -82,7 +82,7 @@ On the Radio page, **Add from library** copies saved channels into unused slots 
 
 **Check fit for:** on the Channels page lists open radios with memory loaded. Pick one to show a **Fit** badge (**Fits**, **Warnings**, or **Doesn't fit**) and use **Fits this radio** to hide rows that radio cannot store. **None** hides the badges.
 
-On a radio card, search the memory table by slot, name, frequency, band, tone, or radio settings. Select rows and use **Move to slot…** to pack them together at a target slot, or **Copy to another radio** to copy name, frequencies, and tones into unused slots on another open card.
+On a radio card, search the memory table by slot, name, frequency, band, tone, or radio settings. Radios that store zones (such as the Baofeng DM-32UV) show a **Zone** filter beside search; use it to view all channels, one zone in radio order, or unassigned channels, with **Zone** and **Memory #** columns as needed. The DM-32UV numbers memory slots from **1**, not **0**. Select rows and use **Move to slot…** to pack them together at a target slot, or **Copy to another radio** to copy name, frequencies, and tones into unused slots on another open card.
 
 ## Replace a memory slot
 

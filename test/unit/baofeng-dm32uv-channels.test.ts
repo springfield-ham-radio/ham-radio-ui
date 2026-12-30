@@ -4,6 +4,7 @@ import { RadioToneType } from '@springfield/ham-radio-api';
 import {
   collectChannelMemoryMapUiFields,
   createMemoryMapCodec,
+  memoryMapChannelDisplayLabel,
   structInstanceAddress,
 } from '@springfield/ham-radio-utils';
 import { isApiVersionCompatible } from '@springfield/ham-radio-registry';
@@ -54,6 +55,12 @@ describe('Baofeng DM-32UV paged channel map', () => {
 
     const rows = channelRowsFromProgram(program);
     expect(rows.map((row) => row.name)).toEqual(['CH-1', '']);
+    expect(program.zones).toEqual([
+      { zoneNumber: 0, name: 'Alpha', channels: [0, 84] },
+      { zoneNumber: 1, name: 'Empty', channels: [] },
+    ]);
+    expect(memoryMapChannelDisplayLabel(dm32uvChannelMap, 0)).toBe('1');
+    expect(memoryMapChannelDisplayLabel(dm32uvChannelMap, 84)).toBe('85');
   });
 
   it('reports inverted DCS support and leaves a paged image unchanged on encode', () => {

@@ -24,6 +24,8 @@ export function hydrateDm32uvConfig(): LoadedRadioConfig {
 const PAGE_SIZE = 4096;
 const SEGMENT_BYTES = 819_200;
 
+const ZONE_OFFSET = { 0: 0x010, 1: 0x0a1 } as const;
+
 function recordOffset(index: number): number {
   return structInstanceAddress(dm32uvChannelMap.structs[0]!, index) % PAGE_SIZE;
 }
@@ -37,14 +39,36 @@ function writeLbcdMhz(body: Uint8Array, base: number, mhz: number): void {
   }
 }
 
+function writeU16Le(body: Uint8Array, offset: number, value: number): void {
+  body[offset] = value & 0xff;
+  body[offset + 1] = (value >> 8) & 0xff;
+}
+
+function writeZoneRecord(page: Uint8Array, offset: number, name: string, memberCount: number, members: number[]): void {
+  for (const [index, character] of [...name].entries()) {
+    page[offset + index] = character.codePointAt(0)!;
+  }
+
+  page[offset + 16] = memberCount;
+
+  for (const [index, member] of members.entries()) {
+    writeU16Le(page, offset + 17 + index * 2, member);
+  }
+}
+
+function placePage(image: Uint8Array, physicalIndex: number, tag: number, body: Uint8Array): void {
+  image.set(body, physicalIndex * PAGE_SIZE);
+  image[physicalIndex * PAGE_SIZE + PAGE_SIZE - 1] = tag;
+}
+
 /**
- * Synthetic packed image: logical page 0x12 stored at physical page 150 and
- * page 0x13 at physical page 7, with channel records 0 and 84 programmed.
+ * Synthetic packed image: channel pages 0x12/0x13 and zone page 0x5C with two programmed zones.
  */
 export function syntheticDm32uvImage(): Uint8Array {
   const image = new Uint8Array(SEGMENT_BYTES).fill(0xff);
   const page12 = new Uint8Array(PAGE_SIZE).fill(0xff);
   const page13 = new Uint8Array(PAGE_SIZE).fill(0xff);
+  const page5c = new Uint8Array(PAGE_SIZE).fill(0xff);
 
   page12[0] = 85;
   page12[1] = 0;
@@ -57,13 +81,14 @@ export function syntheticDm32uvImage(): Uint8Array {
 
   writeLbcdMhz(page13, recordOffset(84) + 0x10, 433.5);
 
-  for (const [physical, tag, body] of [
-    [150, 0x12, page12],
-    [7, 0x13, page13],
-  ] as const) {
-    image.set(body, physical * PAGE_SIZE);
-    image[physical * PAGE_SIZE + PAGE_SIZE - 1] = tag;
-  }
+  page5c[0] = 2;
+  page5c[1] = 0x7f;
+  writeZoneRecord(page5c, ZONE_OFFSET[0], 'Alpha', 2, [1, 85]);
+  writeZoneRecord(page5c, ZONE_OFFSET[1], 'Empty', 0, []);
+
+  placePage(image, 150, 0x12, page12);
+  placePage(image, 7, 0x13, page13);
+  placePage(image, 92, 0x5c, page5c);
 
   return image;
 }

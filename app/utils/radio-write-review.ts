@@ -13,6 +13,7 @@ import {
   formatMemoryMapFieldValue,
   type RadioMemoryMapUiField,
 } from '@springfield/ham-radio-utils';
+import { memoryMapChannelDisplayLabel } from '@springfield/ham-radio-utils';
 import { duplexFromFrequencies, formatFrequencyMHz } from '~/utils/channel-edit';
 import { formatRadioToneDisplay } from '~/utils/tone-display';
 import {
@@ -76,6 +77,7 @@ export interface WriteReviewDiff {
 
 export interface WriteReviewCapabilityRow {
   channelNumber: number;
+  slotLabel: string;
   name: string;
   findings: ChannelValidationFinding[];
 }
@@ -154,6 +156,7 @@ export function writeReviewCapabilityFindings(
     if (findings.length > 0) {
       rows.push({
         channelNumber: visible.channelNumber,
+        slotLabel: memoryMapChannelDisplayLabel(radio.memoryMap, visible.channelNumber),
         name: visible.radioChannel.name?.trim() ?? '',
         findings,
       });

@@ -11,8 +11,7 @@ import type {
   RadioTone,
 } from '@springfield/ham-radio-api';
 import { RadioToneType } from '@springfield/ham-radio-api';
-import { createMemoryMapCodec } from '@springfield/ham-radio-utils';
-import { isSpecialChannelIndex } from '@springfield/ham-radio-utils';
+import { createMemoryMapCodec, isSpecialChannelIndex, memoryMapChannelDisplayLabel } from '@springfield/ham-radio-utils';
 import {
   encodeRadioProgramPreservingSpecialSlots,
   hasMemoryMapSpecialChannels,
@@ -2349,7 +2348,7 @@ export function useRadio() {
     if (program.value.channels.some((channel) => channel.channelNumber === programmed.channelNumber)) {
       toast.add({
         title: 'Slot in use',
-        description: `Memory slot ${programmed.channelNumber} is already programmed.`,
+        description: `Memory slot ${memoryMapChannelDisplayLabel(memoryMap, programmed.channelNumber)} is already programmed.`,
         color: 'error',
         icon: 'i-lucide-circle-alert',
       });
@@ -2363,7 +2362,7 @@ export function useRadio() {
 
     toast.add({
       title: 'Channel added',
-      description: `Memory slot ${programmed.channelNumber} was added to the loaded image.`,
+      description: `Memory slot ${memoryMapChannelDisplayLabel(settingsMemoryMap.value, programmed.channelNumber)} was added to the loaded image.`,
       color: 'success',
       icon: 'i-lucide-plus',
     });
@@ -2447,7 +2446,11 @@ export function useRadio() {
     const first = accepted[0]!.channelNumber;
     const last = accepted[accepted.length - 1]!.channelNumber;
     const radioName = boundRadio(id)?.name ?? session.activeRadioId.name;
-    const slotLabel = accepted.length === 1 ? `memory slot ${first}` : `memory slots ${first} to ${last}`;
+    const map = session.settingsMemoryMap;
+    const slotLabel =
+      accepted.length === 1
+        ? `memory slot ${memoryMapChannelDisplayLabel(map, first)}`
+        : `memory slots ${memoryMapChannelDisplayLabel(map, first)} to ${memoryMapChannelDisplayLabel(map, last)}`;
 
     toast.add({
       title: accepted.length === 1 ? 'Channel added' : 'Channels added',
@@ -2516,17 +2519,21 @@ export function useRadio() {
       channels: result.channels,
     });
 
+    const map = settingsMemoryMap.value;
     const shiftedSlots = [...result.previousToNext.entries()]
       .filter(([previous]) => previous !== fromNumber)
-      .map(([previous, next]) => `${previous}→${next}`)
+      .map(
+        ([previous, next]) =>
+          `${memoryMapChannelDisplayLabel(map, previous)}→${memoryMapChannelDisplayLabel(map, next)}`,
+      )
       .join(', ');
 
     toast.add({
       title: result.previousToNext.size > 1 ? 'Channel moved; others shifted' : 'Channel moved',
       description:
         result.previousToNext.size > 1
-          ? `Memory slot ${fromNumber} is now slot ${toNumber}. Shifted: ${shiftedSlots}.`
-          : `Memory slot ${fromNumber} is now memory slot ${toNumber}.`,
+          ? `Memory slot ${memoryMapChannelDisplayLabel(map, fromNumber)} is now slot ${memoryMapChannelDisplayLabel(map, toNumber)}. Shifted: ${shiftedSlots}.`
+          : `Memory slot ${memoryMapChannelDisplayLabel(map, fromNumber)} is now memory slot ${memoryMapChannelDisplayLabel(map, toNumber)}.`,
       color: 'success',
       icon: 'i-lucide-arrow-right',
     });
@@ -2577,12 +2584,13 @@ export function useRadio() {
     const first = destinations[0];
     const last = destinations[destinations.length - 1];
 
+    const map = settingsMemoryMap.value;
     toast.add({
       title: movedCount === 1 ? 'Channel moved' : 'Channels moved',
       description:
         movedCount === 1
-          ? `Memory slot ${fromNumbers[0]} is now memory slot ${first}.`
-          : `${movedCount} channels now occupy memory slots ${first} to ${last}.`,
+          ? `Memory slot ${memoryMapChannelDisplayLabel(map, fromNumbers[0]!)} is now memory slot ${memoryMapChannelDisplayLabel(map, first!)}.`
+          : `${movedCount} channels now occupy memory slots ${memoryMapChannelDisplayLabel(map, first!)} to ${memoryMapChannelDisplayLabel(map, last!)}.`,
       color: 'success',
       icon: 'i-lucide-arrow-right',
     });
@@ -2607,11 +2615,12 @@ export function useRadio() {
       id,
     );
 
+    const map = readSession(id)?.settingsMemoryMap;
     toast.add({
       title: channelNumbers.length === 1 ? 'Channel removed' : 'Channels removed',
       description:
         channelNumbers.length === 1
-          ? `Memory slot ${channelNumbers[0]} was cleared in the loaded image.`
+          ? `Memory slot ${memoryMapChannelDisplayLabel(map, channelNumbers[0]!)} was cleared in the loaded image.`
           : `${channelNumbers.length} memory slots were cleared in the loaded image.`,
       color: 'success',
       icon: 'i-lucide-trash-2',
@@ -2643,6 +2652,7 @@ export function useRadio() {
         const memoryHistory = recordRadioMemoryEdit(
           session?.memoryHistory ?? createRadioMemoryHistory(previousProgram),
           nextProgram,
+          session?.settingsMemoryMap,
         );
         patchSession(id, { memoryHistory });
       } catch (cause) {
@@ -2872,9 +2882,12 @@ export function useRadio() {
       await applyLoadedMemory(image, config.id, sessionId);
       patchSession(sessionId, { memoryFilePath: undefined });
       clearBrowserFileHandle();
+      const writable = driverWriteSupport(config).supported;
       toast.add({
-        title: 'Backup restored',
-        description: `${config.id.name} (${image.length} bytes). Write it to the radio to put this image back.`,
+        title: writable ? 'Backup restored' : 'Backup loaded',
+        description: writable
+          ? `${config.id.name} (${image.length} bytes). Write it to the radio to put this image back.`
+          : `${config.id.name} (${image.length} bytes). Loaded for viewing; this driver is read-only.`,
         color: 'success',
         icon: 'i-lucide-archive-restore',
       });

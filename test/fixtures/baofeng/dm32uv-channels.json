@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "description": "Baofeng DM-32UV memory channels. Decode only.",
+  "description": "Baofeng DM-32UV memory channels and zones. Decode only.",
   "pageTable": { "segment": "mainConfig", "pageSize": 4096, "tagOffset": 4095 },
   "structs": [
     {
@@ -98,14 +98,39 @@
         { "id": "txTone", "type": "u16", "value": { "kind": "bcd-tone" } },
         { "id": "_reserved25", "type": "u8", "reserved": true, "value": { "kind": "ascii", "length": 11 } }
       ]
+    },
+    {
+      "id": "zones",
+      "seek": "0x5C010",
+      "count": 250,
+      "stride": 145,
+      "firstGroup": { "size": 28, "pad": 20 },
+      "groupSize": 28,
+      "groupPad": 36,
+      "countFrom": { "seek": "0x5C000", "type": "u8" },
+      "emptyWhen": { "offset": 0, "equals": [0, 255] },
+      "fields": [
+        { "id": "name", "type": "u8", "value": { "kind": "ascii", "length": 11 } },
+        { "id": "_pad", "type": "u8", "reserved": true, "value": { "kind": "ascii", "length": 5 } },
+        { "id": "memberCount", "type": "u8", "value": { "kind": "integer" } },
+        { "id": "members", "type": "u16", "count": 64, "value": { "kind": "integer" } }
+      ]
     }
   ],
   "channelBindings": {
     "records": "channels",
     "nameField": "name",
+    "displayNumberOffset": 1,
     "receiveFrequency": "rxFreq",
     "transmitFrequency": "txFreq",
     "receiveTone": "rxTone",
     "transmitTone": "txTone"
+  },
+  "zoneBindings": {
+    "records": "zones",
+    "nameField": "name",
+    "membersField": "members",
+    "memberCountField": "memberCount",
+    "memberIndexBase": 1
   }
 }

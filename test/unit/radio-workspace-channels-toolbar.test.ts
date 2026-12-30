@@ -27,11 +27,12 @@ function matchesSearch(row: Row, query: string): boolean {
 }
 
 describe('radio-workspace-channels-toolbar utils', () => {
-  it('combines search and warnings-only into channelFilterActive', () => {
+  it('combines search, warnings-only, and zone filter into channelFilterActive', () => {
     expect(channelFilterActive('', false)).toBe(false);
     expect(channelFilterActive('uhf', false)).toBe(true);
     expect(channelFilterActive('', true)).toBe(true);
     expect(channelFilterActive('uhf', true)).toBe(true);
+    expect(channelFilterActive('', false, true)).toBe(true);
   });
 
   it('filters rows by search and warnings-only together', () => {

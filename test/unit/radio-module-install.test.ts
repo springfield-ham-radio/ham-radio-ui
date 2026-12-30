@@ -293,7 +293,7 @@ describe('radio module install helpers', () => {
     const floorMinor = `${major}.${minor}.0`;
     const nextMinor = `${major}.${(minor ?? 0) + 1}.0`;
 
-    expect(APP_HAM_RADIO_API_VERSION).toBe('18.14.0');
+    expect(APP_HAM_RADIO_API_VERSION).toBe('18.15.0');
 
     expect(() =>
       validatePackedConfigMinApiVersion('quansheng-uvk5', JSON.stringify({ minApiVersion: floorMinor })),

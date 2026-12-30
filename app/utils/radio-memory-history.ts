@@ -1,4 +1,5 @@
-import type { RadioProgram, RadioProgrammedChannel } from '@springfield/ham-radio-api';
+import type { RadioMemoryMap, RadioProgram, RadioProgrammedChannel } from '@springfield/ham-radio-api';
+import { memoryMapChannelDisplayLabel } from '@springfield/ham-radio-utils';
 
 export const RADIO_MEMORY_HISTORY_MAX_STEPS = 100;
 
@@ -45,7 +46,11 @@ function channelOrderChanged(before: RadioProgram, after: RadioProgram): boolean
   return beforeNumbers.some((value, index) => value !== afterNumbers[index]);
 }
 
-function movedChannelLabel(before: RadioProgram, after: RadioProgram): string | undefined {
+function movedChannelLabel(
+  before: RadioProgram,
+  after: RadioProgram,
+  memoryMap?: RadioMemoryMap,
+): string | undefined {
   const beforeByNumber = new Map(before.channels.map((channel) => [channel.channelNumber, channel]));
 
   if (before.channels.length !== after.channels.length) {
@@ -67,7 +72,7 @@ function movedChannelLabel(before: RadioProgram, after: RadioProgram): string | 
   }
 
   if (moved.length === 1) {
-    return `Move channel ${moved[0]!.from}`;
+    return `Move channel ${memoryMapChannelDisplayLabel(memoryMap, moved[0]!.from)}`;
   }
 
   if (moved.length > 1) {
@@ -84,7 +89,11 @@ function sameChannelPayload(left: RadioProgrammedChannel, right: RadioProgrammed
   );
 }
 
-function editedChannelLabel(before: RadioProgram, after: RadioProgram): string | undefined {
+function editedChannelLabel(
+  before: RadioProgram,
+  after: RadioProgram,
+  memoryMap?: RadioMemoryMap,
+): string | undefined {
   const beforeByNumber = new Map(before.channels.map((channel) => [channel.channelNumber, channel]));
   const afterByNumber = new Map(after.channels.map((channel) => [channel.channelNumber, channel]));
 
@@ -103,14 +112,18 @@ function editedChannelLabel(before: RadioProgram, after: RadioProgram): string |
   }
 
   if (changed.length === 1) {
-    return `Edit channel ${changed[0]}`;
+    return `Edit channel ${memoryMapChannelDisplayLabel(memoryMap, changed[0]!)}`;
   }
 
   return undefined;
 }
 
 /** Human-readable label for an edit that turns `before` into `after`. */
-export function describeRadioMemoryEdit(before: RadioProgram, after: RadioProgram): string {
+export function describeRadioMemoryEdit(
+  before: RadioProgram,
+  after: RadioProgram,
+  memoryMap?: RadioMemoryMap,
+): string {
   if (before.channels.length > after.channels.length) {
     const count = before.channels.length - after.channels.length;
 
@@ -131,13 +144,13 @@ export function describeRadioMemoryEdit(before: RadioProgram, after: RadioProgra
     return 'Reorder channels';
   }
 
-  const moved = movedChannelLabel(before, after);
+  const moved = movedChannelLabel(before, after, memoryMap);
 
   if (moved) {
     return moved;
   }
 
-  const edited = editedChannelLabel(before, after);
+  const edited = editedChannelLabel(before, after, memoryMap);
 
   if (edited) {
     return edited;
@@ -192,14 +205,18 @@ export function redoLabelForHistory(history: RadioMemoryHistory | undefined): st
   return history.labels[history.index];
 }
 
-export function recordRadioMemoryEdit(history: RadioMemoryHistory, nextProgram: RadioProgram): RadioMemoryHistory {
+export function recordRadioMemoryEdit(
+  history: RadioMemoryHistory,
+  nextProgram: RadioProgram,
+  memoryMap?: RadioMemoryMap,
+): RadioMemoryHistory {
   const current = history.timeline[history.index]!;
 
   if (programsEqual(current, nextProgram)) {
     return history;
   }
 
-  const label = describeRadioMemoryEdit(current, nextProgram);
+  const label = describeRadioMemoryEdit(current, nextProgram, memoryMap);
   let timeline = [...history.timeline.slice(0, history.index + 1), cloneRadioProgram(nextProgram)];
   let labels = [...history.labels.slice(0, history.index), label];
   let index = timeline.length - 1;
