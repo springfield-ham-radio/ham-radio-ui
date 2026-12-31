@@ -80,7 +80,7 @@ function dismissCaution(): void {
   cautionDismissed.value = true;
 }
 
-function confirmReplace(): boolean {
+function confirmReplace(): boolean | Promise<boolean> {
   const dirty =
     draft.value.model.trim().length > 0 ||
     draft.value.readSteps.length > 0 ||
@@ -116,16 +116,16 @@ function applyImport(value: unknown, title: string): void {
   });
 }
 
-function startBlank(): void {
-  if (!confirmReplace()) {
+async function startBlank(): Promise<void> {
+  if (!(await confirmReplace())) {
     return;
   }
 
   replaceDraft(createDriverDraft());
 }
 
-function startExample(): void {
-  if (!confirmReplace()) {
+async function startExample(): Promise<void> {
+  if (!(await confirmReplace())) {
     return;
   }
 
@@ -142,10 +142,10 @@ const startFromMenuItems: DropdownMenuItem[][] = [
 
 const driverPageSubtitle = computed(() => driverPageStatusLine(draft.value.model, draft.value.version));
 
-function loadInstalled(modelId: unknown): void {
+async function loadInstalled(modelId: unknown): Promise<void> {
   installedModel.value = undefined;
 
-  if (typeof modelId !== 'string' || !confirmReplace()) {
+  if (typeof modelId !== 'string' || !(await confirmReplace())) {
     return;
   }
 
@@ -159,7 +159,7 @@ function loadInstalled(modelId: unknown): void {
 }
 
 async function importFile(): Promise<void> {
-  if (!confirmReplace()) {
+  if (!(await confirmReplace())) {
     return;
   }
 
