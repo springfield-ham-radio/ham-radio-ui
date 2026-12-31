@@ -54,19 +54,58 @@ const runtimeResolved = {
   metadata: { moduleId: 'test-installed', moduleVersion: '1.20.0', pluginPath: installPath },
 };
 
-const getRadioCatalogRecord = vi.fn(async (modelId: string) =>
-  modelId === 'test-installed'
-    ? { modelId, source: 'installed', sourcePath: installPath, version: '1.20.0', config: runtimeResolved }
-    : undefined,
-);
+const packInstallPath = '/data/radio-modules/test-pack/2.0.0';
+const packFirstPath = `${packInstallPath}/configs/a-pack-first.json`;
+const packSecondPath = `${packInstallPath}/configs/b-pack-second.json`;
+
+function packConfig(model: string) {
+  return {
+    ...structuredClone(rawInstalled),
+    id: { manufacturer: 'Example', model, name: model },
+    settingsSchema: { ...structuredClone(rawInstalled.settingsSchema), model },
+  };
+}
+
+const rawPackFirst = packConfig('pack-first');
+const rawPackSecond = packConfig('pack-second');
+
+const packSecondResolved = {
+  ...hydrateRadioConfig(structuredClone(rawPackSecond), {
+    '../schemas/settings.json': { type: 'object', properties: {} },
+    '../schemas/channel.json': { type: 'object', properties: { name: { type: 'string' } } },
+    '../memory-map.json': { version: '1.0.0', description: 'Synthetic map' },
+  }),
+  metadata: { moduleId: 'test-pack', moduleVersion: '2.0.0', pluginPath: packInstallPath },
+};
+
+const catalog: Record<string, { sourcePath: string; version: string; config: unknown }> = {
+  'test-installed': { sourcePath: installPath, version: '1.20.0', config: runtimeResolved },
+  'pack-second': { sourcePath: packInstallPath, version: '2.0.0', config: packSecondResolved },
+};
+
+const moduleConfigs: Record<string, string[]> = {
+  'test-installed/1.20.0': [configPath],
+  'test-pack/2.0.0': [packFirstPath, packSecondPath],
+};
+
+const files: Record<string, unknown> = {
+  [configPath]: rawInstalled,
+  [packFirstPath]: rawPackFirst,
+  [packSecondPath]: rawPackSecond,
+};
+
+const getRadioCatalogRecord = vi.fn(async (modelId: string) => {
+  const entry = catalog[modelId];
+  return entry ? { modelId, source: 'installed', ...entry } : undefined;
+});
 
 const invoke = vi.fn(async (command: string, args: Record<string, unknown>) => {
   if (command === 'list_installed_radio_module_configs') {
-    return args.moduleId === 'test-installed' && args.version === '1.20.0' ? [configPath] : [];
+    return moduleConfigs[`${String(args.moduleId)}/${String(args.version)}`] ?? [];
   }
 
-  if (command === 'load_text_file' && args.path === configPath) {
-    return JSON.stringify(rawInstalled, null, 2);
+  if (command === 'load_text_file' && typeof args.path === 'string' && args.path in files) {
+    return JSON.stringify(files[args.path], null, 2);
   }
 
   throw new Error(`unexpected ${command} ${JSON.stringify(args)}`);
@@ -118,7 +157,7 @@ describe('DriverEditor Load installed', () => {
       section: ref('setup'),
       replaceDraft,
     }));
-    vi.stubGlobal('useRadio', () => ({ configurations: ref([runtimeResolved]) }));
+    vi.stubGlobal('useRadio', () => ({ configurations: ref([runtimeResolved, packSecondResolved]) }));
     vi.stubGlobal('useDeveloperPanels', () => ({ panels: ref({ radioDebug: true, driverDevelopment: true }) }));
     vi.stubGlobal('useState', (_key: string, init?: () => unknown) => ref(typeof init === 'function' ? init() : false));
   });
@@ -128,7 +167,7 @@ describe('DriverEditor Load installed', () => {
     vi.unstubAllGlobals();
   });
 
-  async function loadInstalled(): Promise<DriverDraft> {
+  async function loadInstalled(modelId = 'test-installed'): Promise<DriverDraft> {
     const wrapper = mount(DriverEditor, {
       global: {
         stubs: {
@@ -153,7 +192,7 @@ describe('DriverEditor Load installed', () => {
                 h('button', {
                   type: 'button',
                   'data-test': 'load-installed',
-                  onClick: () => emit('update:modelValue', 'test-installed'),
+                  onClick: () => emit('update:modelValue', modelId),
                 });
             },
           }),
@@ -182,5 +221,12 @@ describe('DriverEditor Load installed', () => {
     const output = JSON.parse(compileDriverDraft(loaded).json) as Record<string, unknown>;
 
     expect(sortKeys(output)).toEqual(sortKeys({ ...rawInstalled, description: 'Edited description' }));
+  });
+
+  it('loads the matching config when a module ships several', async () => {
+    const loaded = await loadInstalled('pack-second');
+    const output = JSON.parse(compileDriverDraft(loaded).json) as Record<string, unknown>;
+
+    expect(sortKeys(output)).toEqual(sortKeys(rawPackSecond));
   });
 });
