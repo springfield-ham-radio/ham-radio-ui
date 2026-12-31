@@ -3,7 +3,7 @@ import type { DropdownMenuItem, SplitterItem, TabsItem } from '@nuxt/ui';
 import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
 import { driverPageStatusLine } from '~/utils/driver-page-status';
 import { controlSubTabWhenEditorDebugHidden, driverEditorTabItems } from '~/utils/debug-sub-tabs';
-import { openDriverJsonFile, saveDriverJsonFile } from '~/utils/driver-file-io';
+import { openDriverJsonFile, readInstalledDriverJson, saveDriverJsonFile } from '~/utils/driver-file-io';
 import { importDriverModule } from '~/utils/driver-import';
 import { createDriverDraft, DRIVER_EDITOR_SECTIONS, exampleDriverDraft, type DriverEditorSection } from '~/utils/driver-draft';
 import { radioMenuLabel } from '~/utils/radio-module-listing';
@@ -155,7 +155,7 @@ async function loadInstalled(modelId: unknown): Promise<void> {
     return;
   }
 
-  applyImport(config, `Loaded ${config.id.name}`);
+  applyImport((await readInstalledDriverJson(modelId)) ?? config, `Loaded ${config.id.name}`);
 }
 
 async function importFile(): Promise<void> {
