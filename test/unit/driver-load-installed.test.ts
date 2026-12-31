@@ -160,10 +160,16 @@ const invoke = vi.fn(async (command: string, args: Record<string, unknown>) => {
     return JSON.stringify(files[args.path], null, 2);
   }
 
+  if (command === 'save_text_file') {
+    return undefined;
+  }
+
   throw new Error(`unexpected ${command} ${JSON.stringify(args)}`);
 });
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (command: string, args: Record<string, unknown>) => invoke(command, args) }));
+
+vi.mock('@tauri-apps/plugin-dialog', () => ({ save: async () => '/drivers/test-installed.json' }));
 
 vi.mock('../../app/utils/radio-catalog-db.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -187,7 +193,9 @@ function sortKeys(value: unknown): unknown {
   return value;
 }
 
-let capturedOpenMenu: unknown[] = [];
+type MenuEntry = { label?: string; onSelect?: () => unknown; children?: MenuEntry[] };
+
+let capturedMenus: MenuEntry[][][] = [];
 
 describe('DriverEditor Load installed', () => {
   const draft = ref<DriverDraft>(createDriverDraft());
@@ -196,23 +204,23 @@ describe('DriverEditor Load installed', () => {
     draft.value = next;
   });
 
+  const toastAdd = vi.fn();
+
   beforeEach(() => {
     draft.value = createDriverDraft();
     document.value = { origin: 'new', savedSnapshot: compileDriverDraft(createDriverDraft()).json };
-    capturedOpenMenu = [];
+    capturedMenus = [];
     replaceDraft.mockClear();
+    toastAdd.mockClear();
+    invoke.mockClear();
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('shallowRef', (value: unknown) => ref(value));
-    vi.stubGlobal('watch', (source: unknown, cb: (value: unknown) => void, options?: { immediate?: boolean }) => {
-      if (options?.immediate) {
-        cb(typeof source === 'function' ? (source as () => unknown)() : source);
-      }
-    });
+    vi.stubGlobal('watch', vi.fn());
     vi.stubGlobal('onMounted', (fn: () => void) => fn());
     vi.stubGlobal('onBeforeUnmount', vi.fn());
-    vi.stubGlobal('useToast', () => ({ add: vi.fn() }));
+    vi.stubGlobal('useToast', () => ({ add: toastAdd }));
     vi.stubGlobal('useRouter', () => ({ push: vi.fn() }));
     vi.stubGlobal('useConfirmDialog', () => ({ confirmDialog: vi.fn(async () => 'discard') }));
     vi.stubGlobal('useDriverEditorActions', () => ({ register: vi.fn(), clear: vi.fn() }));
@@ -238,24 +246,26 @@ describe('DriverEditor Load installed', () => {
     vi.unstubAllGlobals();
   });
 
+  let wrapper: ReturnType<typeof mount>;
+
   async function loadInstalled(modelId = 'test-installed'): Promise<DriverDraft> {
-    mount(DriverEditor, {
+    wrapper = mount(DriverEditor, {
       global: {
         stubs: {
-          AppPage: { template: '<div><slot name="secondary" /><slot /></div>' },
+          AppPage: { template: '<div><slot name="primary" /><slot name="secondary" /><slot /></div>' },
           DriverDocumentStatus: true,
           ContentToolbar: { template: '<div><slot /></div>' },
           UTabs: true,
           UAlert: true,
           USplitter: true,
-          UButton: true,
+          UButton: { emits: ['click'], template: '<button type="button" @click="$emit(\'click\')" />' },
           UBadge: true,
           UDropdownMenu: defineComponent({
             name: 'UDropdownMenu',
             props: ['items'],
             setup(props) {
-              capturedOpenMenu = props.items as unknown[];
-              return () => h('div', { 'data-test': 'open-menu' });
+              capturedMenus.push(props.items as MenuEntry[][]);
+              return () => h('div');
             },
           }),
           DriverSetupForm: true,
@@ -269,13 +279,9 @@ describe('DriverEditor Load installed', () => {
       },
     });
 
-  const groups = capturedOpenMenu as Array<Array<{ label: string; children?: Array<{ label: string; onSelect?: () => void }>; onSelect?: () => void }>>;
-  const installedLabel = modelId === 'pack-second' ? 'Example pack-second' : 'Example Test Installed';
-  const flat = groups.flatMap((group) =>
-    group.flatMap((entry) => (entry.children ? entry.children : [entry])),
-  );
-  const target = flat.find((entry) => entry.label === installedLabel);
-  target?.onSelect?.();
+    const label = modelId === 'pack-second' ? 'Example pack-second' : 'Example Test Installed';
+    const entries = capturedMenus.flat(2).flatMap((entry) => entry.children ?? [entry]);
+    await entries.find((entry) => entry.label === label)?.onSelect?.();
     await flushPromises();
 
     expect(replaceDraft).toHaveBeenCalledOnce();
@@ -398,5 +404,23 @@ describe('DriverEditor Load installed', () => {
     channelSchema.properties.receiveFrequency.maximum = 146000000;
 
     expect((output.settingsSchema as Record<string, unknown>).channelSchema).toEqual(channelSchema);
+  });
+
+  it('Save after opening an installed driver writes the compiled JSON and shows the inline notice', async () => {
+    await loadInstalled();
+    draft.value = { ...draft.value, memoryMap: { ...draft.value.memoryMap, description: 'Edited map' } };
+
+    await wrapper.find('[data-test="driver-save"]').trigger('click');
+    await flushPromises();
+
+    const saves = invoke.mock.calls.filter(([command]) => command === 'save_text_file');
+    expect(saves).toEqual([
+      ['save_text_file', { path: '/drivers/test-installed.json', contents: compileDriverDraft(draft.value).json }],
+    ]);
+    expect(toastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Memory map was edited, so it's saved inline instead of linking ../memory-map.json.",
+      }),
+    );
   });
 });
