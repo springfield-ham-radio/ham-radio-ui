@@ -10,6 +10,8 @@ export default defineNuxtPlugin(() => {
   const { cards } = useRadioBoard();
   const { radios } = useSavedRadios();
   const { confirmQuitUnsaved } = useUnsavedMemoryConfirm();
+  const { draft, isDirty } = useDriverDraft();
+  const { panels } = useDeveloperPanels();
 
   function unsavedNames(): string[] {
     if (!anyMemoryUnsaved.value) {
@@ -19,9 +21,22 @@ export default defineNuxtPlugin(() => {
     return unsavedMemoryCardNames(cards.value, radios.value, cardMemoryUnsaved);
   }
 
+  function driverQuitName(): string | undefined {
+    if (!panels.value.driverDevelopment || !isDirty()) {
+      return undefined;
+    }
+
+    const name = draft.value.name.trim() || draft.value.model.trim();
+    return name || 'driver';
+  }
+
+  function quitHasUnsaved(): boolean {
+    return unsavedNames().length > 0 || driverQuitName() !== undefined;
+  }
+
   registerBrowserBeforeUnload({
     isTauri: isTauriRuntime(),
-    hasUnsaved: () => unsavedNames().length > 0,
+    hasUnsaved: quitHasUnsaved,
   });
 
   void (async () => {
@@ -34,6 +49,7 @@ export default defineNuxtPlugin(() => {
         } finally {
           await handleWindowCloseRequested({
             unsavedCardNames: unsavedNames(),
+            driverName: driverQuitName(),
             event,
             confirmQuit: confirmQuitUnsaved,
             destroyWindow: () => mainWindow.destroy(),
@@ -48,6 +64,7 @@ export default defineNuxtPlugin(() => {
           } finally {
             await handleAppQuitRequested({
               unsavedCardNames: unsavedNames(),
+              driverName: driverQuitName(),
               confirmQuit: confirmQuitUnsaved,
               exitApp: async (code) => {
                 const { exit } = await import('@tauri-apps/plugin-process');

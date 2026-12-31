@@ -5,6 +5,8 @@ import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { runImportExport } from '~/importExport/registry';
 import { showRadioImageBackups } from '~/utils/radio-image-backup-io';
 import { CHANNEL_PRINT_ERROR_EVENT } from '~/utils/channel-print-window';
+import { driverFileMenuAction } from '~/utils/driver-page-shortcuts';
+import { isOverlayOpenInDocument } from '~/utils/keyboard-typing-target';
 import { ZOOM_BY_COMMAND, wheelZoomMultiplier, zoomCommandForKey } from '~/utils/zoom';
 import { togglePreferences } from '~/utils/preferences-toggle';
 
@@ -13,6 +15,31 @@ export default defineNuxtPlugin(() => {
   const toast = useToast();
   const { requestPrintFromMenu } = useChannelPrint();
   const { checkForUpdate } = useAppUpdater();
+  const { registered: driverActions } = useDriverEditorActions();
+
+  function runDriverMenuAction(menuId: string): boolean {
+    const path = router.currentRoute.value.path;
+    const action = driverFileMenuAction(menuId, path, isOverlayOpenInDocument());
+
+    if (!action || !driverActions.value) {
+      return false;
+    }
+
+  const handlers: Record<string, (() => void | Promise<void>) | undefined> = {
+      save: driverActions.value.save,
+      'save-copy': driverActions.value.saveCopyAs,
+      'open-file': driverActions.value.openDriverFile,
+    };
+
+    const handler = handlers[action];
+
+    if (!handler) {
+      return false;
+    }
+
+    void handler();
+    return true;
+  }
 
   void (async () => {
     try {
@@ -26,13 +53,25 @@ export default defineNuxtPlugin(() => {
         void router.push('/whats-new');
       });
       await listen('open-memory', () => {
+        if (runDriverMenuAction('open-memory')) {
+          return;
+        }
+
         void router.push('/');
         void runImportExport(IMPORT_EXPORT_IDS.openMemory);
       });
       await listen('save-memory', () => {
+        if (runDriverMenuAction('save-memory')) {
+          return;
+        }
+
         void runImportExport(IMPORT_EXPORT_IDS.saveMemory);
       });
       await listen('save-memory-as', () => {
+        if (runDriverMenuAction('save-memory-as')) {
+          return;
+        }
+
         void runImportExport(IMPORT_EXPORT_IDS.saveMemoryAs);
       });
       await listen('read-from-radio', () => {
