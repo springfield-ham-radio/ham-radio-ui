@@ -844,27 +844,6 @@ function copyDriverSourceValue(value: unknown): unknown {
   return out;
 }
 
-export function coerceDriverSource(value: unknown): Record<string, unknown> | undefined {
-  return copyDriverSource(value);
-}
-
-function stripStepIds(step: DriverStepDraft): unknown {
-  return JSON.parse(
-    JSON.stringify(step, (key, item) => {
-      if (key === 'id') {
-        return undefined;
-      }
-
-      return item;
-    }),
-  );
-}
-
-/** True when two draft steps represent the same editor state (ignoring form ids). */
-export function driverStepDraftMatchesBaseline(left: DriverStepDraft, right: DriverStepDraft): boolean {
-  return JSON.stringify(stripStepIds(left)) === JSON.stringify(stripStepIds(right));
-}
-
 function asBoolean(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
@@ -1302,7 +1281,7 @@ function coerceDraftRecord(record: Record<string, unknown>): DriverDraft {
     onErrorWriteSteps: coerceSteps(record.onErrorWriteSteps),
   };
 
-  const source = coerceDriverSource(record.source);
+  const source = copyDriverSource(record.source);
 
   if (source) {
     draft.source = source;
