@@ -205,7 +205,7 @@ describe('driver editor round-trip (#402)', () => {
     const output = compileJson(draft);
 
     expect(output.description).toBe('Edited description only');
-    expect(Object.keys(output).sort()).toEqual(Object.keys(input).sort());
+    expect(Object.keys(output)).toEqual(Object.keys(input));
 
     for (const key of Object.keys(input)) {
       if (key === 'description') {
@@ -230,6 +230,79 @@ describe('driver editor round-trip (#402)', () => {
     const readMemory = output.readMemory as unknown[];
 
     expect(readMemory.length).toBe((dm32uvFixture.readMemory as unknown[]).length + 1);
+  });
+
+  it('compiles a duplicated step fresh instead of copying source-only keys', () => {
+    const draft = loadDm32();
+    const sourceStep = (dm32uvFixture.readMemory as Record<string, unknown>[])[1]!;
+    draft.readSteps.push(cloneDriverStep(draft.readSteps[1]!));
+
+    const readMemory = compileJson(draft).readMemory as Record<string, unknown>[];
+
+    expect(sourceStep.retry).toBeDefined();
+    expect(readMemory[1]).toEqual(sourceStep);
+    expect(readMemory.at(-1)?.retry).toBeUndefined();
+  });
+
+  it('compiles a step whose kind changed like the editor does', () => {
+    const draft = loadDm32();
+    draft.readSteps[1]!.kind = 'catRead';
+    draft.readSteps[1]!.catSegment = 'mainConfig';
+
+    const output = compileJson(draft);
+    const editorOutput = compileJson({ ...draft, source: undefined });
+
+    expect((output.readMemory as unknown[])[1]).toEqual((editorOutput.readMemory as unknown[])[1]);
+  });
+
+  it('updates settingsSchema.model in an inline schema when the model id changes', () => {
+    const draft = loadDm32();
+    draft.model = 'renamed-model';
+
+    const output = compileJson(draft);
+    const expected = structuredClone(dm32uvFixture) as Record<string, unknown>;
+    (expected.id as Record<string, unknown>).model = 'renamed-model';
+    (expected.settingsSchema as Record<string, unknown>).model = 'renamed-model';
+
+    expect(sortKeys(output)).toEqual(sortKeys(expected));
+  });
+
+  it('keeps onError keys the editor does not render', () => {
+    const input = structuredClone(acmeRoundTripFixture) as Record<string, unknown>;
+    input.onError = { ...(input.onError as Record<string, unknown>), note: 'kept' };
+    const draft = reload(importDraft(input));
+    draft.description = 'Edited';
+
+    expect(compileJson(draft).onError).toEqual(input.onError);
+  });
+
+  it('strips __proto__, constructor and prototype at every depth', () => {
+    const input = JSON.parse(
+      JSON.stringify(acmeRoundTripFixture).replace(
+        '"aprs":{',
+        '"aprs":{"__proto__":{"polluted":1},"constructor":{"x":1},"nested":{"prototype":{"y":1}},',
+      ),
+    ) as Record<string, unknown>;
+    (input.readMemory as Record<string, unknown>[])[0] = JSON.parse(
+      '{"send":["0x50"],"expect":["0x06"],"timeout":1000,"__proto__":{"polluted":1}}',
+    ) as Record<string, unknown>;
+
+    const json = compileDriverDraft(reload(importDraft(input))).json;
+
+    expect(json).not.toMatch(/__proto__|"constructor"|"prototype"/);
+    expect(JSON.parse(json).aprs).toEqual({ profile: 'test', nested: {} });
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('loads an older stored draft without source and compiles it like the editor', () => {
+    const { source: _source, ...withoutSource } = importDraft(structuredClone(dm32uvFixture));
+    const stored = { version: 1, draft: { ...withoutSource, passThrough: { aprs: { profile: 'old' } } } };
+
+    const draft = coerceDriverDraft(JSON.parse(JSON.stringify(stored)));
+
+    expect(draft?.source).toBeUndefined();
+    expect(compileDriverDraft(draft!).json).toBe(compileDriverDraft(withoutSource as DriverDraft).json);
+    expect(compileDriverDraft(draft!).json).not.toContain('"aprs"');
   });
 
   it('clears a step timeout when the user empties it', () => {
