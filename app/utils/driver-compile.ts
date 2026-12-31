@@ -9,11 +9,12 @@ import type {
   RadioSerialConfig,
 } from '@springfield/ham-radio-api';
 import { formatByteToken, formatExpect, formatSerialSummary } from './protocol-display';
+import { importDriverModule } from './driver-import';
 import {
   DRIVER_PLACEHOLDER_VALUES,
   DRIVER_READ_STEP_KINDS,
   DRIVER_WRITE_STEP_KINDS,
-  coerceDriverPassThrough,
+  driverStepDraftMatchesBaseline,
   formatDriverAddress,
   parseDriverAddress,
   parseDriverInteger,
@@ -822,13 +823,299 @@ function compileOnErrorExchangeSteps(
   return { exchanges, issues };
 }
 
+const baselineDraftBySource = new WeakMap<Record<string, unknown>, DriverDraft>();
+
+function baselineDraftFor(source: Record<string, unknown>): DriverDraft {
+  const cached = baselineDraftBySource.get(source);
+
+  if (cached) {
+    return cached;
+  }
+
+  const imported = importDriverModule(source).draft;
+
+  if (!imported) {
+    throw new Error('Could not rebuild baseline draft from imported source.');
+  }
+
+  baselineDraftBySource.set(source, imported);
+  return imported;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function deepEqual(left: unknown, right: unknown): boolean {
+  if (left === right) {
+    return true;
+  }
+
+  if (left === undefined || right === undefined) {
+    return left === right;
+  }
+
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return left.length === right.length && left.every((item, index) => deepEqual(item, right[index]));
+  }
+
+  if (isPlainObject(left) && isPlainObject(right)) {
+    const leftKeys = Object.keys(left);
+    const rightKeys = Object.keys(right);
+
+    return (
+      leftKeys.length === rightKeys.length && leftKeys.every((key) => deepEqual(left[key], right[key]))
+    );
+  }
+
+  return false;
+}
+
+function copyJsonValue<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/**
+ * Merge editor output onto the imported document. Unchanged owned fields keep their imported form.
+ */
+function mergeOntoSource(source: unknown, base: unknown, current: unknown): unknown {
+  if (deepEqual(base, current)) {
+    return source === undefined ? undefined : copyJsonValue(source);
+  }
+
+  if (isPlainObject(source) && isPlainObject(base) && isPlainObject(current)) {
+    const output: Record<string, unknown> = {};
+
+    for (const key of Object.keys(source)) {
+      const inBase = key in base;
+      const inCurrent = key in current;
+
+      if (inBase || inCurrent) {
+        const merged = mergeOntoSource(
+          source[key],
+          inBase ? base[key] : undefined,
+          inCurrent ? current[key] : undefined,
+        );
+
+        if (merged !== undefined) {
+          output[key] = merged;
+        }
+      } else {
+        output[key] = copyJsonValue(source[key]);
+      }
+    }
+
+    for (const key of Object.keys(current)) {
+      if (!(key in source) && !deepEqual(base[key], current[key])) {
+        output[key] = current[key];
+      }
+    }
+
+    return output;
+  }
+
+  return current;
+}
+
+function sourceStepKind(value: unknown): DriverStepKind | undefined {
+  const record = isPlainObject(value) ? value : undefined;
+
+  if (!record) {
+    return undefined;
+  }
+
+  if (isPlainObject(record.catRead)) {
+    return 'catRead';
+  }
+
+  if (isPlainObject(record.catWrite)) {
+    return 'catWrite';
+  }
+
+  if (isPlainObject(record.read)) {
+    return 'read';
+  }
+
+  if (isPlainObject(record.write)) {
+    return 'write';
+  }
+
+  if (
+    record.send !== undefined ||
+    record.expect !== undefined ||
+    record.setBaudRate !== undefined ||
+    typeof record.description === 'string'
+  ) {
+    return 'exchange';
+  }
+
+  return undefined;
+}
+
+function baselineStepDraft(steps: DriverStepDraft[], sourceIndex: number): DriverStepDraft | undefined {
+  return steps.find((step) => step.sourceIndex === sourceIndex);
+}
+
+function mergeProtocolSteps(
+  sourceSteps: unknown[] | undefined,
+  baselineSteps: DriverStepDraft[],
+  draftSteps: DriverStepDraft[],
+  side: 'read' | 'write',
+  knownSegments: Set<string>,
+  chunkSize: number | undefined,
+): RadioProtocolStep[] {
+  const output: RadioProtocolStep[] = [];
+
+  for (const step of draftSteps) {
+    const current = compileStep(step, side, knownSegments, chunkSize);
+    const index = step.sourceIndex;
+    const source =
+      sourceSteps !== undefined && index !== undefined && index < sourceSteps.length
+        ? sourceSteps[index]
+        : undefined;
+    const sourceKind = source !== undefined ? sourceStepKind(source) : undefined;
+    const baseline =
+      index !== undefined ? baselineStepDraft(baselineSteps, index) : undefined;
+
+    if (
+      source === undefined ||
+      index === undefined ||
+      sourceKind === undefined ||
+      sourceKind !== step.kind ||
+      baseline === undefined
+    ) {
+      if (current.step) {
+        output.push(current.step);
+      }
+
+      continue;
+    }
+
+    const baseCompiled = compileStep(baseline, side, knownSegments, chunkSize);
+
+    if (current.step) {
+      const merged = mergeOntoSource(source, baseCompiled.step, current.step);
+
+      if (merged !== undefined) {
+        output.push(merged as RadioProtocolStep);
+      }
+
+      continue;
+    }
+
+    if (driverStepDraftMatchesBaseline(step, baseline)) {
+      output.push(copyJsonValue(source) as RadioProtocolStep);
+    }
+  }
+
+  return output;
+}
+
+function mergeOnErrorSteps(
+  sourceOnError: unknown,
+  baseline: DriverDraft,
+  draft: DriverDraft,
+  knownSegments: Set<string>,
+  chunkSize: number | undefined,
+): RadioOnError | undefined {
+  const sourceRecord = isPlainObject(sourceOnError) ? sourceOnError : undefined;
+  const readMemory = mergeProtocolSteps(
+    Array.isArray(sourceRecord?.readMemory) ? sourceRecord.readMemory : undefined,
+    baseline.onErrorReadSteps,
+    draft.onErrorReadSteps,
+    'read',
+    knownSegments,
+    chunkSize,
+  ) as RadioProtocolExchangeStep[];
+  const writeMemory = mergeProtocolSteps(
+    Array.isArray(sourceRecord?.writeMemory) ? sourceRecord.writeMemory : undefined,
+    baseline.onErrorWriteSteps,
+    draft.onErrorWriteSteps,
+    'write',
+    knownSegments,
+    chunkSize,
+  ) as RadioProtocolExchangeStep[];
+
+  if (readMemory.length === 0 && writeMemory.length === 0) {
+    return undefined;
+  }
+
+  return {
+    ...(readMemory.length > 0 ? { readMemory } : {}),
+    ...(writeMemory.length > 0 ? { writeMemory } : {}),
+  };
+}
+
+function mergeWithImportedSource(
+  source: Record<string, unknown>,
+  baseline: DriverDraft,
+  draft: DriverDraft,
+  current: CompiledDriver,
+): DriverModuleDocument {
+  const baselineCompiled = compileEditorDocument(baseline);
+  const currentDocument = current.document;
+
+  const {
+    readMemory: sourceRead,
+    writeMemory: sourceWrite,
+    onError: sourceOnError,
+    ...sourceRest
+  } = source;
+  const { readMemory: _baseRead, writeMemory: _baseWrite, onError: _baseOnError, ...baseRest } =
+    baselineCompiled.document;
+  const { readMemory: _currentRead, writeMemory: _currentWrite, onError: _currentOnError, ...currentRest } =
+    currentDocument;
+
+  const mergedBody = mergeOntoSource(sourceRest, baseRest, currentRest) as DriverModuleDocument;
+  const memory = compileMemory(draft, []);
+  const known = new Set(memory ? Object.keys(memory.segments) : []);
+  const chunkSize = memory?.chunkSize;
+
+  mergedBody.readMemory = mergeProtocolSteps(
+    Array.isArray(sourceRead) ? sourceRead : undefined,
+    baseline.readSteps,
+    draft.readSteps,
+    'read',
+    known,
+    chunkSize,
+  );
+  mergedBody.writeMemory = mergeProtocolSteps(
+    Array.isArray(sourceWrite) ? sourceWrite : undefined,
+    baseline.writeSteps,
+    draft.writeSteps,
+    'write',
+    known,
+    chunkSize,
+  );
+
+  const onError = mergeOnErrorSteps(sourceOnError, baseline, draft, known, chunkSize);
+
+  if (onError) {
+    mergedBody.onError = onError;
+  } else {
+    delete mergedBody.onError;
+  }
+
+  if (currentDocument.settingsSchema) {
+    mergedBody.settingsSchema = {
+      ...((mergedBody.settingsSchema as Record<string, unknown> | undefined) ?? {}),
+      model: currentDocument.settingsSchema.model,
+    } as DriverModuleDocument['settingsSchema'];
+  }
+
+  if (currentDocument.codec === undefined && source.codec !== undefined) {
+    mergedBody.codec = copyJsonValue(source.codec) as DriverModuleDocument['codec'];
+  }
+
+  return mergedBody;
+}
+
 /**
  * Turn the form into protocol JSON and a list of syntax problems.
  * Invalid fields are left out of the JSON so the preview stays parseable.
  */
-export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
+function compileEditorDocument(draft: DriverDraft): CompiledDriver {
   const issues: DriverIssue[] = [];
-  const passThrough = coerceDriverPassThrough(draft.passThrough);
   const id = compileIdentity(draft, issues);
   const serial = compileSerial(draft, issues);
   const memory = compileMemory(draft, issues);
@@ -898,7 +1185,6 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
     version: draft.version.trim(),
     description: draft.description.trim(),
     capabilities: {
-      ...passThrough?.capabilities,
       memoryRead: draft.memoryRead,
       memoryWrite: draft.memoryWrite,
       channelProgramming: draft.channelProgramming,
@@ -919,10 +1205,7 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
   if (channelPath) {
     document.settingsSchema = {
       model: id.model,
-      settingsSchema:
-        passThrough?.settingsSchemaInner !== undefined
-          ? (passThrough.settingsSchemaInner as { type: 'object'; additionalProperties: true })
-          : { type: 'object', additionalProperties: true },
+      settingsSchema: { type: 'object', additionalProperties: true },
       channelSchema: { $ref: channelPath },
     };
   }
@@ -932,10 +1215,6 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
     document.codec = { type: 'memoryMap' };
   }
 
-  if (!memoryMapPath && passThrough?.codec !== undefined) {
-    document.codec = passThrough.codec as Record<string, unknown>;
-  }
-
   if (onErrorRead.exchanges.length > 0 || onErrorWrite.exchanges.length > 0) {
     document.onError = {
       ...(onErrorRead.exchanges.length > 0 ? { readMemory: onErrorRead.exchanges } : {}),
@@ -943,15 +1222,13 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
     };
   }
 
-  const output: DriverModuleDocument = { ...passThrough?.topLevel, ...document };
-
   const stepIssues = [...read, ...write].flatMap((item) => item.issues);
   const onErrorIssues = [...onErrorRead.issues, ...onErrorWrite.issues];
   const allIssues = [...issues, ...stepIssues, ...onErrorIssues];
 
   return {
-    document: output,
-    json: JSON.stringify(output, null, 2),
+    document,
+    json: JSON.stringify(document, null, 2),
     issues: allIssues,
     read,
     write,
@@ -959,5 +1236,22 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
     serialSummary: serial.summary,
     errorCount: allIssues.filter((issue) => issue.level === 'error').length,
     warningCount: allIssues.filter((issue) => issue.level === 'warning').length,
+  };
+}
+
+export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
+  const editor = compileEditorDocument(draft);
+
+  if (!draft.source) {
+    return editor;
+  }
+
+  const baseline = baselineDraftFor(draft.source);
+  const document = mergeWithImportedSource(draft.source, baseline, draft, editor);
+
+  return {
+    ...editor,
+    document,
+    json: JSON.stringify(document, null, 2),
   };
 }

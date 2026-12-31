@@ -3,7 +3,7 @@ import { draftChannelSchema, draftMemoryMap } from './driver-loaded-documents';
 import { listedProgrammingBaudRates } from './radio-baud-rate';
 import {
   DRIVER_PLACEHOLDER_VALUES,
-  collectDriverPassThrough,
+  copyDriverSource,
   createDriverDraft,
   createDriverExpect,
   createDriverId,
@@ -203,9 +203,15 @@ function draftSteps(value: unknown, warnings: string[]): DriverStepDraft[] {
     return [];
   }
 
-  return value.flatMap((step) => {
+  return value.flatMap((step, index) => {
     const drafted = draftStep(step, warnings);
-    return drafted ? [drafted] : [];
+
+    if (!drafted) {
+      return [];
+    }
+
+    drafted.sourceIndex = index;
+    return [drafted];
   });
 }
 
@@ -326,10 +332,10 @@ export function importDriverModule(value: unknown): DriverImportResult {
     draft.onErrorWriteSteps = draftSteps(value.onError.writeMemory, warnings);
   }
 
-  const passThrough = collectDriverPassThrough(value);
+  const source = copyDriverSource(value);
 
-  if (passThrough) {
-    draft.passThrough = passThrough;
+  if (source) {
+    draft.source = source;
   }
 
   return { draft, warnings };

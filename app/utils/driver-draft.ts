@@ -53,6 +53,8 @@ export interface DriverSkipRange {
 
 export interface DriverStepDraft {
   id: string;
+  /** Index in the imported read/write/onError list; omitted for newly added steps. */
+  sourceIndex?: number;
   kind: DriverStepKind;
   description: string;
   send: DriverToken[];
@@ -250,37 +252,6 @@ export interface DriverMemoryMapDraft {
   structs: DriverMemoryStructDraft[];
 }
 
-export const DRIVER_EDITOR_OWNED_KEYS = [
-  'id',
-  'version',
-  'description',
-  'capabilities',
-  'settingsSchema',
-  'serialConfig',
-  'memoryConfig',
-  'readMemory',
-  'writeMemory',
-  'onError',
-  'memoryMap',
-  'codec',
-] as const;
-
-export const DRIVER_EDITOR_OWNED_CAPABILITIES = [
-  'memoryRead',
-  'memoryWrite',
-  'channelProgramming',
-  'settingsProgramming',
-  'liveControl',
-] as const;
-
-/** Module JSON the editor does not own, kept as imported so export does not drop it. */
-export interface DriverPassThrough {
-  topLevel: Record<string, unknown>;
-  capabilities: Record<string, unknown>;
-  settingsSchemaInner?: unknown;
-  codec?: unknown;
-}
-
 export interface DriverDraft {
   manufacturer: string;
   model: string;
@@ -314,8 +285,8 @@ export interface DriverDraft {
   onErrorWriteSteps: DriverStepDraft[];
   channelSchema: DriverChannelSchemaDraft;
   memoryMap: DriverMemoryMapDraft;
-  /** Present only when an import carried keys the editor does not own. */
-  passThrough?: DriverPassThrough;
+  /** Deep copy of the imported module JSON; drives round-trip export when present. */
+  source?: Record<string, unknown>;
 }
 
 export const DRIVER_EDITOR_SECTIONS = ['setup', 'channel', 'memory', 'read', 'write', 'debug'] as const;
@@ -810,6 +781,7 @@ export function cloneDriverStep(step: DriverStepDraft): DriverStepDraft {
   const copy = structuredClone(step);
   const retoken = (token: DriverToken): DriverToken => ({ ...token, id: createDriverId() });
   copy.id = createDriverId();
+  delete copy.sourceIndex;
   copy.send = copy.send.map(retoken);
   copy.expect.tokens = copy.expect.tokens.map(retoken);
   copy.expect.until = retoken(copy.expect.until);
@@ -840,107 +812,57 @@ function asString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
 }
 
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const OWNED_KEYS = new Set<string>(DRIVER_EDITOR_OWNED_KEYS);
-const OWNED_CAPABILITIES = new Set<string>(DRIVER_EDITOR_OWNED_CAPABILITIES);
+const FORBIDDEN_SOURCE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-function copyJson(value: unknown): unknown {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  try {
-    const text = JSON.stringify(value);
-    return text === undefined ? undefined : (JSON.parse(text) as unknown);
-  } catch {
-    return undefined;
-  }
+/** JSON-safe deep copy of an imported driver module for `draft.source`. */
+export function copyDriverSource(value: unknown): Record<string, unknown> | undefined {
+  const copied = copyDriverSourceValue(value);
+  return asRecord(copied);
 }
 
-function pickUnowned(value: unknown, owned: ReadonlySet<string>): Record<string, unknown> {
-  const record = asRecord(value);
-  const kept: Record<string, unknown> = {};
-
-  if (!record) {
-    return kept;
+function copyDriverSourceValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => copyDriverSourceValue(item));
   }
 
+  const record = asRecord(value);
+
+  if (!record) {
+    return value;
+  }
+
+  const out: Record<string, unknown> = {};
+
   for (const [key, item] of Object.entries(record)) {
-    if (owned.has(key) || FORBIDDEN_KEYS.has(key)) {
+    if (FORBIDDEN_SOURCE_KEYS.has(key)) {
       continue;
     }
 
-    const copy = copyJson(item);
-
-    if (copy !== undefined) {
-      kept[key] = copy;
-    }
+    out[key] = copyDriverSourceValue(item);
   }
 
-  return kept;
+  return out;
 }
 
-function isOpenSettingsSchema(value: unknown): boolean {
-  const record = asRecord(value);
+export function coerceDriverSource(value: unknown): Record<string, unknown> | undefined {
+  return copyDriverSource(value);
+}
 
-  return (
-    !!record &&
-    Object.keys(record).length === 2 &&
-    record.type === 'object' &&
-    record.additionalProperties === true
+function stripStepIds(step: DriverStepDraft): unknown {
+  return JSON.parse(
+    JSON.stringify(step, (key, item) => {
+      if (key === 'id') {
+        return undefined;
+      }
+
+      return item;
+    }),
   );
 }
 
-function buildPassThrough(
-  topLevel: Record<string, unknown>,
-  capabilities: Record<string, unknown>,
-  settingsSchemaInner: unknown,
-  codec: unknown,
-): DriverPassThrough | undefined {
-  const inner = isOpenSettingsSchema(settingsSchemaInner) ? undefined : copyJson(settingsSchemaInner);
-  const codecCopy = copyJson(codec);
-
-  if (
-    Object.keys(topLevel).length === 0 &&
-    Object.keys(capabilities).length === 0 &&
-    inner === undefined &&
-    codecCopy === undefined
-  ) {
-    return undefined;
-  }
-
-  return {
-    topLevel,
-    capabilities,
-    ...(inner !== undefined ? { settingsSchemaInner: inner } : {}),
-    ...(codecCopy !== undefined ? { codec: codecCopy } : {}),
-  };
-}
-
-/** Unowned keys from an imported module, as deep JSON copies. */
-export function collectDriverPassThrough(value: Record<string, unknown>): DriverPassThrough | undefined {
-  return buildPassThrough(
-    pickUnowned(value, OWNED_KEYS),
-    pickUnowned(value.capabilities, OWNED_CAPABILITIES),
-    asRecord(value.settingsSchema)?.settingsSchema,
-    value.codec,
-  );
-}
-
-/** Re-filter a stored or in-memory bag so it can never override owned keys. Returns fresh copies. */
-export function coerceDriverPassThrough(value: unknown): DriverPassThrough | undefined {
-  const record = asRecord(value);
-
-  if (!record) {
-    return undefined;
-  }
-
-  return buildPassThrough(
-    pickUnowned(record.topLevel, OWNED_KEYS),
-    pickUnowned(record.capabilities, OWNED_CAPABILITIES),
-    record.settingsSchemaInner,
-    record.codec,
-  );
+/** True when two draft steps represent the same editor state (ignoring form ids). */
+export function driverStepDraftMatchesBaseline(left: DriverStepDraft, right: DriverStepDraft): boolean {
+  return JSON.stringify(stripStepIds(left)) === JSON.stringify(stripStepIds(right));
 }
 
 function asBoolean(value: unknown, fallback: boolean): boolean {
@@ -1067,9 +989,15 @@ function coerceStep(value: unknown): DriverStepDraft | undefined {
   const fallback = createDriverStep(record.kind as DriverStepKind);
   const ready = coerceToken(record.ready) ?? fallback.ready;
 
+  const sourceIndex =
+    typeof record.sourceIndex === 'number' && Number.isInteger(record.sourceIndex) && record.sourceIndex >= 0
+      ? record.sourceIndex
+      : undefined;
+
   return {
     ...fallback,
     id: asString(record.id) || createDriverId(),
+    ...(sourceIndex !== undefined ? { sourceIndex } : {}),
     description: asString(record.description),
     send: coerceTokens(record.send),
     expect: coerceExpect(record.expect),
@@ -1374,10 +1302,10 @@ function coerceDraftRecord(record: Record<string, unknown>): DriverDraft {
     onErrorWriteSteps: coerceSteps(record.onErrorWriteSteps),
   };
 
-  const passThrough = coerceDriverPassThrough(record.passThrough);
+  const source = coerceDriverSource(record.source);
 
-  if (passThrough) {
-    draft.passThrough = passThrough;
+  if (source) {
+    draft.source = source;
   }
 
   return draft;

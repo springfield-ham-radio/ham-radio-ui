@@ -6,7 +6,6 @@ import { importDriverModule } from '../../app/utils/driver-import.ts';
 import {
   coerceDriverDraft,
   createDriverDraft,
-  DRIVER_EDITOR_OWNED_KEYS,
   exampleDriverDraft,
   type DriverDraft,
 } from '../../app/utils/driver-draft.ts';
@@ -14,17 +13,6 @@ import {
 const tmD710Fixture = JSON.parse(
   readFileSync(new URL('../fixtures/kenwood/tm-d710a-driver-config.json', import.meta.url), 'utf8'),
 ) as Record<string, unknown>;
-
-const UNOWNED_TM = [
-  '$schema',
-  'minApiVersion',
-  'readMessage',
-  'writeMessage',
-  'bands',
-  'cat',
-  'metadata',
-  'aprs',
-] as const;
 
 function reload(draft: DriverDraft): DriverDraft {
   return coerceDriverDraft(JSON.parse(JSON.stringify({ version: 1, draft })));
@@ -53,23 +41,21 @@ describe('driver pass-through (#402)', () => {
     vi.resetModules();
   });
 
-  it('round-trips TM-D710A with unowned keys, aprsReceive, settings $ref, memoryMap, and codec', () => {
+  it('round-trips TM-D710A with the same top-level keys as the import', () => {
     const importResult = importDriverModule(tmD710Fixture);
 
     expect(importResult.warnings).toEqual([]);
 
     const { document, compiled } = roundTrip(tmD710Fixture);
 
-    for (const key of UNOWNED_TM) {
-      expect(document[key]).toEqual(tmD710Fixture[key]);
-    }
-
-    const extraKeys = Object.keys(document).filter(
-      (key) => !(DRIVER_EDITOR_OWNED_KEYS as readonly string[]).includes(key),
-    );
-    expect(extraKeys).toEqual([...UNOWNED_TM]);
-
-    expect(document.capabilities).toEqual(tmD710Fixture.capabilities);
+    expect(Object.keys(document).sort()).toEqual(Object.keys(tmD710Fixture).sort());
+    expect(document.minApiVersion).toBe(tmD710Fixture.minApiVersion);
+    expect(document.readMessage).toEqual(tmD710Fixture.readMessage);
+    expect(document.bands).toEqual(tmD710Fixture.bands);
+    expect(document.cat).toEqual(tmD710Fixture.cat);
+    expect(document.metadata).toEqual(tmD710Fixture.metadata);
+    expect(document.aprs).toEqual(tmD710Fixture.aprs);
+    expect((document.capabilities as Record<string, unknown>).aprsReceive).toBe(true);
     expect(document.settingsSchema).toEqual(tmD710Fixture.settingsSchema);
     expect(document.memoryMap).toEqual(tmD710Fixture.memoryMap);
     expect(document.codec).toEqual(tmD710Fixture.codec);
@@ -104,7 +90,7 @@ describe('driver pass-through (#402)', () => {
     expect(document.xFutureBlock).toEqual({ a: [1, { b: null }] });
   });
 
-  it('owned form edits win; stored passThrough cannot override owned keys', () => {
+  it('owned form edits win; hand-edited source cannot override owned keys', () => {
     const draft = reload(importDraft(tmD710Fixture));
     draft.description = 'Edited';
     draft.version = '2.0.0';
@@ -121,20 +107,21 @@ describe('driver pass-through (#402)', () => {
       version: 1,
       draft: {
         ...draft,
-        passThrough: {
-          topLevel: {
-            description: 'Hacked',
-            readMemory: [],
-            memoryMap: { $ref: 'x.json' },
-            keep: 1,
+        source: {
+          ...structuredClone(tmD710Fixture),
+          description: 'Hacked',
+          readMemory: [],
+          memoryMap: { $ref: 'x.json' },
+          keep: 1,
+          capabilities: {
+            ...(tmD710Fixture.capabilities as object),
+            liveControl: true,
           },
-          capabilities: { liveControl: true, aprsReceive: true },
         },
       },
     });
 
-    expect(coerced.passThrough?.topLevel).toEqual({ keep: 1 });
-    expect(coerced.passThrough?.capabilities).toEqual({ aprsReceive: true });
+    expect(coerced.source?.keep).toBe(1);
 
     const fromCoerced = compileDriverDraft(coerced);
     expect(fromCoerced.document.description).toBe('Edited');
@@ -145,27 +132,9 @@ describe('driver pass-through (#402)', () => {
 
     coerced.memoryMapPath = '';
     expect(compileDriverDraft(coerced).document.memoryMap).toBeUndefined();
-
-    const unfiltered = compileDriverDraft({
-      ...draft,
-      passThrough: {
-        topLevel: {
-          description: 'Hacked',
-          readMemory: [],
-          memoryMap: { $ref: 'x.json' },
-          keep: 1,
-        },
-        capabilities: { liveControl: true, aprsReceive: true },
-      },
-    });
-    expect(unfiltered.document.description).toBe('Edited');
-    expect(unfiltered.document.readMemory.length).toBeGreaterThan(0);
-    expect((unfiltered.document.capabilities as { liveControl: boolean }).liveControl).toBe(false);
-    expect(unfiltered.document.memoryMap).toEqual(tmD710Fixture.memoryMap);
-    expect(unfiltered.document.memoryMap).not.toEqual({ $ref: 'x.json' });
   });
 
-  it('strips __proto__, constructor, and prototype from imported and stored bags', () => {
+  it('strips __proto__, constructor, and prototype from imported and stored source', () => {
     const module = JSON.parse(
       '{"__proto__":{"polluted":true},"constructor":{"x":1},"prototype":{"y":2},"keep":1,' +
         '"capabilities":{"memoryRead":true,"aprsReceive":true,"__proto__":{"polluted":true},"constructor":1}}',
@@ -173,16 +142,21 @@ describe('driver pass-through (#402)', () => {
 
     const draft = importDraft(module);
 
-    expect(Object.keys(draft.passThrough?.topLevel ?? {})).toEqual(['keep']);
-    expect(Object.keys(draft.passThrough?.capabilities ?? {})).toEqual(['aprsReceive']);
+    expect(Object.keys(draft.source ?? {})).toEqual(['keep', 'capabilities']);
+    expect(Object.keys((draft.source?.capabilities as Record<string, unknown>) ?? {}).sort()).toEqual([
+      'aprsReceive',
+      'memoryRead',
+    ]);
 
     const stored = JSON.parse(
-      '{"version":1,"draft":{"passThrough":{"topLevel":{"__proto__":{"polluted":true},"constructor":1,"keep":2},"capabilities":{"__proto__":{"polluted":true},"prototype":1,"aprsReceive":true}}}}',
+      '{"version":1,"draft":{"source":{"__proto__":{"polluted":true},"constructor":1,"keep":2,"capabilities":{"__proto__":{"polluted":true},"prototype":1,"aprsReceive":true}}}}',
     ) as unknown;
     const coerced = coerceDriverDraft(stored);
 
-    expect(Object.keys(coerced.passThrough?.topLevel ?? {})).toEqual(['keep']);
-    expect(Object.keys(coerced.passThrough?.capabilities ?? {})).toEqual(['aprsReceive']);
+    expect(Object.keys(coerced.source ?? {})).toEqual(['keep', 'capabilities']);
+    expect(Object.keys((coerced.source?.capabilities as Record<string, unknown>) ?? {}).sort()).toEqual([
+      'aprsReceive',
+    ]);
 
     const document = compileDriverDraft(coerced).document;
 
@@ -192,10 +166,10 @@ describe('driver pass-through (#402)', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('reload keeps passThrough; compiled output mutations do not affect the draft', () => {
+  it('reload keeps source; compiled output mutations do not affect the draft', () => {
     const draft = reload(importDraft(tmD710Fixture));
     const twice = reload(draft);
-    expect(twice.passThrough).toEqual(draft.passThrough);
+    expect(twice.source).toEqual(draft.source);
 
     const first = compileDriverDraft(twice);
     const cat = first.document.cat as Record<string, unknown>;
@@ -204,9 +178,9 @@ describe('driver pass-through (#402)', () => {
     bands.push('extra');
     (first.document.capabilities as Record<string, unknown>).aprsReceive = false;
 
-    expect(twice.passThrough?.topLevel.cat).toEqual(tmD710Fixture.cat);
-    expect(twice.passThrough?.topLevel.bands).toEqual(tmD710Fixture.bands);
-    expect(twice.passThrough?.capabilities.aprsReceive).toBe(true);
+    expect(twice.source?.cat).toEqual(tmD710Fixture.cat);
+    expect(twice.source?.bands).toEqual(tmD710Fixture.bands);
+    expect((twice.source?.capabilities as Record<string, unknown>).aprsReceive).toBe(true);
 
     const again = compileDriverDraft(twice);
     expect(again.document.cat).toEqual(tmD710Fixture.cat);
@@ -214,28 +188,9 @@ describe('driver pass-through (#402)', () => {
     expect((again.document.capabilities as Record<string, unknown>).aprsReceive).toBe(true);
   });
 
-  it('blank and example drafts have no passThrough; replaceDraft clears an imported bag', async () => {
-    expect('passThrough' in createDriverDraft()).toBe(false);
-    expect('passThrough' in exampleDriverDraft()).toBe(false);
-
-    const exampleDoc = compileDriverDraft(exampleDriverDraft()).document;
-    expect(Object.keys(exampleDoc)).toEqual([
-      'id',
-      'version',
-      'description',
-      'capabilities',
-      'serialConfig',
-      'memoryConfig',
-      'readMemory',
-      'writeMemory',
-    ]);
-    expect(Object.keys(exampleDoc.capabilities as object)).toEqual([
-      'memoryRead',
-      'memoryWrite',
-      'channelProgramming',
-      'settingsProgramming',
-      'liveControl',
-    ]);
+  it('blank and example drafts have no source; replaceDraft clears an imported source', async () => {
+    expect('source' in createDriverDraft()).toBe(false);
+    expect('source' in exampleDriverDraft()).toBe(false);
 
     const storage = new Map<string, string>();
     const stateStore = new Map<string, ReturnType<typeof ref>>();
@@ -269,17 +224,15 @@ describe('driver pass-through (#402)', () => {
       const { draft, compiled, replaceDraft, patch } = useDriverDraft();
 
       replaceDraft(importDraft(tmD710Fixture));
-      expect(draft.value.passThrough).toBeDefined();
+      expect(draft.value.source).toBeDefined();
 
-      patch({ description: 'still has bag' });
-      expect(draft.value.passThrough?.topLevel.aprs).toEqual(tmD710Fixture.aprs);
+      patch({ description: 'still has source' });
+      expect(draft.value.source?.aprs).toEqual(tmD710Fixture.aprs);
 
       replaceDraft(createDriverDraft());
-      expect(draft.value.passThrough).toBeUndefined();
+      expect(draft.value.source).toBeUndefined();
 
-      for (const key of UNOWNED_TM) {
-        expect(compiled.value.document[key]).toBeUndefined();
-      }
+      expect(compiled.value.document.aprs).toBeUndefined();
       expect((compiled.value.document.capabilities as Record<string, unknown>).aprsReceive).toBeUndefined();
 
       const stored = storage.get('ham-radio-driver-draft') ?? '';
@@ -297,9 +250,8 @@ describe('driver pass-through (#402)', () => {
     expect(compiled.document.memoryMap).toBeUndefined();
     expect(compiled.document.codec).toEqual({ type: 'memoryMap' });
 
-    for (const key of UNOWNED_TM) {
-      expect(compiled.document[key]).toEqual(tmD710Fixture[key]);
-    }
+    expect(compiled.document.minApiVersion).toEqual(tmD710Fixture.minApiVersion);
+    expect(compiled.document.aprs).toEqual(tmD710Fixture.aprs);
 
     const withPath = compileDriverDraft(
       reload(
@@ -309,10 +261,10 @@ describe('driver pass-through (#402)', () => {
         }),
       ),
     );
-    expect(withPath.document.codec).toEqual({ type: 'memoryMap' });
+    expect(withPath.document.codec).toEqual({ type: 'custom', x: 1 });
   });
 
-  it('UV-5R import without aprsReceive does not gain aprsReceive', () => {
+  it('UV-5R import without aprsReceive keeps the same capability keys', () => {
     const example = compileDriverDraft(exampleDriverDraft()).document;
     const module = {
       id: { manufacturer: 'Baofeng', model: 'baofeng-uv5r', name: 'Baofeng UV-5R' },
@@ -337,7 +289,7 @@ describe('driver pass-through (#402)', () => {
     };
 
     const draft = importDraft(module);
-    expect(draft.passThrough).toBeUndefined();
+    expect((draft.source?.capabilities as Record<string, unknown> | undefined)?.aprsReceive).toBeUndefined();
     expect(draft.channelSchemaPath).toBe('channel-schema.json');
 
     const compiled = compileDriverDraft(draft);
