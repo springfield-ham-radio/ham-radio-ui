@@ -9,11 +9,15 @@ import type {
   RadioSerialConfig,
 } from '@springfield/ham-radio-api';
 import { formatByteToken, formatExpect, formatSerialSummary } from './protocol-display';
+import { compileChannelSchema } from './channel-schema';
+import { importDriverModule } from './driver-import';
+import { compileMemoryMap } from './memory-map';
 import {
   DRIVER_PLACEHOLDER_VALUES,
   DRIVER_READ_STEP_KINDS,
   DRIVER_WRITE_STEP_KINDS,
-  coerceDriverPassThrough,
+  driverSourceSection,
+  expandDriverSourceRefs,
   formatDriverAddress,
   parseDriverAddress,
   parseDriverInteger,
@@ -78,6 +82,8 @@ export interface CompiledDriver {
   serialSummary?: string;
   errorCount: number;
   warningCount: number;
+  /** Shown at export, one per `$ref` section written inline because it was edited. */
+  notices?: string[];
 }
 
 const MODEL_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -822,13 +828,351 @@ function compileOnErrorExchangeSteps(
   return { exchanges, issues };
 }
 
+interface ImportBaseline {
+  draft: DriverDraft;
+  compiled: CompiledDriver;
+}
+
+interface StepContext {
+  known: Set<string>;
+  chunkSize: number | undefined;
+}
+
+const baselineBySource = new WeakMap<Record<string, unknown>, ImportBaseline>();
+
+/** What the editor produced for the unedited import. Cached per source object. */
+function baselineFor(source: Record<string, unknown>, refs: DriverDraft['sourceRefs']): ImportBaseline | undefined {
+  const cached = baselineBySource.get(source);
+
+  if (cached) {
+    return cached;
+  }
+
+  const { draft } = importDriverModule(refs ? expandDriverSourceRefs(source, refs) : source);
+
+  if (!draft) {
+    return undefined;
+  }
+
+  const baseline = { draft, compiled: compileEditorDocument(draft) };
+  baselineBySource.set(source, baseline);
+  return baseline;
+}
+
+function stepContext(memory: RadioMemoryConfig | undefined): StepContext {
+  return { known: new Set(memory ? Object.keys(memory.segments) : []), chunkSize: memory?.chunkSize };
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function deepEqual(left: unknown, right: unknown): boolean {
+  if (left === right) {
+    return true;
+  }
+
+  if (left === undefined || right === undefined) {
+    return left === right;
+  }
+
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return left.length === right.length && left.every((item, index) => deepEqual(item, right[index]));
+  }
+
+  if (isPlainObject(left) && isPlainObject(right)) {
+    const leftKeys = Object.keys(left);
+    const rightKeys = Object.keys(right);
+
+    return (
+      leftKeys.length === rightKeys.length && leftKeys.every((key) => deepEqual(left[key], right[key]))
+    );
+  }
+
+  return false;
+}
+
+function copyJsonValue<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/**
+ * Merge editor output onto the imported document. `base` is the editor's output for the unedited
+ * import, so a value counts as changed only when `current` differs from it; otherwise the imported
+ * form is kept, including keys the editor never writes.
+ */
+function mergeOntoSource(source: unknown, base: unknown, current: unknown): unknown {
+  if (deepEqual(base, current)) {
+    return source === undefined ? undefined : copyJsonValue(source);
+  }
+
+  if (isPlainObject(source) && isPlainObject(base) && isPlainObject(current)) {
+    const output: Record<string, unknown> = {};
+
+    for (const key of Object.keys(source)) {
+      const inBase = key in base;
+      const inCurrent = key in current;
+
+      if (inBase || inCurrent) {
+        const merged = mergeOntoSource(
+          source[key],
+          inBase ? base[key] : undefined,
+          inCurrent ? current[key] : undefined,
+        );
+
+        if (merged !== undefined) {
+          output[key] = merged;
+        }
+      } else {
+        output[key] = copyJsonValue(source[key]);
+      }
+    }
+
+    for (const key of Object.keys(current)) {
+      if (!(key in source) && !deepEqual(base[key], current[key])) {
+        output[key] = current[key];
+      }
+    }
+
+    return output;
+  }
+
+  if (Array.isArray(source) && Array.isArray(base) && Array.isArray(current)) {
+    return mergeArrayOntoSource(source, base, current);
+  }
+
+  return current;
+}
+
+/**
+ * Merge a list element by element, so details the form cannot represent survive in elements the user
+ * did not change. Elements pair by `id` when all have one; otherwise by position, where `base` may be
+ * `source` with entries the form dropped (blank enum labels). Without ids, only edits in place and
+ * additions or removals at the end can be placed; any other length change is replaced by `current`.
+ */
+function mergeArrayOntoSource(source: unknown[], base: unknown[], current: unknown[]): unknown[] {
+  const sourceIds = elementIds(source);
+  const baseIds = elementIds(base);
+  const currentIds = elementIds(current);
+
+  if (sourceIds && baseIds && currentIds) {
+    return mergeArrayById(source, sourceIds, base, baseIds, current, currentIds);
+  }
+
+  const positions = sourcePositions(source, base);
+  const shared = Math.min(base.length, current.length);
+
+  if (!positions || (base.length !== current.length && !deepEqual(base.slice(0, shared), current.slice(0, shared)))) {
+    return current;
+  }
+
+  const output = copyJsonValue(source);
+
+  for (let index = 0; index < shared; index += 1) {
+    output[positions[index]!] = mergeOntoSource(source[positions[index]!], base[index], current[index]);
+  }
+
+  const removed = new Set(positions.slice(shared));
+  return [...output.filter((_, index) => !removed.has(index)), ...current.slice(shared)];
+}
+
+function elementIds(list: unknown[]): string[] | undefined {
+  const ids = list.map((item) => (isPlainObject(item) && typeof item.id === 'string' ? item.id : undefined));
+  return ids.every((id) => id !== undefined) && new Set(ids).size === ids.length ? (ids as string[]) : undefined;
+}
+
+/** Where each `base` element sits in `source`, when `base` is `source` with some entries left out. */
+function sourcePositions(source: unknown[], base: unknown[]): number[] | undefined {
+  const positions: number[] = [];
+  let cursor = 0;
+
+  for (const item of base) {
+    while (cursor < source.length && source.length - cursor > base.length - positions.length && !deepEqual(source[cursor], item)) {
+      cursor += 1;
+    }
+
+    if (cursor >= source.length) {
+      return undefined;
+    }
+
+    positions.push(cursor);
+    cursor += 1;
+  }
+
+  return positions;
+}
+
+/** Follow the editor's order; keep elements the form never saw where they were in `source`. */
+function mergeArrayById(
+  source: unknown[],
+  sourceIds: string[],
+  base: unknown[],
+  baseIds: string[],
+  current: unknown[],
+  currentIds: string[],
+): unknown[] {
+  const output: unknown[] = [];
+  let cursor = 0;
+
+  const keepUnseen = (end: number): void => {
+    for (; cursor < end; cursor += 1) {
+      if (!baseIds.includes(sourceIds[cursor]!) && !currentIds.includes(sourceIds[cursor]!)) {
+        output.push(copyJsonValue(source[cursor]));
+      }
+    }
+  };
+
+  current.forEach((item, index) => {
+    const id = currentIds[index]!;
+    const sourceIndex = sourceIds.indexOf(id);
+    const baseIndex = baseIds.indexOf(id);
+
+    if (sourceIndex === -1 || baseIndex === -1) {
+      output.push(item);
+      return;
+    }
+
+    keepUnseen(sourceIndex);
+    cursor = Math.max(cursor, sourceIndex + 1);
+    output.push(mergeOntoSource(source[sourceIndex], base[baseIndex], item));
+  });
+
+  keepUnseen(source.length);
+  return output;
+}
+
+function withoutIds(step: DriverStepDraft): unknown {
+  return JSON.parse(JSON.stringify(step, (key, value: unknown) => (key === 'id' ? undefined : value)));
+}
+
+/**
+ * Rebuild one step list in editor order. A step keeps its imported JSON as the merge source only
+ * while it still has the kind it was imported with; added, duplicated or re-kinded steps compile fresh.
+ */
+function mergeProtocolSteps(
+  sourceSteps: unknown,
+  baselineSteps: DriverStepDraft[],
+  draftSteps: DriverStepDraft[],
+  side: 'read' | 'write',
+  current: StepContext,
+  base: StepContext,
+): RadioProtocolStep[] {
+  const sourceList = Array.isArray(sourceSteps) ? sourceSteps : [];
+
+  return draftSteps.flatMap((step) => {
+    const compiled = compileStep(step, side, current.known, current.chunkSize).step;
+    const index = step.sourceIndex;
+    const baseline = index === undefined ? undefined : baselineSteps.find((item) => item.sourceIndex === index);
+    const source = index === undefined ? undefined : sourceList[index];
+
+    if (!baseline || source === undefined || baseline.kind !== step.kind) {
+      return compiled ? [compiled] : [];
+    }
+
+    // The editor cannot compile some imported steps (e.g. typed placeholders); keep them while untouched.
+    if (!compiled) {
+      return deepEqual(withoutIds(step), withoutIds(baseline)) ? [copyJsonValue(source) as RadioProtocolStep] : [];
+    }
+
+    const baseCompiled = compileStep(baseline, side, base.known, base.chunkSize).step;
+    return [mergeOntoSource(source, baseCompiled, compiled) as RadioProtocolStep];
+  });
+}
+
+function exchangeSteps(steps: DriverStepDraft[]): DriverStepDraft[] {
+  return steps.filter((step) => step.kind === 'exchange');
+}
+
+function mergeOnError(
+  source: unknown,
+  baseline: DriverDraft,
+  draft: DriverDraft,
+  current: StepContext,
+  base: StepContext,
+): RadioOnError | undefined {
+  const onError: Record<string, unknown> = isPlainObject(source) ? copyJsonValue(source) : {};
+  const lists = [
+    ['readMemory', baseline.onErrorReadSteps, draft.onErrorReadSteps],
+    ['writeMemory', baseline.onErrorWriteSteps, draft.onErrorWriteSteps],
+  ] as const;
+
+  for (const [key, baselineSteps, draftSteps] of lists) {
+    const baselineExchanges = exchangeSteps(baselineSteps);
+    const steps = mergeProtocolSteps(onError[key], baselineExchanges, exchangeSteps(draftSteps), 'read', current, base);
+
+    if (steps.length > 0) {
+      onError[key] = steps;
+    } else if (baselineExchanges.length > 0) {
+      delete onError[key];
+    }
+  }
+
+  return Object.keys(onError).length > 0 ? (onError as RadioOnError) : undefined;
+}
+
+function mergeWithImportedSource(
+  source: Record<string, unknown>,
+  baseline: ImportBaseline,
+  draft: DriverDraft,
+  current: CompiledDriver,
+): DriverModuleDocument {
+  // Step lists are merged per step below. Pinning them (and codec when the editor writes none, since
+  // codec has no form field) to the source keeps their imported value and key position.
+  const pinned = {
+    readMemory: source.readMemory,
+    writeMemory: source.writeMemory,
+    onError: source.onError,
+    ...(current.document.codec === undefined ? { codec: source.codec } : {}),
+  };
+  const document = mergeOntoSource(
+    source,
+    { ...baseline.compiled.document, ...pinned },
+    { ...current.document, ...pinned },
+  ) as DriverModuleDocument;
+  const currentContext = stepContext(current.memoryConfig);
+  const baseContext = stepContext(baseline.compiled.memoryConfig);
+
+  document.readMemory = mergeProtocolSteps(
+    source.readMemory,
+    baseline.draft.readSteps,
+    draft.readSteps,
+    'read',
+    currentContext,
+    baseContext,
+  );
+  document.writeMemory = mergeProtocolSteps(
+    source.writeMemory,
+    baseline.draft.writeSteps,
+    draft.writeSteps,
+    'write',
+    currentContext,
+    baseContext,
+  );
+
+  const onError = mergeOnError(source.onError, baseline.draft, draft, currentContext, baseContext);
+
+  if (onError) {
+    document.onError = onError;
+  } else {
+    delete document.onError;
+  }
+
+  // settingsSchema.model mirrors id.model, including an inline settingsSchema the editor does not write.
+  const model = current.document.id.model;
+
+  if (model !== baseline.compiled.document.id.model && isPlainObject(document.settingsSchema)) {
+    document.settingsSchema.model = model;
+  }
+
+  return document;
+}
+
 /**
  * Turn the form into protocol JSON and a list of syntax problems.
  * Invalid fields are left out of the JSON so the preview stays parseable.
  */
-export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
+function compileEditorDocument(draft: DriverDraft): CompiledDriver {
   const issues: DriverIssue[] = [];
-  const passThrough = coerceDriverPassThrough(draft.passThrough);
   const id = compileIdentity(draft, issues);
   const serial = compileSerial(draft, issues);
   const memory = compileMemory(draft, issues);
@@ -898,7 +1242,6 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
     version: draft.version.trim(),
     description: draft.description.trim(),
     capabilities: {
-      ...passThrough?.capabilities,
       memoryRead: draft.memoryRead,
       memoryWrite: draft.memoryWrite,
       channelProgramming: draft.channelProgramming,
@@ -919,10 +1262,7 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
   if (channelPath) {
     document.settingsSchema = {
       model: id.model,
-      settingsSchema:
-        passThrough?.settingsSchemaInner !== undefined
-          ? (passThrough.settingsSchemaInner as { type: 'object'; additionalProperties: true })
-          : { type: 'object', additionalProperties: true },
+      settingsSchema: { type: 'object', additionalProperties: true },
       channelSchema: { $ref: channelPath },
     };
   }
@@ -932,10 +1272,6 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
     document.codec = { type: 'memoryMap' };
   }
 
-  if (!memoryMapPath && passThrough?.codec !== undefined) {
-    document.codec = passThrough.codec as Record<string, unknown>;
-  }
-
   if (onErrorRead.exchanges.length > 0 || onErrorWrite.exchanges.length > 0) {
     document.onError = {
       ...(onErrorRead.exchanges.length > 0 ? { readMemory: onErrorRead.exchanges } : {}),
@@ -943,15 +1279,13 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
     };
   }
 
-  const output: DriverModuleDocument = { ...passThrough?.topLevel, ...document };
-
   const stepIssues = [...read, ...write].flatMap((item) => item.issues);
   const onErrorIssues = [...onErrorRead.issues, ...onErrorWrite.issues];
   const allIssues = [...issues, ...stepIssues, ...onErrorIssues];
 
   return {
-    document: output,
-    json: JSON.stringify(output, null, 2),
+    document,
+    json: JSON.stringify(document, null, 2),
     issues: allIssues,
     read,
     write,
@@ -960,4 +1294,77 @@ export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
     errorCount: allIssues.filter((issue) => issue.level === 'error').length,
     warningCount: allIssues.filter((issue) => issue.level === 'warning').length,
   };
+}
+
+/**
+ * Compile the form. For an imported driver, the output is the imported JSON with only the values the
+ * user changed rewritten, so export does not normalize or drop anything else.
+ */
+export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
+  const editor = compileEditorDocument(draft);
+  const baseline = draft.source ? baselineFor(draft.source, draft.sourceRefs) : undefined;
+
+  if (!draft.source || !baseline) {
+    return editor;
+  }
+
+  const document = mergeWithImportedSource(draft.source, baseline, draft, editor);
+  const notices = draft.sourceRefs
+    ? inlineEditedRefSections(document, draft.source, draft.sourceRefs, baseline.draft, draft)
+    : [];
+
+  return {
+    ...editor,
+    document,
+    json: JSON.stringify(document, null, 2),
+    ...(notices.length > 0 ? { notices } : {}),
+  };
+}
+
+const REF_SECTION_FORMS = {
+  memoryMap: {
+    label: 'Memory map',
+    compile: (draft: DriverDraft): unknown => JSON.parse(compileMemoryMap(draft.memoryMap).json),
+  },
+  'settingsSchema.channelSchema': {
+    label: 'Channel schema',
+    compile: (draft: DriverDraft): unknown => JSON.parse(compileChannelSchema(draft.channelSchema).json),
+  },
+} as const;
+
+/**
+ * A referenced section keeps its imported `$ref` until its form changes; then the edit is merged onto
+ * the resolved content and written inline. Returns one notice per inlined section.
+ */
+function inlineEditedRefSections(
+  document: DriverModuleDocument,
+  source: Record<string, unknown>,
+  refs: NonNullable<DriverDraft['sourceRefs']>,
+  baseline: DriverDraft,
+  draft: DriverDraft,
+): string[] {
+  const notices: string[] = [];
+
+  for (const path of Object.keys(REF_SECTION_FORMS) as (keyof typeof REF_SECTION_FORMS)[]) {
+    const form = REF_SECTION_FORMS[path];
+    const resolved = refs[path];
+    const link = driverSourceSection(source, path);
+
+    if (!resolved || !isPlainObject(link) || !deepEqual(driverSourceSection(document, path), link)) {
+      continue;
+    }
+
+    const merged = mergeOntoSource(resolved, form.compile(baseline), form.compile(draft));
+
+    if (deepEqual(merged, resolved)) {
+      continue;
+    }
+
+    const [head, tail] = path.split('.') as [string, string | undefined];
+    const parent = tail ? (document[head] as Record<string, unknown>) : document;
+    parent[tail ?? head] = merged;
+    notices.push(`${form.label} was edited, so it's saved inline instead of linking ${String(link.$ref)}.`);
+  }
+
+  return notices;
 }

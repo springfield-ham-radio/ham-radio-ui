@@ -3,7 +3,7 @@ import type { DropdownMenuItem, SplitterItem, TabsItem } from '@nuxt/ui';
 import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
 import { driverPageStatusLine } from '~/utils/driver-page-status';
 import { controlSubTabWhenEditorDebugHidden, driverEditorTabItems } from '~/utils/debug-sub-tabs';
-import { openDriverJsonFile, saveDriverJsonFile } from '~/utils/driver-file-io';
+import { openDriverJsonFile, readInstalledDriverJson, saveDriverJsonFile } from '~/utils/driver-file-io';
 import { importDriverModule } from '~/utils/driver-import';
 import { createDriverDraft, DRIVER_EDITOR_SECTIONS, exampleDriverDraft, type DriverEditorSection } from '~/utils/driver-draft';
 import { radioMenuLabel } from '~/utils/radio-module-listing';
@@ -80,7 +80,7 @@ function dismissCaution(): void {
   cautionDismissed.value = true;
 }
 
-function confirmReplace(): boolean {
+function confirmReplace(): boolean | Promise<boolean> {
   const dirty =
     draft.value.model.trim().length > 0 ||
     draft.value.readSteps.length > 0 ||
@@ -94,8 +94,8 @@ function confirmReplace(): boolean {
   return window.confirm('Replace the current driver draft?');
 }
 
-function applyImport(value: unknown, title: string): void {
-  const result = importDriverModule(value);
+function applyImport(value: unknown, title: string, resolved?: unknown): void {
+  const result = importDriverModule(value, resolved);
 
   if (result.error || !result.draft) {
     toast.add({
@@ -116,16 +116,16 @@ function applyImport(value: unknown, title: string): void {
   });
 }
 
-function startBlank(): void {
-  if (!confirmReplace()) {
+async function startBlank(): Promise<void> {
+  if (!(await confirmReplace())) {
     return;
   }
 
   replaceDraft(createDriverDraft());
 }
 
-function startExample(): void {
-  if (!confirmReplace()) {
+async function startExample(): Promise<void> {
+  if (!(await confirmReplace())) {
     return;
   }
 
@@ -142,10 +142,10 @@ const startFromMenuItems: DropdownMenuItem[][] = [
 
 const driverPageSubtitle = computed(() => driverPageStatusLine(draft.value.model, draft.value.version));
 
-function loadInstalled(modelId: unknown): void {
+async function loadInstalled(modelId: unknown): Promise<void> {
   installedModel.value = undefined;
 
-  if (typeof modelId !== 'string' || !confirmReplace()) {
+  if (typeof modelId !== 'string' || !(await confirmReplace())) {
     return;
   }
 
@@ -155,11 +155,12 @@ function loadInstalled(modelId: unknown): void {
     return;
   }
 
-  applyImport(config, `Loaded ${config.id.name}`);
+  const installed = await readInstalledDriverJson(modelId);
+  applyImport(installed ?? config, `Loaded ${config.id.name}`, config);
 }
 
 async function importFile(): Promise<void> {
-  if (!confirmReplace()) {
+  if (!(await confirmReplace())) {
     return;
   }
 
@@ -198,6 +199,10 @@ async function exportFile(): Promise<void> {
       color: compiled.value.errorCount > 0 ? 'warning' : 'success',
       icon: 'i-lucide-check',
     });
+
+    for (const notice of compiled.value.notices ?? []) {
+      toast.add({ title: notice, color: 'warning', icon: 'i-lucide-triangle-alert' });
+    }
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : 'Could not save the driver';
     toast.add({
