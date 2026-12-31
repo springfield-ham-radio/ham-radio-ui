@@ -306,82 +306,57 @@ fn set_radio_memory_menu_state(
     Ok(())
 }
 
+/// The file a save should replace: symlinks resolved, so the link survives and the temp file lands
+/// on the same volume as its target. A path that does not exist yet is used as given.
 fn resolve_text_save_path(path: &str) -> Result<std::path::PathBuf, String> {
     let path = std::path::Path::new(path);
 
-    if path.exists() {
-        if path.is_dir() {
-            return Err("The path is a directory".into());
-        }
-
-        if path
-            .symlink_metadata()
-            .map_err(|error| error.to_string())?
-            .file_type()
-            .is_symlink()
-        {
-            return std::fs::canonicalize(path).map_err(|error| error.to_string());
-        }
-
-        return path.canonicalize().or_else(|_| Ok(path.to_path_buf()));
+    match std::fs::canonicalize(path) {
+        Ok(target) if target.is_dir() => Err("The path is a directory".into()),
+        Ok(target) => Ok(target),
+        Err(_) if path.symlink_metadata().is_ok() => Err("The link points to a file that does not exist".into()),
+        Err(_) => Ok(path.to_path_buf()),
     }
-
-    Ok(path.to_path_buf())
 }
 
+/// Write to a temp file beside the target, then rename over it, so a failed save never leaves a
+/// half-written file. An existing target must be writable and keeps its permissions.
 fn write_text_file_atomic(path: &str, contents: &str) -> Result<(), String> {
+    use std::io::Write;
+
     let target = resolve_text_save_path(path)?;
-    let parent = target
-        .parent()
-        .ok_or_else(|| "Invalid file path".to_string())?;
-
-    if target.exists() {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let permissions = std::fs::metadata(&target)
-                .map_err(|error| error.to_string())?
-                .permissions();
-            if permissions.mode() & 0o200 == 0 {
-                return Err("The file is read-only".into());
-            }
-        }
-    }
-
     let file_name = target
         .file_name()
         .ok_or_else(|| "Invalid file path".to_string())?;
-    let temp_path = parent.join(format!("{}.tmp-{}", file_name.to_string_lossy(), std::process::id()));
+    let temp_path = target.with_file_name(format!("{}.tmp-{}", file_name.to_string_lossy(), std::process::id()));
+    let existing = std::fs::metadata(&target).ok().map(|metadata| metadata.permissions());
 
-    let write_result = (|| -> Result<(), String> {
-        std::fs::write(&temp_path, contents).map_err(|error| error.to_string())?;
-
-        if target.exists() {
-            let permissions = std::fs::metadata(&target)
-                .map_err(|error| error.to_string())?
-                .permissions();
-            std::fs::set_permissions(&temp_path, permissions).map_err(|error| error.to_string())?;
-        }
-
-        #[cfg(unix)]
-        {
-            use std::fs::OpenOptions;
-            let mut file = OpenOptions::new()
-                .write(true)
-                .open(&temp_path)
-                .map_err(|error| error.to_string())?;
-            file.sync_all()
-                .map_err(|error| error.to_string())?;
-        }
-
-        std::fs::rename(&temp_path, &target).map_err(|error| error.to_string())
-    })();
-
-    if write_result.is_err() {
-        let _ = std::fs::remove_file(&temp_path);
+    if existing.as_ref().is_some_and(|permissions| permissions.readonly()) {
+        return Err("The file is read-only".into());
     }
 
-    write_result
+    remove_temp_on_error(&temp_path, || {
+        let mut file = std::fs::File::create(&temp_path)?;
+        file.write_all(contents.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+
+        if let Some(permissions) = existing {
+            std::fs::set_permissions(&temp_path, permissions)?;
+        }
+
+        std::fs::rename(&temp_path, &target)
+    })
+}
+
+fn remove_temp_on_error(
+    temp_path: &std::path::Path,
+    write: impl FnOnce() -> std::io::Result<()>,
+) -> Result<(), String> {
+    write().map_err(|error| {
+        let _ = std::fs::remove_file(temp_path);
+        error.to_string()
+    })
 }
 
 #[tauri::command]
@@ -954,7 +929,7 @@ CREATE TABLE callsign_names (
 
 #[cfg(test)]
 mod tests {
-    use super::{repeaterbook_client, repeaterbook_user_agent, write_text_file_atomic};
+    use super::{remove_temp_on_error, repeaterbook_client, repeaterbook_user_agent, write_text_file_atomic};
     use std::fs;
     use std::path::PathBuf;
 
@@ -974,31 +949,101 @@ mod tests {
         write_text_file_atomic(target.to_str().unwrap(), "updated").expect("save");
 
         assert_eq!(fs::read_to_string(&target).expect("read"), "updated");
-        let leftover_temp = fs::read_dir(&dir).unwrap().any(|entry| {
-            entry
-                .ok()
-                .and_then(|item| item.file_name().into_string().ok())
-                .is_some_and(|name| name.contains(".tmp-"))
-        });
-        assert!(!leftover_temp);
+        assert!(temp_files_in(&dir).is_empty());
     }
 
-    #[cfg(unix)]
+    fn temp_files_in(dir: &PathBuf) -> Vec<String> {
+        fs::read_dir(dir)
+            .unwrap()
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .filter(|name| name.contains(".tmp-"))
+            .collect()
+    }
+
     #[test]
     fn save_text_file_refuses_read_only_target() {
-        use std::os::unix::fs::PermissionsExt;
-
         let dir = temp_fixture_dir("readonly");
         let target = dir.join("driver.json");
         fs::write(&target, "keep me").expect("seed");
         let mut permissions = fs::metadata(&target).expect("meta").permissions();
-        permissions.set_mode(0o444);
-        fs::set_permissions(&target, permissions).expect("chmod");
+        permissions.set_readonly(true);
+        fs::set_permissions(&target, permissions.clone()).expect("chmod");
 
         let error = write_text_file_atomic(target.to_str().unwrap(), "new").expect_err("readonly");
 
-        assert!(error.to_lowercase().contains("read-only"));
+        assert_eq!(error, "The file is read-only");
         assert_eq!(fs::read_to_string(&target).expect("read"), "keep me");
+        assert!(temp_files_in(&dir).is_empty());
+
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        fs::set_permissions(&target, permissions).expect("restore");
+    }
+
+    #[test]
+    fn save_text_file_creates_a_new_file() {
+        let dir = temp_fixture_dir("create");
+        let target = dir.join("new.json");
+
+        write_text_file_atomic(target.to_str().unwrap(), "{}").expect("save");
+
+        assert_eq!(fs::read_to_string(&target).expect("read"), "{}");
+        assert!(temp_files_in(&dir).is_empty());
+    }
+
+    #[test]
+    fn save_text_file_fails_cleanly_when_the_folder_is_missing() {
+        let dir = temp_fixture_dir("write-fails");
+        let missing_parent = dir.join("gone").join("driver.json");
+
+        write_text_file_atomic(missing_parent.to_str().unwrap(), "{}").expect_err("no parent");
+
+        assert!(temp_files_in(&dir).is_empty());
+    }
+
+    #[test]
+    fn save_text_file_removes_the_temp_file_when_a_later_step_fails() {
+        let dir = temp_fixture_dir("late-failure");
+        let temp = dir.join("driver.json.tmp-1");
+
+        let error = remove_temp_on_error(&temp, || {
+            fs::write(&temp, "partial")?;
+            Err(std::io::Error::other("rename failed"))
+        })
+        .expect_err("fails");
+
+        assert_eq!(error, "rename failed");
+        assert!(temp_files_in(&dir).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_text_file_writes_through_a_symlink() {
+        let dir = temp_fixture_dir("symlink");
+        let real = dir.join("real").join("driver.json");
+        fs::create_dir_all(real.parent().unwrap()).expect("real dir");
+        fs::write(&real, "old").expect("seed");
+        let link = dir.join("link.json");
+        std::os::unix::fs::symlink(&real, &link).expect("symlink");
+
+        write_text_file_atomic(link.to_str().unwrap(), "new").expect("save");
+
+        assert!(fs::symlink_metadata(&link).expect("link").file_type().is_symlink());
+        assert_eq!(fs::read_to_string(&real).expect("read"), "new");
+        assert!(temp_files_in(&dir).is_empty());
+        assert!(temp_files_in(&real.parent().unwrap().to_path_buf()).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_text_file_refuses_a_broken_symlink() {
+        let dir = temp_fixture_dir("broken-link");
+        let link = dir.join("link.json");
+        std::os::unix::fs::symlink(dir.join("missing.json"), &link).expect("symlink");
+
+        write_text_file_atomic(link.to_str().unwrap(), "new").expect_err("broken link");
+
+        assert!(fs::symlink_metadata(&link).expect("link").file_type().is_symlink());
     }
 
     #[test]
