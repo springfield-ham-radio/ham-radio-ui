@@ -39,7 +39,25 @@ describe('useDriverDraft document state', () => {
     expect(isDirty()).toBe(true);
 
     const json = compileDriverDraft(draft.value).json;
-    markSaved('/tmp/a.json', 'a.json', json);
+    markSaved(json, 'a.json', '/tmp/a.json');
     expect(isDirty()).toBe(false);
+  });
+
+  it('reads storage once, when the state is first created', async () => {
+    const getItem = vi.spyOn(localStorage, 'getItem');
+    const { useDriverDraft } = await import('../../app/composables/useDriverDraft.ts');
+    const states = new Map<string, unknown>();
+    vi.stubGlobal('useState', (key: string, init: () => unknown) => {
+      if (!states.has(key)) {
+        states.set(key, ref(init()));
+      }
+      return states.get(key);
+    });
+
+    useDriverDraft();
+    useDriverDraft();
+
+    expect(getItem).toHaveBeenCalledTimes(1);
+    getItem.mockRestore();
   });
 });

@@ -1,61 +1,32 @@
-export type DriverPageShortcutAction = 'save' | 'save-copy' | 'open-file';
+import type { DriverEditorActions } from '~/composables/useDriverEditorActions';
 
-export type DriverFileMenuAction = DriverPageShortcutAction;
+export type DriverEditorAction = keyof DriverEditorActions;
 
-const SAVE_CHORD = new Set(['s', 'S']);
-const OPEN_CHORD = new Set(['o', 'O']);
+const FILE_MENU_ACTIONS: Record<string, DriverEditorAction> = {
+  'save-memory': 'save',
+  'save-memory-as': 'saveCopyAs',
+  'open-memory': 'openDriverFile',
+};
 
-function modifierHeld(event: KeyboardEvent): boolean {
-  return event.metaKey || event.ctrlKey;
-}
-
+/** Browser keys on the Driver page: ⌘/Ctrl+S, ⌘/Ctrl+Shift+S, ⌘/Ctrl+O. */
 export function driverPageShortcutAction(
   event: KeyboardEvent,
   options: { overlayOpen: boolean },
-): DriverPageShortcutAction | undefined {
-  if (event.repeat || options.overlayOpen) {
+): DriverEditorAction | undefined {
+  if (event.repeat || options.overlayOpen || event.altKey || !(event.metaKey || event.ctrlKey)) {
     return undefined;
   }
 
-  if (!modifierHeld(event)) {
-    return undefined;
+  const key = event.key.toLowerCase();
+
+  if (key === 's') {
+    return event.shiftKey ? 'saveCopyAs' : 'save';
   }
 
-  if (event.altKey) {
-    return undefined;
-  }
-
-  if (SAVE_CHORD.has(event.key)) {
-    return event.shiftKey ? 'save-copy' : 'save';
-  }
-
-  if (!event.shiftKey && OPEN_CHORD.has(event.key)) {
-    return 'open-file';
-  }
-
-  return undefined;
+  return key === 'o' && !event.shiftKey ? 'openDriverFile' : undefined;
 }
 
-export function driverFileMenuAction(
-  menuId: string,
-  path: string,
-  overlayOpen: boolean,
-): DriverFileMenuAction | undefined {
-  if (path !== '/driver' || overlayOpen) {
-    return undefined;
-  }
-
-  if (menuId === 'save-memory') {
-    return 'save';
-  }
-
-  if (menuId === 'save-memory-as') {
-    return 'save-copy';
-  }
-
-  if (menuId === 'open-memory') {
-    return 'open-file';
-  }
-
-  return undefined;
+/** The driver action for a native File menu event while `/driver` is the current route. */
+export function driverFileMenuAction(menuId: string, path: string): DriverEditorAction | undefined {
+  return path === '/driver' ? FILE_MENU_ACTIONS[menuId] : undefined;
 }

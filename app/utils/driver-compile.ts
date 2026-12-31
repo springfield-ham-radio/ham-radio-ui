@@ -867,7 +867,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function jsonDeepEqual(left: unknown, right: unknown): boolean {
+export function deepEqual(left: unknown, right: unknown): boolean {
   if (left === right) {
     return true;
   }
@@ -877,7 +877,7 @@ export function jsonDeepEqual(left: unknown, right: unknown): boolean {
   }
 
   if (Array.isArray(left) && Array.isArray(right)) {
-    return left.length === right.length && left.every((item, index) => jsonDeepEqual(item, right[index]));
+    return left.length === right.length && left.every((item, index) => deepEqual(item, right[index]));
   }
 
   if (isPlainObject(left) && isPlainObject(right)) {
@@ -885,7 +885,7 @@ export function jsonDeepEqual(left: unknown, right: unknown): boolean {
     const rightKeys = Object.keys(right);
 
     return (
-      leftKeys.length === rightKeys.length && leftKeys.every((key) => jsonDeepEqual(left[key], right[key]))
+      leftKeys.length === rightKeys.length && leftKeys.every((key) => deepEqual(left[key], right[key]))
     );
   }
 
@@ -902,7 +902,7 @@ function copyJsonValue<T>(value: T): T {
  * form is kept, including keys the editor never writes.
  */
 function mergeOntoSource(source: unknown, base: unknown, current: unknown): unknown {
-  if (jsonDeepEqual(base, current)) {
+  if (deepEqual(base, current)) {
     return source === undefined ? undefined : copyJsonValue(source);
   }
 
@@ -929,7 +929,7 @@ function mergeOntoSource(source: unknown, base: unknown, current: unknown): unkn
     }
 
     for (const key of Object.keys(current)) {
-      if (!(key in source) && !jsonDeepEqual(base[key], current[key])) {
+      if (!(key in source) && !deepEqual(base[key], current[key])) {
         output[key] = current[key];
       }
     }
@@ -962,7 +962,7 @@ function mergeArrayOntoSource(source: unknown[], base: unknown[], current: unkno
   const positions = sourcePositions(source, base);
   const shared = Math.min(base.length, current.length);
 
-  if (!positions || (base.length !== current.length && !jsonDeepEqual(base.slice(0, shared), current.slice(0, shared)))) {
+  if (!positions || (base.length !== current.length && !deepEqual(base.slice(0, shared), current.slice(0, shared)))) {
     return current;
   }
 
@@ -987,7 +987,7 @@ function sourcePositions(source: unknown[], base: unknown[]): number[] | undefin
   let cursor = 0;
 
   for (const item of base) {
-    while (cursor < source.length && source.length - cursor > base.length - positions.length && !jsonDeepEqual(source[cursor], item)) {
+    while (cursor < source.length && source.length - cursor > base.length - positions.length && !deepEqual(source[cursor], item)) {
       cursor += 1;
     }
 
@@ -1071,7 +1071,7 @@ function mergeProtocolSteps(
 
     // The editor cannot compile some imported steps (e.g. typed placeholders); keep them while untouched.
     if (!compiled) {
-      return jsonDeepEqual(withoutIds(step), withoutIds(baseline)) ? [copyJsonValue(source) as RadioProtocolStep] : [];
+      return deepEqual(withoutIds(step), withoutIds(baseline)) ? [copyJsonValue(source) as RadioProtocolStep] : [];
     }
 
     const baseCompiled = compileStep(baseline, side, base.known, base.chunkSize).step;
@@ -1350,13 +1350,13 @@ function inlineEditedRefSections(
     const resolved = refs[path];
     const link = driverSourceSection(source, path);
 
-    if (!resolved || !isPlainObject(link) || !jsonDeepEqual(driverSourceSection(document, path), link)) {
+    if (!resolved || !isPlainObject(link) || !deepEqual(driverSourceSection(document, path), link)) {
       continue;
     }
 
     const merged = mergeOntoSource(resolved, form.compile(baseline), form.compile(draft));
 
-    if (jsonDeepEqual(merged, resolved)) {
+    if (deepEqual(merged, resolved)) {
       continue;
     }
 

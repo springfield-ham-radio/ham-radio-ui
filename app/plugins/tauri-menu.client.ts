@@ -17,27 +17,18 @@ export default defineNuxtPlugin(() => {
   const { checkForUpdate } = useAppUpdater();
   const { registered: driverActions } = useDriverEditorActions();
 
+  /** True when the Driver page owns the event, even if an open dialog means nothing runs. */
   function runDriverMenuAction(menuId: string): boolean {
-    const path = router.currentRoute.value.path;
-    const action = driverFileMenuAction(menuId, path, isOverlayOpenInDocument());
+    const action = driverFileMenuAction(menuId, router.currentRoute.value.path);
 
-    if (!action || !driverActions.value) {
+    if (!action) {
       return false;
     }
 
-  const handlers: Record<string, (() => void | Promise<void>) | undefined> = {
-      save: driverActions.value.save,
-      'save-copy': driverActions.value.saveCopyAs,
-      'open-file': driverActions.value.openDriverFile,
-    };
-
-    const handler = handlers[action];
-
-    if (!handler) {
-      return false;
+    if (!isOverlayOpenInDocument()) {
+      void driverActions.value?.[action]();
     }
 
-    void handler();
     return true;
   }
 

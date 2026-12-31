@@ -10,19 +10,21 @@ describe('driver page shortcuts', () => {
   it('maps Cmd/Ctrl+S, Shift+S and O on the driver page', () => {
     expect(driverPageShortcutAction(keyEvent({ key: 's', ctrlKey: true }), { overlayOpen: false })).toBe('save');
     expect(driverPageShortcutAction(keyEvent({ key: 'S', metaKey: true, shiftKey: true }), { overlayOpen: false })).toBe(
-      'save-copy',
+      'saveCopyAs',
     );
-    expect(driverPageShortcutAction(keyEvent({ key: 'o', ctrlKey: true }), { overlayOpen: false })).toBe('open-file');
+    expect(driverPageShortcutAction(keyEvent({ key: 'o', ctrlKey: true }), { overlayOpen: false })).toBe('openDriverFile');
     expect(driverPageShortcutAction(keyEvent({ key: 's', ctrlKey: true, repeat: true }), { overlayOpen: false })).toBeUndefined();
     expect(driverPageShortcutAction(keyEvent({ key: 's', ctrlKey: true }), { overlayOpen: true })).toBeUndefined();
+    expect(driverPageShortcutAction(keyEvent({ key: 's' }), { overlayOpen: false })).toBeUndefined();
+    expect(driverPageShortcutAction(keyEvent({ key: 'O', ctrlKey: true, shiftKey: true }), { overlayOpen: false })).toBeUndefined();
   });
 
   it('routes file menu events only on /driver', () => {
-    expect(driverFileMenuAction('save-memory', '/driver', false)).toBe('save');
-    expect(driverFileMenuAction('save-memory-as', '/driver', false)).toBe('save-copy');
-    expect(driverFileMenuAction('open-memory', '/driver', false)).toBe('open-file');
-    expect(driverFileMenuAction('save-memory', '/', false)).toBeUndefined();
-    expect(driverFileMenuAction('open-memory', '/preferences', false)).toBeUndefined();
-    expect(driverFileMenuAction('save-memory', '/driver', true)).toBeUndefined();
+    expect(driverFileMenuAction('save-memory', '/driver')).toBe('save');
+    expect(driverFileMenuAction('save-memory-as', '/driver')).toBe('saveCopyAs');
+    expect(driverFileMenuAction('open-memory', '/driver')).toBe('openDriverFile');
+    expect(driverFileMenuAction('save-memory', '/')).toBeUndefined();
+    expect(driverFileMenuAction('open-memory', '/preferences')).toBeUndefined();
+    expect(driverFileMenuAction('read-from-radio', '/driver')).toBeUndefined();
   });
 });

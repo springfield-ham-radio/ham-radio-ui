@@ -52,10 +52,23 @@ describe('driver document storage', () => {
     expect(readStoredDriverEditor().document.savedSnapshot).toBeUndefined();
   });
 
-  it('falls back to a blank draft when storage is corrupt', () => {
+  it('starts a clean blank new driver on first launch and when storage is corrupt', () => {
+    const blank = readStoredDriverEditor();
+    expect(blank.document).toEqual({ origin: 'new', savedSnapshot: compileDriverDraft(blank.draft).json });
+
     localStorage.setItem(DRIVER_DRAFT_STORAGE_KEY, '{not json');
+    const corrupt = readStoredDriverEditor();
+    expect(corrupt.document).toEqual({ origin: 'new', savedSnapshot: compileDriverDraft(corrupt.draft).json });
+    expect(corrupt.draft.model).toBe('');
+  });
+
+  it('loads a version 2 record with an unknown origin as a clean stored draft', () => {
+    localStorage.setItem(
+      DRIVER_DRAFT_STORAGE_KEY,
+      JSON.stringify({ version: 2, draft: exampleDriverDraft(), document: { origin: 'bogus' } }),
+    );
+
     const stored = readStoredDriverEditor();
-    expect(stored.draft.model).toBe('');
-    expect(stored.document.origin).toBe('stored');
+    expect(stored.document).toEqual({ origin: 'stored', savedSnapshot: compileDriverDraft(stored.draft).json });
   });
 });

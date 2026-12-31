@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, SplitterItem, TabsItem } from '@nuxt/ui';
+import type { ReplaceDraftOptions } from '~/composables/useDriverDraft';
 import { pageNavPillsProps, pageNavPillsUi } from '~/utils/header-ui';
 import { controlSubTabWhenEditorDebugHidden, driverEditorTabItems } from '~/utils/debug-sub-tabs';
 import { driverDocumentStatus } from '~/utils/driver-document-state';
@@ -15,7 +16,6 @@ import {
 import { isOverlayOpenInDocument } from '~/utils/keyboard-typing-target';
 import { driverPageShortcutAction } from '~/utils/driver-page-shortcuts';
 import { radioMenuLabel } from '~/utils/radio-module-listing';
-import { writeStoredDriverEditor } from '~/utils/driver-document-state';
 import { isTauriRuntime, writeTextFile } from '~/utils/radio-memory-file-io';
 
 const {
@@ -107,13 +107,14 @@ function dismissCaution(): void {
   cautionDismissed.value = true;
 }
 
-function driverTitleName(): string {
-  return draft.value.name.trim() || draft.value.model.trim() || 'driver';
-}
+const OPENED_COPY_NOTE = 'Editing a copy in the editor. The installed drivers are unchanged.';
 
 function fileNameFromPath(path: string): string {
-  const parts = path.split(/[/\\]/);
-  return parts.at(-1) ?? path;
+  return path.split(/[/\\]/).at(-1) ?? path;
+}
+
+function errorMessage(cause: unknown, fallback: string): string {
+  return cause instanceof Error ? cause.message : fallback;
 }
 
 async function confirmDiscardIfDirty(targetLabel: string): Promise<boolean> {
@@ -123,20 +124,21 @@ async function confirmDiscardIfDirty(targetLabel: string): Promise<boolean> {
 
   const action = await confirmDialog({
     title: 'Save changes before opening another driver?',
-    description: `${driverTitleName()} has unsaved changes. Opening ${targetLabel} replaces what is in the editor.`,
+    description: `${headerStatus.value.name ?? 'This driver'} has unsaved changes. Opening ${targetLabel} replaces what is in the editor.`,
     actions: [{ id: 'discard', label: 'Discard changes and open', color: 'error' }],
+    initialFocus: 'cancel',
   });
 
   return action === 'discard';
 }
 
-async function showInvalidFileDialog(fileName: string, filePath: string, message: string, isJson = true): Promise<void> {
+async function showInvalidFileDialog(path: string, error: { title: string; message?: string }): Promise<void> {
   const action = await confirmDialog({
     title: "Can't open this driver file",
-    detail: { name: fileName, meta: filePath },
+    detail: { name: fileNameFromPath(path), meta: isTauriRuntime() ? path : undefined },
     error: {
-      title: isJson ? 'The file is not valid JSON' : 'The file is not a valid driver',
-      message: `${message}\n\nNothing in the editor was changed.`,
+      title: error.title,
+      message: [error.message, 'Nothing in the editor was changed.'].filter(Boolean).join('\n\n'),
     },
     cancelLabel: 'Close',
     actions: [{ id: 'choose', label: 'Choose another file…', color: 'primary' }],
@@ -148,76 +150,26 @@ async function showInvalidFileDialog(fileName: string, filePath: string, message
   }
 }
 
-function finishOpen(
-  next: DriverDraft,
-  options: { origin: 'new' | 'example' | 'file' | 'installed'; filePath?: string; fileName?: string },
-  toastTitle: string,
-  toastDescription?: string,
-): void {
+function openDraft(next: DriverDraft, options: ReplaceDraftOptions, title: string, warnings: string[] = []): void {
   replaceDraft(next, options);
-  toast.add({
-    title: toastTitle,
-    description: toastDescription,
-    color: 'success',
-    icon: 'i-lucide-check',
-  });
-}
+  toast.add({ title, description: OPENED_COPY_NOTE, color: 'success', icon: 'i-lucide-check' });
 
-async function openImported(
-  value: unknown,
-  resolved: unknown | undefined,
-  options: {
-    origin: 'file' | 'installed';
-    filePath?: string;
-    fileName?: string;
-    targetLabel: string;
-    toastTitle: string;
-    warnings: string[];
-  },
-): Promise<void> {
-  const result = importDriverModule(value, resolved);
-
-  if (result.error || !result.draft) {
-    await showInvalidFileDialog(
-      options.fileName ?? 'driver.json',
-      options.filePath ?? options.fileName ?? '',
-      result.error ?? 'The file was not a driver.',
-      false,
-    );
-    return;
-  }
-
-  if (!(await confirmDiscardIfDirty(options.targetLabel))) {
-    return;
-  }
-
-  finishOpen(result.draft, options, options.toastTitle, 'Editing a copy in the editor. The installed drivers are unchanged.');
-
-  if (result.warnings.length > 0) {
-    toast.add({
-      title: result.warnings.join(' '),
-      color: 'warning',
-      icon: 'i-lucide-triangle-alert',
-    });
+  if (warnings.length > 0) {
+    toast.add({ title: warnings.join(' '), color: 'warning', icon: 'i-lucide-triangle-alert' });
   }
 }
 
 async function startBlank(): Promise<void> {
-  if (!(await confirmDiscardIfDirty('a blank driver'))) {
-    return;
+  if (await confirmDiscardIfDirty('a blank driver')) {
+    replaceDraft(createDriverDraft(), { origin: 'new' });
   }
-
-  finishOpen(createDriverDraft(), { origin: 'new' }, 'New blank driver');
 }
 
 async function startExample(): Promise<void> {
-  if (!(await confirmDiscardIfDirty('the example driver'))) {
-    return;
+  if (await confirmDiscardIfDirty('the example driver')) {
+    replaceDraft(exampleDriverDraft(), { origin: 'example' });
+    section.value = 'read';
   }
-
-  const next = exampleDriverDraft();
-  finishOpen(next, { origin: 'example' }, 'Opened Example Radio');
-  section.value = 'read';
 }
 
 async function loadInstalled(modelId: string): Promise<void> {
@@ -228,141 +180,124 @@ async function loadInstalled(modelId: string): Promise<void> {
   }
 
   const label = radioMenuLabel(config.id.manufacturer, config.id.name);
-  const installed = await readInstalledDriverJson(modelId);
+  const result = importDriverModule((await readInstalledDriverJson(modelId)) ?? config, config);
 
-  await openImported(installed ?? config, config, {
-    origin: 'installed',
-    targetLabel: label,
-    toastTitle: `Opened ${config.id.name}`,
-    warnings: [],
-  });
-}
-
-async function openDriverFile(): Promise<void> {
-  try {
-    const picked = await openDriverJsonFile();
-
-    if (!picked) {
-      return;
-    }
-
-    let parsed: unknown;
-
-    try {
-      parsed = JSON.parse(picked.text) as unknown;
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Could not parse JSON';
-      await showInvalidFileDialog(fileNameFromPath(picked.path), picked.path, message, true);
-      return;
-    }
-
-    const fileName = fileNameFromPath(picked.path);
-    const result = importDriverModule(parsed);
-
-    if (result.error || !result.draft) {
-      await showInvalidFileDialog(fileName, picked.path, result.error ?? 'The file was not a driver.', false);
-      return;
-    }
-
-    const driverLabel = result.draft.name.trim() || result.draft.model.trim() || fileName;
-
-    if (!(await confirmDiscardIfDirty(fileName))) {
-      return;
-    }
-
-    finishOpen(result.draft, { origin: 'file', filePath: isTauriRuntime() ? picked.path : undefined, fileName }, `Opened ${driverLabel} from ${fileName}`, 'Editing a copy in the editor. The installed drivers are unchanged.');
-
-    if (result.warnings.length > 0) {
-      toast.add({
-        title: result.warnings.join(' '),
-        color: 'warning',
-        icon: 'i-lucide-triangle-alert',
-      });
-    }
-  } catch (cause) {
-    const message = cause instanceof Error ? cause.message : 'Could not read that file';
+  if (result.error || !result.draft) {
     toast.add({
-      title: 'Import failed',
-      description: message,
+      title: 'Could not load driver',
+      description: result.error ?? 'The file was not a driver.',
       color: 'error',
       icon: 'i-lucide-circle-alert',
     });
+    return;
+  }
+
+  if (await confirmDiscardIfDirty(label)) {
+    openDraft(result.draft, { origin: 'installed' }, `Opened ${label}`, result.warnings);
   }
 }
 
-async function pathStillExists(path: string): Promise<boolean> {
-  if (!isTauriRuntime()) {
-    return true;
+async function openDriverFile(): Promise<void> {
+  let picked: Awaited<ReturnType<typeof openDriverJsonFile>>;
+
+  try {
+    picked = await openDriverJsonFile();
+  } catch (cause) {
+    toast.add({
+      title: 'Import failed',
+      description: errorMessage(cause, 'Could not read that file'),
+      color: 'error',
+      icon: 'i-lucide-circle-alert',
+    });
+    return;
   }
 
+  if (!picked) {
+    return;
+  }
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(picked.text);
+  } catch (cause) {
+    await showInvalidFileDialog(picked.path, {
+      title: 'The file is not valid JSON',
+      message: errorMessage(cause, 'Could not parse JSON'),
+    });
+    return;
+  }
+
+  const result = importDriverModule(parsed);
+
+  if (result.error || !result.draft) {
+    await showInvalidFileDialog(picked.path, { title: result.error ?? 'The file was not a driver.' });
+    return;
+  }
+
+  const fileName = fileNameFromPath(picked.path);
+
+  if (!(await confirmDiscardIfDirty(fileName))) {
+    return;
+  }
+
+  const label = radioMenuLabel(result.draft.manufacturer, result.draft.name || result.draft.model) || fileName;
+  openDraft(
+    result.draft,
+    { origin: 'file', filePath: isTauriRuntime() ? picked.path : undefined, fileName },
+    `Opened ${label} from ${fileName}`,
+    result.warnings,
+  );
+}
+
+async function linkedFileExists(path: string): Promise<boolean> {
   try {
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke<string>('load_text_file', { path });
     return true;
   } catch {
+    markFileMissing();
     return false;
   }
 }
 
-async function writeDriverToPath(path: string): Promise<void> {
-  const json = compiled.value.json;
-  await writeTextFile(path, json);
-  markSaved(path, fileNameFromPath(path), json);
-}
-
-async function saveDriver(alwaysDialog: boolean): Promise<void> {
-  const model = draft.value.model.trim() || 'driver';
-  const json = compiled.value.json;
+async function saveDriver(alwaysAsk: boolean): Promise<void> {
+  const { json, errorCount, notices } = compiled.value;
+  const linkedPath = document.value.filePath;
 
   try {
-    let path = document.value.filePath;
-
-    if (
-      !alwaysDialog &&
-      path &&
-      !fileMissing.value &&
-      (await pathStillExists(path))
-    ) {
-      await writeDriverToPath(path);
+    if (!alwaysAsk && linkedPath && isTauriRuntime() && (await linkedFileExists(linkedPath))) {
+      await writeTextFile(linkedPath, json);
+      markSaved(json, fileNameFromPath(linkedPath), linkedPath);
     } else {
-      const chosen = await saveDriverJsonFile(json, document.value.fileName ?? `${model}.json`);
+      const defaultName = document.value.fileName ?? `${draft.value.model.trim() || 'driver'}.json`;
+      const chosen = await saveDriverJsonFile(json, defaultName);
 
       if (!chosen) {
         return;
       }
 
-      if (isTauriRuntime()) {
-        markSaved(chosen, fileNameFromPath(chosen), json);
-      } else {
-        document.value = {
-          ...document.value,
-          origin: document.value.origin === 'new' ? 'new' : document.value.origin,
-          fileName: fileNameFromPath(chosen),
-          savedSnapshot: json,
-        };
-        writeStoredDriverEditor({ draft: draft.value, document: document.value });
-      }
-    }
-
-    const fileLabel = document.value.fileName ?? fileNameFromPath(path ?? `${model}.json`);
-    toast.add({
-      title: compiled.value.errorCount > 0 ? 'Saved with errors still to fix' : `Saved ${fileLabel}`,
-      description: compiled.value.errorCount > 0 ? fileLabel : undefined,
-      color: compiled.value.errorCount > 0 ? 'warning' : 'success',
-      icon: compiled.value.errorCount > 0 ? 'i-lucide-triangle-alert' : 'i-lucide-check',
-    });
-
-    for (const notice of compiled.value.notices ?? []) {
-      toast.add({ title: notice, color: 'warning', icon: 'i-lucide-triangle-alert' });
+      markSaved(json, fileNameFromPath(chosen), isTauriRuntime() ? chosen : undefined);
     }
   } catch (cause) {
-    const message = cause instanceof Error ? cause.message : 'Could not save the driver';
     toast.add({
       title: 'Save failed',
-      description: message,
+      description: errorMessage(cause, 'Could not save the driver'),
       color: 'error',
       icon: 'i-lucide-circle-alert',
     });
+    return;
+  }
+
+  const fileName = document.value.fileName;
+  toast.add(
+    errorCount > 0
+      ? { title: 'Saved with errors still to fix', description: fileName, color: 'warning', icon: 'i-lucide-triangle-alert' }
+      : { title: `Saved ${fileName}`, color: 'success', icon: 'i-lucide-check' },
+  );
+
+  for (const notice of notices ?? []) {
+    toast.add({ title: notice, color: 'warning', icon: 'i-lucide-triangle-alert' });
   }
 }
 
@@ -379,54 +314,34 @@ async function copyJson(): Promise<void> {
     await navigator.clipboard.writeText(compiled.value.json);
     toast.add({ title: 'Copied driver JSON', color: 'success', icon: 'i-lucide-check' });
   } catch (cause) {
-    const message = cause instanceof Error ? cause.message : 'Could not copy to the clipboard';
-    toast.add({ title: 'Copy failed', description: message, color: 'error', icon: 'i-lucide-circle-alert' });
+    toast.add({
+      title: 'Copy failed',
+      description: errorMessage(cause, 'Could not copy to the clipboard'),
+      color: 'error',
+      icon: 'i-lucide-circle-alert',
+    });
   }
-}
-
-async function verifyLinkedFile(): Promise<void> {
-  const path = document.value.filePath;
-
-  if (!path || !isTauriRuntime()) {
-    return;
-  }
-
-  if (await pathStillExists(path)) {
-    fileMissing.value = false;
-    return;
-  }
-
-  markFileMissing();
 }
 
 const openMenuItems = computed<DropdownMenuItem[][]>(() => {
-  const installedEntries: DropdownMenuItem[] = installedItems.value.map((item) => ({
+  const installed: DropdownMenuItem[] = installedItems.value.map((item) => ({
     label: item.label,
     onSelect: () => loadInstalled(item.modelId),
   }));
 
-  const installedGroup: DropdownMenuItem[] =
-    installedEntries.length > 0
-      ? [{ label: 'Installed driver…', children: installedEntries }]
-      : [{ label: 'Installed driver…', disabled: true }];
-
   return [
     [{ type: 'label', label: 'Open in editor' }],
     [
-      ...installedGroup,
-      { label: 'Driver file…', onSelect: () => openDriverFile() },
+      installed.length > 0
+        ? { label: 'Installed driver…', children: installed }
+        : { label: 'Installed driver…', disabled: true },
+      { label: 'Driver file…', slot: 'driver-file', onSelect: () => openDriverFile() },
     ],
     [
       { label: 'New blank driver', onSelect: () => startBlank() },
       { label: 'New from example', onSelect: () => startExample() },
     ],
-    [
-      {
-        label: 'Install for radios: Preferences → Drivers',
-        disabled: true,
-        class: 'text-muted text-xs',
-      },
-    ],
+    [{ label: 'Install for radios: Preferences → Drivers', disabled: true, class: 'text-muted text-xs' }],
   ];
 });
 
@@ -438,39 +353,33 @@ const moreMenuItems = computed<DropdownMenuItem[][]>(() => [
   [{ label: 'Show in Preferences → Drivers', onSelect: () => router.push('/preferences?section=drivers') }],
 ]);
 
-function onBrowserKeydown(event: KeyboardEvent): void {
-  if (isTauriRuntime()) {
-    return;
-  }
+const editorActions = { save, saveCopyAs, openDriverFile };
 
+function onBrowserKeydown(event: KeyboardEvent): void {
   const action = driverPageShortcutAction(event, { overlayOpen: isOverlayOpenInDocument() });
 
-  if (!action) {
-    return;
-  }
-
-  event.preventDefault();
-
-  if (action === 'save') {
-    void save();
-  } else if (action === 'save-copy') {
-    void saveCopyAs();
-  } else {
-    void openDriverFile();
+  if (action) {
+    event.preventDefault();
+    void editorActions[action]();
   }
 }
 
 onMounted(() => {
-  void verifyLinkedFile();
-  registerDriverActions({ save, saveCopyAs, openDriverFile });
-  window.addEventListener('keydown', onBrowserKeydown);
+  registerDriverActions(editorActions);
+
+  if (isTauriRuntime()) {
+    if (document.value.filePath) {
+      void linkedFileExists(document.value.filePath);
+    }
+  } else {
+    window.addEventListener('keydown', onBrowserKeydown);
+  }
 });
 
 onBeforeUnmount(() => {
   clearDriverActions();
   window.removeEventListener('keydown', onBrowserKeydown);
 });
-
 </script>
 
 <template>
@@ -528,6 +437,9 @@ onBeforeUnmount(() => {
 
     <template #secondary="{ compact }">
       <UDropdownMenu :items="openMenuItems" :content="{ align: 'end' }">
+        <template #driver-file-trailing>
+          <span class="text-xs text-muted">JSON</span>
+        </template>
         <UButton
           color="neutral"
           variant="outline"

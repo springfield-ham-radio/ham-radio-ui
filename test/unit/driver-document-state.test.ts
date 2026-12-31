@@ -34,16 +34,6 @@ describe('driverDocumentDirty', () => {
     edited.description = base.description;
     expect(driverDocumentDirty(compileDriverDraft(edited).json, snapshot)).toBe(false);
   });
-
-  it('counts a compiled output change as dirty and clean after undo', () => {
-    const base = exampleDriverDraft();
-    const snapshot = compileDriverDraft(base).json;
-    const edited = exampleDriverDraft();
-    edited.description = 'Edited for dirty check';
-    expect(driverDocumentDirty(compileDriverDraft(edited).json, snapshot)).toBe(true);
-    edited.description = base.description;
-    expect(driverDocumentDirty(compileDriverDraft(edited).json, snapshot)).toBe(false);
-  });
 });
 
 describe('driverDocumentStatus', () => {
@@ -81,11 +71,11 @@ describe('driverDocumentStatus', () => {
     expect(
       driverDocumentStatus(
         baseDraft,
-        { origin: 'file', fileName: 'uv5r.json', savedSnapshot: '{}' },
+        { origin: 'file', filePath: '/x/uv5r.json', fileName: 'uv5r.json', savedSnapshot: '{}' },
         false,
         true,
-      ).line,
-    ).toContain('File not found');
+      ),
+    ).toMatchObject({ line: 'v0.1.0 · File uv5r.json · File not found', chip: undefined });
 
     expect(
       driverDocumentStatus(

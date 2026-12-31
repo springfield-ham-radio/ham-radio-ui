@@ -2,7 +2,6 @@ import { compileChannelSchema } from '~/utils/channel-schema';
 import { compileDriverDraft } from '~/utils/driver-compile';
 import { compileMemoryMap } from '~/utils/memory-map';
 import {
-  createDriverDocumentState,
   driverDocumentDirty,
   readStoredDriverEditor,
   writeStoredDriverEditor,
@@ -26,9 +25,12 @@ export interface ReplaceDraftOptions {
  * In-progress driver kept across the Driver page and the section forms.
  */
 export function useDriverDraft() {
-  const stored = readStoredDriverEditor();
-  const draft = useState<DriverDraft>('driver-editor-draft', () => stored.draft);
-  const documentState = useState<DriverDocumentState>('driver-editor-document', () => stored.document);
+  const documentState = useState<DriverDocumentState>('driver-editor-document', () => ({ origin: 'new' }));
+  const draft = useState<DriverDraft>('driver-editor-draft', () => {
+    const stored = readStoredDriverEditor();
+    documentState.value = stored.document;
+    return stored.draft;
+  });
   const fileMissing = useState('driver-editor-file-missing', () => false);
 
   const sectionState = useState<string>('driver-editor-section', () => 'setup');
@@ -70,23 +72,15 @@ export function useDriverDraft() {
     writeStepId.value = next.writeSteps[0]?.id;
     draft.value = next;
     fileMissing.value = false;
-    documentState.value = createDriverDocumentState({
-      origin: options.origin,
-      filePath: options.filePath,
-      fileName: options.fileName,
-      savedSnapshot: compileDriverDraft(next).json,
-    });
+    documentState.value = { ...options, savedSnapshot: compileDriverDraft(next).json };
     persist();
   }
 
-  function markSaved(filePath: string, fileName: string, savedJson: string): void {
-    documentState.value = {
-      ...documentState.value,
-      origin: 'file',
-      filePath,
-      fileName,
-      savedSnapshot: savedJson,
-    };
+  /** Without `filePath` (browser download) the document stays unlinked, so the next Save downloads again. */
+  function markSaved(savedJson: string, fileName: string, filePath?: string): void {
+    documentState.value = filePath
+      ? { ...documentState.value, origin: 'file', filePath, fileName, savedSnapshot: savedJson }
+      : { ...documentState.value, fileName, savedSnapshot: savedJson };
     fileMissing.value = false;
     persist();
   }
