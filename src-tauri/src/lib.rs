@@ -306,9 +306,97 @@ fn set_radio_memory_menu_state(
     Ok(())
 }
 
+fn resolve_text_save_path(path: &str) -> Result<std::path::PathBuf, String> {
+    let path = std::path::Path::new(path);
+
+    if path.exists() {
+        if path.is_dir() {
+            return Err("The path is a directory".into());
+        }
+
+        if path
+            .symlink_metadata()
+            .map_err(|error| error.to_string())?
+            .file_type()
+            .is_symlink()
+        {
+            return std::fs::canonicalize(path).map_err(|error| error.to_string());
+        }
+
+        return path.canonicalize().or_else(|_| Ok(path.to_path_buf()));
+    }
+
+    Ok(path.to_path_buf())
+}
+
+fn write_text_file_atomic(path: &str, contents: &str) -> Result<(), String> {
+    let target = resolve_text_save_path(path)?;
+    let parent = target
+        .parent()
+        .ok_or_else(|| "Invalid file path".to_string())?;
+
+    if target.exists() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let permissions = std::fs::metadata(&target)
+                .map_err(|error| error.to_string())?
+                .permissions();
+            if permissions.mode() & 0o200 == 0 {
+                return Err("The file is read-only".into());
+            }
+        }
+    }
+
+    let file_name = target
+        .file_name()
+        .ok_or_else(|| "Invalid file path".to_string())?;
+    let temp_path = parent.join(format!("{}.tmp-{}", file_name.to_string_lossy(), std::process::id()));
+
+    let write_result = (|| -> Result<(), String> {
+        std::fs::write(&temp_path, contents).map_err(|error| error.to_string())?;
+
+        if target.exists() {
+            let permissions = std::fs::metadata(&target)
+                .map_err(|error| error.to_string())?
+                .permissions();
+            std::fs::set_permissions(&temp_path, permissions).map_err(|error| error.to_string())?;
+        }
+
+        #[cfg(unix)]
+        {
+            use std::fs::OpenOptions;
+            let mut file = OpenOptions::new()
+                .write(true)
+                .open(&temp_path)
+                .map_err(|error| error.to_string())?;
+            file.sync_all()
+                .map_err(|error| error.to_string())?;
+        }
+
+        std::fs::rename(&temp_path, &target).map_err(|error| error.to_string())
+    })();
+
+    if write_result.is_err() {
+        let _ = std::fs::remove_file(&temp_path);
+    }
+
+    write_result
+}
+
 #[tauri::command]
 fn save_text_file(path: String, contents: String) -> Result<(), String> {
-    std::fs::write(&path, contents).map_err(|error| error.to_string())
+    write_text_file_atomic(&path, &contents)
+}
+
+#[tauri::command]
+fn set_open_memory_menu_label(app: tauri::AppHandle, label: String) -> Result<(), String> {
+    let menu = app
+        .menu()
+        .ok_or_else(|| "Application menu is not available".to_string())?;
+    let item = find_menu_item(&menu, "open-memory")
+        .ok_or_else(|| "Open Memory menu item is missing".to_string())?;
+    item.set_text(label).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -734,6 +822,7 @@ CREATE TABLE callsign_names (
         .manage(sniffer_local::SnifferLocalState::default())
         .invoke_handler(tauri::generate_handler![
             set_radio_memory_menu_state,
+            set_open_memory_menu_label,
             zoom::zoom_in_command,
             zoom::zoom_out_command,
             zoom::zoom_reset_command,
@@ -865,7 +954,78 @@ CREATE TABLE callsign_names (
 
 #[cfg(test)]
 mod tests {
-    use super::{repeaterbook_client, repeaterbook_user_agent};
+    use super::{repeaterbook_client, repeaterbook_user_agent, write_text_file_atomic};
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn temp_fixture_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("hambench-save-text-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("temp dir");
+        dir
+    }
+
+    #[test]
+    fn save_text_file_replaces_content_and_leaves_no_temp_file() {
+        let dir = temp_fixture_dir("replace");
+        let target = dir.join("driver.json");
+        fs::write(&target, "original").expect("seed");
+
+        write_text_file_atomic(target.to_str().unwrap(), "updated").expect("save");
+
+        assert_eq!(fs::read_to_string(&target).expect("read"), "updated");
+        let leftover_temp = fs::read_dir(&dir).unwrap().any(|entry| {
+            entry
+                .ok()
+                .and_then(|item| item.file_name().into_string().ok())
+                .is_some_and(|name| name.contains(".tmp-"))
+        });
+        assert!(!leftover_temp);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_text_file_refuses_read_only_target() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = temp_fixture_dir("readonly");
+        let target = dir.join("driver.json");
+        fs::write(&target, "keep me").expect("seed");
+        let mut permissions = fs::metadata(&target).expect("meta").permissions();
+        permissions.set_mode(0o444);
+        fs::set_permissions(&target, permissions).expect("chmod");
+
+        let error = write_text_file_atomic(target.to_str().unwrap(), "new").expect_err("readonly");
+
+        assert!(error.to_lowercase().contains("read-only"));
+        assert_eq!(fs::read_to_string(&target).expect("read"), "keep me");
+    }
+
+    #[test]
+    fn save_text_file_refuses_directory_target() {
+        let dir = temp_fixture_dir("directory");
+        let error = write_text_file_atomic(dir.to_str().unwrap(), "nope").expect_err("dir");
+
+        assert!(error.to_lowercase().contains("directory"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_text_file_keeps_target_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = temp_fixture_dir("perms");
+        let target = dir.join("driver.json");
+        fs::write(&target, "seed").expect("seed");
+        let mut permissions = fs::metadata(&target).expect("meta").permissions();
+        permissions.set_mode(0o640);
+        fs::set_permissions(&target, permissions).expect("chmod");
+
+        write_text_file_atomic(target.to_str().unwrap(), "next").expect("save");
+
+        let mode = fs::metadata(&target).expect("meta").permissions().mode() & 0o777;
+        assert_eq!(mode, 0o640);
+    }
 
     #[test]
     fn repeaterbook_user_agent_identifies_hambench() {
