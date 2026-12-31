@@ -21,21 +21,25 @@ export async function readInstalledDriverJson(modelId: string): Promise<Record<s
   try {
     const { invoke } = await import('@tauri-apps/api/core');
     const module = parseModuleInstallPath(sourcePath);
-    const [path] = module
+    const paths = module
       ? await invoke<string[]>('list_installed_radio_module_configs', module)
       : sourcePath.toLowerCase().endsWith('.json')
         ? [sourcePath]
         : [];
 
-    if (!path) {
-      return undefined;
+    for (const path of paths) {
+      const parsed: unknown = JSON.parse(await invoke<string>('load_text_file', { path }));
+
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+        const id = (parsed as { id?: { model?: unknown } }).id;
+
+        if (id && String(id.model) === modelId) {
+          return parsed as Record<string, unknown>;
+        }
+      }
     }
 
-    const parsed: unknown = JSON.parse(await invoke<string>('load_text_file', { path }));
-    const record = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed : undefined;
-    const id = record && (record as { id?: { model?: unknown } }).id;
-
-    return id && String(id.model) === modelId ? (record as Record<string, unknown>) : undefined;
+    return undefined;
   } catch {
     return undefined;
   }
