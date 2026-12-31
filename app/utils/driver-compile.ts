@@ -937,7 +937,108 @@ function mergeOntoSource(source: unknown, base: unknown, current: unknown): unkn
     return output;
   }
 
+  if (Array.isArray(source) && Array.isArray(base) && Array.isArray(current)) {
+    return mergeArrayOntoSource(source, base, current);
+  }
+
   return current;
+}
+
+/**
+ * Merge a list element by element, so details the form cannot represent survive in elements the user
+ * did not change. Elements pair by `id` when all have one; otherwise by position, where `base` may be
+ * `source` with entries the form dropped (blank enum labels). Without ids, only edits in place and
+ * additions or removals at the end can be placed; any other length change is replaced by `current`.
+ */
+function mergeArrayOntoSource(source: unknown[], base: unknown[], current: unknown[]): unknown[] {
+  const sourceIds = elementIds(source);
+  const baseIds = elementIds(base);
+  const currentIds = elementIds(current);
+
+  if (sourceIds && baseIds && currentIds) {
+    return mergeArrayById(source, sourceIds, base, baseIds, current, currentIds);
+  }
+
+  const positions = sourcePositions(source, base);
+  const shared = Math.min(base.length, current.length);
+
+  if (!positions || (base.length !== current.length && !deepEqual(base.slice(0, shared), current.slice(0, shared)))) {
+    return current;
+  }
+
+  const output = copyJsonValue(source);
+
+  for (let index = 0; index < shared; index += 1) {
+    output[positions[index]!] = mergeOntoSource(source[positions[index]!], base[index], current[index]);
+  }
+
+  const removed = new Set(positions.slice(shared));
+  return [...output.filter((_, index) => !removed.has(index)), ...current.slice(shared)];
+}
+
+function elementIds(list: unknown[]): string[] | undefined {
+  const ids = list.map((item) => (isPlainObject(item) && typeof item.id === 'string' ? item.id : undefined));
+  return ids.every((id) => id !== undefined) && new Set(ids).size === ids.length ? (ids as string[]) : undefined;
+}
+
+/** Where each `base` element sits in `source`, when `base` is `source` with some entries left out. */
+function sourcePositions(source: unknown[], base: unknown[]): number[] | undefined {
+  const positions: number[] = [];
+  let cursor = 0;
+
+  for (const item of base) {
+    while (cursor < source.length && source.length - cursor > base.length - positions.length && !deepEqual(source[cursor], item)) {
+      cursor += 1;
+    }
+
+    if (cursor >= source.length) {
+      return undefined;
+    }
+
+    positions.push(cursor);
+    cursor += 1;
+  }
+
+  return positions;
+}
+
+/** Follow the editor's order; keep elements the form never saw where they were in `source`. */
+function mergeArrayById(
+  source: unknown[],
+  sourceIds: string[],
+  base: unknown[],
+  baseIds: string[],
+  current: unknown[],
+  currentIds: string[],
+): unknown[] {
+  const output: unknown[] = [];
+  let cursor = 0;
+
+  const keepUnseen = (end: number): void => {
+    for (; cursor < end; cursor += 1) {
+      if (!baseIds.includes(sourceIds[cursor]!) && !currentIds.includes(sourceIds[cursor]!)) {
+        output.push(copyJsonValue(source[cursor]));
+      }
+    }
+  };
+
+  current.forEach((item, index) => {
+    const id = currentIds[index]!;
+    const sourceIndex = sourceIds.indexOf(id);
+    const baseIndex = baseIds.indexOf(id);
+
+    if (sourceIndex === -1 || baseIndex === -1) {
+      output.push(item);
+      return;
+    }
+
+    keepUnseen(sourceIndex);
+    cursor = Math.max(cursor, sourceIndex + 1);
+    output.push(mergeOntoSource(source[sourceIndex], base[baseIndex], item));
+  });
+
+  keepUnseen(source.length);
+  return output;
 }
 
 function withoutIds(step: DriverStepDraft): unknown {

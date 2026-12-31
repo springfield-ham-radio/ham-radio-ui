@@ -222,10 +222,8 @@ function draftSteps(value: unknown, warnings: string[]): DriverStepDraft[] {
  * Load a radio-module JSON object into the form.
  * A path is stored as written. An inlined channel schema or memory map fills that tab.
  * The protocol writes an open settings schema. The Settings screen is the memory map.
- */
-/**
- * Import a module. `resolved` is the same module with its `$ref`s inlined (the hydrated catalog copy).
- * When given, the forms show those sections, and export links them again while they are unedited.
+ * `resolved` is the same module with its `$ref`s inlined (the hydrated catalog copy). When given, the
+ * forms show those sections, and export links them again while they are unedited.
  */
 export function importDriverModule(value: unknown, resolved?: unknown): DriverImportResult {
   const refs = resolvedSourceRefs(value, resolved);
