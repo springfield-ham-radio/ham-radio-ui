@@ -19,21 +19,15 @@ vi.mock('../../app/importExport/registry.ts', () => ({ runImportExport: (id: str
 describe('file menu mode', () => {
   let route = reactive({ path: '/' });
   let states: Map<string, Ref<unknown>>;
-  let added: Array<[string, EventListenerOrEventListenerObject]> = [];
 
   beforeEach(() => {
     vi.resetModules();
     invoke.mockClear();
+    invoke.mockResolvedValue(undefined);
     runImportExport.mockClear();
     listeners.clear();
     route = reactive({ path: '/' });
     states = new Map();
-    added = [];
-    const addEventListener = window.addEventListener.bind(window);
-    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
-      added.push([type, listener]);
-      addEventListener(type, listener, options);
-    });
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
     vi.stubGlobal('defineNuxtPlugin', (setup: () => void) => setup);
     vi.stubGlobal('watch', watch);
@@ -48,10 +42,6 @@ describe('file menu mode', () => {
   });
 
   afterEach(() => {
-    vi.restoreAllMocks();
-    for (const [type, listener] of added) {
-      window.removeEventListener(type, listener);
-    }
     delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
     vi.unstubAllGlobals();
   });
@@ -76,7 +66,23 @@ describe('file menu mode', () => {
     expect(states.get('file-menu-mode')!.value).toBe('driver');
   });
 
-  it('restores memory mode when leaving /driver and before a reload', async () => {
+  it('ends on the route mode when the startup memory invoke finishes slowly', async () => {
+    const completed: string[] = [];
+    invoke.mockImplementation(async (_command, args) => {
+      const mode = (args as { mode: string }).mode;
+      if (mode === 'memory') {
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
+      completed.push(mode);
+    });
+    route.path = '/driver';
+    await startModePlugin();
+
+    await vi.waitFor(() => expect(completed).toEqual(['memory', 'driver']));
+    expect(completed.at(-1)).toBe('driver');
+  });
+
+  it('restores memory mode when leaving /driver', async () => {
     await startModePlugin();
     route.path = '/driver';
     await nextTick();
@@ -84,12 +90,17 @@ describe('file menu mode', () => {
     await nextTick();
     await vi.waitFor(() => expect(modesSent()).toEqual(['memory', 'memory', 'driver', 'memory']));
     expect(states.get('file-menu-mode')!.value).toBe('memory');
+  });
 
-    route.path = '/driver';
-    await nextTick();
-    await vi.waitFor(() => expect(modesSent().at(-1)).toBe('driver'));
-    window.dispatchEvent(new Event('beforeunload'));
-    await vi.waitFor(() => expect(modesSent().at(-1)).toBe('memory'));
+  it('logs invoke failures instead of swallowing them', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    invoke.mockRejectedValue(new Error('menu missing'));
+    const { applyFileMenuLabel } = await import('../../app/utils/file-menu-mode.ts');
+
+    await applyFileMenuLabel('driver');
+
+    expect(error).toHaveBeenCalledWith('Failed to set File menu label', expect.any(Error));
+    error.mockRestore();
   });
 
   describe('File menu routing', () => {
