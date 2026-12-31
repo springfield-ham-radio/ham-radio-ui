@@ -5,7 +5,13 @@ import { hydrateRadioConfig } from '@springfield/ham-radio-registry';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DriverEditor from '../../app/components/driver/DriverEditor.vue';
 import { compileDriverDraft } from '../../app/utils/driver-compile.ts';
-import { coerceDriverDraft, createDriverDraft, type DriverDraft } from '../../app/utils/driver-draft.ts';
+import {
+  coerceDriverDraft,
+  createChannelSchemaDraft,
+  createDriverDraft,
+  createMemoryMapDraft,
+  type DriverDraft,
+} from '../../app/utils/driver-draft.ts';
 
 const installPath = '/data/radio-modules/test-installed/1.20.0';
 const configPath = `${installPath}/configs/test-installed.json`;
@@ -45,12 +51,26 @@ const rawInstalled = {
   memoryMap: { $ref: '../memory-map.json' },
 };
 
+const settingsDocument = { type: 'object', properties: { squelch: { type: 'integer' } } };
+const channelDocument = {
+  type: 'object',
+  properties: {
+    name: { type: 'string', maxLength: 9 },
+    receiveFrequency: { type: 'integer', minimum: 144000000, maximum: 148000000 },
+    transmitFrequency: { type: 'integer', minimum: 144000000, maximum: 148000000 },
+  },
+  required: ['receiveFrequency', 'transmitFrequency'],
+};
+const memoryMapDocument = { version: '1.0.0', description: 'Synthetic map', structs: [] };
+
+const refDocuments = {
+  '../schemas/settings.json': settingsDocument,
+  '../schemas/channel.json': channelDocument,
+  '../memory-map.json': memoryMapDocument,
+};
+
 const runtimeResolved = {
-  ...hydrateRadioConfig(structuredClone(rawInstalled), {
-    '../schemas/settings.json': { type: 'object', properties: {} },
-    '../schemas/channel.json': { type: 'object', properties: { name: { type: 'string' } } },
-    '../memory-map.json': { version: '1.0.0', description: 'Synthetic map' },
-  }),
+  ...hydrateRadioConfig(structuredClone(rawInstalled), refDocuments),
   metadata: { moduleId: 'test-installed', moduleVersion: '1.20.0', pluginPath: installPath },
 };
 
@@ -70,11 +90,7 @@ const rawPackFirst = packConfig('pack-first');
 const rawPackSecond = packConfig('pack-second');
 
 const packSecondResolved = {
-  ...hydrateRadioConfig(structuredClone(rawPackSecond), {
-    '../schemas/settings.json': { type: 'object', properties: {} },
-    '../schemas/channel.json': { type: 'object', properties: { name: { type: 'string' } } },
-    '../memory-map.json': { version: '1.0.0', description: 'Synthetic map' },
-  }),
+  ...hydrateRadioConfig(structuredClone(rawPackSecond), refDocuments),
   metadata: { moduleId: 'test-pack', moduleVersion: '2.0.0', pluginPath: packInstallPath },
 };
 
@@ -228,5 +244,64 @@ describe('DriverEditor Load installed', () => {
     const output = JSON.parse(compileDriverDraft(loaded).json) as Record<string, unknown>;
 
     expect(sortKeys(output)).toEqual(sortKeys(rawPackSecond));
+  });
+
+  function exportOf(draft: DriverDraft): { output: Record<string, unknown>; notices: string[] } {
+    const compiled = compileDriverDraft(draft) as ReturnType<typeof compileDriverDraft> & { notices?: string[] };
+    return { output: JSON.parse(compiled.json) as Record<string, unknown>, notices: compiled.notices ?? [] };
+  }
+
+  it('shows the resolved channel schema and memory map, not the starter template', async () => {
+    const loaded = await loadInstalled();
+
+    expect(loaded.channelSchema).not.toEqual(createChannelSchemaDraft());
+    expect(loaded.channelSchema.nameMaxLength).toBe('9');
+    expect(loaded.channelSchema.receiveMaximum).toBe('148000000');
+    expect(createMemoryMapDraft().groups.length).toBeGreaterThan(0);
+    expect(loaded.memoryMap.description).toBe('Synthetic map');
+    expect(loaded.memoryMap.groups).toEqual([]);
+    expect(exportOf(loaded).notices).toEqual([]);
+  });
+
+  it('exports an edited referenced section inline and keeps the other $refs', async () => {
+    const loaded = await loadInstalled();
+    loaded.memoryMap = { ...loaded.memoryMap, description: 'Edited map' };
+
+    const { output, notices } = exportOf(loaded);
+
+    expect(sortKeys(output)).toEqual(
+      sortKeys({ ...rawInstalled, memoryMap: { ...memoryMapDocument, description: 'Edited map' } }),
+    );
+    expect(notices).toEqual(["Memory map was edited, so it's saved inline instead of linking ../memory-map.json."]);
+  });
+
+  it('exports an edited channel schema inline with only the edited value changed', async () => {
+    const loaded = await loadInstalled();
+    loaded.channelSchema = { ...loaded.channelSchema, nameMaxLength: '12' };
+
+    const { output, notices } = exportOf(loaded);
+    const channelSchema = structuredClone(channelDocument);
+    channelSchema.properties.name.maxLength = 12;
+
+    expect(sortKeys(output)).toEqual(
+      sortKeys({ ...rawInstalled, settingsSchema: { ...rawInstalled.settingsSchema, channelSchema } }),
+    );
+    expect(notices).toEqual([
+      "Channel schema was edited, so it's saved inline instead of linking ../schemas/channel.json.",
+    ]);
+  });
+
+  it('links the $ref again when an edit is undone', async () => {
+    const loaded = await loadInstalled();
+    loaded.memoryMap = { ...loaded.memoryMap, description: 'Edited map' };
+    loaded.channelSchema = { ...loaded.channelSchema, nameMaxLength: '12' };
+    loaded.memoryMap = { ...loaded.memoryMap, description: 'Synthetic map' };
+    loaded.channelSchema = { ...loaded.channelSchema, nameMaxLength: '9' };
+
+    const reloaded = coerceDriverDraft(JSON.parse(JSON.stringify({ version: 1, draft: loaded })))!;
+    const { output, notices } = exportOf(reloaded);
+
+    expect(sortKeys(output)).toEqual(sortKeys(rawInstalled));
+    expect(notices).toEqual([]);
   });
 });
