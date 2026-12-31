@@ -55,13 +55,49 @@ const settingsDocument = { type: 'object', properties: { squelch: { type: 'integ
 const channelDocument = {
   type: 'object',
   properties: {
-    name: { type: 'string', maxLength: 9 },
+    name: { type: 'string', maxLength: 9, pattern: '^[ -~]*$' },
     receiveFrequency: { type: 'integer', minimum: 144000000, maximum: 148000000 },
     transmitFrequency: { type: 'integer', minimum: 144000000, maximum: 148000000 },
+    power: { type: 'string', enum: ['high', '', 'low'] },
   },
-  required: ['receiveFrequency', 'transmitFrequency'],
+  required: ['receiveFrequency', 'transmitFrequency', 'name'],
 };
-const memoryMapDocument = { version: '1.0.0', description: 'Synthetic map', structs: [] };
+const memoryMapDocument = {
+  version: '1.0.0',
+  description: 'Synthetic map',
+  structs: [
+    {
+      id: 'channels',
+      seek: '0x0e0a',
+      count: 4,
+      stride: 4,
+      fields: [
+        { id: 'freq', type: 'u16', ui: { group: 'channel', label: 'Frequency' } },
+        {
+          id: 'duplex',
+          type: 'u8',
+          value: { kind: 'enum', values: ['', '+', '-', '', 'split'] },
+          ui: { group: 'channel', label: 'Duplex' },
+        },
+        { id: 'ctone', type: 'u8', ui: { group: 'channel', label: 'Tone' } },
+      ],
+    },
+    {
+      id: 'settings',
+      seek: '0x0b1c',
+      fields: [
+        { id: 'pwdon', type: 'u8', value: { kind: 'boolean' }, ui: { group: 'channel', label: 'Password enabled', widget: 'switch' } },
+      ],
+    },
+  ],
+  channelBindings: {
+    records: 'channels',
+    receiveFrequency: 'freq',
+    transmitFrequency: 'freq',
+    receiveTone: 'ctone',
+    transmitTone: 'ctone',
+  },
+};
 
 const refDocuments = {
   '../schemas/settings.json': settingsDocument,
@@ -303,5 +339,41 @@ describe('DriverEditor Load installed', () => {
 
     expect(sortKeys(output)).toEqual(sortKeys(rawInstalled));
     expect(notices).toEqual([]);
+  });
+
+  it('inlines only the edited memory-map label and keeps lossy details from the resolved copy', async () => {
+    const loaded = await loadInstalled();
+    const settings = loaded.memoryMap.structs.find((struct) => struct.structId === 'settings')!;
+    loaded.memoryMap = {
+      ...loaded.memoryMap,
+      structs: loaded.memoryMap.structs.map((struct) =>
+        struct === settings
+          ? {
+              ...struct,
+              fields: struct.fields.map((field) =>
+                field.fieldId === 'pwdon' ? { ...field, uiLabel: 'Password enabled test' } : field,
+              ),
+            }
+          : struct,
+      ),
+    };
+
+    const { output, notices } = exportOf(loaded);
+    const memoryMap = structuredClone(memoryMapDocument);
+    memoryMap.structs[1]!.fields[0]!.ui.label = 'Password enabled test';
+
+    expect(output.memoryMap).toEqual(memoryMap);
+    expect(notices).toEqual(["Memory map was edited, so it's saved inline instead of linking ../memory-map.json."]);
+  });
+
+  it('inlines only the edited channel-schema property', async () => {
+    const loaded = await loadInstalled();
+    loaded.channelSchema = { ...loaded.channelSchema, receiveMaximum: '146000000' };
+
+    const { output } = exportOf(loaded);
+    const channelSchema = structuredClone(channelDocument);
+    channelSchema.properties.receiveFrequency.maximum = 146000000;
+
+    expect((output.settingsSchema as Record<string, unknown>).channelSchema).toEqual(channelSchema);
   });
 });
