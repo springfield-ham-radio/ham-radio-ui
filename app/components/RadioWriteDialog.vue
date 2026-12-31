@@ -156,6 +156,17 @@ const writeConfirmDisabled = computed(
   () => Boolean(review.value.capability?.hasErrors && !validationErrorsAcknowledged.value),
 );
 
+const reviewMemoryMap = computed(() => {
+  const selected = config.value;
+  const target = writeTarget.value;
+
+  if (!selected) {
+    return undefined;
+  }
+
+  return target.memoryMap ?? memoryMapFromConfig(selected);
+});
+
 const isFixtureRadio = computed(() => isDevFixtureSerialPort(saved.value?.serialPort));
 const capabilityImage = computed(() => writeTarget.value.memory);
 
@@ -276,6 +287,7 @@ async function writeRadio(serialPortPath: string): Promise<void> {
         :after-image="review.afterImage"
         :can-read="Boolean(selectedPort) && !isFixtureRadio"
         :reading="reading"
+        :memory-map="reviewMemoryMap"
         @read="selectedPort && !isFixtureRadio && readForReview(selectedPort)"
       />
       <p v-if="isFixtureRadio" class="mb-4 text-xs text-muted">

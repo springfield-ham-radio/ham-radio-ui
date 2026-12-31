@@ -4,8 +4,8 @@ export function channelSearchActive(search: string): boolean {
   return search.trim().length > 0;
 }
 
-export function channelFilterActive(search: string, warningsOnly: boolean): boolean {
-  return channelSearchActive(search) || warningsOnly;
+export function channelFilterActive(search: string, warningsOnly: boolean, zoneFilterActive = false): boolean {
+  return channelSearchActive(search) || warningsOnly || zoneFilterActive;
 }
 
 export interface ChannelRowPrivilegeFilter {

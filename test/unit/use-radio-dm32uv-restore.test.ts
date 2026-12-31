@@ -66,7 +66,11 @@ describe('useRadio DM-32UV backup restore', () => {
     const radio = useRadio();
 
     await expect(radio.restoreRadioImageBackup('Baofeng_baofeng-dm32uv_20261201-120000_read.img')).resolves.toBe(true);
-    expect(toasts.at(-1)).toMatchObject({ title: 'Backup restored', color: 'success' });
+    expect(toasts.at(-1)).toMatchObject({
+      title: 'Backup loaded',
+      description: expect.stringContaining('read-only'),
+      color: 'success',
+    });
     expect(radio.channels.value.map((row) => row.name)).toEqual(['CH-1', '']);
     expect(radio.settingsMemoryMap.value?.pageTable).toBeDefined();
 

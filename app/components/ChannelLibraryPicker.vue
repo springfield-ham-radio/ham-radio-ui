@@ -110,6 +110,7 @@ const modalDescription = computed(() => {
     radioName: props.radioName,
     sourceCount: selectedIds.value.length,
     slotNumbers: props.freeSlotNumbers,
+    memoryMap: props.validationRadio?.memoryMap,
   });
 });
 const confirmLabel = computed(() => {

@@ -13,6 +13,7 @@ export {
   memoryMapChannelRecordCount,
   memoryMapRegularChannelCapacity,
   memoryMapSpecialChannelLabel,
+  memoryMapChannelDisplayLabel,
 } from '../../node_modules/@springfield/ham-radio-utils/dist/memory/memory-map-specials.js';
 export {
   bindingsToChannels,

@@ -60,6 +60,7 @@ const description = computed(() =>
     radioName: selectedTarget.value?.name ?? 'the selected radio',
     sourceCount: props.channels.length,
     slotNumbers: selectedTarget.value?.freeSlotNumbers ?? [],
+    memoryMap: selectedTarget.value?.settingsMemoryMap,
   }),
 );
 

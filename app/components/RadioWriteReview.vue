@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { RadioMemoryMap } from '@springfield/ham-radio-api';
+import { memoryMapChannelDisplayLabel } from '~/utils/ham-radio-utils-shim';
 import { compareMemoryImages } from '~/utils/driver-debug';
 import type { ChannelValidationFinding } from '~/utils/channel-validation';
 import {
@@ -16,7 +18,12 @@ const props = defineProps<{
   afterImage?: Uint8Array;
   canRead: boolean;
   reading: boolean;
+  memoryMap?: RadioMemoryMap;
 }>();
+
+function channelSlotLabel(channelNumber: number): string {
+  return memoryMapChannelDisplayLabel(props.memoryMap, channelNumber);
+}
 
 const errorsAcknowledged = defineModel<boolean>('errorsAcknowledged', { default: false });
 
@@ -84,7 +91,7 @@ function kindColor(kind: WriteReviewChannelKind): 'success' | 'error' | 'warning
         <ul class="max-h-48 space-y-2 overflow-y-auto text-sm">
           <li v-for="row in capability.rows" :key="row.channelNumber" class="space-y-1">
             <p class="font-medium text-highlighted">
-              Channel {{ row.channelNumber }}
+              Channel {{ row.slotLabel }}
               <span v-if="row.name" class="font-normal text-toned">· {{ row.name }}</span>
             </p>
             <ul class="flex flex-col gap-1">
@@ -167,7 +174,7 @@ function kindColor(kind: WriteReviewChannelKind): 'success' | 'error' | 'warning
           <div class="mb-2 flex items-center gap-2">
             <UBadge :label="kindLabel(channel.kind)" :color="kindColor(channel.kind)" variant="subtle" size="sm" />
             <p class="min-w-0 truncate text-sm font-medium text-highlighted">
-              Channel {{ channel.channelNumber }}
+              Channel {{ channelSlotLabel(channel.channelNumber) }}
               <span v-if="channel.name" class="font-normal text-toned">· {{ channel.name }}</span>
             </p>
           </div>

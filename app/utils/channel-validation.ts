@@ -9,6 +9,7 @@ import {
 import type { SpectrumBand } from '@springfield/ham-radio-api';
 import bandsData from '../../node_modules/@springfield/ham-radio-utils/dist/db/bands.json' with { type: 'json' };
 import { defaultRepeaterOffsetHz, formatFrequencyMHz, memoryMapSupportsInvertedDcs } from '~/utils/channel-edit';
+import { memoryMapChannelDisplayLabel } from '~/utils/ham-radio-utils-shim';
 import { radioBandsFromConfig } from '~/utils/radio-bands';
 import { bandNameForFrequency, transmitPrivilegeWarning } from '~/utils/transmit-privileges';
 
@@ -632,6 +633,7 @@ export function channelSchemaFromSettingsSchema(settingsSchema: unknown): unknow
 export interface AddToRadioValidationRow<TChannel extends Partial<RadioChannel> = Partial<RadioChannel>> {
   channel: TChannel;
   slotNumber: number;
+  slotLabel: string;
   findings: ChannelValidationFinding[];
 }
 
@@ -652,6 +654,7 @@ export function addToRadioValidationRows<TChannel extends Partial<RadioChannel>>
     rows.push({
       channel,
       slotNumber,
+      slotLabel: memoryMapChannelDisplayLabel(radio.memoryMap, slotNumber),
       findings: validateChannelForRadio(channel, radio, license),
     });
   }

@@ -179,6 +179,7 @@ export function planCrossPaneDropAssignment(
       insertAt + incomingCount,
       capacity,
       capacityRefusal,
+      memoryMap,
     );
 
     if (shifted.refused) {

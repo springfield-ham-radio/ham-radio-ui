@@ -72,9 +72,9 @@ describe('channel cross-pane drop', () => {
 
   it('removes only source channels that were actually committed after valid-only fit', () => {
     const validationRows = [
-      { slotNumber: 0, channel: portable[0]!, findings: [{ level: 'error' as const, message: 'bad' }] },
-      { slotNumber: 1, channel: portable[0]!, findings: [] },
-      { slotNumber: 2, channel: portable[0]!, findings: [] },
+      { slotNumber: 0, slotLabel: '0', channel: portable[0]!, findings: [{ level: 'error' as const, message: 'bad' }] },
+      { slotNumber: 1, slotLabel: '1', channel: portable[0]!, findings: [] },
+      { slotNumber: 2, slotLabel: '2', channel: portable[0]!, findings: [] },
     ];
 
     expect(sourceNumbersForCommittedValidation([3, 5, 7], validationRows, 'valid-only')).toEqual([5, 7]);
