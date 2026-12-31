@@ -94,8 +94,8 @@ function confirmReplace(): boolean | Promise<boolean> {
   return window.confirm('Replace the current driver draft?');
 }
 
-function applyImport(value: unknown, title: string): void {
-  const result = importDriverModule(value);
+function applyImport(value: unknown, title: string, resolved?: unknown): void {
+  const result = importDriverModule(value, resolved);
 
   if (result.error || !result.draft) {
     toast.add({
@@ -155,7 +155,8 @@ async function loadInstalled(modelId: unknown): Promise<void> {
     return;
   }
 
-  applyImport((await readInstalledDriverJson(modelId)) ?? config, `Loaded ${config.id.name}`);
+  const installed = await readInstalledDriverJson(modelId);
+  applyImport(installed ?? config, `Loaded ${config.id.name}`, config);
 }
 
 async function importFile(): Promise<void> {
@@ -198,6 +199,10 @@ async function exportFile(): Promise<void> {
       color: compiled.value.errorCount > 0 ? 'warning' : 'success',
       icon: 'i-lucide-check',
     });
+
+    for (const notice of compiled.value.notices ?? []) {
+      toast.add({ title: notice, color: 'warning', icon: 'i-lucide-triangle-alert' });
+    }
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : 'Could not save the driver';
     toast.add({

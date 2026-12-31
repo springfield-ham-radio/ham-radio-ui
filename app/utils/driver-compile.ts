@@ -9,11 +9,15 @@ import type {
   RadioSerialConfig,
 } from '@springfield/ham-radio-api';
 import { formatByteToken, formatExpect, formatSerialSummary } from './protocol-display';
+import { compileChannelSchema } from './channel-schema';
 import { importDriverModule } from './driver-import';
+import { compileMemoryMap } from './memory-map';
 import {
   DRIVER_PLACEHOLDER_VALUES,
   DRIVER_READ_STEP_KINDS,
   DRIVER_WRITE_STEP_KINDS,
+  driverSourceSection,
+  expandDriverSourceRefs,
   formatDriverAddress,
   parseDriverAddress,
   parseDriverInteger,
@@ -78,6 +82,8 @@ export interface CompiledDriver {
   serialSummary?: string;
   errorCount: number;
   warningCount: number;
+  /** Shown at export, one per `$ref` section written inline because it was edited. */
+  notices?: string[];
 }
 
 const MODEL_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -835,14 +841,14 @@ interface StepContext {
 const baselineBySource = new WeakMap<Record<string, unknown>, ImportBaseline>();
 
 /** What the editor produced for the unedited import. Cached per source object. */
-function baselineFor(source: Record<string, unknown>): ImportBaseline | undefined {
+function baselineFor(source: Record<string, unknown>, refs: DriverDraft['sourceRefs']): ImportBaseline | undefined {
   const cached = baselineBySource.get(source);
 
   if (cached) {
     return cached;
   }
 
-  const { draft } = importDriverModule(source);
+  const { draft } = importDriverModule(refs ? expandDriverSourceRefs(source, refs) : source);
 
   if (!draft) {
     return undefined;
@@ -1195,17 +1201,69 @@ function compileEditorDocument(draft: DriverDraft): CompiledDriver {
  */
 export function compileDriverDraft(draft: DriverDraft): CompiledDriver {
   const editor = compileEditorDocument(draft);
-  const baseline = draft.source ? baselineFor(draft.source) : undefined;
+  const baseline = draft.source ? baselineFor(draft.source, draft.sourceRefs) : undefined;
 
   if (!draft.source || !baseline) {
     return editor;
   }
 
   const document = mergeWithImportedSource(draft.source, baseline, draft, editor);
+  const notices = draft.sourceRefs
+    ? inlineEditedRefSections(document, draft.source, draft.sourceRefs, baseline.draft, draft)
+    : [];
 
   return {
     ...editor,
     document,
     json: JSON.stringify(document, null, 2),
+    ...(notices.length > 0 ? { notices } : {}),
   };
+}
+
+const REF_SECTION_FORMS = {
+  memoryMap: {
+    label: 'Memory map',
+    compile: (draft: DriverDraft): unknown => JSON.parse(compileMemoryMap(draft.memoryMap).json),
+  },
+  'settingsSchema.channelSchema': {
+    label: 'Channel schema',
+    compile: (draft: DriverDraft): unknown => JSON.parse(compileChannelSchema(draft.channelSchema).json),
+  },
+} as const;
+
+/**
+ * A referenced section keeps its imported `$ref` until its form changes; then the edit is merged onto
+ * the resolved content and written inline. Returns one notice per inlined section.
+ */
+function inlineEditedRefSections(
+  document: DriverModuleDocument,
+  source: Record<string, unknown>,
+  refs: NonNullable<DriverDraft['sourceRefs']>,
+  baseline: DriverDraft,
+  draft: DriverDraft,
+): string[] {
+  const notices: string[] = [];
+
+  for (const path of Object.keys(REF_SECTION_FORMS) as (keyof typeof REF_SECTION_FORMS)[]) {
+    const form = REF_SECTION_FORMS[path];
+    const resolved = refs[path];
+    const link = driverSourceSection(source, path);
+
+    if (!resolved || !isPlainObject(link) || !deepEqual(driverSourceSection(document, path), link)) {
+      continue;
+    }
+
+    const merged = mergeOntoSource(resolved, form.compile(baseline), form.compile(draft));
+
+    if (deepEqual(merged, resolved)) {
+      continue;
+    }
+
+    const [head, tail] = path.split('.') as [string, string | undefined];
+    const parent = tail ? (document[head] as Record<string, unknown>) : document;
+    parent[tail ?? head] = merged;
+    notices.push(`${form.label} was edited, so it's saved inline instead of linking ${String(link.$ref)}.`);
+  }
+
+  return notices;
 }

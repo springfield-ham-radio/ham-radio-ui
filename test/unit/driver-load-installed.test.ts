@@ -247,7 +247,7 @@ describe('DriverEditor Load installed', () => {
   });
 
   function exportOf(draft: DriverDraft): { output: Record<string, unknown>; notices: string[] } {
-    const compiled = compileDriverDraft(draft) as ReturnType<typeof compileDriverDraft> & { notices?: string[] };
+    const compiled = compileDriverDraft(draft);
     return { output: JSON.parse(compiled.json) as Record<string, unknown>, notices: compiled.notices ?? [] };
   }
 

@@ -287,6 +287,43 @@ export interface DriverDraft {
   memoryMap: DriverMemoryMapDraft;
   /** Deep copy of the imported module JSON; drives round-trip export when present. */
   source?: Record<string, unknown>;
+  /** Resolved content of `$ref` sections in `source`, keyed by section path. The forms are filled from these. */
+  sourceRefs?: Partial<Record<DriverSourceRefPath, Record<string, unknown>>>;
+}
+
+/** Sections that a published module may link with `{ "$ref": ... }`. */
+export const DRIVER_SOURCE_REF_PATHS = [
+  'memoryMap',
+  'settingsSchema.channelSchema',
+  'settingsSchema.settingsSchema',
+] as const;
+
+export type DriverSourceRefPath = (typeof DRIVER_SOURCE_REF_PATHS)[number];
+
+export function driverSourceSection(document: unknown, path: DriverSourceRefPath): unknown {
+  return path.split('.').reduce<unknown>((value, key) => asRecord(value)?.[key], document);
+}
+
+/** Copy of `source` with each referenced section replaced by its resolved content. */
+export function expandDriverSourceRefs(
+  source: Record<string, unknown>,
+  refs: DriverDraft['sourceRefs'],
+): Record<string, unknown> {
+  const expanded = copyDriverSource(source) ?? {};
+
+  for (const path of DRIVER_SOURCE_REF_PATHS) {
+    const resolved = refs?.[path];
+    const keys = path.split('.');
+    const parent = keys
+      .slice(0, -1)
+      .reduce<Record<string, unknown> | undefined>((value, key) => asRecord(value?.[key]), expanded);
+
+    if (resolved && parent) {
+      parent[keys.at(-1)!] = copyDriverSource(resolved);
+    }
+  }
+
+  return expanded;
 }
 
 export const DRIVER_EDITOR_SECTIONS = ['setup', 'channel', 'memory', 'read', 'write', 'debug'] as const;
@@ -1285,6 +1322,20 @@ function coerceDraftRecord(record: Record<string, unknown>): DriverDraft {
 
   if (source) {
     draft.source = source;
+    const storedRefs = asRecord(record.sourceRefs);
+    const refs: NonNullable<DriverDraft['sourceRefs']> = {};
+
+    for (const path of DRIVER_SOURCE_REF_PATHS) {
+      const resolved = copyDriverSource(storedRefs?.[path]);
+
+      if (resolved) {
+        refs[path] = resolved;
+      }
+    }
+
+    if (Object.keys(refs).length > 0) {
+      draft.sourceRefs = refs;
+    }
   }
 
   return draft;
