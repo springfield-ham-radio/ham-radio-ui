@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   handleAppQuitRequested,
   handleWindowCloseRequested,
+  quitUnsavedDescription,
   registerBrowserBeforeUnload,
 } from '../../app/utils/close-guard.ts';
 
@@ -34,7 +35,7 @@ describe('close-guard helpers', () => {
     });
 
     expect(preventDefault).toHaveBeenCalledOnce();
-    expect(confirmQuit).toHaveBeenCalledWith(['UV-5R']);
+    expect(confirmQuit).toHaveBeenCalledWith({ cardNames: ['UV-5R'], driverName: undefined });
     expect(destroyWindow).not.toHaveBeenCalled();
   });
 
@@ -65,18 +66,38 @@ describe('close-guard helpers', () => {
     expect(exitApp).toHaveBeenCalledWith(0);
   });
 
-  it('lists both names on dirty app-quit and exits only after discard', async () => {
+  it('lists memory and driver text together on dirty app-quit', async () => {
     const exitApp = vi.fn(async () => {});
     const confirmQuit = vi.fn(async () => true);
 
     await handleAppQuitRequested({
       unsavedCardNames: ['UV-5R', 'D710'],
+      driverName: 'Kenwood TM-D710A',
       confirmQuit,
       exitApp,
     });
 
-    expect(confirmQuit).toHaveBeenCalledWith(['UV-5R', 'D710']);
+    expect(confirmQuit).toHaveBeenCalledWith({
+      cardNames: ['UV-5R', 'D710'],
+      driverName: 'Kenwood TM-D710A',
+    });
+    expect(quitUnsavedDescription(['UV-5R', 'D710'], 'Kenwood TM-D710A')).toContain('Kenwood TM-D710A');
     expect(exitApp).toHaveBeenCalledWith(0);
+  });
+
+  it('prompts when only the driver is dirty', async () => {
+    const exitApp = vi.fn(async () => {});
+    const confirmQuit = vi.fn(async () => false);
+
+    await handleAppQuitRequested({
+      unsavedCardNames: [],
+      driverName: 'UV-5R',
+      confirmQuit,
+      exitApp,
+    });
+
+    expect(confirmQuit).toHaveBeenCalledWith({ cardNames: [], driverName: 'UV-5R' });
+    expect(exitApp).not.toHaveBeenCalled();
   });
 
   it('does not exit when dirty app-quit is canceled', async () => {

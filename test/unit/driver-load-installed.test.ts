@@ -187,27 +187,46 @@ function sortKeys(value: unknown): unknown {
   return value;
 }
 
+let capturedOpenMenu: unknown[] = [];
+
 describe('DriverEditor Load installed', () => {
   const draft = ref<DriverDraft>(createDriverDraft());
+  const document = ref({ origin: 'new' as const, savedSnapshot: compileDriverDraft(createDriverDraft()).json });
   const replaceDraft = vi.fn((next: DriverDraft) => {
     draft.value = next;
   });
 
   beforeEach(() => {
     draft.value = createDriverDraft();
+    document.value = { origin: 'new', savedSnapshot: compileDriverDraft(createDriverDraft()).json };
+    capturedOpenMenu = [];
     replaceDraft.mockClear();
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    vi.stubGlobal('confirm', vi.fn(() => Promise.resolve(true)));
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('shallowRef', (value: unknown) => ref(value));
-    vi.stubGlobal('watch', vi.fn());
+    vi.stubGlobal('watch', (source: unknown, cb: (value: unknown) => void, options?: { immediate?: boolean }) => {
+      if (options?.immediate) {
+        cb(typeof source === 'function' ? (source as () => unknown)() : source);
+      }
+    });
+    vi.stubGlobal('onMounted', (fn: () => void) => fn());
+    vi.stubGlobal('onBeforeUnmount', vi.fn());
     vi.stubGlobal('useToast', () => ({ add: vi.fn() }));
+    vi.stubGlobal('useRouter', () => ({ push: vi.fn() }));
+    vi.stubGlobal('useConfirmDialog', () => ({ confirmDialog: vi.fn(async () => 'discard') }));
+    vi.stubGlobal('useDriverEditorActions', () => ({ register: vi.fn(), clear: vi.fn() }));
     vi.stubGlobal('useDriverDraft', () => ({
       draft,
+      document,
+      fileMissing: ref(false),
       compiled: computed(() => compileDriverDraft(draft.value)),
       section: ref('setup'),
       replaceDraft,
+      markSaved: vi.fn(),
+      markFileMissing: vi.fn(),
+      isDirty: () => false,
+      patch: vi.fn(),
     }));
     vi.stubGlobal('useRadio', () => ({ configurations: ref([runtimeResolved, packSecondResolved]) }));
     vi.stubGlobal('useDeveloperPanels', () => ({ panels: ref({ radioDebug: true, driverDevelopment: true }) }));
@@ -220,16 +239,25 @@ describe('DriverEditor Load installed', () => {
   });
 
   async function loadInstalled(modelId = 'test-installed'): Promise<DriverDraft> {
-    const wrapper = mount(DriverEditor, {
+    mount(DriverEditor, {
       global: {
         stubs: {
           AppPage: { template: '<div><slot name="secondary" /><slot /></div>' },
+          DriverDocumentStatus: true,
           ContentToolbar: { template: '<div><slot /></div>' },
           UTabs: true,
           UAlert: true,
           USplitter: true,
           UButton: true,
-          UDropdownMenu: true,
+          UBadge: true,
+          UDropdownMenu: defineComponent({
+            name: 'UDropdownMenu',
+            props: ['items'],
+            setup(props) {
+              capturedOpenMenu = props.items as unknown[];
+              return () => h('div', { 'data-test': 'open-menu' });
+            },
+          }),
           DriverSetupForm: true,
           DriverChannelSchemaForm: true,
           DriverMemoryMapForm: true,
@@ -237,22 +265,17 @@ describe('DriverEditor Load installed', () => {
           DriverInspector: true,
           DriverPaneHandle: true,
           DriverProtocolEditor: true,
-          USelectMenu: defineComponent({
-            emits: ['update:modelValue'],
-            setup(_props, { emit }) {
-              return () =>
-                h('button', {
-                  type: 'button',
-                  'data-test': 'load-installed',
-                  onClick: () => emit('update:modelValue', modelId),
-                });
-            },
-          }),
         },
       },
     });
 
-    await wrapper.find('[data-test="load-installed"]').trigger('click');
+  const groups = capturedOpenMenu as Array<Array<{ label: string; children?: Array<{ label: string; onSelect?: () => void }>; onSelect?: () => void }>>;
+  const installedLabel = modelId === 'pack-second' ? 'Example pack-second' : 'Example Test Installed';
+  const flat = groups.flatMap((group) =>
+    group.flatMap((entry) => (entry.children ? entry.children : [entry])),
+  );
+  const target = flat.find((entry) => entry.label === installedLabel);
+  target?.onSelect?.();
     await flushPromises();
 
     expect(replaceDraft).toHaveBeenCalledOnce();

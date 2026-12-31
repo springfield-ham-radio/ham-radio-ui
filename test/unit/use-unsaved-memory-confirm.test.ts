@@ -54,7 +54,7 @@ describe('useUnsavedMemoryConfirm', () => {
     const { useUnsavedMemoryConfirm } = await import('../../app/composables/useUnsavedMemoryConfirm.ts');
     const confirm = useUnsavedMemoryConfirm();
 
-    const answer = confirm.confirmQuitUnsaved(['UV-5R', 'D710']);
+    const answer = confirm.confirmQuitUnsaved({ cardNames: ['UV-5R', 'D710'] });
     expect(confirm.pending.value?.description).toBe('Unsaved memory edits on UV-5R, D710.');
 
     confirm.discard();

@@ -223,13 +223,13 @@ describe('driver pass-through (#402)', () => {
     await scope.run(async () => {
       const { draft, compiled, replaceDraft, patch } = useDriverDraft();
 
-      replaceDraft(importDraft(tmD710Fixture));
+      replaceDraft(importDraft(tmD710Fixture), { origin: 'file' });
       expect(draft.value.source).toBeDefined();
 
       patch({ description: 'still has source' });
       expect(draft.value.source?.aprs).toEqual(tmD710Fixture.aprs);
 
-      replaceDraft(createDriverDraft());
+      replaceDraft(createDriverDraft(), { origin: 'new' });
       expect(draft.value.source).toBeUndefined();
 
       expect(compiled.value.document.aprs).toBeUndefined();
