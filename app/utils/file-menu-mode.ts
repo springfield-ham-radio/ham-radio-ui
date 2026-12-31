@@ -7,15 +7,22 @@ export function fileMenuModeForPath(path: string): FileMenuMode {
   return path === '/driver' ? 'driver' : 'memory';
 }
 
+let labelUpdate: Promise<void> = Promise.resolve();
+
+/** Serialize native label updates so a slow startup reset cannot finish after a later mode. */
 export async function applyFileMenuLabel(mode: FileMenuMode): Promise<void> {
   if (!isTauriRuntime()) {
     return;
   }
 
-  try {
-    const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('set_open_memory_menu_label', { mode });
-  } catch {
-    // Older desktop builds may not expose the command yet.
-  }
+  labelUpdate = labelUpdate.then(async () => {
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('set_open_memory_menu_label', { mode });
+    } catch (cause) {
+      console.error('Failed to set File menu label', cause);
+    }
+  });
+
+  await labelUpdate;
 }

@@ -2,6 +2,7 @@
 import { nextTick, reactive, ref, watch, type Ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFileMenuMode } from '../../app/composables/useFileMenuMode.ts';
+import { fileMenuModeForPath } from '../../app/utils/file-menu-mode.ts';
 
 const invoke = vi.fn(async () => undefined);
 const listeners = new Map<string, () => void>();
@@ -22,8 +23,8 @@ describe('file menu mode', () => {
 
   beforeEach(() => {
     vi.resetModules();
-    invoke.mockClear();
-    invoke.mockResolvedValue(undefined);
+    invoke.mockReset();
+    invoke.mockImplementation(async () => undefined);
     runImportExport.mockClear();
     listeners.clear();
     route = reactive({ path: '/' });
@@ -47,10 +48,10 @@ describe('file menu mode', () => {
   });
 
   async function startModePlugin(): Promise<void> {
+    const expectedMode = fileMenuModeForPath(route.path);
     const { default: plugin } = await import('../../app/plugins/file-menu-mode.client.ts');
     (plugin as unknown as () => void)();
-    await nextTick();
-    await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
+    await vi.waitFor(() => expect(states.get('file-menu-mode')!.value).toBe(expectedMode));
   }
 
   const modesSent = () =>
@@ -85,11 +86,10 @@ describe('file menu mode', () => {
   it('restores memory mode when leaving /driver', async () => {
     await startModePlugin();
     route.path = '/driver';
-    await nextTick();
+    await vi.waitFor(() => expect(states.get('file-menu-mode')!.value).toBe('driver'));
     route.path = '/preferences';
-    await nextTick();
-    await vi.waitFor(() => expect(modesSent()).toEqual(['memory', 'memory', 'driver', 'memory']));
-    expect(states.get('file-menu-mode')!.value).toBe('memory');
+    await vi.waitFor(() => expect(states.get('file-menu-mode')!.value).toBe('memory'));
+    expect(modesSent()).toEqual(['memory', 'driver', 'memory']);
   });
 
   it('logs invoke failures instead of swallowing them', async () => {
