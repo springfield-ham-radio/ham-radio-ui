@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  confirmUnsavedQuit,
   handleAppQuitRequested,
   handleWindowCloseRequested,
   quitUnsavedDescription,
@@ -81,7 +82,6 @@ describe('close-guard helpers', () => {
       cardNames: ['UV-5R', 'D710'],
       driverName: 'Kenwood TM-D710A',
     });
-    expect(quitUnsavedDescription(['UV-5R', 'D710'], 'Kenwood TM-D710A')).toContain('Kenwood TM-D710A');
     expect(exitApp).toHaveBeenCalledWith(0);
   });
 
@@ -110,6 +110,42 @@ describe('close-guard helpers', () => {
     });
 
     expect(exitApp).not.toHaveBeenCalled();
+  });
+
+  it('keeps the memory modal for memory-only quits', async () => {
+    const confirmMemoryQuit = vi.fn(async () => true);
+    const confirmDialog = vi.fn();
+
+    expect(await confirmUnsavedQuit({ cardNames: ['UV-5R'] }, { confirmMemoryQuit, confirmDialog })).toBe(true);
+    expect(confirmMemoryQuit).toHaveBeenCalledWith(['UV-5R']);
+    expect(confirmDialog).not.toHaveBeenCalled();
+  });
+
+  it('asks once with Discard and quit when the driver is dirty, focusing Cancel', async () => {
+    const confirmMemoryQuit = vi.fn();
+    const confirmDialog = vi.fn(async () => 'cancel');
+    const quit = { cardNames: ['UV-5R'], driverName: 'Kenwood TM-D710A' };
+
+    expect(await confirmUnsavedQuit(quit, { confirmMemoryQuit, confirmDialog })).toBe(false);
+    expect(confirmMemoryQuit).not.toHaveBeenCalled();
+    expect(confirmDialog).toHaveBeenCalledWith({
+      title: 'Quit and discard unsaved changes?',
+      description: quitUnsavedDescription(quit),
+      actions: [{ id: 'quit', label: 'Discard and quit', color: 'error' }],
+      initialFocus: 'cancel',
+    });
+
+    confirmDialog.mockResolvedValue('quit');
+    expect(await confirmUnsavedQuit(quit, { confirmMemoryQuit, confirmDialog })).toBe(true);
+  });
+
+  it('describes a driver-only quit and a combined quit', () => {
+    expect(quitUnsavedDescription({ cardNames: [], driverName: 'UV-5R' })).toBe(
+      'The driver UV-5R in the Driver editor has unsaved changes.',
+    );
+    expect(quitUnsavedDescription({ cardNames: ['D710'], driverName: 'UV-5R' })).toMatch(
+      /^.*D710.*\. The driver UV-5R in the Driver editor has unsaved changes\.$/,
+    );
   });
 
   it('registers beforeunload only outside Tauri', () => {

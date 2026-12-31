@@ -20,7 +20,7 @@ const modalOpen = computed({
   >
     <template #footer>
       <UButton color="neutral" variant="outline" label="Cancel" @click="cancel" />
-      <UButton color="error" :label="pending?.discardLabel ?? 'Discard'" @click="discard" />
+      <UButton color="error" label="Discard" @click="discard" />
     </template>
   </UModal>
 </template>

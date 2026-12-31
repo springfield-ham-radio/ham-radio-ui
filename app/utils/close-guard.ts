@@ -1,26 +1,45 @@
+import type { ConfirmDialogOptions } from '~/composables/useConfirmDialog';
 import { quitUnsavedMemoryDescription } from '~/utils/unsaved-memory-guard';
 
 export interface CloseRequestedEvent {
   preventDefault: () => void;
 }
 
-export function quitUnsavedDescription(cardNames: string[], driverName?: string): string {
-  const parts: string[] = [];
-  const memory = quitUnsavedMemoryDescription(cardNames);
-
-  if (memory) {
-    parts.push(memory);
-  }
-
-  if (driverName) {
-    parts.push(`The driver ${driverName} in the Driver editor has unsaved changes.`);
-  }
-
-  return parts.join(' ');
+export interface UnsavedQuit {
+  cardNames: string[];
+  /** Set only when the Driver editor has unsaved changes. */
+  driverName?: string;
 }
 
-export function hasQuitUnsavedChanges(cardNames: string[], driverDirty: boolean): boolean {
-  return cardNames.length > 0 || driverDirty;
+export function quitUnsavedDescription({ cardNames, driverName }: UnsavedQuit): string {
+  return [
+    quitUnsavedMemoryDescription(cardNames),
+    driverName ? `The driver ${driverName} in the Driver editor has unsaved changes.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** Memory-only quits keep the memory modal; any quit with a dirty driver uses one ConfirmDialog. */
+export async function confirmUnsavedQuit(
+  quit: UnsavedQuit,
+  dialogs: {
+    confirmMemoryQuit: (cardNames: string[]) => Promise<boolean>;
+    confirmDialog: (options: ConfirmDialogOptions) => Promise<string>;
+  },
+): Promise<boolean> {
+  if (!quit.driverName) {
+    return dialogs.confirmMemoryQuit(quit.cardNames);
+  }
+
+  const action = await dialogs.confirmDialog({
+    title: 'Quit and discard unsaved changes?',
+    description: quitUnsavedDescription(quit),
+    actions: [{ id: 'quit', label: 'Discard and quit', color: 'error' }],
+    initialFocus: 'cancel',
+  });
+
+  return action === 'quit';
 }
 
 export function registerBrowserBeforeUnload(options: {
@@ -44,27 +63,28 @@ export function registerBrowserBeforeUnload(options: {
   });
 }
 
+function quitFrom(options: { unsavedCardNames: string[]; driverName?: string }): UnsavedQuit | undefined {
+  return options.unsavedCardNames.length > 0 || options.driverName
+    ? { cardNames: options.unsavedCardNames, driverName: options.driverName }
+    : undefined;
+}
+
 export async function handleWindowCloseRequested(options: {
   unsavedCardNames: string[];
   driverName?: string;
   event: CloseRequestedEvent;
-  confirmQuit: (input: { cardNames: string[]; driverName?: string }) => Promise<boolean>;
+  confirmQuit: (quit: UnsavedQuit) => Promise<boolean>;
   destroyWindow: () => Promise<void>;
 }): Promise<void> {
-  const dirty = hasQuitUnsavedChanges(options.unsavedCardNames, Boolean(options.driverName));
+  const quit = quitFrom(options);
 
-  if (!dirty) {
+  if (!quit) {
     return;
   }
 
   options.event.preventDefault();
 
-  if (
-    await options.confirmQuit({
-      cardNames: options.unsavedCardNames,
-      driverName: options.driverName,
-    })
-  ) {
+  if (await options.confirmQuit(quit)) {
     await options.destroyWindow();
   }
 }
@@ -72,22 +92,12 @@ export async function handleWindowCloseRequested(options: {
 export async function handleAppQuitRequested(options: {
   unsavedCardNames: string[];
   driverName?: string;
-  confirmQuit: (input: { cardNames: string[]; driverName?: string }) => Promise<boolean>;
+  confirmQuit: (quit: UnsavedQuit) => Promise<boolean>;
   exitApp: (code: number) => Promise<void>;
 }): Promise<void> {
-  const dirty = hasQuitUnsavedChanges(options.unsavedCardNames, Boolean(options.driverName));
+  const quit = quitFrom(options);
 
-  if (!dirty) {
-    await options.exitApp(0);
-    return;
-  }
-
-  if (
-    await options.confirmQuit({
-      cardNames: options.unsavedCardNames,
-      driverName: options.driverName,
-    })
-  ) {
+  if (!quit || (await options.confirmQuit(quit))) {
     await options.exitApp(0);
   }
 }

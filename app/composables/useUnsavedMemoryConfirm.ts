@@ -1,10 +1,9 @@
-import { quitUnsavedDescription } from '~/utils/close-guard';
+import { quitUnsavedMemoryDescription } from '~/utils/unsaved-memory-guard';
 
 interface PendingUnsavedMemoryConfirm {
   title: string;
   description: string;
   resolve: (discarded: boolean) => void;
-  discardLabel: string;
 }
 
 export function useUnsavedMemoryConfirm() {
@@ -13,11 +12,11 @@ export function useUnsavedMemoryConfirm() {
     () => undefined,
   );
 
-  function ask(title: string, description: string, discardLabel = 'Discard'): Promise<boolean> {
+  function ask(title: string, description: string): Promise<boolean> {
     pending.value?.resolve(false);
 
     return new Promise((resolve) => {
-      pending.value = { title, description, resolve, discardLabel };
+      pending.value = { title, description, resolve };
     });
   }
 
@@ -39,16 +38,8 @@ export function useUnsavedMemoryConfirm() {
     return ask('Replace unsaved changes?', '');
   }
 
-  function confirmQuitUnsaved(input: { cardNames: string[]; driverName?: string }): Promise<boolean> {
-    if (input.driverName) {
-      return ask(
-        'Quit and discard unsaved changes?',
-        quitUnsavedDescription(input.cardNames, input.driverName),
-        'Discard and quit',
-      );
-    }
-
-    return ask('Quit and discard unsaved changes?', quitUnsavedDescription(input.cardNames));
+  function confirmQuitUnsaved(cardNames: string[]): Promise<boolean> {
+    return ask('Quit and discard unsaved changes?', quitUnsavedMemoryDescription(cardNames));
   }
 
   return {
