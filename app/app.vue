@@ -57,6 +57,7 @@
     <ChannelPrintDialog />
     <OnboardingStepper />
     <UnsavedMemoryConfirmModal />
+    <ConfirmDialog />
     <PendingUpdateNotesDialog />
     <ChannelImportReportModal />
   </UApp>
