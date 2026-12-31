@@ -16,10 +16,11 @@ export default defineNuxtPlugin(() => {
   const { requestPrintFromMenu } = useChannelPrint();
   const { checkForUpdate } = useAppUpdater();
   const { registered: driverActions } = useDriverEditorActions();
+  const fileMenuMode = useFileMenuMode();
 
   /** True when the Driver page owns the event, even if an open dialog means nothing runs. */
   function runDriverMenuAction(menuId: string): boolean {
-    const action = driverFileMenuAction(menuId, router.currentRoute.value.path);
+    const action = driverFileMenuAction(menuId, fileMenuMode.value);
 
     if (!action) {
       return false;

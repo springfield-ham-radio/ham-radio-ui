@@ -19,12 +19,11 @@ describe('driver page shortcuts', () => {
     expect(driverPageShortcutAction(keyEvent({ key: 'O', ctrlKey: true, shiftKey: true }), { overlayOpen: false })).toBeUndefined();
   });
 
-  it('routes file menu events only on /driver', () => {
-    expect(driverFileMenuAction('save-memory', '/driver')).toBe('save');
-    expect(driverFileMenuAction('save-memory-as', '/driver')).toBe('saveCopyAs');
-    expect(driverFileMenuAction('open-memory', '/driver')).toBe('openDriverFile');
-    expect(driverFileMenuAction('save-memory', '/')).toBeUndefined();
-    expect(driverFileMenuAction('open-memory', '/preferences')).toBeUndefined();
-    expect(driverFileMenuAction('read-from-radio', '/driver')).toBeUndefined();
+  it('routes file menu events only in driver mode', () => {
+    expect(driverFileMenuAction('save-memory', 'driver')).toBe('save');
+    expect(driverFileMenuAction('save-memory-as', 'driver')).toBe('saveCopyAs');
+    expect(driverFileMenuAction('open-memory', 'driver')).toBe('openDriverFile');
+    expect(driverFileMenuAction('save-memory', 'memory')).toBeUndefined();
+    expect(driverFileMenuAction('read-from-radio', 'driver')).toBeUndefined();
   });
 });

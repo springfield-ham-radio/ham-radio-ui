@@ -1,4 +1,5 @@
 import type { DriverEditorActions } from '~/composables/useDriverEditorActions';
+import type { FileMenuMode } from '~/utils/file-menu-mode';
 
 export type DriverEditorAction = keyof DriverEditorActions;
 
@@ -26,7 +27,7 @@ export function driverPageShortcutAction(
   return key === 'o' && !event.shiftKey ? 'openDriverFile' : undefined;
 }
 
-/** The driver action for a native File menu event while `/driver` is the current route. */
-export function driverFileMenuAction(menuId: string, path: string): DriverEditorAction | undefined {
-  return path === '/driver' ? FILE_MENU_ACTIONS[menuId] : undefined;
+/** The driver action for a native File menu event while the File menu is in driver mode. */
+export function driverFileMenuAction(menuId: string, mode: FileMenuMode): DriverEditorAction | undefined {
+  return mode === 'driver' ? FILE_MENU_ACTIONS[menuId] : undefined;
 }

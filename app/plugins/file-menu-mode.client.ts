@@ -1,21 +1,20 @@
-import {
-  OPEN_DRIVER_MENU_LABEL,
-  OPEN_MEMORY_MENU_LABEL,
-  setOpenMemoryMenuLabel,
-} from '~/utils/driver-file-menu-label';
-import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+import { applyFileMenuLabel, fileMenuModeForPath } from '~/utils/file-menu-mode';
 
 export default defineNuxtPlugin(() => {
-  if (!import.meta.client || !isTauriRuntime()) {
-    return;
-  }
-
   const route = useRoute();
+  const mode = useFileMenuMode();
+
+  // A webview reload keeps the native menu, so reset it before the route is known.
+  void applyFileMenuLabel('memory');
+  window.addEventListener('beforeunload', () => {
+    void applyFileMenuLabel('memory');
+  });
 
   watch(
-    () => route.path,
-    (path) => {
-      void setOpenMemoryMenuLabel(path === '/driver' ? OPEN_DRIVER_MENU_LABEL : OPEN_MEMORY_MENU_LABEL);
+    () => fileMenuModeForPath(route.path),
+    (next) => {
+      mode.value = next;
+      void applyFileMenuLabel(next);
     },
     { immediate: true },
   );
