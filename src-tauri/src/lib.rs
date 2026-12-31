@@ -61,7 +61,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
     let open_memory = MenuItem::with_id(
         app,
         "open-memory",
-        "Open Memory...",
+        OPEN_MEMORY_LABEL,
         true,
         Some("CmdOrCtrl+O"),
     )?;
@@ -364,8 +364,21 @@ fn save_text_file(path: String, contents: String) -> Result<(), String> {
     write_text_file_atomic(&path, &contents)
 }
 
+const OPEN_MEMORY_LABEL: &str = "Open Memory...";
+const OPEN_DRIVER_LABEL: &str = "Open Driver...";
+
+/// File → Open label for the webview's file menu mode: `memory` everywhere, `driver` on /driver.
+fn open_menu_label(mode: &str) -> Result<&'static str, String> {
+    match mode {
+        "memory" => Ok(OPEN_MEMORY_LABEL),
+        "driver" => Ok(OPEN_DRIVER_LABEL),
+        other => Err(format!("Unknown file menu mode: {other}")),
+    }
+}
+
 #[tauri::command]
-fn set_open_memory_menu_label(app: tauri::AppHandle, label: String) -> Result<(), String> {
+fn set_open_memory_menu_label(app: tauri::AppHandle, mode: String) -> Result<(), String> {
+    let label = open_menu_label(&mode)?;
     let menu = app
         .menu()
         .ok_or_else(|| "Application menu is not available".to_string())?;
@@ -929,7 +942,7 @@ CREATE TABLE callsign_names (
 
 #[cfg(test)]
 mod tests {
-    use super::{remove_temp_on_error, repeaterbook_client, repeaterbook_user_agent, write_text_file_atomic};
+    use super::{open_menu_label, remove_temp_on_error, repeaterbook_client, repeaterbook_user_agent, write_text_file_atomic};
     use std::fs;
     use std::path::PathBuf;
 
@@ -1070,6 +1083,13 @@ mod tests {
 
         let mode = fs::metadata(&target).expect("meta").permissions().mode() & 0o777;
         assert_eq!(mode, 0o640);
+    }
+
+    #[test]
+    fn open_menu_label_maps_modes_and_rejects_free_text() {
+        assert_eq!(open_menu_label("memory"), Ok("Open Memory..."));
+        assert_eq!(open_menu_label("driver"), Ok("Open Driver..."));
+        assert!(open_menu_label("Open Anything...").is_err());
     }
 
     #[test]
