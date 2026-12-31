@@ -1,6 +1,6 @@
 export interface ConfirmDialogDetail {
   name: string;
-  meta: string;
+  meta?: string;
 }
 
 export interface ConfirmDialogAction {
@@ -20,6 +20,7 @@ export interface ConfirmDialogOptions {
   detail?: ConfirmDialogDetail;
   error?: ConfirmDialogError;
   actions: ConfirmDialogAction[];
+  /** Action id, or `'cancel'`, that gets initial focus. Default: the last action. */
   initialFocus?: string;
   cancelLabel?: string;
 }

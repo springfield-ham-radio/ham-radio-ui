@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { ConfirmDialogAction } from '~/composables/useConfirmDialog';
-
 const { pending, cancel, choose } = useConfirmDialog();
 
 const modalOpen = computed({
@@ -13,18 +11,19 @@ const modalOpen = computed({
 });
 
 const cancelLabel = computed(() => pending.value?.cancelLabel ?? 'Cancel');
-const focusActionId = computed(() => {
+
+/** UModal would focus its close button first; move focus to the requested action instead. */
+function focusInitialAction(event: Event): void {
   const options = pending.value;
+  const id = options?.initialFocus ?? options?.actions.at(-1)?.id ?? 'cancel';
+  const button = (event.target as HTMLElement | null)?.querySelector<HTMLElement>(
+    `[data-confirm-action="${id}"]`,
+  );
 
-  if (!options) {
-    return undefined;
+  if (button) {
+    event.preventDefault();
+    button.focus();
   }
-
-  return options.initialFocus ?? options.actions.at(-1)?.id;
-});
-
-function buttonColor(action: ConfirmDialogAction): 'primary' | 'error' | 'neutral' | 'warning' {
-  return action.color ?? 'neutral';
 }
 </script>
 
@@ -33,6 +32,7 @@ function buttonColor(action: ConfirmDialogAction): 'primary' | 'error' | 'neutra
     v-model:open="modalOpen"
     :title="pending?.title ?? ''"
     :ui="{ footer: 'justify-end gap-2' }"
+    :content="{ onOpenAutoFocus: focusInitialAction }"
   >
     <template v-if="pending?.description || pending?.detail || pending?.error" #body>
       <div class="flex flex-col gap-3">
@@ -47,7 +47,7 @@ function buttonColor(action: ConfirmDialogAction): 'primary' | 'error' | 'neutra
           <UIcon name="i-lucide-file-json" class="mt-0.5 size-5 shrink-0 text-muted" />
           <div class="min-w-0">
             <div class="font-medium text-highlighted">{{ pending.detail.name }}</div>
-            <div class="text-muted">{{ pending.detail.meta }}</div>
+            <div v-if="pending.detail.meta" class="text-muted">{{ pending.detail.meta }}</div>
           </div>
         </div>
         <div
@@ -69,17 +69,18 @@ function buttonColor(action: ConfirmDialogAction): 'primary' | 'error' | 'neutra
         color="neutral"
         variant="outline"
         :label="cancelLabel"
+        data-confirm-action="cancel"
         data-test="confirm-dialog-cancel"
         @click="cancel"
       />
       <UButton
         v-for="action in pending?.actions ?? []"
         :key="action.id"
-        :color="buttonColor(action)"
+        :color="action.color ?? 'neutral'"
         :variant="action.color === 'primary' ? 'solid' : 'outline'"
         :label="action.label"
         :data-test="`confirm-dialog-action-${action.id}`"
-        :autofocus="action.id === focusActionId"
+        :data-confirm-action="action.id"
         @click="choose(action.id)"
       />
     </template>
