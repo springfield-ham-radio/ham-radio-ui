@@ -1,0 +1,124 @@
+{
+  "id": {
+    "manufacturer": "Example",
+    "model": "example-radio",
+    "name": "Example Radio"
+  },
+  "version": "0.1.0",
+  "description": "Sample clone driver. Replace the handshake bytes with the radio you are bringing up.",
+  "capabilities": {
+    "memoryRead": true,
+    "memoryWrite": true,
+    "channelProgramming": true,
+    "settingsProgramming": true,
+    "liveControl": false
+  },
+  "serialConfig": {
+    "baudRate": 9600,
+    "dataBits": 8,
+    "stopBits": 1,
+    "parity": "none",
+    "baudRates": [
+      9600
+    ]
+  },
+  "memoryConfig": {
+    "chunkSize": 64,
+    "addressSize": 2,
+    "addressEndianness": "big",
+    "segments": {
+      "channels": {
+        "startAddress": 0,
+        "endAddress": 1023
+      },
+      "settings": {
+        "startAddress": 1024,
+        "endAddress": 1279
+      }
+    }
+  },
+  "readMemory": [
+    {
+      "description": "Send magic number",
+      "send": [
+        "0x50",
+        "0xBB",
+        "0xFF",
+        "0x20",
+        "0x12",
+        "0x07",
+        "0x25"
+      ],
+      "expect": "0x06"
+    },
+    {
+      "description": "Get radio identifier",
+      "send": [
+        "0x02"
+      ],
+      "expect": {
+        "bytes": 8
+      }
+    },
+    {
+      "description": "Begin clone operation",
+      "send": [
+        "0x06"
+      ],
+      "expect": "0x06"
+    },
+    {
+      "description": "Read memory",
+      "read": {
+        "segments": [
+          "channels",
+          "settings"
+        ],
+        "send": [
+          "S",
+          "$address",
+          "$chunkSize"
+        ],
+        "expect": [
+          "X",
+          "$address",
+          "$length",
+          "$data"
+        ]
+      }
+    }
+  ],
+  "writeMemory": [
+    {
+      "description": "Send magic number",
+      "send": [
+        "0x50",
+        "0xBB",
+        "0xFF",
+        "0x20",
+        "0x12",
+        "0x07",
+        "0x25"
+      ],
+      "expect": "0x06"
+    },
+    {
+      "description": "Write memory",
+      "write": {
+        "segments": [
+          "channels",
+          "settings"
+        ],
+        "send": [
+          "X",
+          "$address",
+          "$length",
+          "$data"
+        ],
+        "expect": "0x06",
+        "delay": 50,
+        "chunkSize": 16
+      }
+    }
+  ]
+}

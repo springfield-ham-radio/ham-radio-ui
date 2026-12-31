@@ -1,0 +1,30 @@
+{
+  "id": {
+    "manufacturer": "",
+    "model": "",
+    "name": ""
+  },
+  "version": "0.1.0",
+  "description": "",
+  "capabilities": {
+    "memoryRead": true,
+    "memoryWrite": true,
+    "channelProgramming": false,
+    "settingsProgramming": false,
+    "liveControl": false
+  },
+  "serialConfig": {
+    "baudRate": 9600,
+    "dataBits": 8,
+    "stopBits": 1,
+    "parity": "none"
+  },
+  "memoryConfig": {
+    "chunkSize": 64,
+    "addressSize": 2,
+    "addressEndianness": "big",
+    "segments": {}
+  },
+  "readMemory": [],
+  "writeMemory": []
+}
