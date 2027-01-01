@@ -138,8 +138,7 @@ describe('layoutMenuItems', () => {
       ],
     );
 
-    expect(rows[0]?.placeholder).toBe('notDecoded');
-    expect(rows[1]?.placeholder).toBe('noSetting');
+    expect(rows.map((row) => row.placeholder)).toEqual(['noSetting', 'notDecoded']);
   });
 
   it('indents a single field when its label differs from the menuItems label', () => {

@@ -34,10 +34,12 @@ import {
   settingsIntegerUsesDisplayUnits,
 } from '~/utils/settings-integer-display';
 import { memoryTableFieldAt, type SettingsMemoryTableCell } from '~/utils/settings-memory-table';
+import { menuLayoutRowKey, type SettingsMenuLayoutRow } from '~/utils/settings-menu-layout';
 import { settingsSwitchCheckboxHelp, type SettingsSwitchGroup } from '~/utils/settings-switch-groups';
 
 const props = defineProps<{
   cells: SettingsLayoutCell[];
+  menuRows?: SettingsMenuLayoutRow[];
   settings: RadioSettings;
   memoryMap?: RadioMemoryMap;
   changedPaths: readonly string[];
@@ -51,6 +53,10 @@ const emit = defineEmits<{
 const EMPTY_SELECT_VALUE = '__empty__';
 
 const { settingsFieldsGridStyle, showMenuNumbers } = useAppearanceSettings();
+const menuGridStyle = computed(() => ({
+  ...settingsFieldsGridStyle.value,
+  '--settings-columns': '1',
+}));
 const changedPathSet = computed(() => new Set(props.changedPaths));
 const selectedRecordTab = ref<Record<string, number>>({});
 const coordinateDraft = ref<Record<string, { degrees: number | null; minutes: number | null }>>({});
@@ -268,6 +274,14 @@ function visibleMenuNumber(field: RadioMemoryMapUiField): number | undefined {
   return settingsFieldMenuNumber(field);
 }
 
+function menuItemNumber(number: number | undefined): number | undefined {
+  return number;
+}
+
+function menuRowLabel(row: SettingsMenuLayoutRow): string {
+  return row.label.length > 0 ? row.label : ' ';
+}
+
 function visibleCoordinateMenu(cell: SettingsCoordinateCell): number | undefined {
   if (!showMenuNumbers.value) {
     return undefined;
@@ -432,7 +446,186 @@ function coordinateHelp(cell: SettingsCoordinateCell): SettingsFieldHelp | undef
 </script>
 
 <template>
-  <div class="settings-fields-grid" :style="settingsFieldsGridStyle">
+  <div v-if="menuRows" class="settings-fields-grid settings-menu-grid" :style="menuGridStyle">
+    <template v-for="(row, rowIndex) in menuRows" :key="menuLayoutRowKey(row, rowIndex)">
+      <div
+        v-if="row.placeholder"
+        class="settings-menu-row flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm text-muted"
+      >
+        <span class="shrink-0 font-mono text-xs tabular-nums">{{ row.number }}</span>
+        <span>{{ row.label }}</span>
+        <span v-if="row.placeholder === 'notDecoded'" class="text-xs">Not decoded yet</span>
+      </div>
+
+      <UFormField
+        v-else-if="row.field"
+        class="settings-menu-row min-w-0"
+        :label="recordFieldLabel(row.field)"
+        :ui="fieldFormUi(row.field)"
+      >
+        <template v-if="fieldChanged(row.field.path) || menuItemNumber(row.number) !== undefined" #label>
+          <span class="inline-flex min-w-0 items-center gap-1.5">
+            <span
+              v-if="menuItemNumber(row.number) !== undefined"
+              class="shrink-0 font-mono text-xs tabular-nums text-muted"
+            >{{ row.number }}</span>
+            <span>{{ recordFieldLabel(row.field) }}</span>
+            <UTooltip v-if="fieldChanged(row.field.path)" text="Changed">
+              <UBadge color="warning" variant="subtle" size="xs" class="size-1.5 rounded-full p-0" aria-label="Changed" />
+            </UTooltip>
+          </span>
+        </template>
+        <template v-if="helpByPath.get(row.field.path)" #hint>
+          <HelpTooltip
+            :text="helpByPath.get(row.field.path)?.description"
+            :constraint="helpByPath.get(row.field.path)?.constraint"
+          />
+        </template>
+
+        <span
+          v-if="row.field.ui.widget === 'integer' || row.field.ui.widget === 'number'"
+          class="settings-menu-control"
+          :class="settingsIntegerDisplayUnit(row.field) ? 'flex w-full items-center gap-2' : 'contents'"
+        >
+          <UInputNumber
+            v-bind="changedControlBindings(row.field.path)"
+            :model-value="integerUsesDisplayScale(row.field) ? integerModelValue(row.field) : numberValue(row.field)"
+            :min="integerInputMin(row.field)"
+            :max="integerInputMax(row.field)"
+            :step="integerInputStep(row.field)"
+            :step-snapping="integerUsesDisplayScale(row.field) ? false : undefined"
+            :format-options="settingsIntegerFormatOptions(row.field)"
+            :disabled="!isWritable(row.field)"
+            :class="settingsIntegerDisplayUnit(row.field) ? 'min-w-0 flex-1' : 'w-full'"
+            @update:model-value="updateNumber(row.field, $event)"
+          />
+          <span v-if="settingsIntegerDisplayUnit(row.field)" class="shrink-0 text-sm text-muted">{{
+            settingsIntegerDisplayUnit(row.field)
+          }}</span>
+        </span>
+
+        <USelect
+          v-else-if="showsSelect(row.field)"
+          v-bind="changedControlBindings(row.field.path)"
+          :model-value="selectValue(row.field)"
+          :items="selectItems(row.field)"
+          :disabled="!isWritable(row.field)"
+          class="settings-menu-control w-full"
+          @update:model-value="updateSelect(row.field, $event)"
+        />
+
+        <USwitch
+          v-else-if="row.field.ui.widget === 'switch'"
+          v-bind="changedControlBindings(row.field.path)"
+          :model-value="Boolean(fieldValue(row.field))"
+          :disabled="!isWritable(row.field)"
+          class="settings-menu-control"
+          @update:model-value="updateField(row.field, Boolean($event))"
+        />
+
+        <UInput
+          v-else
+          v-bind="changedControlBindings(row.field.path)"
+          :model-value="textValue(row.field)"
+          :disabled="!isWritable(row.field)"
+          class="settings-menu-control w-full"
+          @update:model-value="updateField(row.field, String($event ?? ''))"
+        />
+      </UFormField>
+
+      <UFormField
+        v-else
+        class="settings-menu-row min-w-0"
+        :label="menuRowLabel(row)"
+        :ui="{ labelWrapper: 'justify-start' }"
+      >
+        <template #label>
+          <span class="inline-flex min-w-0 items-center gap-1.5 text-sm text-default">
+            <span
+              v-if="row.number !== undefined"
+              class="shrink-0 font-mono text-xs tabular-nums text-muted"
+            >{{ row.number }}</span>
+            <span v-if="row.label.length > 0">{{ row.label }}</span>
+          </span>
+        </template>
+      </UFormField>
+
+      <UFormField
+        v-for="child in row.children"
+        :key="child.path"
+        class="settings-menu-row settings-menu-child min-w-0 ps-6"
+        :label="recordFieldLabel(child)"
+        :ui="fieldFormUi(child)"
+      >
+          <template v-if="fieldChanged(child.path)" #label>
+            <span class="inline-flex min-w-0 items-center gap-1.5">
+              <span>{{ recordFieldLabel(child) }}</span>
+              <UTooltip v-if="fieldChanged(child.path)" text="Changed">
+                <UBadge color="warning" variant="subtle" size="xs" class="size-1.5 rounded-full p-0" aria-label="Changed" />
+              </UTooltip>
+            </span>
+          </template>
+          <template v-if="helpByPath.get(child.path)" #hint>
+            <HelpTooltip
+              :text="helpByPath.get(child.path)?.description"
+              :constraint="helpByPath.get(child.path)?.constraint"
+            />
+          </template>
+
+          <span
+            v-if="child.ui.widget === 'integer' || child.ui.widget === 'number'"
+            class="settings-menu-control"
+            :class="settingsIntegerDisplayUnit(child) ? 'flex w-full items-center gap-2' : 'contents'"
+          >
+            <UInputNumber
+              v-bind="changedControlBindings(child.path)"
+              :model-value="integerUsesDisplayScale(child) ? integerModelValue(child) : numberValue(child)"
+              :min="integerInputMin(child)"
+              :max="integerInputMax(child)"
+              :step="integerInputStep(child)"
+              :step-snapping="integerUsesDisplayScale(child) ? false : undefined"
+              :format-options="settingsIntegerFormatOptions(child)"
+              :disabled="!isWritable(child)"
+              :class="settingsIntegerDisplayUnit(child) ? 'min-w-0 flex-1' : 'w-full'"
+              @update:model-value="updateNumber(child, $event)"
+            />
+            <span v-if="settingsIntegerDisplayUnit(child)" class="shrink-0 text-sm text-muted">{{
+              settingsIntegerDisplayUnit(child)
+            }}</span>
+          </span>
+
+          <USelect
+            v-else-if="showsSelect(child)"
+            v-bind="changedControlBindings(child.path)"
+            :model-value="selectValue(child)"
+            :items="selectItems(child)"
+            :disabled="!isWritable(child)"
+            class="settings-menu-control w-full"
+            @update:model-value="updateSelect(child, $event)"
+          />
+
+          <USwitch
+            v-else-if="child.ui.widget === 'switch'"
+            v-bind="changedControlBindings(child.path)"
+            :model-value="Boolean(fieldValue(child))"
+            :disabled="!isWritable(child)"
+            class="settings-menu-control"
+            @update:model-value="updateField(child, Boolean($event))"
+          />
+
+          <UInput
+            v-else
+            v-bind="changedControlBindings(child.path)"
+            :model-value="textValue(child)"
+            :disabled="!isWritable(child)"
+            class="settings-menu-control w-full"
+          @update:model-value="updateField(child, String($event ?? ''))"
+        />
+      </UFormField>
+    </template>
+  </div>
+
+  <div v-else class="settings-fields-grid" :style="settingsFieldsGridStyle">
     <template v-for="cell in cells" :key="cell.key">
       <UFormField v-if="cell.kind === 'field'" :label="recordFieldLabel(cell.field)" :ui="fieldFormUi(cell.field)">
         <template v-if="fieldChanged(cell.field.path) || visibleMenuNumber(cell.field) !== undefined" #label>

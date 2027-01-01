@@ -59,6 +59,11 @@ body {
   }
 }
 
+.settings-menu-grid .settings-menu-row .settings-menu-control {
+  max-width: 20rem;
+  width: 100%;
+}
+
 .settings-memory-table tbody tr:nth-child(odd) {
   background-color: var(--ui-bg-elevated);
 }

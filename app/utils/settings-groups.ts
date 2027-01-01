@@ -1,4 +1,4 @@
-import type { RadioMemoryMap, RadioMemoryMapField } from '@springfield/ham-radio-api';
+import type { RadioMemoryMap, RadioMemoryMapField, RadioMemoryMapMenuItem } from '@springfield/ham-radio-api';
 import {
   collectMemoryMapUiFields,
   groupMemoryMapUiFields,
@@ -46,6 +46,8 @@ export interface SettingsGroup {
   icon?: string;
   warning?: SettingsGroupWarning;
   groups?: SettingsSubgroup[];
+  layout?: 'menu';
+  menuItems?: RadioMemoryMapMenuItem[];
 }
 
 export interface SettingsUiSubgroup {
@@ -61,6 +63,8 @@ export interface SettingsUiGroup {
   description?: string;
   icon?: string;
   warning?: SettingsGroupWarning;
+  layout?: 'menu';
+  menuItems?: RadioMemoryMapMenuItem[];
   fields: RadioMemoryMapUiField[];
   groups: SettingsUiSubgroup[];
 }
@@ -168,6 +172,9 @@ function toUiGroup(id: string, label: string, fields: RadioMemoryMapUiField[], d
     description: declared?.description,
     icon: resolveModuleIcon(declared?.icon),
     warning: declared?.warning,
+    ...(declared?.layout === 'menu'
+      ? { layout: 'menu' as const, menuItems: declared.menuItems }
+      : {}),
     fields: sortUiFields(fields),
     groups: collectUiSubgroups(declared, fields),
   };

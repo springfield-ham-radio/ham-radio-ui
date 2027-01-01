@@ -2,8 +2,9 @@
 import type { RadioMemoryMap, RadioSettings } from '@springfield/ham-radio-api';
 import { type RadioMemoryMapUiField } from '@springfield/ham-radio-utils';
 import { resolveModuleIcon } from '~/utils/module-icons';
-import { collectMemoryMapUiGroups, fieldSubgroup } from '~/utils/settings-groups';
+import { collectMemoryMapUiGroups, fieldSubgroup, type SettingsUiGroup } from '~/utils/settings-groups';
 import { settingsFieldHelp } from '~/utils/settings-field-help';
+import { layoutMenuItems, type SettingsMenuLayoutRow } from '~/utils/settings-menu-layout';
 import { layoutSettingsSection } from '~/utils/settings-layout';
 import {
   filterMemoryMapUiGroupsByProfileSlots,
@@ -100,12 +101,18 @@ const selectedEntry = computed(() => {
   return groupEntries.value.find((entry) => entry.id === selectedGroup.value) ?? groupEntries.value[0];
 });
 
+function allFieldsInGroup(entry: SettingsUiGroup): RadioMemoryMapUiField[] {
+  return [...entry.fields, ...entry.groups.flatMap((subgroup) => subgroup.fields)];
+}
+
 const helpByPath = computed(() => {
   const help = new Map<string, NonNullable<ReturnType<typeof settingsFieldHelp>>>();
 
   for (const entry of groupEntries.value) {
-    for (const field of entry.fields) {
-      const fieldHelp = settingsFieldHelp(field);
+    const omitMenuLabel = entry.layout === 'menu';
+
+    for (const field of allFieldsInGroup(entry)) {
+      const fieldHelp = settingsFieldHelp(field, omitMenuLabel ? { omitMenuLabel: true } : undefined);
 
       if (fieldHelp) {
         help.set(field.path, fieldHelp);
@@ -123,11 +130,29 @@ const selectedSections = computed(() => {
     return [];
   }
 
+  if (entry.layout === 'menu') {
+    const fields = allFieldsInGroup(entry);
+
+    return [
+      {
+        id: entry.id,
+        fields,
+        menuRows: layoutMenuItems(fields, entry.menuItems ?? []),
+      },
+    ];
+  }
+
   if (entry.groups.length === 0) {
     return [{ id: entry.id, fields: entry.fields }];
   }
 
-  const sections: { id: string; label?: string; description?: string; fields: RadioMemoryMapUiField[] }[] = [];
+  const sections: {
+    id: string;
+    label?: string;
+    description?: string;
+    fields: RadioMemoryMapUiField[];
+    menuRows?: SettingsMenuLayoutRow[];
+  }[] = [];
   const ungrouped = entry.fields.filter((field) => !fieldSubgroup(field));
 
   if (ungrouped.length > 0) {
@@ -316,7 +341,8 @@ function onProfileSlotKeydown(profileId: string, event: KeyboardEvent): void {
             </div>
 
             <SettingsFieldGrid
-              :cells="layoutSettingsSection(section.fields)"
+              :cells="section.menuRows ? [] : layoutSettingsSection(section.fields)"
+              :menu-rows="section.menuRows"
               :settings="settings"
               :memory-map="memoryMap"
               :changed-paths="changedPaths"
