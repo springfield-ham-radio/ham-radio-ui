@@ -81,9 +81,9 @@ function mountMenuGrid(showMenuNumbers: boolean) {
     global: {
       stubs: {
         UFormField: {
-          props: ['label'],
+          props: ['label', 'ui'],
           template:
-            '<div class="form-field" :class="$attrs.class" :data-label="label"><slot name="label" /><slot name="hint" /><slot /></div>',
+            '<div class="form-field" :class="$attrs.class" :data-label="label"><slot name="label" /><slot name="hint" /><div :class="ui?.container"><slot /></div></div>',
         },
         UInputNumber: { template: '<input class="integer-control" />' },
         USelect: true,
@@ -125,6 +125,15 @@ describe('SettingsFieldGrid menu layout', () => {
 
     expect(numbers).toContain('1');
     expect(numbers).toContain('10');
+  });
+
+  it('caps the control column of every menu field', () => {
+    const wrapper = mountMenuGrid(false);
+
+    expect(wrapper.findAll('.form-field')).toHaveLength(2);
+    for (const field of wrapper.findAll('.form-field')) {
+      expect(field.find('.settings-menu-control').exists()).toBe(true);
+    }
   });
 
   it('does not show numbers on indented children', () => {
