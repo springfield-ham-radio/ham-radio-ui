@@ -2,146 +2,88 @@ import type { RadioMemoryMapMenuItem } from '@springfield/ham-radio-api';
 import type { RadioMemoryMapUiField } from '@springfield/ham-radio-utils';
 import { settingsFieldMenuNumber } from './settings-field-help';
 
+/** One item in a `layout: "menu"` settings group, with its sub-settings. */
 export interface SettingsMenuLayoutRow {
   number?: number;
+  /** Empty for an item of several fields that has no `menuItems` label. */
   label: string;
+  /** Control drawn on the item row itself. */
   field?: RadioMemoryMapUiField;
+  /** Sub-settings drawn indented and unnumbered under the item. */
   children: RadioMemoryMapUiField[];
-  placeholder?: 'notDecoded' | 'noSetting';
-}
-
-function fieldUiOrder(field: RadioMemoryMapUiField): number | undefined {
-  const order = field.ui.order;
-
-  if (typeof order !== 'number' || !Number.isFinite(order)) {
-    return undefined;
-  }
-
-  return order;
+  placeholder?: RadioMemoryMapMenuItem['placeholder'];
 }
 
 function sortByUiOrder(fields: readonly RadioMemoryMapUiField[]): RadioMemoryMapUiField[] {
+  const order = (field: RadioMemoryMapUiField) =>
+    typeof field.ui.order === 'number' && Number.isFinite(field.ui.order) ? field.ui.order : Number.POSITIVE_INFINITY;
+
   return fields
     .map((field, index) => ({ field, index }))
-    .sort((left, right) => {
-      const leftOrder = fieldUiOrder(left.field) ?? Number.POSITIVE_INFINITY;
-      const rightOrder = fieldUiOrder(right.field) ?? Number.POSITIVE_INFINITY;
-
-      if (leftOrder !== rightOrder) {
-        return leftOrder - rightOrder;
-      }
-
-      return left.index - right.index;
-    })
+    .sort((left, right) => order(left.field) - order(right.field) || left.index - right.index)
     .map((entry) => entry.field);
 }
 
-function pushItemRow(
-  rows: SettingsMenuLayoutRow[],
-  number: number,
-  itemLabel: string | undefined,
-  members: readonly RadioMemoryMapUiField[],
-): void {
-  const ordered = sortByUiOrder(members);
+function itemRow(number: number, itemLabel: string | undefined, members: readonly RadioMemoryMapUiField[]): SettingsMenuLayoutRow {
+  const fields = sortByUiOrder(members);
 
-  if (ordered.length === 0) {
-    return;
+  if (itemLabel === undefined) {
+    const [only] = fields;
+    return fields.length === 1 && only
+      ? { number, label: only.ui.label, field: only, children: [] }
+      : { number, label: '', children: fields };
   }
 
-  if (ordered.length === 1 && !itemLabel) {
-    const [field] = ordered;
-    rows.push({ number, label: field.ui.label, field, children: [] });
-    return;
-  }
+  const onRow = fields.find((field) => field.ui.label === itemLabel);
 
-  if (ordered.length === 1 && itemLabel) {
-    const [field] = ordered;
-
-    if (field.ui.label === itemLabel) {
-      rows.push({ number, label: itemLabel, field, children: [] });
-      return;
-    }
-
-    rows.push({ number, label: itemLabel, children: [field] });
-    return;
-  }
-
-  if (!itemLabel) {
-    rows.push({ number, label: '', children: ordered });
-    return;
-  }
-
-  const onRow = ordered.find((field) => field.ui.label === itemLabel);
-
-  if (onRow) {
-    rows.push({
-      number,
-      label: itemLabel,
-      field: onRow,
-      children: ordered.filter((field) => field !== onRow),
-    });
-    return;
-  }
-
-  rows.push({ number, label: itemLabel, children: ordered });
+  return {
+    number,
+    label: itemLabel,
+    ...(onRow ? { field: onRow } : {}),
+    children: fields.filter((field) => field !== onRow),
+  };
 }
 
 /**
- * Build ordered menu rows for a group with `layout: "menu"`.
- * See specs/settings-menu-layout.md §2–3.
+ * Rows for a settings group with `layout: "menu"`, one per menu item in number order.
+ *
+ * Fields that share `ui.menu.number` form one item. Without a `menuItems` entry, a lone
+ * field sits on the item row and several fields are indented under a number-only row.
+ * With an entry, the row takes its label; a field whose `ui.label` equals it stays on the
+ * row and every other field is indented, including a lone field with a different label.
+ * Sub-settings follow `ui.order`. An entry with `placeholder` adds a row only when no field
+ * has that number. Fields without `ui.menu` come last, unnumbered, in `ui.order`.
  */
 export function layoutMenuItems(
   fields: readonly RadioMemoryMapUiField[],
   menuItems: readonly RadioMemoryMapMenuItem[] = [],
 ): SettingsMenuLayoutRow[] {
-  const menuItemsByNumber = new Map(menuItems.map((item) => [item.number, item]));
+  const entries = new Map(menuItems.map((item) => [item.number, item]));
   const byNumber = new Map<number, RadioMemoryMapUiField[]>();
   const unnumbered: RadioMemoryMapUiField[] = [];
 
   for (const field of fields) {
-    const menuNumber = settingsFieldMenuNumber(field);
+    const number = settingsFieldMenuNumber(field);
 
-    if (menuNumber === undefined) {
+    if (number === undefined) {
       unnumbered.push(field);
-      continue;
-    }
-
-    const bucket = byNumber.get(menuNumber);
-
-    if (bucket) {
-      bucket.push(field);
     } else {
-      byNumber.set(menuNumber, [field]);
+      byNumber.set(number, [...(byNumber.get(number) ?? []), field]);
     }
   }
 
-  const numbers = new Set<number>();
-
-  for (const number of byNumber.keys()) {
-    numbers.add(number);
-  }
-
-  for (const item of menuItems) {
-    numbers.add(item.number);
-  }
-
+  const numbers = [...new Set([...byNumber.keys(), ...entries.keys()])].sort((left, right) => left - right);
   const rows: SettingsMenuLayoutRow[] = [];
 
-  for (const number of [...numbers].sort((left, right) => left - right)) {
-    const meta = menuItemsByNumber.get(number);
-    const members = byNumber.get(number) ?? [];
+  for (const number of numbers) {
+    const members = byNumber.get(number);
+    const entry = entries.get(number);
 
-    if (meta?.placeholder) {
-      rows.push({
-        number,
-        label: meta.label,
-        children: [],
-        placeholder: meta.placeholder,
-      });
-      continue;
+    if (members) {
+      rows.push(itemRow(number, entry?.label, members));
+    } else if (entry?.placeholder) {
+      rows.push({ number, label: entry.label, children: [], placeholder: entry.placeholder });
     }
-
-    pushItemRow(rows, number, meta?.label, members);
   }
 
   for (const field of sortByUiOrder(unnumbered)) {
@@ -149,16 +91,4 @@ export function layoutMenuItems(
   }
 
   return rows;
-}
-
-export function menuLayoutRowKey(row: SettingsMenuLayoutRow, index: number): string {
-  if (row.placeholder) {
-    return `placeholder:${row.number}:${row.placeholder}`;
-  }
-
-  if (row.field && row.children.length === 0) {
-    return row.field.path;
-  }
-
-  return `item:${row.number ?? 'none'}:${index}`;
 }

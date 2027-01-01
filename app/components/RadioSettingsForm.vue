@@ -2,7 +2,7 @@
 import type { RadioMemoryMap, RadioSettings } from '@springfield/ham-radio-api';
 import { type RadioMemoryMapUiField } from '@springfield/ham-radio-utils';
 import { resolveModuleIcon } from '~/utils/module-icons';
-import { collectMemoryMapUiGroups, fieldSubgroup, type SettingsUiGroup } from '~/utils/settings-groups';
+import { collectMemoryMapUiGroups, fieldSubgroup } from '~/utils/settings-groups';
 import { settingsFieldHelp } from '~/utils/settings-field-help';
 import { layoutMenuItems, type SettingsMenuLayoutRow } from '~/utils/settings-menu-layout';
 import { layoutSettingsSection } from '~/utils/settings-layout';
@@ -101,18 +101,12 @@ const selectedEntry = computed(() => {
   return groupEntries.value.find((entry) => entry.id === selectedGroup.value) ?? groupEntries.value[0];
 });
 
-function allFieldsInGroup(entry: SettingsUiGroup): RadioMemoryMapUiField[] {
-  return [...entry.fields, ...entry.groups.flatMap((subgroup) => subgroup.fields)];
-}
-
 const helpByPath = computed(() => {
   const help = new Map<string, NonNullable<ReturnType<typeof settingsFieldHelp>>>();
 
   for (const entry of groupEntries.value) {
-    const omitMenuLabel = entry.layout === 'menu';
-
-    for (const field of allFieldsInGroup(entry)) {
-      const fieldHelp = settingsFieldHelp(field, omitMenuLabel ? { omitMenuLabel: true } : undefined);
+    for (const field of entry.fields) {
+      const fieldHelp = settingsFieldHelp(field, { omitMenuLabel: entry.layout === 'menu' });
 
       if (fieldHelp) {
         help.set(field.path, fieldHelp);
@@ -131,15 +125,7 @@ const selectedSections = computed(() => {
   }
 
   if (entry.layout === 'menu') {
-    const fields = allFieldsInGroup(entry);
-
-    return [
-      {
-        id: entry.id,
-        fields,
-        menuRows: layoutMenuItems(fields, entry.menuItems ?? []),
-      },
-    ];
+    return [{ id: entry.id, fields: entry.fields, menuRows: layoutMenuItems(entry.fields, entry.menuItems) }];
   }
 
   if (entry.groups.length === 0) {
