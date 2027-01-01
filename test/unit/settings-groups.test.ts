@@ -572,4 +572,39 @@ describe('collectMemoryMapUiGroups TH-D74 menu sections', () => {
       'Voice Message',
     ]);
   });
+
+  it('passes layout and menuItems from memory map groups onto SettingsUiGroup', () => {
+    const grouped = collectMemoryMapUiGroups({
+      version: '1.0.0',
+      groups: [
+        {
+          id: 'display',
+          label: 'Display',
+          layout: 'menu',
+          menuItems: [{ number: 10, label: 'CH Mode Display' }],
+        },
+        { id: 'cps', label: 'No radio menu' },
+      ],
+      structs: [
+        {
+          id: 'settings',
+          seek: 0,
+          fields: [
+            {
+              id: 'modeA',
+              type: 'u8',
+              ui: { group: 'display', label: 'CH Mode Display A', widget: 'select', menu: { number: 10 } },
+            },
+          ],
+        },
+      ],
+    } as RadioMemoryMap);
+
+    expect(grouped[0]).toMatchObject({
+      id: 'display',
+      layout: 'menu',
+      menuItems: [{ number: 10, label: 'CH Mode Display' }],
+    });
+    expect(grouped[1]?.layout).toBeUndefined();
+  });
 });
