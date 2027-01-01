@@ -294,18 +294,21 @@ function fieldCellNumber(cell: SettingsGridFieldCell): number | undefined {
   return 'child' in cell ? cell.menuNumber : visibleMenuNumber(cell.field);
 }
 
-function fieldCellClass(cell: SettingsGridFieldCell): string | undefined {
+function fieldCellClass(cell: SettingsGridFieldCell): string[] | undefined {
   if (!('child' in cell)) {
     return undefined;
   }
 
-  return cell.child ? 'settings-menu-child ps-6' : undefined;
+  return [
+    ...(cell.child ? ['settings-menu-child', 'ps-6'] : []),
+    ...(cell.field.ui.widget === 'switch' ? ['settings-menu-switch'] : []),
+  ];
 }
 
 function fieldCellFormUi(cell: SettingsGridFieldCell) {
   const ui = fieldFormUi(cell.field);
 
-  if (!('child' in cell)) {
+  if (!('child' in cell) || cell.field.ui.widget === 'switch') {
     return ui;
   }
 

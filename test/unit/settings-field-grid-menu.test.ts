@@ -127,13 +127,14 @@ describe('SettingsFieldGrid menu layout', () => {
     expect(numbers).toContain('10');
   });
 
-  it('caps the control column of every menu field', () => {
+  it('caps the control column of menu fields, switch rows included', () => {
     const wrapper = mountMenuGrid(false);
+    const [lock, delay] = wrapper.findAll('.form-field');
 
-    expect(wrapper.findAll('.form-field')).toHaveLength(2);
-    for (const field of wrapper.findAll('.form-field')) {
-      expect(field.find('.settings-menu-control').exists()).toBe(true);
-    }
+    expect(lock?.attributes('data-label')).toBe('Key Lock');
+    expect(lock?.classes()).toContain('settings-menu-switch');
+    expect(delay?.attributes('data-label')).toBe('Delay Time');
+    expect(delay?.find('.settings-menu-control').exists()).toBe(true);
   });
 
   it('does not show numbers on indented children', () => {
