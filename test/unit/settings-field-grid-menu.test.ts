@@ -132,23 +132,22 @@ describe('SettingsFieldGrid menu layout', () => {
     const child = wrapper.find('.settings-menu-child');
 
     expect(child.exists()).toBe(true);
+    expect(child.attributes('data-label')).toBe('Delay Time');
+    expect(child.classes()).toContain('ps-6');
     expect(child.find('[class*="font-mono"]').exists()).toBe(false);
   });
 
-  it('renders placeholder copy for notDecoded and noSetting rows', () => {
+  it('renders placeholder rows as number and label, with Not decoded yet only for notDecoded', () => {
     const wrapper = mountMenuGrid(false);
-    const text = wrapper.text();
+    const items = wrapper.findAll('[data-test="settings-menu-item"]').map((node) => ({
+      text: node.findAll('span').map((span) => span.text()),
+      classes: node.classes(),
+    }));
 
-    expect(text).toContain('Not decoded yet');
-    expect(text).toContain('Long Press Time');
-    expect(text).toContain('GNSS Info');
-    expect(text).not.toMatch(/GNSS Info\s+Not decoded yet/);
-  });
-
-  it('omits the Menu tooltip line inside menu groups', () => {
-    const wrapper = mountMenuGrid(false);
-    const menus = wrapper.findAll('.help-tooltip').map((node) => node.attributes('data-menu') ?? '');
-
-    expect(menus.every((menu) => menu.length === 0)).toBe(true);
+    expect(items.map((item) => item.text)).toEqual([
+      ['2', 'GNSS Info'],
+      ['10', 'Long Press Time', 'Not decoded yet'],
+    ]);
+    expect(items.every((item) => !item.classes.some((name) => name.startsWith('opacity')))).toBe(true);
   });
 });

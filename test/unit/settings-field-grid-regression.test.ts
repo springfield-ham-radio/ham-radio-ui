@@ -17,18 +17,7 @@ function sectionFields(memoryMap: RadioMemoryMap, groupId: string) {
   const group = collectMemoryMapUiGroups(memoryMap).find((entry) => entry.id === groupId);
 
   expect(group).toBeDefined();
-
-  if (!group) {
-    return [];
-  }
-
-  const fields = [...group.fields];
-
-  for (const subgroup of group.groups) {
-    fields.push(...subgroup.fields);
-  }
-
-  return fields;
+  return group?.fields ?? [];
 }
 
 function digestMemoryMapGroups(memoryMap: RadioMemoryMap): Record<string, string[]> {
@@ -88,6 +77,10 @@ function switchField(
 }
 
 describe('settings field grid regression', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('matches the TM-D710A settings layout digest', () => {
     expect(digestMemoryMapGroups(tmD710Map as RadioMemoryMap)).toMatchSnapshot();
   });
@@ -191,21 +184,20 @@ describe('settings field grid regression', () => {
       showMenuNumbers: ref(false),
     }));
 
-    const field = collectMemoryMapUiFields({
-    version: '1.0.0',
-    groups: [{ id: 'radio', label: 'Radio' }],
-    structs: [
-      {
-        id: 'block',
-        seek: 0,
-        fields: [switchField('a', 'Alpha', 1), switchField('b', 'Beta', 2, { widget: 'select' })],
-      },
-    ],
-  } as RadioMemoryMap)[0]!;
-
+    const fields = collectMemoryMapUiFields({
+      version: '1.0.0',
+      groups: [{ id: 'radio', label: 'Radio' }],
+      structs: [
+        {
+          id: 'block',
+          seek: 0,
+          fields: [switchField('a', 'Alpha', 1), switchField('b', 'Beta', 2, { widget: 'select' })],
+        },
+      ],
+    } as RadioMemoryMap);
     const wrapper = mount(SettingsFieldGrid, {
       props: {
-        cells: layoutSettingsSection([field]),
+        cells: layoutSettingsSection(fields),
         settings: { block: { a: false, b: 'A' } } as RadioSettings,
         changedPaths: [],
         helpByPath: new Map(),
@@ -213,11 +205,7 @@ describe('settings field grid regression', () => {
       global: gridMountStubs(),
     });
 
-    const style = wrapper.find('.settings-fields-grid').attributes('style') ?? '';
-
-    expect(style).toContain('--settings-columns');
-    expect(style).toContain('3');
-    vi.unstubAllGlobals();
+    expect(wrapper.find('.settings-fields-grid').attributes('style')).toBe('--settings-columns: 3;');
   });
 });
 
@@ -243,13 +231,13 @@ function gridMountStubs() {
   };
 }
 
-describe('settings field grid rendered digest', () => {
+describe.each([false, true])('settings field grid rendered digest (show menu numbers %s)', (showMenuNumbers) => {
   beforeEach(() => {
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('useAppearanceSettings', () => ({
       settingsFieldsGridStyle: ref({ '--settings-columns': '2' }),
-      showMenuNumbers: ref(false),
+      showMenuNumbers: ref(showMenuNumbers),
     }));
   });
 

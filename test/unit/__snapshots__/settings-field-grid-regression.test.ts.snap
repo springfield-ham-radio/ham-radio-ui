@@ -659,48 +659,8 @@ exports[`settings field grid regression > matches the UV-5R settings layout dige
 }
 `;
 
-exports[`settings field grid rendered digest > matches rendered TM-D710A channel subgroup HTML digest 1`] = `
+exports[`settings field grid rendered digest (show menu numbers false) > matches rendered TM-D710A channel subgroup HTML digest 1`] = `
 "	VFO frequency (Hz) 1	
-	VFO tuning step (kHz) 1	Menu 101 · STEP
-	VFO mode 1	Menu 102 · MODE
-	VFO duplex 1	
-	VFO frequency (Hz) 2	
-	VFO tuning step (kHz) 2	Menu 101 · STEP
-	VFO mode 2	Menu 102 · MODE
-	VFO duplex 2	
-	VFO frequency (Hz) 3	
-	VFO tuning step (kHz) 3	Menu 101 · STEP
-	VFO mode 3	Menu 102 · MODE
-	VFO duplex 3	
-	VFO frequency (Hz) 4	
-	VFO tuning step (kHz) 4	Menu 101 · STEP
-	VFO mode 4	Menu 102 · MODE
-	VFO duplex 4	
-	VFO frequency (Hz) 5	
-	VFO tuning step (kHz) 5	Menu 101 · STEP
-	VFO mode 5	Menu 102 · MODE
-	VFO duplex 5	
-	VFO frequency (Hz) 6	
-	VFO tuning step (kHz) 6	Menu 101 · STEP
-	VFO mode 6	Menu 102 · MODE
-	VFO duplex 6	
-	VFO frequency (Hz) 7	
-	VFO tuning step (kHz) 7	Menu 101 · STEP
-	VFO mode 7	Menu 102 · MODE
-	VFO duplex 7	
-	VFO frequency (Hz) 8	
-	VFO tuning step (kHz) 8	Menu 101 · STEP
-	VFO mode 8	Menu 102 · MODE
-	VFO duplex 8	
-	VFO frequency (Hz) 9	
-	VFO tuning step (kHz) 9	Menu 101 · STEP
-	VFO mode 9	Menu 102 · MODE
-	VFO duplex 9	
-	VFO frequency (Hz) 10	
-	VFO tuning step (kHz) 10	Menu 101 · STEP
-	VFO mode 10	Menu 102 · MODE
-	VFO duplex 10	
-	VFO frequency (Hz) 1	
 	VFO tuning step (kHz) 1	Menu 101 · STEP
 	VFO mode 1	Menu 102 · MODE
 	VFO duplex 1	
@@ -742,10 +702,57 @@ exports[`settings field grid rendered digest > matches rendered TM-D710A channel
 	VFO duplex 10	"
 `;
 
-exports[`settings field grid rendered digest > matches rendered UV-5R VFO subgroup HTML digest 1`] = `
+exports[`settings field grid rendered digest (show menu numbers false) > matches rendered UV-5R VFO subgroup HTML digest 1`] = `
 "	Frequency Step (kHz)	Menu 1 · STEP
 	Shift Direction	Menu 25 · SFT-D
-33	33 BAND	Menu 33 · BAND
-	Frequency Step (kHz)	Menu 1 · STEP
-	Shift Direction	Menu 25 · SFT-D"
+	Band	Menu 33 · BAND"
+`;
+
+exports[`settings field grid rendered digest (show menu numbers true) > matches rendered TM-D710A channel subgroup HTML digest 1`] = `
+"	VFO frequency (Hz) 1	
+101	VFO tuning step (kHz) 1	Menu 101 · STEP
+102	VFO mode 1	Menu 102 · MODE
+	VFO duplex 1	
+	VFO frequency (Hz) 2	
+101	VFO tuning step (kHz) 2	Menu 101 · STEP
+102	VFO mode 2	Menu 102 · MODE
+	VFO duplex 2	
+	VFO frequency (Hz) 3	
+101	VFO tuning step (kHz) 3	Menu 101 · STEP
+102	VFO mode 3	Menu 102 · MODE
+	VFO duplex 3	
+	VFO frequency (Hz) 4	
+101	VFO tuning step (kHz) 4	Menu 101 · STEP
+102	VFO mode 4	Menu 102 · MODE
+	VFO duplex 4	
+	VFO frequency (Hz) 5	
+101	VFO tuning step (kHz) 5	Menu 101 · STEP
+102	VFO mode 5	Menu 102 · MODE
+	VFO duplex 5	
+	VFO frequency (Hz) 6	
+101	VFO tuning step (kHz) 6	Menu 101 · STEP
+102	VFO mode 6	Menu 102 · MODE
+	VFO duplex 6	
+	VFO frequency (Hz) 7	
+101	VFO tuning step (kHz) 7	Menu 101 · STEP
+102	VFO mode 7	Menu 102 · MODE
+	VFO duplex 7	
+	VFO frequency (Hz) 8	
+101	VFO tuning step (kHz) 8	Menu 101 · STEP
+102	VFO mode 8	Menu 102 · MODE
+	VFO duplex 8	
+	VFO frequency (Hz) 9	
+101	VFO tuning step (kHz) 9	Menu 101 · STEP
+102	VFO mode 9	Menu 102 · MODE
+	VFO duplex 9	
+	VFO frequency (Hz) 10	
+101	VFO tuning step (kHz) 10	Menu 101 · STEP
+102	VFO mode 10	Menu 102 · MODE
+	VFO duplex 10	"
+`;
+
+exports[`settings field grid rendered digest (show menu numbers true) > matches rendered UV-5R VFO subgroup HTML digest 1`] = `
+"1	Frequency Step (kHz)	Menu 1 · STEP
+25	Shift Direction	Menu 25 · SFT-D
+33	Band	Menu 33 · BAND"
 `;

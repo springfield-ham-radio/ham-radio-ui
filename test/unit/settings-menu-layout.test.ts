@@ -41,10 +41,14 @@ describe('layoutMenuItems', () => {
         groups: [{ id: 'keys', label: 'Keys', layout: 'menu', menuItems: [] }],
         structs: [{ id: 's', seek: 0, fields: [field('c', 'C', { menu: 3 }), field('a', 'A', { menu: 1 }), field('b', 'B', { menu: 2 })] }],
       }),
+      [
+        { number: 2, label: 'B' },
+        { number: 4, label: 'Info', placeholder: 'noSetting' },
+      ],
     );
 
-    expect(rows.map((row) => row.number)).toEqual([1, 2, 3]);
-    expect(new Set(rows.map((row) => row.number)).size).toBe(3);
+    expect(rows.map((row) => row.number)).toEqual([1, 2, 3, 4]);
+    expect(rows.map((row) => row.field?.fieldId)).toEqual(['a', 'b', 'c', undefined]);
   });
 
   it('keeps a label-matching field on the Key 1 row and indents its sibling', () => {
@@ -138,7 +142,10 @@ describe('layoutMenuItems', () => {
       ],
     );
 
-    expect(rows.map((row) => row.placeholder)).toEqual(['noSetting', 'notDecoded']);
+    expect(rows).toEqual([
+      { number: 2, label: 'GNSS Info', children: [], placeholder: 'noSetting' },
+      { number: 11, label: 'Ana Roger', children: [], placeholder: 'notDecoded' },
+    ]);
   });
 
   it('indents a single field when its label differs from the menuItems label', () => {
@@ -183,6 +190,35 @@ describe('layoutMenuItems', () => {
 
     expect(rows.map((row) => row.number)).toEqual([1, undefined, undefined]);
     expect(rows[2]?.field?.fieldId).toBe('note');
+  });
+
+  it('keeps a lone field on the row when its label equals the menuItems label', () => {
+    const rows = layoutMenuItems(
+      menuFields({
+        version: '1.0.0',
+        groups: [{ id: 'g', label: 'G', layout: 'menu' }],
+        structs: [{ id: 's', seek: 0, fields: [field('beep', 'Roger Beep', { menu: 3 })] }],
+      }),
+      [{ number: 3, label: 'Roger Beep' }],
+    );
+
+    expect(rows).toEqual([expect.objectContaining({ number: 3, label: 'Roger Beep', children: [] })]);
+    expect(rows[0]?.field?.fieldId).toBe('beep');
+  });
+
+  it('ignores a placeholder on a number that has fields', () => {
+    const rows = layoutMenuItems(
+      menuFields({
+        version: '1.0.0',
+        groups: [{ id: 'g', label: 'G', layout: 'menu' }],
+        structs: [{ id: 's', seek: 0, fields: [field('lang', 'Language', { menu: 12 })] }],
+      }),
+      [{ number: 12, label: 'Language', placeholder: 'notDecoded' }],
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.placeholder).toBeUndefined();
+    expect(rows[0]?.field?.fieldId).toBe('lang');
   });
 
   it('orders sub-settings by ui.order', () => {
