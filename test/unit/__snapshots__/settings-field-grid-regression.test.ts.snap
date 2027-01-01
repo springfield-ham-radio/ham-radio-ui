@@ -1,0 +1,751 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`settings field grid regression > matches the TM-D710A settings layout digest 1`] = `
+{
+  "aprs/identity": [
+    "field	600	My callsign	text	aprs.mycall",
+    "field	600	My SSID	select	aprs.ssid",
+  ],
+  "aprs/status": [
+    "field	607	Status text enabled	switch	aprsStatus.enabled",
+    "field	607	Status text	text	aprsStatus.text",
+    "field	623	Message group	text	aprsMsgGroup.groups",
+    "field	607	APRS comment	text	aprsComment.comment",
+  ],
+  "audio/beep": [
+    "field		Mute 1	switch	pm0Control.0.mute",
+    "field		Mute 2	switch	pm0Control.1.mute",
+    "field		Mute 3	switch	pm0Control.2.mute",
+    "field		Mute 4	switch	pm0Control.3.mute",
+    "field		Mute 5	switch	pm0Control.4.mute",
+    "field		Mute 6	switch	pm0Control.5.mute",
+    "switches	0	Beep on 1|Beep on 2|Beep on 3|Beep on 4|Beep on 5|Beep on 6	pm0.0.beepon|pm0.1.beepon|pm0.2.beepon|pm0.3.beepon|pm0.4.beepon|pm0.5.beepon",
+    "field	1	Beep volume 1	select	pm0.0.beepvol",
+    "field	2	External speaker 1	select	pm0.0.extspkr",
+    "field	1	Beep volume 2	select	pm0.1.beepvol",
+    "field	2	External speaker 2	select	pm0.1.extspkr",
+    "field	1	Beep volume 3	select	pm0.2.beepvol",
+    "field	2	External speaker 3	select	pm0.2.extspkr",
+    "field	1	Beep volume 4	select	pm0.3.beepvol",
+    "field	2	External speaker 4	select	pm0.3.extspkr",
+    "field	1	Beep volume 5	select	pm0.4.beepvol",
+    "field	2	External speaker 5	select	pm0.4.extspkr",
+    "field	1	Beep volume 6	select	pm0.5.beepvol",
+    "field	2	External speaker 6	select	pm0.5.extspkr",
+  ],
+  "audio/vgs": [
+    "switches	7	VGS playback repeat 1|VGS playback repeat 2|VGS playback repeat 3|VGS playback repeat 4|VGS playback repeat 5|VGS playback repeat 6	pm0.0.pbkrpt|pm0.1.pbkrpt|pm0.2.pbkrpt|pm0.3.pbkrpt|pm0.4.pbkrpt|pm0.5.pbkrpt",
+    "field	8	VGS playback interval (s) 1	integer	pm0.0.pbkint",
+    "switches	9	Continuous recording 1|Continuous recording 2|Continuous recording 3|Continuous recording 4|Continuous recording 5|Continuous recording 6	pm0.0.cntrec|pm0.1.cntrec|pm0.2.cntrec|pm0.3.cntrec|pm0.4.cntrec|pm0.5.cntrec",
+    "field	8	VGS playback interval (s) 2	integer	pm0.1.pbkint",
+    "field	8	VGS playback interval (s) 3	integer	pm0.2.pbkint",
+    "field	8	VGS playback interval (s) 4	integer	pm0.3.pbkint",
+    "field	8	VGS playback interval (s) 5	integer	pm0.4.pbkint",
+    "field	8	VGS playback interval (s) 6	integer	pm0.5.pbkint",
+  ],
+  "audio/voice": [
+    "field	3	Announce mode 1	select	pm0.0.ance",
+    "field	4	Announce language 1	select	pm0.0.lang",
+    "field	5	Voice volume 1	select	pm0.0.vcvol",
+    "field	6	Voice speed 1	integer	pm0.0.vcspd",
+    "field	3	Announce mode 2	select	pm0.1.ance",
+    "field	4	Announce language 2	select	pm0.1.lang",
+    "field	5	Voice volume 2	select	pm0.1.vcvol",
+    "field	6	Voice speed 2	integer	pm0.1.vcspd",
+    "field	3	Announce mode 3	select	pm0.2.ance",
+    "field	4	Announce language 3	select	pm0.2.lang",
+    "field	5	Voice volume 3	select	pm0.2.vcvol",
+    "field	6	Voice speed 3	integer	pm0.2.vcspd",
+    "field	3	Announce mode 4	select	pm0.3.ance",
+    "field	4	Announce language 4	select	pm0.3.lang",
+    "field	5	Voice volume 4	select	pm0.3.vcvol",
+    "field	6	Voice speed 4	integer	pm0.3.vcspd",
+    "field	3	Announce mode 5	select	pm0.4.ance",
+    "field	4	Announce language 5	select	pm0.4.lang",
+    "field	5	Voice volume 5	select	pm0.4.vcvol",
+    "field	6	Voice speed 5	integer	pm0.4.vcspd",
+    "field	3	Announce mode 6	select	pm0.5.ance",
+    "field	4	Announce language 6	select	pm0.5.lang",
+    "field	5	Voice volume 6	select	pm0.5.vcvol",
+    "field	6	Voice speed 6	integer	pm0.5.vcspd",
+  ],
+  "aux/scan": [
+    "field		10 MHz mode	switch	block1.m10mz",
+    "field	514	Scan resume 1	select	pm0.0.scnrsm",
+    "field	516	Auto power off (min) 1	select	pm0.0.apo",
+    "field	515	Visual scan 1	select	pm0.0.vsmode",
+    "field		Scan TO delay (s) 1	select	pm0.0.scntot",
+    "field		Scan CO delay (s) 1	select	pm0.0.scncot",
+    "field	514	Scan resume 2	select	pm0.1.scnrsm",
+    "field	516	Auto power off (min) 2	select	pm0.1.apo",
+    "field	515	Visual scan 2	select	pm0.1.vsmode",
+    "field		Scan TO delay (s) 2	select	pm0.1.scntot",
+    "field		Scan CO delay (s) 2	select	pm0.1.scncot",
+    "field	514	Scan resume 3	select	pm0.2.scnrsm",
+    "field	516	Auto power off (min) 3	select	pm0.2.apo",
+    "field	515	Visual scan 3	select	pm0.2.vsmode",
+    "field		Scan TO delay (s) 3	select	pm0.2.scntot",
+    "field		Scan CO delay (s) 3	select	pm0.2.scncot",
+    "field	514	Scan resume 4	select	pm0.3.scnrsm",
+    "field	516	Auto power off (min) 4	select	pm0.3.apo",
+    "field	515	Visual scan 4	select	pm0.3.vsmode",
+    "field		Scan TO delay (s) 4	select	pm0.3.scntot",
+    "field		Scan CO delay (s) 4	select	pm0.3.scncot",
+    "field	514	Scan resume 5	select	pm0.4.scnrsm",
+    "field	516	Auto power off (min) 5	select	pm0.4.apo",
+    "field	515	Visual scan 5	select	pm0.4.vsmode",
+    "field		Scan TO delay (s) 5	select	pm0.4.scntot",
+    "field		Scan CO delay (s) 5	select	pm0.4.scncot",
+    "field	514	Scan resume 6	select	pm0.5.scnrsm",
+    "field	516	Auto power off (min) 6	select	pm0.5.apo",
+    "field	515	Visual scan 6	select	pm0.5.vsmode",
+    "field		Scan TO delay (s) 6	select	pm0.5.scntot",
+    "field		Scan CO delay (s) 6	select	pm0.5.scncot",
+  ],
+  "aux/serial": [
+    "field	523	Remote control answerback	switch	block1.ansbck",
+    "field	519	PC port baud rate	select	block1.pcbaud",
+    "field		SQC logic 1	select	pm0Control.0.sqclogic",
+    "field		SQC logic 2	select	pm0Control.1.sqclogic",
+    "field		SQC logic 3	select	pm0Control.2.sqclogic",
+    "field		SQC logic 4	select	pm0Control.3.sqclogic",
+    "field		SQC logic 5	select	pm0Control.4.sqclogic",
+    "field		SQC logic 6	select	pm0Control.5.sqclogic",
+    "field	520	SQC output source 1	select	pm0.0.sqcsrc",
+    "field	520	SQC output source 2	select	pm0.1.sqcsrc",
+    "field	520	SQC output source 3	select	pm0.2.sqcsrc",
+    "field	520	SQC output source 4	select	pm0.3.sqcsrc",
+    "field	520	SQC output source 5	select	pm0.4.sqcsrc",
+    "field	520	SQC output source 6	select	pm0.5.sqcsrc",
+  ],
+  "aux/tnc": [
+    "field	517	External TNC band 1	select	pm0.0.extband",
+    "field	518	External TNC baud 1	select	pm0.0.extbaud",
+    "field	529	Internal TNC band 1	select	pm0.0.intband",
+    "field	517	External TNC band 2	select	pm0.1.extband",
+    "field	518	External TNC baud 2	select	pm0.1.extbaud",
+    "field	529	Internal TNC band 2	select	pm0.1.intband",
+    "field	517	External TNC band 3	select	pm0.2.extband",
+    "field	518	External TNC baud 3	select	pm0.2.extbaud",
+    "field	529	Internal TNC band 3	select	pm0.2.intband",
+    "field	517	External TNC band 4	select	pm0.3.extband",
+    "field	518	External TNC baud 4	select	pm0.3.extbaud",
+    "field	529	Internal TNC band 4	select	pm0.3.intband",
+    "field	517	External TNC band 5	select	pm0.4.extband",
+    "field	518	External TNC baud 5	select	pm0.4.extbaud",
+    "field	529	Internal TNC band 5	select	pm0.4.intband",
+    "field	517	External TNC band 6	select	pm0.5.extband",
+    "field	518	External TNC baud 6	select	pm0.5.extbaud",
+    "field	529	Internal TNC band 6	select	pm0.5.intband",
+  ],
+  "bands/a": [
+    "field		A/Left: 118 MHz 1	switch	pm0Bands.0.abnd118",
+    "field		A/Left: 144 MHz 1	switch	pm0Bands.0.abnd144",
+    "field		A/Left: 220 MHz 1	switch	pm0Bands.0.abnd220",
+    "field		A/Left: 300 MHz 1	switch	pm0Bands.0.abnd300",
+    "field		A/Left: 430 MHz 1	switch	pm0Bands.0.abnd430",
+    "field		A/Left: 118 MHz 2	switch	pm0Bands.1.abnd118",
+    "field		A/Left: 144 MHz 2	switch	pm0Bands.1.abnd144",
+    "field		A/Left: 220 MHz 2	switch	pm0Bands.1.abnd220",
+    "field		A/Left: 300 MHz 2	switch	pm0Bands.1.abnd300",
+    "field		A/Left: 430 MHz 2	switch	pm0Bands.1.abnd430",
+    "field		A/Left: 118 MHz 3	switch	pm0Bands.2.abnd118",
+    "field		A/Left: 144 MHz 3	switch	pm0Bands.2.abnd144",
+    "field		A/Left: 220 MHz 3	switch	pm0Bands.2.abnd220",
+    "field		A/Left: 300 MHz 3	switch	pm0Bands.2.abnd300",
+    "field		A/Left: 430 MHz 3	switch	pm0Bands.2.abnd430",
+    "field		A/Left: 118 MHz 4	switch	pm0Bands.3.abnd118",
+    "field		A/Left: 144 MHz 4	switch	pm0Bands.3.abnd144",
+    "field		A/Left: 220 MHz 4	switch	pm0Bands.3.abnd220",
+    "field		A/Left: 300 MHz 4	switch	pm0Bands.3.abnd300",
+    "field		A/Left: 430 MHz 4	switch	pm0Bands.3.abnd430",
+    "field		A/Left: 118 MHz 5	switch	pm0Bands.4.abnd118",
+    "field		A/Left: 144 MHz 5	switch	pm0Bands.4.abnd144",
+    "field		A/Left: 220 MHz 5	switch	pm0Bands.4.abnd220",
+    "field		A/Left: 300 MHz 5	switch	pm0Bands.4.abnd300",
+    "field		A/Left: 430 MHz 5	switch	pm0Bands.4.abnd430",
+    "field		A/Left: 118 MHz 6	switch	pm0Bands.5.abnd118",
+    "field		A/Left: 144 MHz 6	switch	pm0Bands.5.abnd144",
+    "field		A/Left: 220 MHz 6	switch	pm0Bands.5.abnd220",
+    "field		A/Left: 300 MHz 6	switch	pm0Bands.5.abnd300",
+    "field		A/Left: 430 MHz 6	switch	pm0Bands.5.abnd430",
+  ],
+  "bands/b": [
+    "field		B/Right: 144 MHz 1	switch	pm0Bands.0.bbnd144",
+    "field		B/Right: 220 MHz 1	switch	pm0Bands.0.bbnd220",
+    "field		B/Right: 300 MHz 1	switch	pm0Bands.0.bbnd300",
+    "field		B/Right: 430 MHz 1	switch	pm0Bands.0.bbnd430",
+    "field		B/Right: 800 MHz 1	switch	pm0Bands.0.bbnd800",
+    "field		B/Right: 144 MHz 2	switch	pm0Bands.1.bbnd144",
+    "field		B/Right: 220 MHz 2	switch	pm0Bands.1.bbnd220",
+    "field		B/Right: 300 MHz 2	switch	pm0Bands.1.bbnd300",
+    "field		B/Right: 430 MHz 2	switch	pm0Bands.1.bbnd430",
+    "field		B/Right: 800 MHz 2	switch	pm0Bands.1.bbnd800",
+    "field		B/Right: 144 MHz 3	switch	pm0Bands.2.bbnd144",
+    "field		B/Right: 220 MHz 3	switch	pm0Bands.2.bbnd220",
+    "field		B/Right: 300 MHz 3	switch	pm0Bands.2.bbnd300",
+    "field		B/Right: 430 MHz 3	switch	pm0Bands.2.bbnd430",
+    "field		B/Right: 800 MHz 3	switch	pm0Bands.2.bbnd800",
+    "field		B/Right: 144 MHz 4	switch	pm0Bands.3.bbnd144",
+    "field		B/Right: 220 MHz 4	switch	pm0Bands.3.bbnd220",
+    "field		B/Right: 300 MHz 4	switch	pm0Bands.3.bbnd300",
+    "field		B/Right: 430 MHz 4	switch	pm0Bands.3.bbnd430",
+    "field		B/Right: 800 MHz 4	switch	pm0Bands.3.bbnd800",
+    "field		B/Right: 144 MHz 5	switch	pm0Bands.4.bbnd144",
+    "field		B/Right: 220 MHz 5	switch	pm0Bands.4.bbnd220",
+    "field		B/Right: 300 MHz 5	switch	pm0Bands.4.bbnd300",
+    "field		B/Right: 430 MHz 5	switch	pm0Bands.4.bbnd430",
+    "field		B/Right: 800 MHz 5	switch	pm0Bands.4.bbnd800",
+    "field		B/Right: 144 MHz 6	switch	pm0Bands.5.bbnd144",
+    "field		B/Right: 220 MHz 6	switch	pm0Bands.5.bbnd220",
+    "field		B/Right: 300 MHz 6	switch	pm0Bands.5.bbnd300",
+    "field		B/Right: 430 MHz 6	switch	pm0Bands.5.bbnd430",
+    "field		B/Right: 800 MHz 6	switch	pm0Bands.5.bbnd800",
+  ],
+  "basic/password": [
+    "field	998	Password enabled	switch	block1.pwdon",
+    "field	998	Password	text	block1.pswd",
+  ],
+  "basic/profiles": [
+    "field		Current PM select	integer	block1.pmrecall",
+    "field		PM group name 1	text	pmNames.0.pmname",
+    "field		PM group name 2	text	pmNames.1.pmname",
+    "field		PM group name 3	text	pmNames.2.pmname",
+    "field		PM group name 4	text	pmNames.3.pmname",
+    "field		PM group name 5	text	pmNames.4.pmname",
+    "field		PM list name 1	text	pmListNames.0.name",
+    "field		PM list name 2	text	pmListNames.1.name",
+    "field		PM list name 3	text	pmListNames.2.name",
+    "field		PM list name 4	text	pmListNames.3.name",
+    "field		PM list name 5	text	pmListNames.4.name",
+    "field		Comment	text	mcpComment.comment",
+  ],
+  "display/backlight": [
+    "field	501	Brightness 1	integer	pm0.0.bright",
+    "switches	502	Auto brightness 1|Auto brightness 2|Auto brightness 3|Auto brightness 4|Auto brightness 5|Auto brightness 6	pm0.0.autobri|pm0.1.autobri|pm0.2.autobri|pm0.3.autobri|pm0.4.autobri|pm0.5.autobri",
+    "field	503	Backlight color 1	select	pm0.0.bkltclr",
+    "switches	527	Display partition bar 1|Display partition bar 2|Display partition bar 3|Display partition bar 4|Display partition bar 5|Display partition bar 6	pm0.0.dispbar|pm0.1.dispbar|pm0.2.dispbar|pm0.3.dispbar|pm0.4.dispbar|pm0.5.dispbar",
+    "field	504	Contrast 1	select	pm0.0.bkltcont",
+    "field	505	Color mode 1	select	pm0.0.dsprev",
+    "field	501	Brightness 2	integer	pm0.1.bright",
+    "field	503	Backlight color 2	select	pm0.1.bkltclr",
+    "field	504	Contrast 2	select	pm0.1.bkltcont",
+    "field	505	Color mode 2	select	pm0.1.dsprev",
+    "field	501	Brightness 3	integer	pm0.2.bright",
+    "field	503	Backlight color 3	select	pm0.2.bkltclr",
+    "field	504	Contrast 3	select	pm0.2.bkltcont",
+    "field	505	Color mode 3	select	pm0.2.dsprev",
+    "field	501	Brightness 4	integer	pm0.3.bright",
+    "field	503	Backlight color 4	select	pm0.3.bkltclr",
+    "field	504	Contrast 4	select	pm0.3.bkltcont",
+    "field	505	Color mode 4	select	pm0.3.dsprev",
+    "field	501	Brightness 5	integer	pm0.4.bright",
+    "field	503	Backlight color 5	select	pm0.4.bkltclr",
+    "field	504	Contrast 5	select	pm0.4.bkltcont",
+    "field	505	Color mode 5	select	pm0.4.dsprev",
+    "field	501	Brightness 6	integer	pm0.5.bright",
+    "field	503	Backlight color 6	select	pm0.5.bkltclr",
+    "field	504	Contrast 6	select	pm0.5.bkltcont",
+    "field	505	Color mode 6	select	pm0.5.dsprev",
+  ],
+  "display/bands": [
+    "field		A: Left side VFO/MR 1	select	pm0A.0.a_mr",
+    "field		A: Left side MR channel 1	integer	pm0A.0.a_chn",
+    "field		A: Left side VFO/MR 2	select	pm0A.1.a_mr",
+    "field		A: Left side MR channel 2	integer	pm0A.1.a_chn",
+    "field		A: Left side VFO/MR 3	select	pm0A.2.a_mr",
+    "field		A: Left side MR channel 3	integer	pm0A.2.a_chn",
+    "field		A: Left side VFO/MR 4	select	pm0A.3.a_mr",
+    "field		A: Left side MR channel 4	integer	pm0A.3.a_chn",
+    "field		A: Left side VFO/MR 5	select	pm0A.4.a_mr",
+    "field		A: Left side MR channel 5	integer	pm0A.4.a_chn",
+    "field		A: Left side VFO/MR 6	select	pm0A.5.a_mr",
+    "field		A: Left side MR channel 6	integer	pm0A.5.a_chn",
+    "field		B: Right side VFO/MR 1	select	pm0B.0.b_mr",
+    "field		B: Right side MR channel 1	integer	pm0B.0.b_chn",
+    "field		B: Right side VFO/MR 2	select	pm0B.1.b_mr",
+    "field		B: Right side MR channel 2	integer	pm0B.1.b_chn",
+    "field		B: Right side VFO/MR 3	select	pm0B.2.b_mr",
+    "field		B: Right side MR channel 3	integer	pm0B.2.b_chn",
+    "field		B: Right side VFO/MR 4	select	pm0B.3.b_mr",
+    "field		B: Right side MR channel 4	integer	pm0B.3.b_chn",
+    "field		B: Right side VFO/MR 5	select	pm0B.4.b_mr",
+    "field		B: Right side MR channel 5	integer	pm0B.4.b_chn",
+    "field		B: Right side VFO/MR 6	select	pm0B.5.b_mr",
+    "field		B: Right side MR channel 6	integer	pm0B.5.b_chn",
+    "field		Single band display 1	switch	pm0Control.0.single",
+    "field		Single band display 2	switch	pm0Control.1.single",
+    "field		Single band display 3	switch	pm0Control.2.single",
+    "field		Single band display 4	switch	pm0Control.3.single",
+    "field		Single band display 5	switch	pm0Control.4.single",
+    "field		Single band display 6	switch	pm0Control.5.single",
+  ],
+  "display/power-on": [
+    "field	500	PM power-on message 1	text	powerOn.0.pwron",
+    "field	500	PM power-on message 2	text	powerOn.1.pwron",
+    "field	500	PM power-on message 3	text	powerOn.2.pwron",
+    "field	500	PM power-on message 4	text	powerOn.3.pwron",
+    "field	500	PM power-on message 5	text	powerOn.4.pwron",
+    "field	500	PM power-on message 6	text	powerOn.5.pwron",
+    "switches	521	Auto PM store 1|Auto PM store 2|Auto PM store 3|Auto PM store 4|Auto PM store 5|Auto PM store 6	pm0.0.autopm|pm0.1.autopm|pm0.2.autopm|pm0.3.autopm|pm0.4.autopm|pm0.5.autopm",
+  ],
+  "dtmf/memories": [
+    "memoryTable	301	301 DTMF MEM",
+  ],
+  "dtmf/options": [
+    "switches	300	DTMF hold 1|DTMF hold 2|DTMF hold 3|DTMF hold 4|DTMF hold 5|DTMF hold 6	pm0.0.dtmfhld|pm0.1.dtmfhld|pm0.2.dtmfhld|pm0.3.dtmfhld|pm0.4.dtmfhld|pm0.5.dtmfhld",
+    "field	302	DTMF speed 1	select	pm0.0.dtmfspd",
+    "field	303	DTMF pause (ms) 1	select	pm0.0.dtmfpau",
+    "switches	304	DTMF lock 1|DTMF lock 2|DTMF lock 3|DTMF lock 4|DTMF lock 5|DTMF lock 6	pm0.0.dtmflck|pm0.1.dtmflck|pm0.2.dtmflck|pm0.3.dtmflck|pm0.4.dtmflck|pm0.5.dtmflck",
+    "field	302	DTMF speed 2	select	pm0.1.dtmfspd",
+    "field	303	DTMF pause (ms) 2	select	pm0.1.dtmfpau",
+    "field	302	DTMF speed 3	select	pm0.2.dtmfspd",
+    "field	303	DTMF pause (ms) 3	select	pm0.2.dtmfpau",
+    "field	302	DTMF speed 4	select	pm0.3.dtmfspd",
+    "field	303	DTMF pause (ms) 4	select	pm0.3.dtmfpau",
+    "field	302	DTMF speed 5	select	pm0.4.dtmfspd",
+    "field	303	DTMF pause (ms) 5	select	pm0.4.dtmfpau",
+    "field	302	DTMF speed 6	select	pm0.5.dtmfspd",
+    "field	303	DTMF pause (ms) 6	select	pm0.5.dtmfpau",
+  ],
+  "keys/microphone": [
+    "field	509	Microphone PF1 1	select	pm0.0.micpf1",
+    "field	510	Microphone PF2 1	select	pm0.0.micpf2",
+    "field	511	Microphone PF3 1	select	pm0.0.micpf3",
+    "field	512	Microphone PF4 1	select	pm0.0.micpf4",
+    "switches	513	Microphone key lock 1|Microphone key lock 2|Microphone key lock 3|Microphone key lock 4|Microphone key lock 5|Microphone key lock 6	pm0.0.miclck|pm0.1.miclck|pm0.2.miclck|pm0.3.miclck|pm0.4.miclck|pm0.5.miclck",
+    "field	509	Microphone PF1 2	select	pm0.1.micpf1",
+    "field	510	Microphone PF2 2	select	pm0.1.micpf2",
+    "field	511	Microphone PF3 2	select	pm0.1.micpf3",
+    "field	512	Microphone PF4 2	select	pm0.1.micpf4",
+    "field	509	Microphone PF1 3	select	pm0.2.micpf1",
+    "field	510	Microphone PF2 3	select	pm0.2.micpf2",
+    "field	511	Microphone PF3 3	select	pm0.2.micpf3",
+    "field	512	Microphone PF4 3	select	pm0.2.micpf4",
+    "field	509	Microphone PF1 4	select	pm0.3.micpf1",
+    "field	510	Microphone PF2 4	select	pm0.3.micpf2",
+    "field	511	Microphone PF3 4	select	pm0.3.micpf3",
+    "field	512	Microphone PF4 4	select	pm0.3.micpf4",
+    "field	509	Microphone PF1 5	select	pm0.4.micpf1",
+    "field	510	Microphone PF2 5	select	pm0.4.micpf2",
+    "field	511	Microphone PF3 5	select	pm0.4.micpf3",
+    "field	512	Microphone PF4 5	select	pm0.4.micpf4",
+    "field	509	Microphone PF1 6	select	pm0.5.micpf1",
+    "field	510	Microphone PF2 6	select	pm0.5.micpf2",
+    "field	511	Microphone PF3 6	select	pm0.5.micpf3",
+    "field	512	Microphone PF4 6	select	pm0.5.micpf4",
+  ],
+  "keys/panel": [
+    "field		Panel lock	switch	block1.pnlklk",
+    "field	507	Front panel PF1 1	select	pm0.0.pf1key",
+    "field	508	Front panel PF2 1	select	pm0.0.pf2key",
+    "field	507	Front panel PF1 2	select	pm0.1.pf1key",
+    "field	508	Front panel PF2 2	select	pm0.1.pf2key",
+    "field	507	Front panel PF1 3	select	pm0.2.pf1key",
+    "field	508	Front panel PF2 3	select	pm0.2.pf2key",
+    "field	507	Front panel PF1 4	select	pm0.3.pf1key",
+    "field	508	Front panel PF2 4	select	pm0.3.pf2key",
+    "field	507	Front panel PF1 5	select	pm0.4.pf1key",
+    "field	508	Front panel PF2 5	select	pm0.4.pf2key",
+    "field	507	Front panel PF1 6	select	pm0.5.pf1key",
+    "field	508	Front panel PF2 6	select	pm0.5.pf2key",
+  ],
+  "memory/display": [
+    "field		Display memory channel number	switch	block1.dspmemch",
+    "field	203	Group link 1	text	pm0Memory.0.memgrplk",
+    "field	203	Group link 2	text	pm0Memory.1.memgrplk",
+    "field	203	Group link 3	text	pm0Memory.2.memgrplk",
+    "field	203	Group link 4	text	pm0Memory.3.memgrplk",
+    "field	203	Group link 5	text	pm0Memory.4.memgrplk",
+    "field	203	Group link 6	text	pm0Memory.5.memgrplk",
+  ],
+  "memory/recall": [
+    "field	201	Memory recall method 1	select	pm0.0.recall",
+    "field	205	EchoLink speed 1	select	pm0.0.eclnkspd",
+    "field	201	Memory recall method 2	select	pm0.1.recall",
+    "field	205	EchoLink speed 2	select	pm0.1.eclnkspd",
+    "field	201	Memory recall method 3	select	pm0.2.recall",
+    "field	205	EchoLink speed 3	select	pm0.2.eclnkspd",
+    "field	201	Memory recall method 4	select	pm0.3.recall",
+    "field	205	EchoLink speed 4	select	pm0.3.eclnkspd",
+    "field	201	Memory recall method 5	select	pm0.4.recall",
+    "field	205	EchoLink speed 5	select	pm0.4.eclnkspd",
+    "field	201	Memory recall method 6	select	pm0.5.recall",
+    "field	205	EchoLink speed 6	select	pm0.5.eclnkspd",
+  ],
+  "repeater/identity": [
+    "field	405	Repeater ID	text	repeaterId.rptrid",
+  ],
+  "repeater/operation": [
+    "field	403	Repeater mode	select	block1.rptrmode",
+    "field	404	Repeater transmit hold	switch	block1.rptrhold",
+    "field	406	Repeater ID transmit	select	block1.rptridx",
+    "switches	401	Auto repeater offset 1|Auto repeater offset 2|Auto repeater offset 3|Auto repeater offset 4|Auto repeater offset 5|Auto repeater offset 6	pm0.0.rptrofst|pm0.1.rptrofst|pm0.2.rptrofst|pm0.3.rptrofst|pm0.4.rptrofst|pm0.5.rptrofst",
+    "switches	402	1750 Hz transmit hold 1|1750 Hz transmit hold 2|1750 Hz transmit hold 3|1750 Hz transmit hold 4|1750 Hz transmit hold 5|1750 Hz transmit hold 6	pm0.0.rptr1750|pm0.1.rptr1750|pm0.2.rptr1750|pm0.3.rptr1750|pm0.4.rptr1750|pm0.5.rptr1750",
+  ],
+  "sky": [
+    "field	700	Commander call sign	text	skyCommand.cmdr",
+    "field	701	Transporter call sign	text	skyCommand.tptr",
+    "field	702	Sky Command tone (Hz)	select	skyCommand.skytone",
+  ],
+  "transmit/other": [
+    "field		Microphone sensitivity	select	block1.micsens",
+    "switches	103	VHF band AIP 1|VHF band AIP 2|VHF band AIP 3|VHF band AIP 4|VHF band AIP 5|VHF band AIP 6	pm0.0.vhfaip|pm0.1.vhfaip|pm0.2.vhfaip|pm0.3.vhfaip|pm0.4.vhfaip|pm0.5.vhfaip",
+    "switches	104	UHF band AIP 1|UHF band AIP 2|UHF band AIP 3|UHF band AIP 4|UHF band AIP 5|UHF band AIP 6	pm0.0.uhfaip|pm0.1.uhfaip|pm0.2.uhfaip|pm0.3.uhfaip|pm0.4.uhfaip|pm0.5.uhfaip",
+    "switches	108	Beat shift 1|Beat shift 2|Beat shift 3|Beat shift 4|Beat shift 5|Beat shift 6	pm0.0.beatshft|pm0.1.beatshft|pm0.2.beatshft|pm0.3.beatshft|pm0.4.beatshft|pm0.5.beatshft",
+    "field	109	Time-out timer (min) 1	select	pm0.0.tot",
+    "field	109	Time-out timer (min) 2	select	pm0.1.tot",
+    "field	109	Time-out timer (min) 3	select	pm0.2.tot",
+    "field	109	Time-out timer (min) 4	select	pm0.3.tot",
+    "field	109	Time-out timer (min) 5	select	pm0.4.tot",
+    "field	109	Time-out timer (min) 6	select	pm0.5.tot",
+  ],
+  "transmit/power": [
+    "field		A-band transmit power 1	select	pm0A.0.a_pwr",
+    "field		A-band transmit power 2	select	pm0A.1.a_pwr",
+    "field		A-band transmit power 3	select	pm0A.2.a_pwr",
+    "field		A-band transmit power 4	select	pm0A.3.a_pwr",
+    "field		A-band transmit power 5	select	pm0A.4.a_pwr",
+    "field		A-band transmit power 6	select	pm0A.5.a_pwr",
+    "field		B-band transmit power 1	select	pm0B.0.b_pwr",
+    "field		B-band transmit power 2	select	pm0B.1.b_pwr",
+    "field		B-band transmit power 3	select	pm0B.2.b_pwr",
+    "field		B-band transmit power 4	select	pm0B.3.b_pwr",
+    "field		B-band transmit power 5	select	pm0B.4.b_pwr",
+    "field		B-band transmit power 6	select	pm0B.5.b_pwr",
+    "field		TX side (PTT) 1	select	pm0Control.0.txband",
+    "field		TX side (PTT) 2	select	pm0Control.1.txband",
+    "field		TX side (PTT) 3	select	pm0Control.2.txband",
+    "field		TX side (PTT) 4	select	pm0Control.3.txband",
+    "field		TX side (PTT) 5	select	pm0Control.4.txband",
+    "field		TX side (PTT) 6	select	pm0Control.5.txband",
+  ],
+  "transmit/squelch": [
+    "switches	105	A-band S-meter SQL 1|A-band S-meter SQL 2|A-band S-meter SQL 3|A-band S-meter SQL 4|A-band S-meter SQL 5|A-band S-meter SQL 6|B-band S-meter SQL 1|B-band S-meter SQL 2|B-band S-meter SQL 3|B-band S-meter SQL 4|B-band S-meter SQL 5|B-band S-meter SQL 6	pm0A.0.asmsql|pm0A.1.asmsql|pm0A.2.asmsql|pm0A.3.asmsql|pm0A.4.asmsql|pm0A.5.asmsql|pm0B.0.bsmsql|pm0B.1.bsmsql|pm0B.2.bsmsql|pm0B.3.bsmsql|pm0B.4.bsmsql|pm0B.5.bsmsql",
+    "field	106	S-meter SQL hang time (ms) 1	select	pm0.0.ssqlhu",
+    "field	107	RX mute hang time (ms) 1	select	pm0.0.mutehu",
+    "field	106	S-meter SQL hang time (ms) 2	select	pm0.1.ssqlhu",
+    "field	107	RX mute hang time (ms) 2	select	pm0.1.mutehu",
+    "field	106	S-meter SQL hang time (ms) 3	select	pm0.2.ssqlhu",
+    "field	107	RX mute hang time (ms) 3	select	pm0.2.mutehu",
+    "field	106	S-meter SQL hang time (ms) 4	select	pm0.3.ssqlhu",
+    "field	107	RX mute hang time (ms) 4	select	pm0.3.mutehu",
+    "field	106	S-meter SQL hang time (ms) 5	select	pm0.4.ssqlhu",
+    "field	107	RX mute hang time (ms) 5	select	pm0.4.mutehu",
+    "field	106	S-meter SQL hang time (ms) 6	select	pm0.5.ssqlhu",
+    "field	107	RX mute hang time (ms) 6	select	pm0.5.mutehu",
+  ],
+  "transmit/weather": [
+    "switches	110	WX alert A-band 1|WX alert A-band 2|WX alert A-band 3|WX alert A-band 4|WX alert A-band 5|WX alert A-band 6|WX alert B-band 1|WX alert B-band 2|WX alert B-band 3|WX alert B-band 4|WX alert B-band 5|WX alert B-band 6	pm0A.0.wxalerta|pm0A.1.wxalerta|pm0A.2.wxalerta|pm0A.3.wxalerta|pm0A.4.wxalerta|pm0A.5.wxalerta|pm0B.0.wxalertb|pm0B.1.wxalertb|pm0B.2.wxalertb|pm0B.3.wxalertb|pm0B.4.wxalertb|pm0B.5.wxalertb",
+    "field		WX alert scan time (min) 1	select	pm0.0.wxscntm",
+    "field		WX alert scan time (min) 2	select	pm0.1.wxscntm",
+    "field		WX alert scan time (min) 3	select	pm0.2.wxscntm",
+    "field		WX alert scan time (min) 4	select	pm0.3.wxscntm",
+    "field		WX alert scan time (min) 5	select	pm0.4.wxscntm",
+    "field		WX alert scan time (min) 6	select	pm0.5.wxscntm",
+  ],
+  "vfo/channel": [
+    "field		VFO frequency (Hz) 1	integer	vfos.0.freq",
+    "field	101	VFO tuning step (kHz) 1	select	vfos.0.tuning_step",
+    "field	102	VFO mode 1	select	vfos.0.mode",
+    "field		VFO duplex 1	select	vfos.0.duplex",
+    "field		VFO frequency (Hz) 2	integer	vfos.1.freq",
+    "field	101	VFO tuning step (kHz) 2	select	vfos.1.tuning_step",
+    "field	102	VFO mode 2	select	vfos.1.mode",
+    "field		VFO duplex 2	select	vfos.1.duplex",
+    "field		VFO frequency (Hz) 3	integer	vfos.2.freq",
+    "field	101	VFO tuning step (kHz) 3	select	vfos.2.tuning_step",
+    "field	102	VFO mode 3	select	vfos.2.mode",
+    "field		VFO duplex 3	select	vfos.2.duplex",
+    "field		VFO frequency (Hz) 4	integer	vfos.3.freq",
+    "field	101	VFO tuning step (kHz) 4	select	vfos.3.tuning_step",
+    "field	102	VFO mode 4	select	vfos.3.mode",
+    "field		VFO duplex 4	select	vfos.3.duplex",
+    "field		VFO frequency (Hz) 5	integer	vfos.4.freq",
+    "field	101	VFO tuning step (kHz) 5	select	vfos.4.tuning_step",
+    "field	102	VFO mode 5	select	vfos.4.mode",
+    "field		VFO duplex 5	select	vfos.4.duplex",
+    "field		VFO frequency (Hz) 6	integer	vfos.5.freq",
+    "field	101	VFO tuning step (kHz) 6	select	vfos.5.tuning_step",
+    "field	102	VFO mode 6	select	vfos.5.mode",
+    "field		VFO duplex 6	select	vfos.5.duplex",
+    "field		VFO frequency (Hz) 7	integer	vfos.6.freq",
+    "field	101	VFO tuning step (kHz) 7	select	vfos.6.tuning_step",
+    "field	102	VFO mode 7	select	vfos.6.mode",
+    "field		VFO duplex 7	select	vfos.6.duplex",
+    "field		VFO frequency (Hz) 8	integer	vfos.7.freq",
+    "field	101	VFO tuning step (kHz) 8	select	vfos.7.tuning_step",
+    "field	102	VFO mode 8	select	vfos.7.mode",
+    "field		VFO duplex 8	select	vfos.7.duplex",
+    "field		VFO frequency (Hz) 9	integer	vfos.8.freq",
+    "field	101	VFO tuning step (kHz) 9	select	vfos.8.tuning_step",
+    "field	102	VFO mode 9	select	vfos.8.mode",
+    "field		VFO duplex 9	select	vfos.8.duplex",
+    "field		VFO frequency (Hz) 10	integer	vfos.9.freq",
+    "field	101	VFO tuning step (kHz) 10	select	vfos.9.tuning_step",
+    "field	102	VFO mode 10	select	vfos.9.mode",
+    "field		VFO duplex 10	select	vfos.9.duplex",
+  ],
+  "vfo/limits": [
+    "field	100	VFO low limit (Hz) 1	integer	progvfo.0.blow",
+    "field	100	VFO high limit (Hz) 1	integer	progvfo.0.bhigh",
+    "field	100	VFO low limit (Hz) 2	integer	progvfo.1.blow",
+    "field	100	VFO high limit (Hz) 2	integer	progvfo.1.bhigh",
+    "field	100	VFO low limit (Hz) 3	integer	progvfo.2.blow",
+    "field	100	VFO high limit (Hz) 3	integer	progvfo.2.bhigh",
+    "field	100	VFO low limit (Hz) 4	integer	progvfo.3.blow",
+    "field	100	VFO high limit (Hz) 4	integer	progvfo.3.bhigh",
+    "field	100	VFO low limit (Hz) 5	integer	progvfo.4.blow",
+    "field	100	VFO high limit (Hz) 5	integer	progvfo.4.bhigh",
+    "field	100	VFO low limit (Hz) 6	integer	progvfo.5.blow",
+    "field	100	VFO high limit (Hz) 6	integer	progvfo.5.bhigh",
+    "field	100	VFO low limit (Hz) 7	integer	progvfo.6.blow",
+    "field	100	VFO high limit (Hz) 7	integer	progvfo.6.bhigh",
+    "field	100	VFO low limit (Hz) 8	integer	progvfo.7.blow",
+    "field	100	VFO high limit (Hz) 8	integer	progvfo.7.bhigh",
+    "field	100	VFO low limit (Hz) 9	integer	progvfo.8.blow",
+    "field	100	VFO high limit (Hz) 9	integer	progvfo.8.bhigh",
+    "field	100	VFO low limit (Hz) 10	integer	progvfo.9.blow",
+    "field	100	VFO high limit (Hz) 10	integer	progvfo.9.bhigh",
+  ],
+}
+`;
+
+exports[`settings field grid regression > matches the UV-5R settings layout digest 1`] = `
+{
+  "advanced/alerts": [
+    "field	14	Voice	select	settings.voice",
+    "field	32	Alarm Mode	select	settings.almod",
+    "field		Roger Beep (RX)	select	settings.rogerrx",
+    "field		Alarm Sound	switch	settings.alarm",
+  ],
+  "advanced/menus": [
+    "field	24	Automatic Key Lock	switch	settings.autolk",
+    "field		Broadcast FM Radio	switch	settings.fmradio",
+    "field	40	RESET Menu	switch	settings.reset",
+    "field		All Menus	switch	settings.menu",
+  ],
+  "advanced/tail": [
+    "field	35	Squelch Tail Eliminate (HT to HT)	switch	settings.ste",
+    "field	36	Squelch Tail Eliminate (repeater)	select	settings.rpste",
+    "field	37	STE Repeater Delay	select	settings.rptrl",
+  ],
+  "advanced/transmit": [
+    "field	4	VOX Sensitivity	select	settings.vox",
+    "field	19	PTT ID	select	settings.pttid",
+    "field	23	Busy Channel Lockout	switch	settings.bcl",
+  ],
+  "advanced/vfo": [
+    "field	1	Frequency Step (kHz)	select	settings.step",
+    "field	25	Shift Direction	select	settings.sftd",
+    "field	33	Band	switch	settings.band",
+  ],
+  "advanced/watch": [
+    "field	7	Dual Watch	switch	settings.tdr",
+    "field	18	Scan Resume	select	settings.screv",
+    "field	34	Dual Watch TX Priority	select	settings.tdrab",
+  ],
+  "basic/audio": [
+    "field	8	Beep	switch	settings.beep",
+    "field	39	Roger Beep	switch	settings.roger",
+  ],
+  "basic/display": [
+    "field	6	Backlight Timeout	integer	settings.abr",
+    "field	21	Display Mode (A)	select	settings.mdfa",
+    "field	22	Display Mode (B)	select	settings.mdfb",
+    "field	29	Standby LED Color	select	settings.wtled",
+    "field	30	RX LED Color	select	settings.rxled",
+    "field	31	TX LED Color	select	settings.txled",
+  ],
+  "basic/power": [
+    "field	3	Battery Saver	select	settings.save",
+    "field	9	Timeout Timer	select	settings.timeout",
+  ],
+  "basic/receive": [
+    "field	0	Carrier Squelch Level	integer	settings.squelch",
+  ],
+  "dtmf/codes": [
+    "field		PTT ID Code 1	text	pttid.0.code",
+    "field		PTT ID Code 2	text	pttid.1.code",
+    "field		PTT ID Code 3	text	pttid.2.code",
+    "field		PTT ID Code 4	text	pttid.3.code",
+    "field		PTT ID Code 5	text	pttid.4.code",
+    "field		PTT ID Code 6	text	pttid.5.code",
+    "field		PTT ID Code 7	text	pttid.6.code",
+    "field		PTT ID Code 8	text	pttid.7.code",
+    "field		PTT ID Code 9	text	pttid.8.code",
+    "field		PTT ID Code 10	text	pttid.9.code",
+    "field		PTT ID Code 11	text	pttid.10.code",
+    "field		PTT ID Code 12	text	pttid.11.code",
+    "field		PTT ID Code 13	text	pttid.12.code",
+    "field		PTT ID Code 14	text	pttid.13.code",
+    "field		PTT ID Code 15	text	pttid.14.code",
+    "field		Alarm Code	text	ani.alarmcode",
+    "field	15	ANI Code	text	ani.code",
+    "field		ANI ID	select	ani.aniid",
+  ],
+  "dtmf/timing": [
+    "field		DTMF Speed (on)	select	ani.dtmfon",
+    "field		DTMF Speed (off)	select	ani.dtmfoff",
+    "field	16	DTMF Sidetone	select	settings.dtmfst",
+    "field	20	PTT ID Delay	integer	settings.pttlt",
+  ],
+  "other/limits": [
+    "field		VHF TX Enabled	switch	limits_new.vhf_enable",
+    "field		UHF TX Enabled	switch	limits_new.uhf_enable",
+    "field		VHF Lower Limit (MHz)	integer	limits_new.vhf_lower",
+    "field		VHF Upper Limit (MHz)	integer	limits_new.vhf_upper",
+    "field		UHF Lower Limit (MHz)	integer	limits_new.uhf_lower",
+    "field		UHF Upper Limit (MHz)	integer	limits_new.uhf_upper",
+  ],
+  "other/messages": [
+    "field	38	Power-On Message	select	settings.ponmsg",
+    "field		6+Power-On Message 1	text	sixpoweron_msg.line1",
+    "field		6+Power-On Message 2	text	sixpoweron_msg.line2",
+    "field		Power-On Message 1	text	poweron_msg.line1",
+    "field		Power-On Message 2	text	poweron_msg.line2",
+    "field		Firmware Message 1	text	firmware_msg.line1",
+    "field		Firmware Message 2	text	firmware_msg.line2",
+  ],
+  "service/uhf": [
+    "field		UHF Squelch 0	integer	squelch_new.uhf_sql0",
+    "field		UHF Squelch 1	integer	squelch_new.uhf_sql1",
+    "field		UHF Squelch 2	integer	squelch_new.uhf_sql2",
+    "field		UHF Squelch 3	integer	squelch_new.uhf_sql3",
+    "field		UHF Squelch 4	integer	squelch_new.uhf_sql4",
+    "field		UHF Squelch 5	integer	squelch_new.uhf_sql5",
+    "field		UHF Squelch 6	integer	squelch_new.uhf_sql6",
+    "field		UHF Squelch 7	integer	squelch_new.uhf_sql7",
+    "field		UHF Squelch 8	integer	squelch_new.uhf_sql8",
+    "field		UHF Squelch 9	integer	squelch_new.uhf_sql9",
+  ],
+  "service/vhf": [
+    "field		VHF Squelch 0	integer	squelch_new.vhf_sql0",
+    "field		VHF Squelch 1	integer	squelch_new.vhf_sql1",
+    "field		VHF Squelch 2	integer	squelch_new.vhf_sql2",
+    "field		VHF Squelch 3	integer	squelch_new.vhf_sql3",
+    "field		VHF Squelch 4	integer	squelch_new.vhf_sql4",
+    "field		VHF Squelch 5	integer	squelch_new.vhf_sql5",
+    "field		VHF Squelch 6	integer	squelch_new.vhf_sql6",
+    "field		VHF Squelch 7	integer	squelch_new.vhf_sql7",
+    "field		VHF Squelch 8	integer	squelch_new.vhf_sql8",
+    "field		VHF Squelch 9	integer	squelch_new.vhf_sql9",
+  ],
+  "workmode/general": [
+    "field		Display	select	settings.displayab",
+    "field		VFO/MR Mode	select	settings.workmode",
+    "field		Keypad Lock	switch	settings.keylock",
+    "field		MR A Channel	integer	wmchannel.mrcha",
+    "field		MR B Channel	integer	wmchannel.mrchb",
+  ],
+  "workmode/vfo-a": [
+    "field		VFO A Frequency	number	vfoa.freq",
+    "field	26	VFO A Offset	number	vfoa.offset",
+    "field	25	VFO A Shift	select	vfoa.sftd",
+    "field	17	VFO A S-CODE	select	vfoa.scode",
+    "field	1	VFO A Tuning Step	select	vfoa.step",
+    "field	2	VFO A Power	select	vfoa.txpower",
+    "field	5	VFO A Bandwidth	select	vfoa.widenarr",
+  ],
+  "workmode/vfo-b": [
+    "field		VFO B Frequency	number	vfob.freq",
+    "field	26	VFO B Offset	number	vfob.offset",
+    "field	25	VFO B Shift	select	vfob.sftd",
+    "field	17	VFO B S-CODE	select	vfob.scode",
+    "field	1	VFO B Tuning Step	select	vfob.step",
+    "field	2	VFO B Power	select	vfob.txpower",
+    "field	5	VFO B Bandwidth	select	vfob.widenarr",
+  ],
+}
+`;
+
+exports[`settings field grid rendered digest > matches rendered TM-D710A channel subgroup HTML digest 1`] = `
+"	VFO frequency (Hz) 1	
+	VFO tuning step (kHz) 1	Menu 101 · STEP
+	VFO mode 1	Menu 102 · MODE
+	VFO duplex 1	
+	VFO frequency (Hz) 2	
+	VFO tuning step (kHz) 2	Menu 101 · STEP
+	VFO mode 2	Menu 102 · MODE
+	VFO duplex 2	
+	VFO frequency (Hz) 3	
+	VFO tuning step (kHz) 3	Menu 101 · STEP
+	VFO mode 3	Menu 102 · MODE
+	VFO duplex 3	
+	VFO frequency (Hz) 4	
+	VFO tuning step (kHz) 4	Menu 101 · STEP
+	VFO mode 4	Menu 102 · MODE
+	VFO duplex 4	
+	VFO frequency (Hz) 5	
+	VFO tuning step (kHz) 5	Menu 101 · STEP
+	VFO mode 5	Menu 102 · MODE
+	VFO duplex 5	
+	VFO frequency (Hz) 6	
+	VFO tuning step (kHz) 6	Menu 101 · STEP
+	VFO mode 6	Menu 102 · MODE
+	VFO duplex 6	
+	VFO frequency (Hz) 7	
+	VFO tuning step (kHz) 7	Menu 101 · STEP
+	VFO mode 7	Menu 102 · MODE
+	VFO duplex 7	
+	VFO frequency (Hz) 8	
+	VFO tuning step (kHz) 8	Menu 101 · STEP
+	VFO mode 8	Menu 102 · MODE
+	VFO duplex 8	
+	VFO frequency (Hz) 9	
+	VFO tuning step (kHz) 9	Menu 101 · STEP
+	VFO mode 9	Menu 102 · MODE
+	VFO duplex 9	
+	VFO frequency (Hz) 10	
+	VFO tuning step (kHz) 10	Menu 101 · STEP
+	VFO mode 10	Menu 102 · MODE
+	VFO duplex 10	
+	VFO frequency (Hz) 1	
+	VFO tuning step (kHz) 1	Menu 101 · STEP
+	VFO mode 1	Menu 102 · MODE
+	VFO duplex 1	
+	VFO frequency (Hz) 2	
+	VFO tuning step (kHz) 2	Menu 101 · STEP
+	VFO mode 2	Menu 102 · MODE
+	VFO duplex 2	
+	VFO frequency (Hz) 3	
+	VFO tuning step (kHz) 3	Menu 101 · STEP
+	VFO mode 3	Menu 102 · MODE
+	VFO duplex 3	
+	VFO frequency (Hz) 4	
+	VFO tuning step (kHz) 4	Menu 101 · STEP
+	VFO mode 4	Menu 102 · MODE
+	VFO duplex 4	
+	VFO frequency (Hz) 5	
+	VFO tuning step (kHz) 5	Menu 101 · STEP
+	VFO mode 5	Menu 102 · MODE
+	VFO duplex 5	
+	VFO frequency (Hz) 6	
+	VFO tuning step (kHz) 6	Menu 101 · STEP
+	VFO mode 6	Menu 102 · MODE
+	VFO duplex 6	
+	VFO frequency (Hz) 7	
+	VFO tuning step (kHz) 7	Menu 101 · STEP
+	VFO mode 7	Menu 102 · MODE
+	VFO duplex 7	
+	VFO frequency (Hz) 8	
+	VFO tuning step (kHz) 8	Menu 101 · STEP
+	VFO mode 8	Menu 102 · MODE
+	VFO duplex 8	
+	VFO frequency (Hz) 9	
+	VFO tuning step (kHz) 9	Menu 101 · STEP
+	VFO mode 9	Menu 102 · MODE
+	VFO duplex 9	
+	VFO frequency (Hz) 10	
+	VFO tuning step (kHz) 10	Menu 101 · STEP
+	VFO mode 10	Menu 102 · MODE
+	VFO duplex 10	"
+`;
+
+exports[`settings field grid rendered digest > matches rendered UV-5R VFO subgroup HTML digest 1`] = `
+"	Frequency Step (kHz)	Menu 1 · STEP
+	Shift Direction	Menu 25 · SFT-D
+33	33 BAND	Menu 33 · BAND
+	Frequency Step (kHz)	Menu 1 · STEP
+	Shift Direction	Menu 25 · SFT-D"
+`;
