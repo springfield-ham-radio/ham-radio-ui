@@ -1,0 +1,136 @@
+{
+  "version": "1.0.0",
+  "description": "Baofeng DM-32UV memory channels and zones. Decode only.",
+  "pageTable": { "segment": "mainConfig", "pageSize": 4096, "tagOffset": 4095 },
+  "structs": [
+    {
+      "id": "channels",
+      "seek": "0x12010",
+      "count": 4000,
+      "stride": 48,
+      "firstGroup": { "size": 84, "pad": 48 },
+      "groupSize": 85,
+      "groupPad": 16,
+      "countFrom": "0x12000",
+      "emptyWhen": { "offset": 19, "equals": [0, 255] },
+      "fields": [
+        { "id": "name", "type": "u8", "value": { "kind": "ascii", "length": 16 } },
+        { "id": "rxFreq", "type": "u8", "value": { "kind": "lbcd", "length": 4, "scale": 10 } },
+        { "id": "txFreq", "type": "u8", "value": { "kind": "lbcd", "length": 4, "scale": 10 } },
+        {
+          "id": "channelMode",
+          "type": "bits",
+          "width": 4,
+          "value": { "kind": "enum", "values": ["Analog", "Digital", "Fixed Analog", "Fixed Digital"] },
+          "ui": { "group": "channel", "label": "Mode", "widget": "select", "writable": false }
+        },
+        {
+          "id": "txForbid",
+          "type": "bits",
+          "width": 1,
+          "value": { "kind": "boolean" },
+          "ui": {
+            "group": "channel",
+            "label": "TX Inhibit",
+            "widget": "switch",
+            "writable": false,
+            "description": "When on, the radio will not transmit on this channel."
+          }
+        },
+        {
+          "id": "powerLevel",
+          "type": "bits",
+          "width": 2,
+          "value": { "kind": "enum", "values": ["Low", "Medium", "High"] },
+          "ui": {
+            "group": "channel",
+            "label": "Power",
+            "widget": "select",
+            "writable": false,
+            "description": "Transmit power for this channel."
+          }
+        },
+        { "id": "_reserved18", "type": "bits", "width": 1, "reserved": true },
+        {
+          "id": "bandwidth",
+          "type": "bits",
+          "width": 1,
+          "value": { "kind": "enum", "values": ["12.5 kHz", "25 kHz"] },
+          "ui": {
+            "group": "channel",
+            "label": "Bandwidth",
+            "widget": "select",
+            "writable": false,
+            "description": "Analog channel bandwidth."
+          }
+        },
+        { "id": "_reserved19", "type": "bits", "width": 7, "reserved": true },
+        { "id": "_reserved1a", "type": "u8", "reserved": true, "value": { "kind": "ascii", "length": 3 } },
+        { "id": "_reserved1d", "type": "bits", "width": 3, "reserved": true },
+        {
+          "id": "timeslot",
+          "type": "bits",
+          "width": 1,
+          "value": { "kind": "enum", "values": ["TS1", "TS2"] },
+          "ui": {
+            "group": "channel",
+            "label": "Timeslot",
+            "widget": "select",
+            "writable": false,
+            "description": "DMR channels only. The TDMA timeslot this channel uses."
+          }
+        },
+        {
+          "id": "colorCode",
+          "type": "bits",
+          "width": 4,
+          "value": { "kind": "integer", "min": 0, "max": 15 },
+          "ui": {
+            "group": "channel",
+            "label": "Color Code",
+            "widget": "integer",
+            "writable": false,
+            "description": "DMR channels only. Must match the repeater's color code."
+          }
+        },
+        { "id": "_reserved1e", "type": "u8", "reserved": true, "value": { "kind": "ascii", "length": 3 } },
+        { "id": "rxTone", "type": "u16", "value": { "kind": "bcd-tone" } },
+        { "id": "txTone", "type": "u16", "value": { "kind": "bcd-tone" } },
+        { "id": "_reserved25", "type": "u8", "reserved": true, "value": { "kind": "ascii", "length": 11 } }
+      ]
+    },
+    {
+      "id": "zones",
+      "seek": "0x5C010",
+      "count": 250,
+      "stride": 145,
+      "firstGroup": { "size": 28, "pad": 20 },
+      "groupSize": 28,
+      "groupPad": 36,
+      "countFrom": { "seek": "0x5C000", "type": "u8" },
+      "emptyWhen": { "offset": 0, "equals": [0, 255] },
+      "fields": [
+        { "id": "name", "type": "u8", "value": { "kind": "ascii", "length": 11 } },
+        { "id": "_pad", "type": "u8", "reserved": true, "value": { "kind": "ascii", "length": 5 } },
+        { "id": "memberCount", "type": "u8", "value": { "kind": "integer" } },
+        { "id": "members", "type": "u16", "count": 64, "value": { "kind": "integer" } }
+      ]
+    }
+  ],
+  "channelBindings": {
+    "records": "channels",
+    "nameField": "name",
+    "displayNumberOffset": 1,
+    "receiveFrequency": "rxFreq",
+    "transmitFrequency": "txFreq",
+    "receiveTone": "rxTone",
+    "transmitTone": "txTone"
+  },
+  "zoneBindings": {
+    "records": "zones",
+    "nameField": "name",
+    "membersField": "members",
+    "memberCountField": "memberCount",
+    "memberIndexBase": 1
+  }
+}

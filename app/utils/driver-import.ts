@@ -3,7 +3,11 @@ import { draftChannelSchema, draftMemoryMap } from './driver-loaded-documents';
 import { listedProgrammingBaudRates } from './radio-baud-rate';
 import {
   DRIVER_PLACEHOLDER_VALUES,
+  DRIVER_SOURCE_REF_PATHS,
+  copyDriverSource,
   createDriverDraft,
+  driverSourceSection,
+  expandDriverSourceRefs,
   createDriverExpect,
   createDriverId,
   createDriverSegment,
@@ -202,9 +206,15 @@ function draftSteps(value: unknown, warnings: string[]): DriverStepDraft[] {
     return [];
   }
 
-  return value.flatMap((step) => {
+  return value.flatMap((step, index) => {
     const drafted = draftStep(step, warnings);
-    return drafted ? [drafted] : [];
+
+    if (!drafted) {
+      return [];
+    }
+
+    drafted.sourceIndex = index;
+    return [drafted];
   });
 }
 
@@ -212,8 +222,41 @@ function draftSteps(value: unknown, warnings: string[]): DriverStepDraft[] {
  * Load a radio-module JSON object into the form.
  * A path is stored as written. An inlined channel schema or memory map fills that tab.
  * The protocol writes an open settings schema. The Settings screen is the memory map.
+ * `resolved` is the same module with its `$ref`s inlined (the hydrated catalog copy). When given, the
+ * forms show those sections, and export links them again while they are unedited.
  */
-export function importDriverModule(value: unknown): DriverImportResult {
+export function importDriverModule(value: unknown, resolved?: unknown): DriverImportResult {
+  const refs = resolvedSourceRefs(value, resolved);
+
+  if (!isRecord(value) || !refs) {
+    return importDriverDocument(value);
+  }
+
+  const result = importDriverDocument(expandDriverSourceRefs(value, refs));
+
+  if (result.draft) {
+    result.draft.source = copyDriverSource(value);
+    result.draft.sourceRefs = refs;
+  }
+
+  return result;
+}
+
+function resolvedSourceRefs(value: unknown, resolved: unknown): DriverDraft['sourceRefs'] {
+  const refs: NonNullable<DriverDraft['sourceRefs']> = {};
+
+  for (const path of DRIVER_SOURCE_REF_PATHS) {
+    const section = driverSourceSection(resolved, path);
+
+    if (refOf(driverSourceSection(value, path)) && isRecord(section) && !refOf(section)) {
+      refs[path] = copyDriverSource(section);
+    }
+  }
+
+  return Object.keys(refs).length > 0 ? refs : undefined;
+}
+
+function importDriverDocument(value: unknown): DriverImportResult {
   if (!isRecord(value)) {
     return { warnings: [], error: 'Driver file must be a JSON object.' };
   }
@@ -323,6 +366,12 @@ export function importDriverModule(value: unknown): DriverImportResult {
   if (isRecord(value.onError)) {
     draft.onErrorReadSteps = draftSteps(value.onError.readMemory, warnings);
     draft.onErrorWriteSteps = draftSteps(value.onError.writeMemory, warnings);
+  }
+
+  const source = copyDriverSource(value);
+
+  if (source) {
+    draft.source = source;
   }
 
   return { draft, warnings };

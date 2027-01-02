@@ -11,7 +11,11 @@ import {
   RadioToneType,
 } from '@springfield/ham-radio-api';
 import type { RadioMemoryMapUiField } from '@springfield/ham-radio-utils';
-import { memoryMapChannelRecordCount, memoryMapRegularChannelCapacity } from '~/utils/ham-radio-utils-shim';
+import {
+  memoryMapChannelDisplayLabel,
+  memoryMapChannelRecordCount,
+  memoryMapRegularChannelCapacity,
+} from '~/utils/ham-radio-utils-shim';
 
 /** Encode derives these from frequencies/tones; do not seed them on a new channel. */
 const DERIVED_CHANNEL_SETTING_IDS = new Set([
@@ -200,7 +204,13 @@ export function memoryMapSupportsInvertedDcs(memoryMap: RadioMemoryMap | undefin
 
   for (const struct of memoryMap.structs) {
     for (const field of struct.fields) {
-      if (field.value?.kind === 'tone' && field.value.reverseOffset !== undefined) {
+      const kind = field.value?.kind;
+
+      if (kind === 'bcd-tone') {
+        return true;
+      }
+
+      if (kind === 'tone' && field.value.reverseOffset !== undefined) {
         return true;
       }
     }
@@ -512,7 +522,7 @@ export function assignLibraryChannelsToSlots(
   return programLibraryChannelsIntoSlots(sources, slots, memoryMap);
 }
 
-function formatOccupiedSlotGroups(slots: readonly number[]): string {
+function formatOccupiedSlotGroups(slots: readonly number[], memoryMap?: RadioMemoryMap): string {
   if (slots.length === 0) {
     return '';
   }
@@ -530,8 +540,9 @@ function formatOccupiedSlotGroups(slots: readonly number[]): string {
     groups.push({ start: slot, end: slot });
   }
 
+  const label = (index: number) => memoryMapChannelDisplayLabel(memoryMap, index);
   const parts = groups.map((group) =>
-    group.start === group.end ? String(group.start) : `${group.start} to ${group.end}`,
+    group.start === group.end ? label(group.start) : `${label(group.start)} to ${label(group.end)}`,
   );
 
   if (parts.length === 1) {
@@ -545,16 +556,16 @@ function formatOccupiedSlotGroups(slots: readonly number[]): string {
   return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
 }
 
-function formatMemorySlotLabel(slots: readonly number[]): string {
+function formatMemorySlotLabel(slots: readonly number[], memoryMap?: RadioMemoryMap): string {
   if (slots.length === 0) {
     return 'memory slots';
   }
 
   if (slots.length === 1) {
-    return `memory slot ${slots[0]}`;
+    return `memory slot ${memoryMapChannelDisplayLabel(memoryMap, slots[0]!)}`;
   }
 
-  return `memory slots ${formatOccupiedSlotGroups(slots)}`;
+  return `memory slots ${formatOccupiedSlotGroups(slots, memoryMap)}`;
 }
 
 /**
@@ -564,8 +575,9 @@ export function describeLibrarySlotAssignment(options: {
   radioName: string;
   sourceCount: number;
   slotNumbers: readonly number[];
+  memoryMap?: RadioMemoryMap;
 }): string {
-  const { radioName, sourceCount, slotNumbers } = options;
+  const { radioName, sourceCount, slotNumbers, memoryMap } = options;
 
   if (slotNumbers.length === 0) {
     return `There are no unused memory slots on ${radioName}.`;
@@ -577,7 +589,7 @@ export function describeLibrarySlotAssignment(options: {
   }
 
   const take = Math.min(sourceCount, slotNumbers.length);
-  const slotLabel = formatMemorySlotLabel(slotNumbers.slice(0, take));
+  const slotLabel = formatMemorySlotLabel(slotNumbers.slice(0, take), memoryMap);
 
   if (take < sourceCount) {
     return `Only ${slotNumbers.length} unused slots remain on ${radioName}. Add the first ${take} selected channels to ${slotLabel}? Write to the radio to apply the change on the device.`;
@@ -727,6 +739,7 @@ export function moveProgrammedChannel(
   toNumber: number,
   capacity: number,
   capacityRefusal: ChannelMoveCapacityRefusal = 'default',
+  memoryMap?: RadioMemoryMap,
 ): ChannelReorder {
   if (
     fromNumber === toNumber ||
@@ -787,7 +800,7 @@ export function moveProgrammedChannel(
     slot += 1;
 
     if (slot >= capacity) {
-      const refused = channelMoveRefusal(toNumber, capacityRefusal);
+      const refused = channelMoveRefusal(toNumber, capacityRefusal, memoryMap);
 
       return {
         channels,
@@ -816,10 +829,11 @@ export function moveProgrammedChannel(
 function channelMoveRefusal(
   toNumber: number,
   capacityRefusal: ChannelMoveCapacityRefusal,
+  memoryMap?: RadioMemoryMap,
 ): string {
   return capacityRefusal === 'specials-boundary'
     ? 'Radio memory is full; no free slot after that position.'
-    : `No free memory slot after ${toNumber}. Clear a slot or choose another destination.`;
+    : `No free memory slot after ${memoryMapChannelDisplayLabel(memoryMap, toNumber)}. Clear a slot or choose another destination.`;
 }
 
 /**
@@ -835,6 +849,7 @@ export function moveProgrammedChannels(
   toNumber: number,
   capacity: number,
   capacityRefusal: ChannelMoveCapacityRefusal = 'default',
+  memoryMap?: RadioMemoryMap,
 ): ChannelReorder {
   const selectedNumbers = [...new Set(fromNumbers)]
     .filter((channelNumber) => Number.isInteger(channelNumber) && channelNumber >= 0 && channelNumber < capacity)
@@ -848,19 +863,19 @@ export function moveProgrammedChannels(
     return {
       channels,
       previousToNext: new Map(),
-      refused: channelMoveRefusal(toNumber, capacityRefusal),
+      refused: channelMoveRefusal(toNumber, capacityRefusal, memoryMap),
     };
   }
 
   if (selectedNumbers.length === 1) {
-    return moveProgrammedChannel(channels, selectedNumbers[0]!, toNumber, capacity, capacityRefusal);
+    return moveProgrammedChannel(channels, selectedNumbers[0]!, toNumber, capacity, capacityRefusal, memoryMap);
   }
 
   if (toNumber + selectedNumbers.length > capacity) {
     return {
       channels,
       previousToNext: new Map(),
-      refused: channelMoveRefusal(toNumber, capacityRefusal),
+      refused: channelMoveRefusal(toNumber, capacityRefusal, memoryMap),
     };
   }
 
@@ -893,7 +908,7 @@ export function moveProgrammedChannels(
       return {
         channels,
         previousToNext: new Map(),
-        refused: channelMoveRefusal(toNumber, capacityRefusal),
+        refused: channelMoveRefusal(toNumber, capacityRefusal, memoryMap),
       };
     }
 
@@ -904,7 +919,7 @@ export function moveProgrammedChannels(
     return {
       channels,
       previousToNext: new Map(),
-      refused: channelMoveRefusal(toNumber, capacityRefusal),
+      refused: channelMoveRefusal(toNumber, capacityRefusal, memoryMap),
     };
   }
 

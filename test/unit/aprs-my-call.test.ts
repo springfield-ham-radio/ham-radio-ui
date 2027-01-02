@@ -39,7 +39,7 @@ describe('APRS My callsign wiring', () => {
     expect(source).toMatch(
       /mineError = computed\(\(\) => callsignError\(mine\.value\)\);\s*\n\s*if \(props\.cardId\) \{\s*\n\s*host\.setIdentity\(props\.cardId, mine\.value\);\s*\n\}/,
     );
-    expect(source).toContain('label="My callsign"');
+    expect(source).toContain('AprsIdentityPopover');
     expect(source).toContain('watch(kissListening');
   });
 });

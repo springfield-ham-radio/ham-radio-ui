@@ -18,7 +18,7 @@ vi.mock('@vueuse/core', async (importOriginal) => {
 });
 
 import AppPage from '../../app/components/AppPage.vue';
-import AppPageHeader from '../../app/components/AppPageHeader.vue';
+import AppUnifiedPageHeader from '../../app/components/shell/AppUnifiedPageHeader.vue';
 
 describe('AppPage', () => {
   beforeEach(() => {
@@ -47,13 +47,14 @@ describe('AppPage', () => {
       },
       global: {
         stubs: {
-          AppPageHeader: {
+          AppUnifiedPageHeader: {
             template: `
-              <div data-test="header" :data-scrolled="scrolled">
+              <div data-test="header">
+                <slot name="breadcrumb" />
                 <slot name="secondary" :compact="false" />
               </div>
             `,
-            props: ['title', 'icon', 'subtitle', 'help', 'badge', 'scrolled'],
+            props: ['title', 'help', 'badge', 'connection'],
           },
           UIcon: true,
           UBadge: true,
@@ -64,7 +65,7 @@ describe('AppPage', () => {
     });
   }
 
-  it('should forward header slots to AppPageHeader', () => {
+  it('should forward header slots to AppUnifiedPageHeader', () => {
     const wrapper = mountPage(
       {},
       {
@@ -75,7 +76,7 @@ describe('AppPage', () => {
     expect(wrapper.find('[data-test="secondary"]').exists()).toBe(true);
   });
 
-  it('should set the scroll shadow on body scroll when body is scroll', async () => {
+  it('should keep body scroll handling on the page pane', async () => {
     const wrapper = mountPage({ body: 'scroll' });
     const pane = wrapper.find('[data-test="body"]').element.parentElement as HTMLElement;
 
@@ -83,36 +84,6 @@ describe('AppPage', () => {
     pane.dispatchEvent(new Event('scroll'));
     await nextTick();
 
-    expect(wrapper.find('[data-test="header"]').attributes('data-scrolled')).toBe('true');
-  });
-
-  it('should honor the scrolled prop when body is fill', async () => {
-    const wrapper = mountPage({ body: 'fill', scrolled: true });
-
-    await nextTick();
-    expect(wrapper.find('[data-test="header"]').attributes('data-scrolled')).toBe('true');
-  });
-
-  it('should not expose a page-nav row in the header when a nav slot is passed', () => {
-    const wrapper = mount(AppPage, {
-      props: { page: 'radio' },
-      slots: {
-        default: '<p>Body</p>',
-        nav: '<nav data-test="page-nav">x</nav>',
-      },
-      global: {
-        components: { AppPageHeader },
-        stubs: {
-          UIcon: true,
-          UBadge: true,
-          UTooltip: { template: '<span><slot /></span>' },
-          HelpTooltip: true,
-          ConnectionStatusBadge: true,
-        },
-      },
-    });
-
-    expect(wrapper.find('[data-test="page-nav-row"]').exists()).toBe(false);
-    expect(wrapper.find('[data-test="page-nav"]').exists()).toBe(false);
+    expect(pane.scrollTop).toBe(10);
   });
 });

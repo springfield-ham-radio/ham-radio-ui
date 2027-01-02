@@ -5,6 +5,7 @@ import {
   parseAdifDateTime,
   parseStationLogAdif,
   serializeStationLogAdif,
+  serializeStationLogAdifRecords,
 } from '../../app/utils/station-log-adif.ts';
 import type { StationLogQso } from '../../app/utils/station-log-db.ts';
 
@@ -44,6 +45,12 @@ describe('station-log-adif', () => {
     expect(formatAdifTime(startedAt)).toBe('143045');
     expect(parseAdifDateTime('20240615', '143045')).toBe(startedAt);
     expect(parseAdifDateTime('20240615', '1430')).toBe(Date.UTC(2024, 5, 15, 14, 30, 0));
+  });
+
+  it('serializes record bodies without the ADI header', () => {
+    const records = serializeStationLogAdifRecords([sample]);
+    expect(records).toContain('<CALL:4>W1AW');
+    expect(records).not.toContain('<EOH>');
   });
 
   it('round-trips portable QSO fields through ADI', () => {

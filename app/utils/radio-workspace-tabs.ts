@@ -10,6 +10,59 @@ export interface RadioWorkspaceTabInput {
 /** Persisted workspace tab before Hex Dump moved under Debug. */
 export const LEGACY_HEX_WORKSPACE_TAB = 'hex';
 
+export function normalizeWorkspaceQueryTab(tab: unknown): string | undefined {
+  if (typeof tab === 'string') {
+    return tab;
+  }
+
+  if (Array.isArray(tab) && typeof tab[0] === 'string') {
+    return tab[0];
+  }
+
+  return undefined;
+}
+
+export function isLandingWorkspaceDeepLink(
+  landingFixture: boolean,
+  path: string,
+  tab: unknown,
+  current: string,
+): boolean {
+  const queryTab = normalizeWorkspaceQueryTab(tab);
+
+  return (
+    landingFixture &&
+    path === '/' &&
+    (queryTab === 'cat' || queryTab === 'aprs' || queryTab === 'packet') &&
+    queryTab === current
+  );
+}
+
+/** Align persisted workspace tab when capability-driven tab items change. */
+export function nextWorkspaceActiveTabForVisibleItems(
+  visible: string[],
+  current: string,
+  input: { legacyHexTab: string; keepCurrentWhileLandingDeepLink: boolean },
+): string {
+  if (current === input.legacyHexTab || current === 'debug') {
+    if (visible.includes('debug')) {
+      return 'debug';
+    }
+
+    return 'channels';
+  }
+
+  if (!visible.some((value) => value === current)) {
+    if (input.keepCurrentWhileLandingDeepLink) {
+      return current;
+    }
+
+    return 'channels';
+  }
+
+  return current;
+}
+
 export function healLegacyWorkspaceActiveTab(
   tab: string,
   input: { radioDebug: boolean },

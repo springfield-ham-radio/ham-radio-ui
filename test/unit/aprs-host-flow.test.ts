@@ -67,8 +67,7 @@ describe('TNC flow control from the radio module', () => {
     expect(bar).not.toContain('readAprsHostFlow');
     expect(bar).not.toContain('writeAprsHostFlow');
     expect(aprs).not.toContain('writeAprsHostFlow');
-    expect(aprs).toContain('<AprsBeacon');
-    expect(aprs).not.toContain('Beacon now');
+    expect(aprs).toContain('beaconNow');
     expect(cardConnection).toContain('aprsStatusBadge');
     expect(cardConnection).toContain('aprsMonitorSilenceHint');
     expect(cardConnection).toContain('aprsConnectionStatusLine');
@@ -85,7 +84,7 @@ describe('TNC flow control from the radio module', () => {
     expect(aprs).toContain('useScrolledShadow(contentPane)');
     expect(packet).toContain('class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3"');
     expect(packet).toContain('useScrolledShadow(contentPane)');
-    expect(bar).toContain('Edit in Preferences');
+    expect(readFileSync(new URL('../../app/components/RadioKissStatusPill.vue', import.meta.url), 'utf8')).toContain('Edit in Preferences');
     const session = readFileSync(new URL('../../app/utils/aprs-host-session.ts', import.meta.url), 'utf8');
     expect(session).toContain('KISS exit.');
     expect(session).toContain('aprsHostShouldExitKiss');

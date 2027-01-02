@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAP_PAGE_HELP,
-  mapNotPlottedBadge,
   mapNotPlottedItemCount,
-  mapPageStatusLine,
+  mapNotPlottedItems,
+  mapPlottedPillLabel,
   mapPlottedContactCount,
+  mapTotalPlottedCount,
 } from '../../app/utils/map-page-status.ts';
 
 describe('map page status', () => {
@@ -17,9 +18,16 @@ describe('map page status', () => {
     ).toBe(4);
   });
 
-  it('should format plotted layer counts with singular forms', () => {
-    expect(mapPageStatusLine(8, 16, 42)).toBe('8 repeaters · 16 channels · 42 contacts plotted');
-    expect(mapPageStatusLine(1, 1, 1)).toBe('1 repeater · 1 channel · 1 contact plotted');
+  it('should format the plotted pill label from total count', () => {
+    expect(mapPlottedPillLabel(mapTotalPlottedCount({
+      repeaters: 8,
+      channels: 16,
+      contacts: 42,
+      stations: 0,
+      aprs: 0,
+      tripStops: 0,
+    }))).toBe('66 plotted');
+    expect(mapPlottedPillLabel(1250)).toBe('1,250 plotted');
   });
 
   it('should count unplottable items for the header badge', () => {
@@ -32,29 +40,28 @@ describe('map page status', () => {
         stationOtherUnlocated: 0,
       }),
     ).toBe(4);
+  });
 
+  it('should build not-plotted list items with deep links', () => {
     expect(
-      mapNotPlottedBadge(
-        ['3 repeaters lack coordinates', '2 contacts have no grid'],
-        3,
-      ),
-    ).toEqual({
-      label: '3 not plotted',
-      color: 'warning',
-      icon: 'i-lucide-map-pin-off',
-      tooltip: '3 repeaters lack coordinates 2 contacts have no grid',
-    });
-
-    expect(mapNotPlottedBadge([], 1)).toEqual({
-      label: 'Not plotted',
-      color: 'warning',
-      icon: 'i-lucide-map-pin-off',
-      tooltip: undefined,
-    });
+      mapNotPlottedItems({
+        repeaterUnlocated: 0,
+        channelUnlocated: 0,
+        contactUnmapped: 2,
+        stationHomeUnlocated: false,
+        stationOtherUnlocated: 0,
+      }),
+    ).toEqual([
+      expect.objectContaining({
+        key: 'contacts',
+        to: '/log',
+        linkLabel: 'Open Log',
+      }),
+    ]);
   });
 
   it('should expose stable page help copy', () => {
-    expect(MAP_PAGE_HELP).toContain('Fit');
-    expect(MAP_PAGE_HELP).toContain('Repeaters');
+    expect(MAP_PAGE_HELP).toContain('Quick Search');
+    expect(MAP_PAGE_HELP).toContain('repeaters');
   });
 });

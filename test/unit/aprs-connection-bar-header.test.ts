@@ -1,10 +1,25 @@
 // @vitest-environment happy-dom
-import { computed, defineComponent, reactive, ref, toValue } from 'vue';
+import { computed, defineComponent, inject, reactive, ref, toValue } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aprsCardConnectionKey } from '../../app/composables/aprs-card-connection-context';
 import { useAprsCardConnection } from '../../app/composables/useAprsCardConnection';
 import AprsConnectionBar from '../../app/components/AprsConnectionBar.vue';
+
+const kissPillStub = defineComponent({
+  name: 'RadioKissStatusPill',
+  setup() {
+    const aprs = inject(aprsCardConnectionKey) as ReturnType<typeof useAprsCardConnection> | undefined;
+
+    return { aprs };
+  },
+  template: `
+    <div>
+      <a v-if="!aprs?.kissListening" data-test="prefs-link" href="/preferences">Edit in Preferences</a>
+      <button v-if="aprs?.showRetryDetection" data-test="retry">Retry detection</button>
+    </div>
+  `,
+});
 
 describe('AprsConnectionBar radio tab toolbar', () => {
   const d710Config = {
@@ -94,12 +109,10 @@ describe('AprsConnectionBar radio tab toolbar', () => {
           RadioTabToolbar: defineComponent({
             name: 'RadioTabToolbar',
             props: ['tabs', 'tab', 'status', 'help', 'scrolled'],
-            template: '<div data-test="radio-tab-toolbar"><slot name="status" /></div>',
+            template: '<div data-test="radio-tab-toolbar"><slot name="after-tabs" /></div>',
           }),
-          UButton: defineComponent({
-            props: ['label', 'disabled'],
-            template: '<button data-test="retry" :data-disabled="String(disabled)">{{ label }}</button>',
-          }),
+          RadioKissStatusPill: kissPillStub,
+          UButton: true,
           UTooltip: { template: '<span><slot /></span>' },
           NuxtLink: defineComponent({
             template: '<a data-test="prefs-link"><slot /></a>',
@@ -130,6 +143,7 @@ describe('AprsConnectionBar radio tab toolbar', () => {
             props: ['tabs', 'tab', 'status', 'help', 'scrolled'],
             template: '<div data-test="radio-tab-toolbar" />',
           },
+          RadioKissStatusPill: kissPillStub,
           UButton: true,
           UTooltip: { template: '<span><slot /></span>' },
           NuxtLink: true,
@@ -176,6 +190,7 @@ describe('AprsConnectionBar radio tab toolbar', () => {
             props: ['tabs', 'tab', 'status', 'help', 'scrolled'],
             template: '<div data-test="radio-tab-toolbar" />',
           },
+          RadioKissStatusPill: kissPillStub,
           UButton: true,
           UTooltip: { template: '<span><slot /></span>' },
           NuxtLink: true,

@@ -19,6 +19,9 @@ import { CONNECTION_BADGE_COMPACT_BELOW_PX } from '../../app/utils/connection-st
 describe('Radio card header compact badge', () => {
   beforeEach(() => {
     headerWidth.value = 280;
+    vi.stubGlobal('useRadioBoard', () => ({
+      moveCardInSidebarOrder: vi.fn(),
+    }));
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('watch', vi.fn());
@@ -33,6 +36,7 @@ describe('Radio card header compact badge', () => {
       configurations: ref([]),
       memoryUnsaved: ref(false),
       menuCaptureActive: () => false,
+      cardMemoryUnsavedCount: () => 0,
     }));
     vi.stubGlobal('useStationAntennas', () => ({
       stations: ref([]),
@@ -74,12 +78,13 @@ describe('Radio card header compact badge', () => {
     vi.unstubAllGlobals();
   });
 
-  function mountCard() {
+  function mountCard(options: { embedded?: boolean } = {}) {
     return mount(RadioCard, {
       props: {
         radio: {
           id: 'radio-1',
           name: 'Home',
+          manufacturer: 'Kenwood',
           model: 'tm-d710a',
           serialPort: '/dev/ttyUSB0',
           baudRate: 19200,
@@ -88,6 +93,8 @@ describe('Radio card header compact badge', () => {
         },
         focused: false,
         fill: false,
+        embedded: options.embedded,
+        workspacePane: options.embedded,
       },
       global: {
         stubs: {
@@ -118,5 +125,15 @@ describe('Radio card header compact badge', () => {
     const wide = mountCard();
     await nextTick();
     expect(wide.find('[data-test="compact-badge"]').text()).toBe('false');
+  });
+
+  it('should show the card name over the model in the embedded name row without a Live pill', async () => {
+    const wrapper = mountCard({ embedded: true });
+    await nextTick();
+
+    expect(wrapper.find('[data-test="card-name"]').text()).toBe('Home');
+    expect(wrapper.find('[data-test="card-model"]').text()).toBe('Kenwood TM-D710A');
+    expect(wrapper.find('.v4-status-live').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('Live');
   });
 });

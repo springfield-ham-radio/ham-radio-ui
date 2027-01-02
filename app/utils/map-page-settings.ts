@@ -1,6 +1,16 @@
-import { APRS_STATION_SENT_MARKER_COLOR } from '~/utils/aprs-map';
-import { channelMapBandColor } from '~/utils/channel-map';
-import { QSL_MARKER_COLOR, STATION_PIN_COLOR } from '~/utils/station-log-map';
+import {
+  APRS_LAST_HEARD_DEFAULT_MS,
+  parseAprsHiddenTypes,
+  parseAprsLastHeardMs,
+  parseAprsHeardFilter,
+  type AprsHeardFilter,
+  type AprsLastHeardMs,
+  type AprsStationType,
+} from '~/utils/aprs-type-filter';
+
+function parseMapAprsHeard(value: unknown): AprsHeardFilter {
+  return parseAprsHeardFilter(value);
+}
 
 export const MAP_PAGE_SETTINGS_STORAGE_KEY = 'ham-radio-map';
 
@@ -23,6 +33,10 @@ export interface MapPageSettings {
   trips: boolean;
   /** Heard APRS stations. Separate from the station-library layer. */
   aprs: boolean;
+  /** Global APRS station-type visibility on the Map page (hidden types). */
+  aprsHiddenTypes: AprsStationType[];
+  aprsHeard: AprsHeardFilter;
+  aprsLastHeardMs: AprsLastHeardMs;
   groupSelection: MapPageGroupSelection;
   camera?: MapPageCamera;
 }
@@ -34,6 +48,9 @@ export const DEFAULT_MAP_PAGE_SETTINGS: MapPageSettings = {
   stations: true,
   trips: true,
   aprs: false,
+  aprsHiddenTypes: [],
+  aprsHeard: 'any',
+  aprsLastHeardMs: APRS_LAST_HEARD_DEFAULT_MS,
   groupSelection: MAP_PAGE_ALL_STORED_GROUPS,
 };
 
@@ -49,24 +66,26 @@ export const MAP_PAGE_LAYER_CONTROLS = [
 
 export type MapPageLayerControlKey = (typeof MAP_PAGE_LAYER_CONTROLS)[number]['key'];
 
-const MAP_TRIP_CHIP_SWATCH = '#059669';
+export function resetMapPageLayers(settings: MapPageSettings): MapPageSettings {
+  return {
+    ...settings,
+    repeaters: DEFAULT_MAP_PAGE_SETTINGS.repeaters,
+    channels: DEFAULT_MAP_PAGE_SETTINGS.channels,
+    log: DEFAULT_MAP_PAGE_SETTINGS.log,
+    stations: DEFAULT_MAP_PAGE_SETTINGS.stations,
+    trips: DEFAULT_MAP_PAGE_SETTINGS.trips,
+    aprs: DEFAULT_MAP_PAGE_SETTINGS.aprs,
+  };
+}
 
-/** One swatch colour per layer chip (matches the dominant map symbology for that layer). */
-export function mapLayerChipSwatch(key: MapPageLayerControlKey): string {
-  switch (key) {
-    case 'repeaters':
-      return channelMapBandColor('2 Meter');
-    case 'channels':
-      return channelMapBandColor('70 Centimeter');
-    case 'log':
-      return QSL_MARKER_COLOR.sent;
-    case 'aprs':
-      return APRS_STATION_SENT_MARKER_COLOR;
-    case 'stations':
-      return STATION_PIN_COLOR;
-    case 'trips':
-      return MAP_TRIP_CHIP_SWATCH;
+export function mapTripSelectorLabel(selection: MapPageGroupSelection, storedTripCount: number): string {
+  if (selection === MAP_PAGE_ALL_STORED_GROUPS) {
+    return `Trips: All stored (${storedTripCount})`;
   }
+
+  const count = selection.length;
+
+  return count === 1 ? 'Trips: 1 selected' : `Trips: ${count} selected`;
 }
 
 /** The group menu chooses which trip is drawn. It is shown only while Trips is on. */
@@ -154,6 +173,9 @@ export function parseMapPageSettings(raw: string | null): MapPageSettings {
       stations?: unknown;
       trips?: unknown;
       aprs?: unknown;
+      aprsHiddenTypes?: unknown;
+      aprsHeard?: unknown;
+      aprsLastHeardMs?: unknown;
       groupSelection?: unknown;
       groupIds?: unknown;
       camera?: unknown;
@@ -169,6 +191,12 @@ export function parseMapPageSettings(raw: string | null): MapPageSettings {
       stations: record.stations !== false,
       trips: record.trips !== false,
       aprs: record.aprs === true,
+      aprsHiddenTypes: parseAprsHiddenTypes(record.aprsHiddenTypes),
+      aprsHeard: parseMapAprsHeard(record.aprsHeard),
+      aprsLastHeardMs:
+        record.aprsLastHeardMs === undefined
+          ? APRS_LAST_HEARD_DEFAULT_MS
+          : parseAprsLastHeardMs(record.aprsLastHeardMs),
       groupSelection,
       ...(camera ? { camera } : {}),
     };
@@ -188,6 +216,9 @@ export function serializeMapPageSettings(settings: MapPageSettings): string {
     stations: settings.stations === true,
     trips: settings.trips === true,
     aprs: settings.aprs === true,
+    aprsHiddenTypes: parseAprsHiddenTypes(settings.aprsHiddenTypes),
+    aprsHeard: parseMapAprsHeard(settings.aprsHeard),
+    aprsLastHeardMs: parseAprsLastHeardMs(settings.aprsLastHeardMs),
     groupSelection,
     ...(camera ? { camera } : {}),
   });

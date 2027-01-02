@@ -6,6 +6,7 @@ import { runImportExport } from '~/importExport/registry';
 import { showRadioImageBackups } from '~/utils/radio-image-backup-io';
 import { CHANNEL_PRINT_ERROR_EVENT } from '~/utils/channel-print-window';
 import { ZOOM_BY_COMMAND, wheelZoomMultiplier, zoomCommandForKey } from '~/utils/zoom';
+import { togglePreferences } from '~/utils/preferences-toggle';
 
 export default defineNuxtPlugin(() => {
   const router = useRouter();
@@ -16,7 +17,7 @@ export default defineNuxtPlugin(() => {
   void (async () => {
     try {
       await listen('open-preferences', () => {
-        void router.push('/preferences');
+        togglePreferences(router, router.currentRoute.value);
       });
       await listen('check-for-updates', () => {
         void checkForUpdate('manual');

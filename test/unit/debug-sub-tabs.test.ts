@@ -78,7 +78,7 @@ describe('debug sub-tabs wiring', () => {
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
     const workspace = readFileSync('app/components/RadioWorkspace.vue', 'utf8');
 
-    expect(radioCat).not.toContain('RadioTabToolbar');
+    expect(radioCat).toContain('RadioTabToolbar');
     expect(radioCat).not.toContain('catSubTabs');
     expect(workspace).toContain('cardDebugSubTabs');
     expect(workspace).toContain('radioDebug: developerPanels.value.radioDebug');
@@ -91,15 +91,15 @@ describe('debug sub-tabs wiring', () => {
     expect(workspace).toContain('LEGACY_HEX_WORKSPACE_TAB');
   });
 
-  it('keeps panel Disconnect only when the card has no radio id', () => {
+  it('keeps card Disconnect on the CAT sub-bar when the workspace has no saved radio id', () => {
     const panel = readFileSync('app/components/CatSessionPanel.vue', 'utf8');
     const radioCat = readFileSync('app/components/RadioCat.vue', 'utf8');
     const radioCard = readFileSync('app/components/RadioCard.vue', 'utf8');
 
     expect(panel).not.toContain('connectionBadge');
-    expect(panel).toContain('showDisconnect');
-    expect(panel).toContain('card with a radio id');
-    expect(radioCat).toContain(':show-disconnect="!cardHasRadioId"');
+    expect(panel).not.toContain('showDisconnect');
+    expect(radioCat).toContain('label="Disconnect"');
+    expect(radioCat).toContain('!savedRadioId');
     expect(radioCard).toContain('RadioCardSessionControl');
   });
 

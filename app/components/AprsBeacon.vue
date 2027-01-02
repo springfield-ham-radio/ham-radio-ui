@@ -863,6 +863,10 @@ function cancelModal(): void {
   modalOpen.value = false;
 }
 
+defineExpose({
+  openModal,
+});
+
 function saveModal(): void {
   modalValidated.value = true;
 

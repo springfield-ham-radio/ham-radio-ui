@@ -13,6 +13,15 @@ import { usbSerialChipset } from '~/utils/usb-serial-chipset';
 
 const aliases = defineModel<SerialPortAlias[]>({ required: true });
 
+const emit = defineEmits<{
+  'aliases-synced': [];
+}>();
+
+function syncAliasesFromStorage(): void {
+  aliases.value = readSerialPortSettings().portAliases.map((alias) => ({ ...alias }));
+  emit('aliases-synced');
+}
+
 const detectedNames = shallowRef<string[]>([]);
 const connectedPorts = shallowRef<SerialPortOption[]>([]);
 const portHardwareByPath = shallowRef<Record<string, SerialPortHardware>>({});
@@ -108,17 +117,29 @@ onMounted(() => {
             Map a system port to a name you will recognize. Serial port selectors show that name.
           </p>
         </div>
-        <UTooltip text="Refresh serial ports">
-          <UButton
-            icon="i-lucide-refresh-cw"
-            color="neutral"
-            variant="ghost"
+        <div class="flex shrink-0 items-center gap-2">
+          <UTooltip text="Refresh serial ports">
+            <UButton
+              icon="i-lucide-refresh-cw"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :loading="loadingPorts"
+              aria-label="Refresh serial ports"
+              @click="refreshPorts"
+            />
+          </UTooltip>
+          <SerialPortFinderOpenButton
+            mode="preferences"
             size="sm"
-            :loading="loadingPorts"
-            aria-label="Refresh serial ports"
-            @click="refreshPorts"
+            @preferences-updated="
+              () => {
+                refreshPorts();
+                syncAliasesFromStorage();
+              }
+            "
           />
-        </UTooltip>
+        </div>
       </div>
 
       <p class="text-xs text-muted">{{ portStatus }}</p>

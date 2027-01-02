@@ -28,7 +28,19 @@ export default defineNuxtConfig({
 
   modules: ['@nuxt/ui'],
 
-  css: ['~/assets/css/main.css'],
+  // Shell files use unprefixed names in templates; scan the rest of ~/components as usual.
+  components: [
+    {
+      path: '~/components/shell',
+      pathPrefix: false,
+    },
+    {
+      path: '~/components',
+      ignore: ['shell/**'],
+    },
+  ],
+
+  css: ['~/assets/css/main.css', '~/assets/css/v4-shell.css', '~/assets/css/v4-map.css', '~/assets/css/v4-radio-tabs.css'],
 
   ssr: false,
 

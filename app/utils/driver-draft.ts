@@ -1,3 +1,5 @@
+import type { RadioMemoryMapStructUi } from '@springfield/ham-radio-api';
+
 export const DRIVER_DRAFT_STORAGE_KEY = 'ham-radio-driver-draft';
 
 export const DRIVER_PLACEHOLDERS = [
@@ -51,6 +53,8 @@ export interface DriverSkipRange {
 
 export interface DriverStepDraft {
   id: string;
+  /** Index in the imported read/write/onError list; omitted for newly added steps. */
+  sourceIndex?: number;
   kind: DriverStepKind;
   description: string;
   send: DriverToken[];
@@ -187,6 +191,45 @@ export interface DriverMemoryStructDraft {
   emptyEquals: string;
   clearEmpty: boolean;
   fields: DriverMemoryFieldDraft[];
+  /** Pass-through struct labels for the Settings rail; not edited on the Memory tab. */
+  ui?: RadioMemoryMapStructUi;
+}
+
+export function normalizeStructUiDraft(ui: RadioMemoryMapStructUi | undefined): RadioMemoryMapStructUi | undefined {
+  if (!ui) {
+    return undefined;
+  }
+
+  const label = ui.label?.trim() ?? '';
+  const group = ui.group?.trim() ?? '';
+
+  if (!label && !group) {
+    return undefined;
+  }
+
+  return {
+    ...(label ? { label } : {}),
+    ...(group ? { group } : {}),
+  };
+}
+
+function parseStructUiRecord(value: unknown): RadioMemoryMapStructUi | undefined {
+  const record = asRecord(value);
+
+  if (!record) {
+    return undefined;
+  }
+
+  return normalizeStructUiDraft({
+    label: asString(record.label) || undefined,
+    group: asString(record.group) || undefined,
+  });
+}
+
+/** Pass-through of `channelBindings.specials` from imported maps; not edited on the Memory tab. */
+export interface DriverMemoryMapSpecialsDraft {
+  start: string;
+  labels: string[];
 }
 
 /**
@@ -204,6 +247,7 @@ export interface DriverMemoryMapDraft {
   receiveTone: string;
   transmitTone: string;
   extras: string;
+  specials?: DriverMemoryMapSpecialsDraft;
   groups: DriverMemoryGroupDraft[];
   structs: DriverMemoryStructDraft[];
 }
@@ -241,6 +285,45 @@ export interface DriverDraft {
   onErrorWriteSteps: DriverStepDraft[];
   channelSchema: DriverChannelSchemaDraft;
   memoryMap: DriverMemoryMapDraft;
+  /** Deep copy of the imported module JSON; drives round-trip export when present. */
+  source?: Record<string, unknown>;
+  /** Resolved content of `$ref` sections in `source`, keyed by section path. The forms are filled from these. */
+  sourceRefs?: Partial<Record<DriverSourceRefPath, Record<string, unknown>>>;
+}
+
+/** Sections that a published module may link with `{ "$ref": ... }`. */
+export const DRIVER_SOURCE_REF_PATHS = [
+  'memoryMap',
+  'settingsSchema.channelSchema',
+  'settingsSchema.settingsSchema',
+] as const;
+
+export type DriverSourceRefPath = (typeof DRIVER_SOURCE_REF_PATHS)[number];
+
+export function driverSourceSection(document: unknown, path: DriverSourceRefPath): unknown {
+  return path.split('.').reduce<unknown>((value, key) => asRecord(value)?.[key], document);
+}
+
+/** Copy of `source` with each referenced section replaced by its resolved content. */
+export function expandDriverSourceRefs(
+  source: Record<string, unknown>,
+  refs: DriverDraft['sourceRefs'],
+): Record<string, unknown> {
+  const expanded = copyDriverSource(source) ?? {};
+
+  for (const path of DRIVER_SOURCE_REF_PATHS) {
+    const resolved = refs?.[path];
+    const keys = path.split('.');
+    const parent = keys
+      .slice(0, -1)
+      .reduce<Record<string, unknown> | undefined>((value, key) => asRecord(value?.[key]), expanded);
+
+    if (resolved && parent) {
+      parent[keys.at(-1)!] = copyDriverSource(resolved);
+    }
+  }
+
+  return expanded;
 }
 
 export const DRIVER_EDITOR_SECTIONS = ['setup', 'channel', 'memory', 'read', 'write', 'debug'] as const;
@@ -735,6 +818,7 @@ export function cloneDriverStep(step: DriverStepDraft): DriverStepDraft {
   const copy = structuredClone(step);
   const retoken = (token: DriverToken): DriverToken => ({ ...token, id: createDriverId() });
   copy.id = createDriverId();
+  delete copy.sourceIndex;
   copy.send = copy.send.map(retoken);
   copy.expect.tokens = copy.expect.tokens.map(retoken);
   copy.expect.until = retoken(copy.expect.until);
@@ -763,6 +847,38 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 
 function asString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
+}
+
+const FORBIDDEN_SOURCE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** JSON-safe deep copy of an imported driver module for `draft.source`. */
+export function copyDriverSource(value: unknown): Record<string, unknown> | undefined {
+  const copied = copyDriverSourceValue(value);
+  return asRecord(copied);
+}
+
+function copyDriverSourceValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => copyDriverSourceValue(item));
+  }
+
+  const record = asRecord(value);
+
+  if (!record) {
+    return value;
+  }
+
+  const out: Record<string, unknown> = {};
+
+  for (const [key, item] of Object.entries(record)) {
+    if (FORBIDDEN_SOURCE_KEYS.has(key)) {
+      continue;
+    }
+
+    out[key] = copyDriverSourceValue(item);
+  }
+
+  return out;
 }
 
 function asBoolean(value: unknown, fallback: boolean): boolean {
@@ -889,9 +1005,15 @@ function coerceStep(value: unknown): DriverStepDraft | undefined {
   const fallback = createDriverStep(record.kind as DriverStepKind);
   const ready = coerceToken(record.ready) ?? fallback.ready;
 
+  const sourceIndex =
+    typeof record.sourceIndex === 'number' && Number.isInteger(record.sourceIndex) && record.sourceIndex >= 0
+      ? record.sourceIndex
+      : undefined;
+
   return {
     ...fallback,
     id: asString(record.id) || createDriverId(),
+    ...(sourceIndex !== undefined ? { sourceIndex } : {}),
     description: asString(record.description),
     send: coerceTokens(record.send),
     expect: coerceExpect(record.expect),
@@ -1094,6 +1216,7 @@ function coerceMemoryStructs(value: unknown): DriverMemoryStructDraft[] {
         emptyEquals: asString(record.emptyEquals),
         clearEmpty: asBoolean(record.clearEmpty, false),
         fields: coerceMemoryFields(record.fields),
+        ui: record.ui === undefined ? undefined : parseStructUiRecord(record.ui),
       },
     ];
   });
@@ -1107,6 +1230,16 @@ function coerceMemoryMap(value: unknown): DriverMemoryMapDraft {
     return fallback;
   }
 
+  const specialsRecord = asRecord(record.specials);
+  const specialsLabels = Array.isArray(specialsRecord?.labels)
+    ? specialsRecord.labels.flatMap((label) => {
+        const text = asString(label);
+
+        return text.length > 0 ? [text] : [];
+      })
+    : [];
+  const specialsStart = specialsRecord ? asString(specialsRecord.start) : '';
+
   return {
     version: asString(record.version, fallback.version),
     description: asString(record.description, fallback.description),
@@ -1118,6 +1251,8 @@ function coerceMemoryMap(value: unknown): DriverMemoryMapDraft {
     receiveTone: asString(record.receiveTone, fallback.receiveTone),
     transmitTone: asString(record.transmitTone, fallback.transmitTone),
     extras: asString(record.extras),
+    specials:
+      specialsStart && specialsLabels.length > 0 ? { start: specialsStart, labels: specialsLabels } : undefined,
     groups: record.groups === undefined ? [] : coerceMemoryGroups(record.groups),
     structs: record.structs === undefined ? fallback.structs : coerceMemoryStructs(record.structs),
   };
@@ -1149,7 +1284,7 @@ function coerceChannelSchema(value: unknown): DriverChannelSchemaDraft {
 function coerceDraftRecord(record: Record<string, unknown>): DriverDraft {
   const fallback = createDriverDraft();
 
-  return {
+  const draft: DriverDraft = {
     ...fallback,
     manufacturer: asString(record.manufacturer),
     model: asString(record.model),
@@ -1182,6 +1317,28 @@ function coerceDraftRecord(record: Record<string, unknown>): DriverDraft {
     onErrorReadSteps: coerceSteps(record.onErrorReadSteps),
     onErrorWriteSteps: coerceSteps(record.onErrorWriteSteps),
   };
+
+  const source = copyDriverSource(record.source);
+
+  if (source) {
+    draft.source = source;
+    const storedRefs = asRecord(record.sourceRefs);
+    const refs: NonNullable<DriverDraft['sourceRefs']> = {};
+
+    for (const path of DRIVER_SOURCE_REF_PATHS) {
+      const resolved = copyDriverSource(storedRefs?.[path]);
+
+      if (resolved) {
+        refs[path] = resolved;
+      }
+    }
+
+    if (Object.keys(refs).length > 0) {
+      draft.sourceRefs = refs;
+    }
+  }
+
+  return draft;
 }
 
 /**

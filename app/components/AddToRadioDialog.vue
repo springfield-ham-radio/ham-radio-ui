@@ -60,6 +60,7 @@ const description = computed(() =>
     radioName: selectedTarget.value?.name ?? 'the selected radio',
     sourceCount: props.channels.length,
     slotNumbers: selectedTarget.value?.freeSlotNumbers ?? [],
+    memoryMap: selectedTarget.value?.settingsMemoryMap,
   }),
 );
 
@@ -186,6 +187,7 @@ watch(
       />
       <UButton
         color="primary"
+        class="v4-accent-cta"
         :label="primaryAddLabel"
         :disabled="!canAdd || (hasValidationErrors && validRowCount === 0)"
         :loading="pending"

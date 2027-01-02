@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { tooltip } from '../../app/utils/time-format.ts';
 import { decodeAprsMonitorLine } from '../../app/utils/aprs-decode.ts';
 import { APRS_MAP_EXAMPLE_TEXT } from '../../app/utils/aprs-map-example.ts';
-import { aprsStationCirclePaint, aprsStationLabelLayout, aprsStationLabelPaint } from '../../app/utils/aprs-map.ts';
+import {
+  aprsMapMarkerOutlineColor,
+  aprsStationLabelLayout,
+  aprsStationLabelPaint,
+  aprsStationMarkerSymbolPaint,
+} from '../../app/utils/aprs-map.ts';
 import { createAprsFoldState, foldAprsLine, type AprsStation } from '../../app/utils/aprs-stations.ts';
 import { parseAdifLocationPair } from '../../app/utils/station-log-adif-location.ts';
 import { RadioChannelId } from '@springfield/ham-radio-api';
@@ -25,7 +30,6 @@ import {
   mapRepeaterChannels,
   mapRepeaterFeatures,
   mapRepeaterUnlocatedCount,
-  mapAprsDismissPopupOnBackgroundClick,
   mapAprsFeatures,
   mapAprsHeardStations,
   mapAprsPopupLines,
@@ -601,14 +605,6 @@ function heardStations(text: string, receivedAt = '2026-11-07T18:00:00.000Z'): A
   return state.stations;
 }
 
-describe('mapAprsDismissPopupOnBackgroundClick', () => {
-  it('closes only when a popup is open and the click missed APRS pins', () => {
-    expect(mapAprsDismissPopupOnBackgroundClick(0, 'K5KTF-4')).toBe(true);
-    expect(mapAprsDismissPopupOnBackgroundClick(1, 'K5KTF-4')).toBe(false);
-    expect(mapAprsDismissPopupOnBackgroundClick(0, undefined)).toBe(false);
-  });
-});
-
 describe('mapAprsFeatures', () => {
   it('plots the same positioned stations the APRS map plots, with the decoded comment', () => {
     const stations = heardStations(`${APRS_MAP_EXAMPLE_TEXT}\n`);
@@ -671,12 +667,14 @@ describe('mapAprsFeatures', () => {
   });
 
   it('reuses the APRS map callsign label and marker paint', () => {
-    expect(aprsStationLabelLayout()['text-field']).toEqual(['get', 'callsign']);
+    expect(aprsStationLabelLayout()['text-field']).toEqual(['get', 'label']);
     expect(aprsStationLabelLayout()['text-font']).toEqual(['Noto Sans Bold']);
     expect(aprsStationLabelPaint()['text-color']).toBe('#f8fafc');
-    expect(aprsStationCirclePaint()['circle-stroke-color']).toBe('#ffffff');
-    expect(aprsStationCirclePaint()['circle-color']?.[0]).toBe('case');
-    expect(aprsStationCirclePaint()['circle-color']).toContain('#22c55e');
-    expect(aprsStationCirclePaint()['circle-color']).toContain('#a855f7');
+    expect(aprsMapMarkerOutlineColor(true)).toBe('#ffffff');
+    expect(aprsMapMarkerOutlineColor(false)).toBe('#1f2937');
+    expect(aprsStationMarkerSymbolPaint('#ffffff')['icon-halo-color']).toBe('#ffffff');
+    expect(aprsStationMarkerSymbolPaint('#1f2937')['icon-color']?.[0]).toBe('case');
+    expect(aprsStationMarkerSymbolPaint('#1f2937')['icon-color']).toContain('#22c55e');
+    expect(aprsStationMarkerSymbolPaint('#1f2937')['icon-color']).toContain('#a855f7');
   });
 });

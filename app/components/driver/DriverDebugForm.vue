@@ -74,6 +74,11 @@ function imageStatus(image: Uint8Array | undefined, label: string): string {
   return image ? `${label}: ${image.length} bytes` : `${label}: not read`;
 }
 
+async function applyFinderPort(path: string): Promise<void> {
+  await loadPorts();
+  port.value = path;
+}
+
 async function loadPorts(): Promise<void> {
   loadingPorts.value = true;
   portError.value = '';
@@ -262,6 +267,7 @@ onMounted(() => {
           />
         </UFormField>
         <UButton label="Refresh ports" color="neutral" variant="outline" size="sm" :loading="loadingPorts" @click="loadPorts" />
+        <SerialPortFinderOpenButton mode="picker" size="sm" :disabled="loadingPorts" @port-selected="applyFinderPort" />
       </div>
       <SerialPortProlificHint :path="port" :hardware-by-path="portHardwareByPath" />
       <p v-if="portError" class="text-sm text-error">{{ portError }}</p>

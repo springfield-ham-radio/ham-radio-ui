@@ -239,6 +239,7 @@ export function packetPeerPath(text: string): { path?: Ax25Call[]; error?: strin
 export interface PacketScrollLine {
   at: number;
   text: string;
+  dir: 'tx' | 'rx' | 'status';
 }
 
 const PACKET_SCROLL_CAP = 32_000;
@@ -273,13 +274,13 @@ export function appendPacketScrollLines(
   at: number,
 ): PacketScrollLine[] {
   const next = [...lines];
-  const push = (text: string): void => {
-    next.push({ at, text });
+  const push = (text: string, dir: PacketScrollLine['dir']): void => {
+    next.push({ at, text, dir });
   };
 
   if (sent !== undefined && sent.length > 0) {
     for (const line of splitBodyLines(`${sent.replace(/[\r\n]+$/u, '')}\n`)) {
-      push(line);
+      push(line, 'tx');
     }
   }
 
@@ -289,10 +290,10 @@ export function appendPacketScrollLines(
       const body = text.endsWith('\n') ? text : `${text}\n`;
 
       for (const line of splitBodyLines(body)) {
-        push(line);
+        push(line, 'rx');
       }
     } else if (notice.text.length > 0) {
-      push(`[${notice.text}]`);
+      push(`[${notice.text}]`, 'status');
     }
   }
 

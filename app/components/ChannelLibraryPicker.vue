@@ -110,6 +110,7 @@ const modalDescription = computed(() => {
     radioName: props.radioName,
     sourceCount: selectedIds.value.length,
     slotNumbers: props.freeSlotNumbers,
+    memoryMap: props.validationRadio?.memoryMap,
   });
 });
 const confirmLabel = computed(() => {
@@ -284,6 +285,7 @@ function chooseAndConfirm(channel: SavedChannel): void {
             size="xs"
             color="neutral"
             :variant="fitsThisRadio ? 'soft' : 'outline'"
+            :class="fitsThisRadio ? 'v4-fit-filter-active' : ''"
             label="Fits this radio"
             :aria-pressed="fitsThisRadio"
             @click="fitsThisRadio = !fitsThisRadio"
@@ -369,7 +371,13 @@ function chooseAndConfirm(channel: SavedChannel): void {
 
     <template #footer="{ close }">
       <UButton color="neutral" variant="outline" label="Cancel" @click="close" />
-      <UButton color="primary" :label="confirmLabel" :disabled="!canConfirm" @click="confirmSelection" />
+      <UButton
+        color="primary"
+        class="v4-accent-cta"
+        :label="confirmLabel"
+        :disabled="!canConfirm"
+        @click="confirmSelection"
+      />
     </template>
   </UModal>
 </template>

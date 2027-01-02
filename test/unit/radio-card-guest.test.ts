@@ -58,6 +58,9 @@ function saveRadioButton(wrapper: ReturnType<typeof mountCard>) {
 
 describe('RadioCard guest header', () => {
   beforeEach(() => {
+    vi.stubGlobal('useRadioBoard', () => ({
+      moveCardInSidebarOrder: vi.fn(),
+    }));
     memoryUnsaved = ref(false);
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);

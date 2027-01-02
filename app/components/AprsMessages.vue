@@ -10,6 +10,13 @@ import {
   aprsOwnCallsignBlock,
   callsignError,
 } from '~/utils/aprs-message';
+import {
+  aprsMessageRetryBadgeLabel,
+  aprsMessageSendShortcut,
+  aprsMessageSendShortcutLabel,
+} from '~/utils/aprs-message-shortcut';
+import { macKeyboardUi } from '~/utils/runtime-platform';
+import { useCallsignNames } from '~/composables/useCallsignNames';
 
 const props = defineProps<{
   cardId?: string;
@@ -18,6 +25,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'focus-mine': [];
+  count: [count: number];
 }>();
 
 const route = useRoute();
@@ -26,6 +34,7 @@ const landingFixture = computed(() => landingFixtureEnabled(import.meta.dev, rou
 const example = computed(() => import.meta.dev && (route.query.fixture === 'aprs-messages' || route.query.fixture === 'aprs-host-trace'));
 const landingAprsMessagesReady = useState('landing-aprs-messages-ready', () => false);
 const host = useAprsHost();
+const { settings: callsignSettings, entryFor, requestVisible } = useCallsignNames();
 const { send, cancel } = host;
 const snapshot = computed(() => (props.cardId ? host.snapshots.value[props.cardId] : undefined));
 
@@ -130,6 +139,23 @@ function onBack(): void {
 }
 
 watch(
+  conversations,
+  (rows) => {
+    emit('count', rows.length);
+    requestVisible(rows.map((row) => row.callsign));
+  },
+  { immediate: true },
+);
+
+function conversationName(call: string): string | undefined {
+  if (!callsignSettings.value.enabled) {
+    return undefined;
+  }
+
+  return entryFor(call)?.name?.trim();
+}
+
+watch(
   () => [landingFixture.value, conversations.value.length, drafting.value, selectedCall.value] as const,
   () => {
     if (!landingFixture.value) {
@@ -163,23 +189,56 @@ watch(
   { immediate: true },
 );
 
-async function onSend(): Promise<void> {
-  if (!props.cardId || sendBlocked.value) {
-    return;
+const retryBadge = computed(() =>
+  aprsMessageRetryBadgeLabel(APRS_MESSAGE_ATTEMPTS, APRS_MESSAGE_RETRY_MS / 1000),
+);
+
+const sendShortcutLabel = computed(() => aprsMessageSendShortcutLabel(macKeyboardUi()));
+const sending = ref(false);
+const toast = useToast();
+
+function onComposerKeydown(event: KeyboardEvent): void {
+  if (aprsMessageSendShortcut(event)) {
+    void onSend();
   }
-
-  const message = await send(props.cardId, {
-    mine: props.mine,
-    to: selectedCall.value ?? '',
-    text: text.value,
-  });
-
-  if (!message) {
-    return;
-  }
-
-  openCall(message.other);
 }
+
+async function onSend(): Promise<void> {
+  if (!props.cardId || sendBlocked.value || sending.value || text.value.trim().length === 0) {
+    return;
+  }
+
+  sending.value = true;
+
+  try {
+    const message = await send(props.cardId, {
+      mine: props.mine,
+      to: selectedCall.value ?? '',
+      text: text.value,
+    });
+
+    if (!message) {
+      return;
+    }
+
+    if (message.status !== 'blocked') {
+      text.value = '';
+    }
+
+    openCall(message.other);
+  } catch (cause) {
+    toast.add({
+      title: 'APRS message not sent',
+      description: cause instanceof Error ? cause.message : String(cause),
+      color: 'error',
+      icon: 'i-lucide-circle-alert',
+    });
+  } finally {
+    sending.value = false;
+  }
+}
+
+defineExpose({ openCall });
 
 function onCancel(key: string): void {
   if (!props.cardId) {
@@ -224,7 +283,10 @@ function onCancel(key: string): void {
               @click="openCall(row.callsign)"
             >
               <span class="flex items-baseline justify-between gap-2">
-                <span class="truncate font-mono text-sm text-highlighted">{{ row.callsign }}</span>
+                <span class="min-w-0 truncate text-sm">
+                  <span class="font-mono text-highlighted">{{ row.callsign }}</span>
+                  <span v-if="conversationName(row.callsign)" class="text-muted"> · {{ conversationName(row.callsign) }}</span>
+                </span>
                 <TimeText class="shrink-0 text-xs text-muted" variant="time" :value="row.latest.at" />
               </span>
               <span class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
@@ -247,7 +309,10 @@ function onCancel(key: string): void {
         >
           <div class="flex items-center gap-2">
             <UButton v-if="selectedCall" size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" label="Back" @click="onBack" />
-            <p class="min-w-0 truncate font-mono text-sm text-highlighted">{{ selectedCall ?? 'No callsign selected' }}</p>
+            <p class="min-w-0 truncate text-sm">
+              <span class="font-mono text-highlighted">{{ selectedCall ?? 'No callsign selected' }}</span>
+              <span v-if="selectedCall && conversationName(selectedCall)" class="text-muted"> · {{ conversationName(selectedCall) }}</span>
+            </p>
           </div>
           <div class="flex min-h-24 flex-1 flex-col gap-2 overflow-auto pb-6">
             <p v-if="!selectedCall" class="text-sm text-muted">Choose a callsign. That does not send.</p>
@@ -286,13 +351,18 @@ function onCancel(key: string): void {
 
           <div v-if="selectedCall" class="grid gap-2 border-t border-default pt-3">
             <UFormField label="Message" :description="`${text.length}/${APRS_MESSAGE_TEXT_MAX}`">
-              <UTextarea v-model="text" class="w-full" :rows="2" :maxlength="APRS_MESSAGE_TEXT_MAX" placeholder="Message text" />
+              <UTextarea
+                v-model="text"
+                class="w-full"
+                :rows="2"
+                :maxlength="APRS_MESSAGE_TEXT_MAX"
+                placeholder="Message text"
+                @keydown="onComposerKeydown"
+              />
             </UFormField>
             <div class="flex items-center justify-between gap-2">
-              <p class="text-xs text-muted">
-                Send writes this message. Up to {{ APRS_MESSAGE_ATTEMPTS }} tries, {{ APRS_MESSAGE_RETRY_MS / 1000 }} seconds apart, after an AX.25 UI frame.
-                Cancel or Disconnect stops it. From {{ mine || 'the callsign above' }}.
-              </p>
+              <RadioStatusPill kind="neutral" :label="retryBadge" />
+              <span class="text-xs text-muted">{{ sendShortcutLabel }}</span>
               <div class="flex shrink-0 items-center gap-2">
                 <button
                   v-if="sendBlocked"
@@ -307,7 +377,8 @@ function onCancel(key: string): void {
                   color="primary"
                   icon="i-lucide-send"
                   label="Send"
-                  :disabled="!cardId || !!sendBlocked"
+                  :loading="sending"
+                  :disabled="!cardId || !!sendBlocked || text.trim().length === 0"
                   :aria-describedby="sendBlockId"
                   @click="onSend"
                 />

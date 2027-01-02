@@ -20,7 +20,9 @@ import {
   formatStationAntennaLogLabel,
   formatAntennaBands,
   formatHeadingDeg,
+  formatStationCompactSelectLabel,
   formatStationLocation,
+  formatStationSummary,
   HOME_STATION_ID,
   parseStationAntennaStore,
   antennasOnRadio,
@@ -848,5 +850,16 @@ describe('radio stations', () => {
     expect(formatStationLocation({ latitude: 0, longitude: -94.5 })).toMatch(/0° 00' 00.00" N/);
     expect(formatStationLocation({ latitude: 0, longitude: 0 })).toBe('Location not set');
     expect(formatStationLocation({ gridsquare: 'FN42', latitude: 0, longitude: 0 })).toBe('FN42');
+  });
+
+  it('uses a compact nickname and grid label for distance-from selects', () => {
+    const station = createRadioStation(
+      { nickname: 'Home', gridsquare: 'EM10CN', locationSource: 'grid' },
+      { id: HOME_STATION_ID, now: 1 },
+    );
+
+    expect(formatStationCompactSelectLabel(station)).toBe('Home · EM10CN');
+    expect(formatStationSummary(station)).toContain('EM10CN');
+    expect(formatStationSummary(station)).toMatch(/°/);
   });
 });

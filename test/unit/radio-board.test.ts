@@ -38,41 +38,70 @@ function sliceFunction(source: string, signature: string): string {
 }
 
 describe('radio board', () => {
-  it('should fall back to tabs when storage is empty, invalid, or the old stacked layout', () => {
-    expect(parseRadioBoardSettings(null)).toEqual({ layout: 'tabs', openIds: [], focusedId: undefined });
-    expect(parseRadioBoardSettings('{')).toEqual({ layout: 'tabs', openIds: [], focusedId: undefined });
-    expect(parseRadioBoardSettings('[]')).toEqual({ layout: 'tabs', openIds: [], focusedId: undefined });
+  const emptyBoard = {
+    arrangement: 'columns' as const,
+    openIds: [],
+    focusedId: undefined,
+    hiddenIds: [],
+    soloRestoreIds: null,
+  };
+
+  it('should fall back to columns when storage is empty, invalid, or the old stacked layout', () => {
+    expect(parseRadioBoardSettings(null)).toEqual(emptyBoard);
+    expect(parseRadioBoardSettings('{')).toEqual(emptyBoard);
+    expect(parseRadioBoardSettings('[]')).toEqual(emptyBoard);
     expect(parseRadioBoardSettings(JSON.stringify({ layout: 'stack', openIds: ['base'] }))).toEqual({
-      layout: 'tabs',
+      ...emptyBoard,
       openIds: ['base'],
-      focusedId: undefined,
     });
   });
 
-  it('should keep tile layout and unique open ids', () => {
+  it('should migrate split panes to hidden ids and unique open ids', () => {
     expect(
       parseRadioBoardSettings(
         JSON.stringify({
-          layout: 'tile',
-          openIds: ['base', ' ', 'mobile', 'base', 3],
+          layout: 'split',
+          openIds: ['base', ' ', 'mobile', 'base', 'other', 3],
+          splitLeftId: 'base',
+          splitRightId: 'mobile',
         }),
       ),
     ).toEqual({
-      layout: 'tile',
-      openIds: ['base', 'mobile'],
-      focusedId: undefined,
+      ...emptyBoard,
+      openIds: ['base', 'mobile', 'other'],
+      hiddenIds: ['other'],
     });
   });
 
   it('should round-trip board settings', () => {
-    const settings = { layout: 'tile' as const, openIds: ['mobile', 'base'], focusedId: 'mobile' };
+    const settings = {
+      arrangement: 'grid' as const,
+      openIds: ['mobile', 'base'],
+      focusedId: 'mobile',
+      hiddenIds: ['base'],
+      soloRestoreIds: ['mobile'],
+    };
 
     expect(parseRadioBoardSettings(serializeRadioBoardSettings(settings))).toEqual(settings);
   });
 
+  it('persists solo restore when soloed from all-visible panes', () => {
+    const settings = {
+      arrangement: 'columns' as const,
+      openIds: ['a', 'b'],
+      focusedId: 'a',
+      hiddenIds: ['b'],
+      soloRestoreIds: [] as string[],
+    };
+
+    const raw = serializeRadioBoardSettings(settings);
+    expect(raw).toContain('"soloRestoreIds":[]');
+    expect(parseRadioBoardSettings(raw)).toEqual(settings);
+  });
+
   it('restores the last focused radio after restart', () => {
     const stored = parseRadioBoardSettings(
-      JSON.stringify({ layout: 'tabs', openIds: ['uv5r', 'thd74'], focusedId: 'thd74' }),
+      JSON.stringify({ arrangement: 'columns', openIds: ['uv5r', 'thd74'], focusedId: 'thd74', hiddenIds: [] }),
     );
     const open = reconcileOpenRadioIds(stored.openIds, ['uv5r', 'thd74']);
     const cards = hydratedBoardCards([], open);
@@ -82,12 +111,12 @@ describe('radio board', () => {
 
   it('falls back to the first open radio when the saved focus was deleted', () => {
     const stored = parseRadioBoardSettings(
-      JSON.stringify({ layout: 'tabs', openIds: ['uv5r', 'gone'], focusedId: 'gone' }),
+      JSON.stringify({ arrangement: 'columns', openIds: ['uv5r', 'gone'], focusedId: 'gone', hiddenIds: [] }),
     );
     const open = reconcileOpenRadioIds(stored.openIds, ['uv5r']);
     const cards = hydratedBoardCards([], open);
 
-    expect(focusedCardAfterHydrate(stored.focusedId, cards)).toBe('uv5r');
+    expect(focusedCardAfterHydrate(stored.focusedId, cards, stored.hiddenIds)).toBe('uv5r');
   });
 
   it('focuses the only configured radio when nothing was saved', () => {
@@ -152,11 +181,11 @@ describe('radio board', () => {
 
     expect(board).toMatch(/<AppPage[^>]*page="radio"/);
     expect(board).toContain('body="fill"');
-    expect(board).toContain(':scrolled="!tabbed && scrolled"');
+    expect(board).toContain(':scrolled="scrolled"');
     expect(board).not.toContain('<AppPageHeader');
-    expect(board).toContain('radioPageStatusLine');
-    expect(board).toContain(':ui="pageNavPillsUi"');
-    expect(board).toContain('<ContentToolbar');
+    expect(board).toContain('#breadcrumb');
+    expect(board).not.toContain('radio-open-pills-toolbar');
+    expect(board).not.toContain('<ContentToolbar');
     expect(board).not.toContain('#nav');
     expect(board).toContain('RADIO_PAGE_HELP');
     expect(board).toContain(':help="RADIO_PAGE_HELP"');
@@ -197,15 +226,16 @@ describe('RadioBoard Save radio wiring', () => {
     expect(board).toContain('promoteGuestCard(');
     expect(board).toContain('addSavedRadio(draft, stationAntennaIds, { id })');
     expect(board).toContain('@save-radio');
-    expect(board).toContain(':guest="cardById(radio.id)?.guest !== undefined"');
+    expect(board).toContain('RadioBoardWorkspace');
+    expect(workspace).toContain('guest');
     expect(board).toContain('lock-model');
     expect(card).not.toContain('Not saved');
     expect(card).toContain('label="Save radio"');
     expect(card).toContain('size="md"');
     expect(card).toContain('color="primary"');
     expect(card).toContain('variant="solid"');
-    expect(card).toContain('class="flex min-w-0 flex-1 items-center gap-3"');
-    expect(card).toMatch(/<div class="min-w-0">\s*\n\s*<p class="truncate text-sm font-medium/);
+    expect(card).toContain('class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden"');
+    expect(card).toMatch(/<div class="min-w-0">\s*\n\s*<p class="truncate text-sm font-semibold/);
 
     const guestSave = sliceFunction(board, 'function onGuestRadioSave');
     expect(guestSave).toContain('promoteGuestCard(id)');

@@ -20,6 +20,7 @@ import {
   type PacketMonitorRow,
   type PacketTypeFilter,
 } from '~/utils/packet-monitor';
+import type { PacketMonitorChipFilter } from '~/utils/packet-monitor-ui';
 import { packetLinkBlockReason } from '~/utils/packet-port';
 import {
   applyPacketRadioIdentityMigration,
@@ -56,6 +57,7 @@ export interface PacketCardState {
   heldCount: number;
   filterCall: string;
   filterType: PacketTypeFilter;
+  filterChip: PacketMonitorChipFilter;
   settings: PacketSettings;
   phase: PacketLinkPhase | 'none';
   peer?: string;
@@ -76,6 +78,7 @@ interface Runtime {
   scrollbackLines: PacketScrollLine[];
   filterCall: string;
   filterType: PacketTypeFilter;
+  filterChip: PacketMonitorChipFilter;
   error?: string;
   sessionId?: string;
   me?: Ax25Call;
@@ -194,6 +197,7 @@ export function usePacket() {
       scrollbackLines: [],
       filterCall: '',
       filterType: 'all',
+      filterChip: 'all',
       writing: false,
       queue: [],
     };
@@ -215,11 +219,12 @@ export function usePacket() {
       ...states.value,
       [cardId]: {
         rows: runtime.monitor.rows,
-        visible: filterPacketRows(runtime.monitor.rows, runtime.filterCall, runtime.filterType),
+        visible: filterPacketRows(runtime.monitor.rows, runtime.filterCall, runtime.filterType, runtime.filterChip),
         paused: runtime.monitor.paused,
         heldCount: runtime.monitor.held.length,
         filterCall: runtime.filterCall,
         filterType: runtime.filterType,
+        filterChip: runtime.filterChip,
         settings: runtime.settings,
         phase: activePhase(runtime),
         peer: live?.peer,
@@ -272,6 +277,10 @@ export function usePacket() {
         }
 
         const reason = await host.writeKissData(cardId, next);
+
+        if (!reason) {
+          runtime.monitor = pushPacketMonitor(runtime.monitor, next, Date.now(), runtime.settings.modulo, 'tx');
+        }
 
         if (reason) {
           runtime.error = reason;
@@ -600,6 +609,12 @@ export function usePacket() {
     publish(cardId);
   }
 
+  function setMonitorChip(cardId: string, chip: PacketMonitorChipFilter): void {
+    const runtime = runtimeFor(cardId);
+    runtime.filterChip = chip;
+    publish(cardId);
+  }
+
   function togglePause(cardId: string): void {
     const runtime = runtimeFor(cardId);
     runtime.monitor = pausePacketMonitor(runtime.monitor);
@@ -620,7 +635,7 @@ export function usePacket() {
     }
 
     return formatPacketCopy(
-      filterPacketRows(runtime.monitor.rows, runtime.filterCall, runtime.filterType),
+      filterPacketRows(runtime.monitor.rows, runtime.filterCall, runtime.filterType, runtime.filterChip),
       timeDisplay.value,
     );
   }
@@ -710,6 +725,7 @@ export function usePacket() {
     disconnectLink,
     sendLine,
     setFilter,
+    setMonitorChip,
     togglePause,
     clearMonitor,
     copyText,

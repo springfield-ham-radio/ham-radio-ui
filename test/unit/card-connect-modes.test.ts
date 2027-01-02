@@ -3,6 +3,8 @@ import {
   cardConnectActionLabel,
   cardConnectModesForRadio,
   cardConnectUsesModeMenu,
+  cardSessionAction,
+  cardSessionPortsShared,
   cardSessionSwitchLabel,
   cardSessionSwitchTargetLabel,
   cardSessionTabConnectable,
@@ -75,6 +77,95 @@ describe('cardConnectUsesModeMenu', () => {
   });
 });
 
+describe('cardSessionPortsShared', () => {
+  it('should be true when APRS and CAT paths match', () => {
+    expect(
+      cardSessionPortsShared({
+        aprsPath: '/dev/ttyUSB0',
+        catSavedPort: '/dev/ttyUSB0',
+        catBoundPort: undefined,
+      }),
+    ).toBe(true);
+  });
+
+  it('should be false when ports differ', () => {
+    expect(
+      cardSessionPortsShared({
+        aprsPath: '/dev/ttyUSB1',
+        catSavedPort: '/dev/ttyUSB0',
+        catBoundPort: '/dev/ttyUSB0',
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('cardSessionAction', () => {
+  const modes = ['cat', 'aprs', 'packet', 'monitor'] as const;
+
+  it('should offer a disconnect menu on shared live ports with switch', () => {
+    const action = cardSessionAction({
+      menuCapture: false,
+      shared: true,
+      workspaceTab: 'aprs',
+      modes,
+      catLive: false,
+      aprsLive: true,
+      catSupported: true,
+      aprsSupported: true,
+      switchLabel: 'Switch to CAT',
+    });
+
+    expect(action?.kind).toBe('disconnect-menu');
+    expect(action?.items?.map((item) => item.label)).toEqual(['Switch to CAT', 'Disconnect']);
+  });
+
+  it('should disconnect only the active session on a separate-port session tab', () => {
+    const action = cardSessionAction({
+      menuCapture: false,
+      shared: false,
+      workspaceTab: 'cat',
+      modes,
+      catLive: true,
+      aprsLive: true,
+      catSupported: true,
+      aprsSupported: true,
+    });
+
+    expect(action).toEqual(expect.objectContaining({ kind: 'disconnect', label: 'Disconnect' }));
+  });
+
+  it('should expose a dual disconnect menu off session tabs when both ports are live', () => {
+    const action = cardSessionAction({
+      menuCapture: false,
+      shared: false,
+      workspaceTab: 'channels',
+      modes,
+      catLive: true,
+      aprsLive: true,
+      catSupported: true,
+      aprsSupported: true,
+    });
+
+    expect(action?.kind).toBe('disconnect-menu');
+    expect(action?.items?.map((item) => item.label)).toContain('Disconnect both');
+  });
+
+  it('should use a primary Connect on offline session tabs', () => {
+    const action = cardSessionAction({
+      menuCapture: false,
+      shared: false,
+      workspaceTab: 'aprs',
+      modes,
+      catLive: false,
+      aprsLive: false,
+      catSupported: true,
+      aprsSupported: true,
+    });
+
+    expect(action).toEqual(expect.objectContaining({ kind: 'connect', label: 'Connect' }));
+  });
+});
+
 describe('cardSessionSwitchLabel', () => {
   it('should name Monitor when switching from CAT with Monitor only selected on APRS', () => {
     expect(
@@ -89,5 +180,14 @@ describe('cardSessionSwitchLabel', () => {
 
   it('should name CAT when switching from an APRS hold on the CAT tab', () => {
     expect(cardSessionSwitchLabel({ liveMode: 'aprs', workspaceTab: 'cat' })).toBe('Switch to CAT');
+  });
+
+  it('should hide switch when live mode matches the tab', () => {
+    expect(
+      cardSessionSwitchLabel({
+        liveMode: 'aprs',
+        workspaceTab: 'aprs',
+      }),
+    ).toBeUndefined();
   });
 });

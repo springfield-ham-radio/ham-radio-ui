@@ -1,4 +1,49 @@
+import { getRadioCatalogRecord } from '~/utils/radio-catalog-db';
+import { parseModuleInstallPath } from '~/utils/radio-module-install';
 import { saveJsonFileWithPicker, isTauriRuntime } from '~/utils/radio-memory-file-io';
+
+/**
+ * The installed config file for a catalog model, as written: `$ref`s and `metadata` unchanged.
+ * The catalog keeps a hydrated copy with refs inlined and runtime metadata, which must not be exported.
+ * Undefined outside the desktop app or when the file cannot be found.
+ */
+export async function readInstalledDriverJson(modelId: string): Promise<Record<string, unknown> | undefined> {
+  if (!isTauriRuntime()) {
+    return undefined;
+  }
+
+  const sourcePath = (await getRadioCatalogRecord(modelId))?.sourcePath;
+
+  if (!sourcePath) {
+    return undefined;
+  }
+
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const module = parseModuleInstallPath(sourcePath);
+    const paths = module
+      ? await invoke<string[]>('list_installed_radio_module_configs', module)
+      : sourcePath.toLowerCase().endsWith('.json')
+        ? [sourcePath]
+        : [];
+
+    for (const path of paths) {
+      const parsed: unknown = JSON.parse(await invoke<string>('load_text_file', { path }));
+
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+        const id = (parsed as { id?: { model?: unknown } }).id;
+
+        if (id && String(id.model) === modelId) {
+          return parsed as Record<string, unknown>;
+        }
+      }
+    }
+
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Open a driver JSON file without touching the radio-memory file handle.

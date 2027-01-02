@@ -8,10 +8,17 @@ import {
   formatMemoryMapFieldValue,
   type RadioMemoryMapUiField,
 } from '@springfield/ham-radio-utils';
-import { insertNodeAt, removeNode, useSortable } from '@vueuse/integrations/useSortable';
 import { h, resolveComponent } from 'vue';
 import { channelRowsFromProgram, type ChannelRow } from '~/composables/useRadio';
-import { radioCardIdKey } from '~/composables/radio-card-context';
+import {
+  radioCardIdKey,
+  radioChannelFilterActiveKey,
+  radioChannelTableRootKey,
+} from '~/composables/radio-card-context';
+import { useChannelDropPaneFeedback } from '~/composables/useChannelDropPaneFeedback';
+import { useChannelDropIndicatorLayout } from '~/composables/useChannelDropIndicatorLayout';
+import { syncChannelRowSlotAttributes } from '~/utils/channel-drag';
+import { workspaceUsesHorizontalColumnScroll } from '~/utils/radio-board-workspace';
 import { IMPORT_EXPORT_IDS } from '~/importExport/ids';
 import { useImportExportRunner } from '~/importExport/runner';
 import { extraChannelTableFields } from '~/utils/channel-table';
@@ -26,6 +33,13 @@ import {
   programLibraryChannelsIntoSlots,
 } from '~/utils/channel-edit';
 import { matchesRadioMemorySearch } from '~/utils/radio-memory-search';
+import { memoryMapChannelDisplayLabel } from '~/utils/ham-radio-utils-shim';
+import {
+  applyZoneFilterToRows,
+  ZONE_FILTER_ALL,
+  zoneFilterSelectItems,
+  type ZoneFilterValue,
+} from '~/utils/radio-zone-filter';
 import { copyTargetsExcludingCard, portableChannelsFromMemory } from '~/utils/radio-channel-copy';
 import { isSpecialChannelIndex } from '@springfield/ham-radio-utils';
 import {
@@ -39,7 +53,8 @@ import {
   channelSchemaFromSettingsSchema,
   type ChannelValidationRadio,
 } from '~/utils/channel-validation';
-import { channelTableTbodyFromRoot } from '~/utils/channel-table-sortable';
+import { useRadioWorkspaceChannelDrag } from '~/composables/useRadioWorkspaceChannelDrag';
+import { useChannelDragState } from '~/composables/useChannelDrag';
 import { serialDebugPacketsWhenActive } from '~/utils/serial-debug-packets';
 import { privilegeValue } from '~/utils/license-people';
 import {
@@ -61,11 +76,16 @@ import { radioSupportsLiveCat } from '~/utils/cat-capability';
 import { aprsReceiveProfile } from '~/utils/aprs-capability';
 import {
   healLegacyWorkspaceActiveTab,
+  isLandingWorkspaceDeepLink,
   LEGACY_HEX_WORKSPACE_TAB,
+  nextWorkspaceActiveTabForVisibleItems,
+  normalizeWorkspaceQueryTab,
   radioWorkspaceTabs,
 } from '~/utils/radio-workspace-tabs';
+import { landingFixtureEnabled } from '~/utils/landing-fixture-guard';
 import { openCardDebugCatKey } from '~/composables/radio-card-debug-view';
 import { useRadioWorkspaceTab } from '~/composables/useRadioWorkspaceTab';
+import { useRadioWorkspaceChannelFilter } from '~/composables/useRadioWorkspaceChannelFilter';
 import { cardDebugSubTabs } from '~/utils/debug-sub-tabs';
 import { healRadioTabModel } from '~/utils/radio-tab-header';
 import {
@@ -75,12 +95,25 @@ import {
   summarizePendingChanges,
   type PendingChannelDiff,
 } from '~/utils/radio-pending-diff';
+import { memoryFileDisplayName } from '~/utils/radio-memory-file';
+import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+import { runtimePlatform } from '~/utils/runtime-platform';
+import {
+  channelFilterActive as isChannelFilterActive,
+  channelFilterSummary as formatChannelFilterSummary,
+  channelTableEmptyMessage,
+  filterChannelTableRows,
+  memoryRedoTooltipText,
+  memoryUndoTooltipText,
+  shouldResetWarningsOnlyFilter,
+} from '~/utils/radio-workspace-channels-toolbar';
 
 const UCheckbox = resolveComponent('UCheckbox');
 
 const injectedCardId = inject(radioCardIdKey);
 const { setRadioWorkspaceTab, radioWorkspaceTabFor } = useRadioWorkspaceTab();
-const { focusedCardId } = useRadioBoard();
+const { setChannelFilterActiveForCard, channelFilterActiveForCard } = useRadioWorkspaceChannelFilter();
+const { focusedCardId, arrangement, visibleCount, cards } = useRadioBoard();
 const landingHeroOpenEditorChannel = useState<number | undefined>(
   'landing-hero-open-editor-channel',
   () => undefined,
@@ -93,6 +126,7 @@ const {
   channels,
   configurations,
   memory,
+  memoryFilePath,
   program,
   settingsMemoryMap,
   activeRadioId,
@@ -101,7 +135,10 @@ const {
   updateChannel,
   addChannel,
   addChannels,
+  commitProgramChannels,
+  programChannelsForCard,
   addTargets,
+  transferInFlightForCard,
   reorderChannels,
   moveChannel,
   moveChannels,
@@ -122,8 +159,8 @@ const {
   menuCaptureActive,
   firmwareWarnReadOnly,
   firmwareWarnReadOnlyMessage,
+  loadedProgram,
 } = useRadio();
-const { cards } = useRadioBoard();
 const { radioById } = useSavedRadios();
 const {
   privilegeGroups,
@@ -152,9 +189,35 @@ interface DisplayChannelRow extends ChannelRow {
   changedColumnIds: string[];
   /** Filled in the baseline and empty in the editor. Shown so a clear or move-out stays visible. */
   baselineOnly: boolean;
+  zoneLabel?: string;
+  memorySlotLabel?: string;
 }
 
-const PLAIN_CHANNEL_COLUMNS = new Set(['drag', 'select', 'privilege', 'pending', 'actions']);
+const PLAIN_CHANNEL_COLUMNS = new Set(['drag', 'select', 'privilege', 'pending', 'actions', 'zone', 'memorySlot']);
+
+const channelDisplayOffset = computed(
+  () => settingsMemoryMap.value?.channelBindings?.displayNumberOffset ?? 0,
+);
+
+function formatChannelSlotDisplay(index: number): string {
+  return memoryMapChannelDisplayLabel(settingsMemoryMap.value, index);
+}
+
+function parseDisplaySlotInput(text: string): number | undefined {
+  const trimmed = text.trim();
+
+  if (!trimmed) {
+    return undefined;
+  }
+
+  const parsed = Number(trimmed);
+
+  if (!Number.isInteger(parsed)) {
+    return undefined;
+  }
+
+  return parsed - channelDisplayOffset.value;
+}
 
 function modelSupportsCat(model: string | undefined): boolean {
   if (!model) {
@@ -210,8 +273,23 @@ const router = useRouter();
 const activeTab = shallowRef('channels');
 const cardDebugPill = ref('serial');
 
-if (import.meta.dev && route.query.fixture === 'packet') {
+if (
+  import.meta.dev
+  && (route.query.fixture === 'packet' || (landingFixtureEnabled(import.meta.dev, route.query.fixture) && route.query.tab === 'packet'))
+) {
   activeTab.value = 'packet';
+} else if (
+  import.meta.dev
+  && landingFixtureEnabled(import.meta.dev, route.query.fixture)
+  && route.query.tab === 'aprs'
+) {
+  activeTab.value = 'aprs';
+} else if (
+  import.meta.dev
+  && landingFixtureEnabled(import.meta.dev, route.query.fixture)
+  && route.query.tab === 'cat'
+) {
+  activeTab.value = 'cat';
 } else if (injectedCardId?.value) {
   const savedTab = radioWorkspaceTabFor(injectedCardId.value);
 
@@ -264,25 +342,22 @@ watch(
   () => items.value.map((item) => item.value),
   (visible) => {
     const current = activeTab.value;
+    const landingDeepLink = isLandingWorkspaceDeepLink(
+      landingFixtureEnabled(import.meta.dev, route.query.fixture),
+      route.path,
+      route.query.tab,
+      current,
+    );
+    const next = nextWorkspaceActiveTabForVisibleItems(visible, current, {
+      legacyHexTab: LEGACY_HEX_WORKSPACE_TAB,
+      keepCurrentWhileLandingDeepLink: landingDeepLink,
+    });
 
-    if (current === LEGACY_HEX_WORKSPACE_TAB || current === 'debug') {
-      if (visible.includes('debug')) {
-        activeTab.value = 'debug';
-
-        if (current === LEGACY_HEX_WORKSPACE_TAB) {
-          cardDebugPill.value = LEGACY_HEX_WORKSPACE_TAB;
-        }
-
-        return;
-      }
-
-      activeTab.value = 'channels';
-      return;
+    if (next === 'debug' && current === LEGACY_HEX_WORKSPACE_TAB) {
+      cardDebugPill.value = LEGACY_HEX_WORKSPACE_TAB;
     }
 
-    if (!visible.some((value) => value === current)) {
-      activeTab.value = 'channels';
-    }
+    activeTab.value = next;
   },
 );
 
@@ -313,6 +388,12 @@ function replaceCatQuery(showCat: boolean): void {
 }
 
 watch(activeTab, (tab) => {
+  const cardId = injectedCardId?.value;
+
+  if (cardId) {
+    setRadioWorkspaceTab(cardId, tab);
+  }
+
   if (!supportsCat.value) {
     return;
   }
@@ -335,7 +416,34 @@ watch(
       activeTab.value = 'aprs';
     }
 
+    if (route.path === '/' && supportsAprs.value && tab === 'packet' && activeTab.value !== 'packet') {
+      activeTab.value = 'packet';
+    }
+
+    if (import.meta.dev && route.query.fixture === 'driver-codec' && tab === 'driver' && activeTab.value !== 'driver') {
+      activeTab.value = 'driver';
+    }
+
+    if (
+      route.path === '/' &&
+      landingFixtureEnabled(import.meta.dev, route.query.fixture) &&
+      tab === 'aprs' &&
+      supportsAprs.value &&
+      activeTab.value !== 'aprs'
+    ) {
+      activeTab.value = 'aprs';
+    }
+
     if (!supported) {
+      if (
+        landingFixtureEnabled(import.meta.dev, route.query.fixture) &&
+        route.path === '/' &&
+        normalizeWorkspaceQueryTab(tab) === 'cat'
+      ) {
+        activeTab.value = 'cat';
+        return;
+      }
+
       if (activeTab.value === 'cat') {
         activeTab.value = 'channels';
       }
@@ -429,9 +537,20 @@ const pendingChangeSummary = computed(() => {
  * The shared indicator measures the active tab once and can stay under APRS
  * after Packet becomes active. The active trigger draws the underline instead.
  */
+const memoryFileLabel = computed(() => {
+  const path = memoryFilePath.value;
+
+  if (!path) {
+    return undefined;
+  }
+
+  return memoryFileDisplayName(path);
+});
+
 const workspaceTabUi = {
-  list: 'w-full shrink-0 items-center gap-0.5 border-b border-default px-4',
-  trigger: "grow-0 px-3 data-[state=inactive]:text-muted data-[state=active]:text-primary data-[state=active]:after:pointer-events-none data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-primary data-[state=active]:after:content-['']",
+  list: 'v4-workspace-bar w-full shrink-0 items-center gap-0.5 border-b border-default px-2',
+  trigger:
+    "v4-workspace-tab grow-0 px-3 data-[state=inactive]:text-[var(--v4-muted)] data-[state=active]:text-[var(--v4-accent-tab)] data-[state=active]:after:pointer-events-none data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-[var(--v4-accent-tab)] data-[state=active]:after:content-['']",
   leadingIcon: 'text-current',
   indicator: 'hidden',
   content: 'flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none px-4',
@@ -467,6 +586,12 @@ function toDisplayChannel(
 
   return {
     ...channel,
+    ...(channelDisplayOffset.value > 0
+      ? {
+          slotLabel: formatChannelSlotDisplay(channel.channelNumber),
+          memorySlotLabel: formatChannelSlotDisplay(channel.channelNumber),
+        }
+      : {}),
     privilegeWarning: baselineOnly
       ? undefined
       : getTransmitPrivilegeWarning(channel.transmitFrequencyHz, radioPrivilege.value),
@@ -528,26 +653,90 @@ const tableSlotKey = computed(() =>
 );
 
 const channelSearch = shallowRef('');
-const channelSearchActive = computed(() => channelSearch.value.trim().length > 0);
-const filteredTableChannels = computed(() => {
-  if (!channelSearchActive.value) {
+const zoneFilterByCardId = useState<Record<string, ZoneFilterValue>>('radio-channels-zone-filter', () => ({}));
+const warningsOnlyByCardId = useState<Record<string, boolean>>('radio-channels-warnings-only', () => ({}));
+const activeCardIdForUi = computed(() => injectedCardId?.value ?? focusedCardId.value ?? '');
+const zoneFilterItems = computed(() =>
+  zoneFilterSelectItems(
+    program.value?.zones ?? [],
+    (program.value?.channels ?? []).map((channel) => channel.channelNumber),
+  ),
+);
+const channelZoneFilter = computed<ZoneFilterValue>({
+  get: () => {
+    const value = zoneFilterByCardId.value[activeCardIdForUi.value] ?? ZONE_FILTER_ALL;
+
+    return zoneFilterItems.value.some((item) => item.value === value) ? value : ZONE_FILTER_ALL;
+  },
+  set: (value: ZoneFilterValue) => {
+    zoneFilterByCardId.value = { ...zoneFilterByCardId.value, [activeCardIdForUi.value]: value };
+  },
+});
+
+watch(loadedProgram, () => {
+  if (zoneFilterByCardId.value[activeCardIdForUi.value] !== undefined) {
+    zoneFilterByCardId.value = { ...zoneFilterByCardId.value, [activeCardIdForUi.value]: ZONE_FILTER_ALL };
+  }
+});
+
+const showZoneFilterUi = computed(() => (program.value?.zones?.length ?? 0) > 0);
+const zoneTableFilterActive = computed(() => channelZoneFilter.value !== ZONE_FILTER_ALL);
+
+const zoneScopedTableChannels = computed<DisplayChannelRow[]>(() => {
+  const zones = program.value?.zones;
+
+  if (!zones?.length) {
     return tableChannels.value;
   }
 
-  return tableChannels.value.filter((row) => matchesRadioMemorySearch(row, channelSearch.value));
+  return applyZoneFilterToRows(tableChannels.value, channelZoneFilter.value, zones).map((entry) => ({
+    ...entry.row,
+    slotLabel: entry.zonePosition !== undefined ? String(entry.zonePosition) : entry.row.slotLabel,
+    zoneLabel: entry.zoneLabel,
+  }));
 });
-const channelSearchSummary = computed(() => {
-  if (!channelSearchActive.value) {
-    return '';
-  }
+const warningsOnly = computed({
+  get: () => {
+    const id = activeCardIdForUi.value;
 
-  return `Showing ${filteredTableChannels.value.length} of ${tableChannels.value.length}`;
+    return id ? (warningsOnlyByCardId.value[id] ?? false) : false;
+  },
+  set: (next: boolean) => {
+    const id = activeCardIdForUi.value;
+
+    if (!id) {
+      return;
+    }
+
+    warningsOnlyByCardId.value = { ...warningsOnlyByCardId.value, [id]: next };
+  },
 });
-const channelTableEmpty = computed(() =>
-  channelSearchActive.value && tableChannels.value.length > 0
-    ? 'No channels match that search.'
-    : 'No channels in this memory.',
+const channelFilterActive = computed(() =>
+  isChannelFilterActive(channelSearch.value, warningsOnly.value, zoneTableFilterActive.value),
 );
+const filteredTableChannels = computed(() =>
+  filterChannelTableRows(
+    zoneScopedTableChannels.value,
+    channelSearch.value,
+    warningsOnly.value,
+    matchesRadioMemorySearch,
+  ),
+);
+const channelSearchSummary = computed(() =>
+  formatChannelFilterSummary(
+    filteredTableChannels.value.length,
+    zoneScopedTableChannels.value.length,
+    channelFilterActive.value,
+  ),
+);
+const channelTableEmpty = computed(() =>
+  channelTableEmptyMessage(channelFilterActive.value, tableChannels.value.length, warningsOnly.value),
+);
+const macUi = computed(
+  () => runtimePlatform() === 'macos' || (!isTauriRuntime() && navigator.platform.includes('Mac')),
+);
+const memoryUndoTooltip = computed(() => memoryUndoTooltipText(macUi.value, memoryUndoLabel.value));
+const memoryRedoTooltip = computed(() => memoryRedoTooltipText(macUi.value, memoryRedoLabel.value));
 
 function pendingEdgeClass(row: DisplayChannelRow): string {
   if (row.pendingKind === 'added') {
@@ -615,11 +804,29 @@ function pendingBadgeIcon(kind: DisplayChannelRow['pendingKind']): string {
   return 'i-lucide-pencil';
 }
 
-const channelTableMeta = {
+const globalChannelDrag = useChannelDragState();
+
+const channelTableMeta = computed(() => ({
   class: {
-    tr: (row: { original: DisplayChannelRow }) => (row.original.baselineOnly ? 'channel-row-baseline' : 'channel-row-live'),
+    tr: (row: { original: DisplayChannelRow }) => {
+      const classes = [row.original.baselineOnly ? 'channel-row-baseline' : 'channel-row-live'];
+      const drag = globalChannelDrag.value;
+      const cardId = activeCardIdForUi.value;
+
+      if (
+        drag?.crossPane &&
+        drag.sourceCardId === cardId &&
+        drag.channelNumbers.includes(row.original.channelNumber)
+      ) {
+        classes.push(
+          drag.mode === 'move' ? 'v4-channel-drag-source-move' : 'v4-channel-drag-source-copy',
+        );
+      }
+
+      return classes.join(' ');
+    },
   },
-};
+}));
 
 function canSelectChannelRow(row: { original: DisplayChannelRow }): boolean {
   return !row.original.baselineOnly;
@@ -631,8 +838,8 @@ const displayChannelSlotKey = computed(() =>
 
 const rowSelection = ref<Record<string, boolean>>({});
 const selectionAnchorId = shallowRef<string | undefined>();
-const isSavingToLibrary = ref(false);
 let ignoreNextCheckboxToggle = false;
+const isSavingToLibrary = ref(false);
 
 function clearRowSelection(): void {
   rowSelection.value = {};
@@ -688,6 +895,9 @@ const selectedChannelNumbers = computed(() => {
 const selectedCount = computed(() => selectedChannelNumbers.value.length);
 
 const columns = computed<TableColumn<DisplayChannelRow>[]>(() => {
+  const showMemoryColumn = showZoneFilterUi.value && zoneTableFilterActive.value;
+  const showZoneColumn = showZoneFilterUi.value && !zoneTableFilterActive.value;
+
   const core: TableColumn<DisplayChannelRow>[] = [
     {
       id: 'drag',
@@ -722,7 +932,7 @@ const columns = computed<TableColumn<DisplayChannelRow>[]>(() => {
           'onUpdate:modelValue': (value: boolean | 'indeterminate') => {
             onChannelCheckboxUpdate(row, value);
           },
-          'aria-label': `Select channel ${row.original.channelNumber}`,
+          'aria-label': `Select channel ${row.original.slotLabel ?? formatChannelSlotDisplay(row.original.channelNumber)}`,
           onClick: (event: Event) => {
             onChannelCheckboxClick(event, row.original.channelNumber);
           },
@@ -753,7 +963,26 @@ const columns = computed<TableColumn<DisplayChannelRow>[]>(() => {
       header: '#',
       cell: ({ row }) => row.original.slotLabel ?? row.original.channelNumber,
     },
+    ...(showMemoryColumn
+      ? [
+          {
+            id: 'memorySlot',
+            header: 'Memory #',
+            accessorFn: (row: DisplayChannelRow) =>
+              row.memorySlotLabel ?? formatChannelSlotDisplay(row.channelNumber),
+          } satisfies TableColumn<DisplayChannelRow>,
+        ]
+      : []),
     { accessorKey: 'name', header: 'Name' },
+    ...(showZoneColumn
+      ? [
+          {
+            id: 'zone',
+            header: 'Zone',
+            accessorFn: (row: DisplayChannelRow) => row.zoneLabel ?? '—',
+          } satisfies TableColumn<DisplayChannelRow>,
+        ]
+      : []),
     { id: 'bandName', accessorKey: 'band', header: 'Band' },
     { accessorKey: 'transmit', header: 'TX' },
     { accessorKey: 'receive', header: 'RX' },
@@ -849,9 +1078,6 @@ const radioDuplicatesOpen = ref(false);
 const radioDuplicateRemoveOpen = ref(false);
 const radioDuplicateSelectedIds = ref(new Set<string>());
 const pendingRemoveNumbers = ref<number[]>([]);
-const isReorderingChannels = ref(false);
-const sortableRows = ref<DisplayChannelRow[]>([]);
-
 const occupiedChannelNumbers = computed(() => program.value?.channels.map((channel) => channel.channelNumber) ?? []);
 const radioChannelCapacity = computed(() => channelCapacity(settingsMemoryMap.value));
 const nextFreeChannelNumber = computed(() =>
@@ -937,10 +1163,11 @@ const removeDescription = computed(() => {
 
   if (numbers.length === 1) {
     const programmed = program.value?.channels.find((channel) => channel.channelNumber === numbers[0]);
+    const slot = formatChannelSlotDisplay(numbers[0]!);
     const label =
       programmed && typeof programmed.radioChannel === 'object' && programmed.radioChannel.name
-        ? `${numbers[0]} (${programmed.radioChannel.name})`
-        : String(numbers[0]);
+        ? `${slot} (${programmed.radioChannel.name})`
+        : slot;
     return `Clear memory slot ${label} from the loaded image? Write to the radio to apply the change on the device.`;
   }
 
@@ -991,10 +1218,6 @@ function onSelectSpecialChannel(first: unknown, second?: unknown): void {
 }
 
 function onSelectChannel(first: unknown, second?: unknown): void {
-  if (isReorderingChannels.value) {
-    return;
-  }
-
   const row = [first, second].find(isChannelTableRow);
   const event = [first, second].find((value): value is Event => value instanceof Event);
   const target = event?.target;
@@ -1039,49 +1262,105 @@ async function onChannelMove(toNumber: number): Promise<void> {
   editingChannelNumber.value = mapping.get(previous) ?? previous;
 }
 
-const channelTableRoot = ref<HTMLElement | null>(null);
-const channelTableTbody = shallowRef<HTMLElement | null>(null);
+const channelTableRootLocal = shallowRef<HTMLElement | null>(null);
+const channelTableRootFromCard = inject(radioChannelTableRootKey, null);
+const channelTableRoot = channelTableRootFromCard ?? channelTableRootLocal;
 
-const { start: startChannelSortable, stop: stopChannelSortable } = useSortable(channelTableTbody, sortableRows, {
-  animation: 150,
-  draggable: 'tr.channel-row-live',
-  handle: '.channel-drag-handle',
-  ghostClass: 'channel-row-ghost',
-  chosenClass: 'channel-row-chosen',
-  forceFallback: true,
-  onStart() {
-    isReorderingChannels.value = true;
-  },
-  onUpdate(event) {
-    const fromIndex = event.oldIndex;
-    const toIndex = event.newIndex;
-
-    if (fromIndex === undefined || toIndex === undefined || fromIndex === toIndex) {
-      return;
-    }
-
-    if (event.item && event.from) {
-      removeNode(event.item);
-      insertNodeAt(event.from, event.item, fromIndex);
-    }
-
-    void applyChannelReorder(fromIndex, toIndex);
-  },
-  onEnd() {
-    window.setTimeout(() => {
-      isReorderingChannels.value = false;
-      stopChannelSortable();
-      void nextTick().then(() => {
-        syncChannelTableSortableTarget();
-        startChannelSortable();
-      });
-    }, 0);
-  },
+const {
+  dragState: channelDragState,
+  onDragHandlePointerDown,
+  dragFitOpen: channelDragFitOpen,
+  dragFitPending: channelDragFitPending,
+  pendingDragCommit,
+  confirmDragFit,
+  cancelDragFit,
+  crossRadioMenuItems,
+  rowCrossRadioMenuItems,
+} = useRadioWorkspaceChannelDrag({
+  cardId: () => injectedCardId?.value ?? focusedCardId.value,
+  macUi: () => macUi.value,
+  channelFilterActive: () => channelFilterActive.value,
+  targetChannelFilterActive: (cardId) => channelFilterActiveForCard(cardId),
+  targetChannelsTab: (cardId) => (radioWorkspaceTabFor(cardId) ?? 'channels') === 'channels',
+  transferInFlightForCard,
+  visibleRegularNumbers: () =>
+    filteredTableChannels.value.filter((channel) => !channel.baselineOnly).map((channel) => channel.channelNumber),
+  selectedChannelNumbers: () => selectedChannelNumbers.value,
+  getTableRoot: () => channelTableRoot.value ?? null,
+  horizontalColumnScroll: () => workspaceUsesHorizontalColumnScroll(arrangement.value, visibleCount.value),
+  program: () => program.value?.channels,
+  programForCard: programChannelsForCard,
+  copyTargets: () => copyTargets.value,
+  licenseForTarget: licenseForCopyTarget,
+  reorderChannels,
+  moveChannels,
+  commitProgramChannels,
+  removeChannels,
+  filteredLiveRows: () => filteredTableChannels.value.filter((channel) => !channel.baselineOnly),
 });
 
-function syncChannelTableSortableTarget(): void {
-  channelTableTbody.value = channelTableRoot.value ? channelTableTbodyFromRoot(channelTableRoot.value) : null;
-}
+provide(radioChannelFilterActiveKey, channelFilterActive);
+
+watch(
+  () => [activeCardIdForUi.value, channelFilterActive.value] as const,
+  ([cardId, filtered]) => {
+    if (cardId) {
+      setChannelFilterActiveForCard(cardId, filtered);
+    }
+  },
+  { immediate: true },
+);
+
+const channelDropCopyTarget = computed(() =>
+  copyTargets.value.find((target) => target.id === activeCardIdForUi.value),
+);
+
+const {
+  feedback: channelDropPaneFeedback,
+  showValidChrome: channelDropValidChrome,
+} = useChannelDropPaneFeedback({
+  cardId: () => activeCardIdForUi.value,
+  channelFilterActive: () => channelFilterActive.value,
+  targetChannelsTab: (cardId) => (radioWorkspaceTabFor(cardId) ?? 'channels') === 'channels',
+  transferInFlightForCard,
+  copyTarget: () => channelDropCopyTarget.value,
+  programChannels: () => program.value?.channels ?? [],
+  hasLoadedMemory: () => hasLoadedMemory.value,
+});
+
+const { layout: channelDropIndicatorLayout } = useChannelDropIndicatorLayout(
+  channelDropPaneFeedback,
+  channelTableRoot,
+);
+
+const channelDropTargetActive = computed(() => channelDropValidChrome.value);
+
+const channelDropMode = computed(() => channelDropPaneFeedback.value.mode);
+
+watch(
+  () => [filteredTableChannels.value, channelTableRoot.value, channelFilterActive.value] as const,
+  () => {
+    nextTick(() => {
+      const root = channelTableRoot.value;
+
+      if (!root || channelFilterActive.value) {
+        return;
+      }
+
+      const tbody = root.querySelector('tbody.channel-table-tbody');
+
+      if (!(tbody instanceof HTMLElement)) {
+        return;
+      }
+
+      const numbers = filteredTableChannels.value
+        .filter((channel) => !channel.baselineOnly)
+        .map((channel) => channel.channelNumber);
+      syncChannelRowSlotAttributes(tbody, numbers);
+    });
+  },
+  { flush: 'post', deep: true },
+);
 
 watch(
   () =>
@@ -1098,29 +1377,6 @@ watch(
     }
   },
 );
-
-watch(
-  () => [activeRadioId.value, tableSlotKey.value, channelTableRoot.value, channelSearchActive.value] as const,
-  async () => {
-    if (isReorderingChannels.value) {
-      return;
-    }
-
-    stopChannelSortable();
-
-    if (channelSearchActive.value) {
-      return;
-    }
-
-    await nextTick();
-    syncChannelTableSortableTarget();
-    startChannelSortable();
-  },
-);
-
-onUnmounted(() => {
-  stopChannelSortable();
-});
 
 function onChannelPatch(patch: Parameters<typeof updateChannel>[1]): void {
   if (editingChannelNumber.value === undefined) {
@@ -1206,16 +1462,11 @@ async function confirmRemove(): Promise<void> {
     editingChannelNumber.value = undefined;
   }
 
-  stopChannelSortable();
   removeOpen.value = false;
   pendingRemoveNumbers.value = [];
 
   await removeChannels(numbers);
   clearRowSelection();
-
-  await nextTick();
-  syncChannelTableSortableTarget();
-  startChannelSortable();
 }
 
 function memoryTones(channelNumber: number): { transmitTone?: RadioTone; receiveTone?: RadioTone } {
@@ -1262,8 +1513,8 @@ const radioDuplicateSlideoverGroups = computed(() =>
 
       return {
         id: String(entry.channelNumber),
-        label: entry.name || `Channel ${entry.channelNumber}`,
-        sublabel: `Slot ${entry.channelNumber} · RX ${row?.receive ?? ''} · TX ${row?.transmit ?? ''}`,
+        label: entry.name || `Channel ${formatChannelSlotDisplay(entry.channelNumber)}`,
+        sublabel: `Slot ${formatChannelSlotDisplay(entry.channelNumber)} · RX ${row?.receive ?? ''} · TX ${row?.transmit ?? ''}`,
         removable: true,
       };
     }),
@@ -1298,16 +1549,11 @@ async function confirmRadioDuplicateRemoval(): Promise<void> {
     editingChannelNumber.value = undefined;
   }
 
-  stopChannelSortable();
   radioDuplicateRemoveOpen.value = false;
   radioDuplicatesOpen.value = false;
   radioDuplicateSelectedIds.value = new Set();
 
   await removeChannels(numbers);
-
-  await nextTick();
-  syncChannelTableSortableTarget();
-  startChannelSortable();
 }
 
 async function saveSelectedToLibrary(): Promise<void> {
@@ -1331,6 +1577,32 @@ async function saveSelectedToLibrary(): Promise<void> {
 
 const currentCardId = computed(() => injectedCardId?.value ?? focusedCardId.value);
 const copyTargets = computed(() => copyTargetsExcludingCard(addTargets.value, currentCardId.value));
+
+const channelDragFitChannels = computed(() => {
+  const pending = pendingDragCommit.value;
+
+  if (!pending) {
+    return [];
+  }
+
+  return portableChannelsFromMemory(program.value?.channels ?? [], pending.sourceNumbers);
+});
+
+const channelDragFitTarget = computed(() =>
+  copyTargets.value.find((target) => target.id === pendingDragCommit.value?.targetCardId),
+);
+
+const channelDragFitSlots = computed(() => pendingDragCommit.value?.plan.targetSlots ?? []);
+
+const channelDragFitRadio = computed<ChannelValidationRadio>(() => ({
+  bands: channelDragFitTarget.value?.bands,
+  memoryMap: channelDragFitTarget.value?.settingsMemoryMap,
+  channelSchema: channelDragFitTarget.value?.channelSchema,
+}));
+
+const channelDragFitLicense = computed(() =>
+  channelDragFitTarget.value ? licenseForCopyTarget(channelDragFitTarget.value.id) : privilegeAssessment.value,
+);
 const canCopyToAnotherRadio = computed(
   () => selectedCount.value > 0 && copyTargets.value.some((target) => target.ready),
 );
@@ -1410,16 +1682,7 @@ const moveTargetSlotText = shallowRef('0');
 const selectedMoveNumbers = computed(() =>
   [...selectedChannelNumbers.value].sort((left, right) => left - right),
 );
-const moveTargetSlot = computed(() => {
-  const text = String(moveTargetSlotText.value ?? '').trim();
-
-  if (!text) {
-    return undefined;
-  }
-
-  const parsed = Number(text);
-  return Number.isInteger(parsed) ? parsed : undefined;
-});
+const moveTargetSlot = computed(() => parseDisplaySlotInput(String(moveTargetSlotText.value ?? '')));
 const movePreview = computed(() => {
   if (moveTargetSlot.value === undefined || selectedMoveNumbers.value.length === 0 || !program.value) {
     return undefined;
@@ -1431,6 +1694,7 @@ const movePreview = computed(() => {
     moveTargetSlot.value,
     radioChannelCapacity.value,
     hasMemoryMapSpecialChannels(settingsMemoryMap.value) ? 'specials-boundary' : 'default',
+    settingsMemoryMap.value,
   );
 });
 const movePreviewText = computed(() => {
@@ -1438,8 +1702,10 @@ const movePreviewText = computed(() => {
   const target = moveTargetSlot.value;
   const count = selectedMoveNumbers.value.length;
 
+  const maxIndex = Math.max(radioChannelCapacity.value - 1, 0);
+
   if (target === undefined || target < 0) {
-    return `Enter a slot from 0 to ${Math.max(radioChannelCapacity.value - 1, 0)}.`;
+    return `Enter a slot from ${formatChannelSlotDisplay(0)} to ${formatChannelSlotDisplay(maxIndex)}.`;
   }
 
   if (!preview) {
@@ -1451,15 +1717,18 @@ const movePreviewText = computed(() => {
   }
 
   if (target >= radioChannelCapacity.value) {
-    return `Enter a slot from 0 to ${Math.max(radioChannelCapacity.value - 1, 0)}.`;
+    return `Enter a slot from ${formatChannelSlotDisplay(0)} to ${formatChannelSlotDisplay(maxIndex)}.`;
   }
 
   const destinations = selectedMoveNumbers.value
-    .map((fromNumber) => preview.previousToNext.get(fromNumber) ?? fromNumber)
+    .map((fromNumber) => formatChannelSlotDisplay(preview.previousToNext.get(fromNumber) ?? fromNumber))
     .join(', ');
   const shifted = [...preview.previousToNext.entries()]
     .filter(([fromNumber]) => !selectedMoveNumbers.value.includes(fromNumber))
-    .map(([fromNumber, nextNumber]) => `${fromNumber}→${nextNumber}`);
+    .map(
+      ([fromNumber, nextNumber]) =>
+        `${formatChannelSlotDisplay(fromNumber)}→${formatChannelSlotDisplay(nextNumber)}`,
+    );
 
   const packed =
     count === 1
@@ -1482,7 +1751,7 @@ function requestMoveSelected(): void {
     return;
   }
 
-  moveTargetSlotText.value = String(selectedMoveNumbers.value[0] ?? 0);
+  moveTargetSlotText.value = formatChannelSlotDisplay(selectedMoveNumbers.value[0] ?? 0);
   moveToSlotOpen.value = true;
 }
 
@@ -1518,6 +1787,24 @@ async function confirmMoveSelected(): Promise<void> {
 
 const outOfClassCount = computed(() => displayChannels.value.filter((channel) => channel.privilegeWarning).length);
 
+watch(
+  [outOfClassCount, selectedPrivilegeValue],
+  ([outOfClassCountNow, privilegeValueNow], previous) => {
+    const previousPrivilegeValue = previous?.[1];
+
+    if (
+      shouldResetWarningsOnlyFilter({
+        outOfClassCount: outOfClassCountNow,
+        privilegeValue: privilegeValueNow,
+        previousPrivilegeValue,
+      })
+    ) {
+      warningsOnly.value = false;
+    }
+  },
+  { immediate: true },
+);
+
 const hexMemory = computed(() => {
   if (!memory.value || !activeRadioId.value) {
     return undefined;
@@ -1548,6 +1835,7 @@ const savingSerialLog = ref(false);
 const radioPrintRows = computed<ChannelPrintRadioRow[]>(() =>
   displayChannels.value.map((channel) => ({
     channelNumber: channel.channelNumber,
+    slotLabel: channel.slotLabel,
     name: channel.name,
     band: channel.band,
     transmit: channel.transmit,
@@ -1633,6 +1921,35 @@ function openRadioPrintDialog(): void {
   openPrintDialog(context);
 }
 
+const channelsOverflowMenuItems = computed(() => [
+  [
+    {
+      label: 'Print',
+      icon: 'i-lucide-printer',
+      disabled: radioPrintRows.value.length === 0,
+      onSelect: () => openRadioPrintDialog(),
+    },
+    {
+      label: 'Find duplicates',
+      icon: 'i-lucide-copy',
+      onSelect: () => openRadioDuplicates(),
+    },
+  ],
+]);
+
+const narrowAddMenuItems = computed(() => [
+  [
+    {
+      label: addFromLibrary.label,
+      icon: addFromLibrary.icon,
+      disabled: !canAddChannel.value,
+      onSelect: () => {
+        libraryAddOpen.value = true;
+      },
+    },
+  ],
+]);
+
 onMounted(() => {
   registerRadioProvider(radioPrintProvider);
 });
@@ -1659,7 +1976,7 @@ async function onSaveSerialLog(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 min-w-0 flex-col overflow-hidden pb-4">
+  <div class="@container v4-radio-workspace flex h-full min-h-0 min-w-0 flex-col overflow-hidden pb-4">
     <UTabs
       v-model="activeTab"
       color="primary"
@@ -1670,24 +1987,69 @@ async function onSaveSerialLog(): Promise<void> {
       :ui="workspaceTabUi"
     >
       <template #list-trailing>
-        <div class="ml-auto flex shrink-0 items-center gap-1.5 ps-2">
+        <div class="v4-workspace-memory-actions ml-auto flex shrink-0 items-center gap-2 ps-2">
+          <span
+            v-if="memoryFileLabel"
+            class="v4-workspace-filename v4-control-8 hidden max-w-[12rem] truncate border px-2 py-1 text-xs font-semibold sm:inline-flex"
+            style="border-color: var(--v4-control-border); background: var(--v4-card-bg); color: var(--v4-muted)"
+            :title="memoryFileLabel"
+          >
+            {{ memoryFileLabel }}
+          </span>
+          <span
+            v-if="pendingChangeTotal > 0"
+            class="v4-status-warning v4-control-8 inline-flex items-center gap-1 px-2 py-1 text-xs font-bold tabular-nums"
+            :title="pendingChangeSummary"
+          >
+            <UIcon name="i-lucide-triangle-alert" class="size-3.5" />
+            {{ pendingChangeTotal }} unsaved
+          </span>
           <UTooltip :text="openMemory.label">
             <UButton
               :icon="openMemory.icon"
               color="neutral"
               variant="outline"
               size="sm"
+              class="v4-control-8 hidden @min-[760px]:inline-flex"
+              label="Open"
+              :aria-label="openMemory.label"
+              @click="run(openMemory.id)"
+            />
+          </UTooltip>
+          <UTooltip :text="openMemory.label">
+            <UButton
+              :icon="openMemory.icon"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              class="v4-control-8 @min-[760px]:hidden"
               :aria-label="openMemory.label"
               @click="run(openMemory.id)"
             />
           </UTooltip>
           <UTooltip :text="saveMemoryTooltip">
-            <span class="inline-flex">
+            <span class="hidden @min-[760px]:inline-flex">
               <UButton
                 :icon="saveMemory.icon"
                 color="neutral"
                 variant="outline"
                 size="sm"
+                class="v4-control-8"
+                label="Save"
+                :disabled="!hasLoadedMemory"
+                aria-label="Save memory file"
+                @click="run(saveMemory.id)"
+              />
+            </span>
+          </UTooltip>
+          <UTooltip :text="saveMemoryTooltip">
+            <span class="inline-flex @min-[760px]:hidden">
+              <UButton
+                :icon="saveMemory.icon"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                class="v4-control-8"
                 :disabled="!hasLoadedMemory"
                 aria-label="Save memory file"
                 @click="run(saveMemory.id)"
@@ -1695,47 +2057,49 @@ async function onSaveSerialLog(): Promise<void> {
             </span>
           </UTooltip>
           <USeparator orientation="vertical" class="h-5" />
-          <UTooltip :text="menuCaptureBlocksCard ? 'Menu capture is using this radio' : readFromRadio.label">
-            <span class="inline-flex">
-              <UButton
-                :icon="readFromRadio.icon"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                :disabled="menuCaptureBlocksCard"
-                :aria-label="readFromRadio.label"
-                @click="run(readFromRadio.id)"
-              />
-            </span>
-          </UTooltip>
-          <UTooltip v-if="pendingChangeTotal > 0" :text="pendingChangeSummary">
-            <UBadge
-              :label="String(pendingChangeTotal)"
-              color="warning"
-              variant="subtle"
-              size="sm"
-              class="tabular-nums"
-              :aria-label="pendingChangeSummary"
-            />
-          </UTooltip>
-          <UTooltip :text="writeMemoryTooltip">
-            <span class="inline-flex">
-              <UButton
-                :icon="writeToRadio.icon"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                :disabled="!canWriteMemory || menuCaptureBlocksCard"
-                :aria-label="writeToRadio.label"
-                @click="run(writeToRadio.id)"
-              />
-            </span>
-          </UTooltip>
+          <UButton
+            :icon="readFromRadio.icon"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="v4-control-8 v4-labeled-io"
+            :disabled="menuCaptureBlocksCard"
+            :label="'Read'"
+            :title="menuCaptureBlocksCard ? 'Menu capture is using this radio' : readFromRadio.label"
+            @click="run(readFromRadio.id)"
+          />
+          <UButton
+            :icon="writeToRadio.icon"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="v4-control-8 v4-labeled-io"
+            :disabled="!canWriteMemory || menuCaptureBlocksCard"
+            :label="'Write'"
+            :title="writeMemoryTooltip"
+            @click="run(writeToRadio.id)"
+          />
         </div>
       </template>
       <template #channels>
         <RadioMemoryEmpty v-if="!activeRadioId" />
-        <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
+        <div
+          v-else
+          class="@container v4-channels-panel relative flex min-h-0 flex-1 flex-col overflow-hidden pt-2"
+          :class="[
+            channelDropTargetActive
+              ? channelDropMode === 'move'
+                ? 'v4-channel-drop-target-move'
+                : 'v4-channel-drop-target-copy'
+              : '',
+          ]"
+        >
+          <ChannelDropPaneFeedback
+            :feedback="channelDropPaneFeedback"
+            :insert-line-top-px="channelDropIndicatorLayout.insertLineTopPx ?? null"
+            :append-box-top-px="channelDropIndicatorLayout.appendBoxTopPx ?? null"
+            :show-scrim-layer="false"
+          />
           <UAlert
             v-if="firmwareWarnReadOnlyMessage"
             class="mb-2 shrink-0"
@@ -1744,29 +2108,37 @@ async function onSaveSerialLog(): Promise<void> {
             icon="i-lucide-triangle-alert"
             :title="firmwareWarnReadOnlyMessage"
           />
-          <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
-            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-              <div class="flex min-w-0 items-center gap-2">
-                <UInput
-                  v-model="channelSearch"
-                  icon="i-lucide-search"
-                  placeholder="Search memory"
-                  size="sm"
-                  class="w-44 min-w-0 sm:w-56"
-                >
-                  <template v-if="channelSearch" #trailing>
-                    <UButton
-                      icon="i-lucide-x"
-                      color="neutral"
-                      variant="link"
-                      size="xs"
-                      aria-label="Clear search"
-                      @click="channelSearch = ''"
-                    />
-                  </template>
-                </UInput>
-                <p v-if="channelSearchSummary" class="shrink-0 text-xs text-muted tabular-nums">{{ channelSearchSummary }}</p>
-              </div>
+          <div class="v4-channels-toolbar mb-2 flex shrink-0 items-center justify-between gap-2">
+            <div class="flex min-w-0 flex-1 items-center gap-2">
+              <UInput
+                v-model="channelSearch"
+                icon="i-lucide-search"
+                placeholder="Search channels…"
+                size="sm"
+                class="min-w-0 max-w-[260px] flex-1"
+              >
+                <template v-if="channelSearch" #trailing>
+                  <UButton
+                    icon="i-lucide-x"
+                    color="neutral"
+                    variant="link"
+                    size="xs"
+                    aria-label="Clear search"
+                    @click="channelSearch = ''"
+                  />
+                </template>
+              </UInput>
+              <USelect
+                v-if="showZoneFilterUi"
+                v-model="channelZoneFilter"
+                :items="zoneFilterItems"
+                value-key="value"
+                class="w-52 shrink-0"
+                size="sm"
+              />
+              <p v-if="channelSearchSummary" class="shrink-0 text-xs text-muted tabular-nums">
+                {{ channelSearchSummary }}
+              </p>
               <USelectMenu
                 v-if="privilegeChoices > 1"
                 v-model="privilegeSelection"
@@ -1775,47 +2147,63 @@ async function onSaveSerialLog(): Promise<void> {
                 placeholder="Select a license"
                 color="neutral"
                 :search-input="false"
-                class="w-64"
+                class="w-48 shrink-0"
                 size="sm"
               />
-              <p v-if="privilegeAssessment.active && outOfClassCount > 0" class="text-xs text-warning">
-                {{ outOfClassCount }} channel{{ outOfClassCount === 1 ? '' : 's' }} have transmit frequencies outside
-                {{ privilegeAssessment.label }} privileges.
-              </p>
-              <p v-else-if="privilegeAssessment.active && privilegeChoices === 1" class="text-xs text-muted">
-                Checking {{ privilegeAssessment.label }} privileges. FRS is allowed for everyone.
-              </p>
-              <p v-else-if="radioPrivilege && !privilegeAssessment.active && channels.length > 0" class="text-xs text-muted">
-                Choose a license class for this grant in Preferences before privilege checks can run.
-              </p>
-              <p v-else-if="privilegeChoices === 0 && channels.length > 0" class="text-xs text-muted">
-                Add a person in Preferences to flag channels. Someone with no license can still use FRS.
-              </p>
-              <p v-else-if="privilegeChoices > 1 && !radioPrivilege && channels.length > 0" class="text-xs text-muted">
-                Select a license to flag channels outside that grant. FRS is allowed for everyone.
-              </p>
+              <div class="min-w-0 flex-1 overflow-hidden">
+                <p
+                  v-if="privilegeAssessment.active && privilegeChoices === 1"
+                  class="truncate text-xs text-muted"
+                  :title="`Checking ${privilegeAssessment.label} privileges. FRS is allowed for everyone.`"
+                >
+                  Checking {{ privilegeAssessment.label }} privileges. FRS is allowed for everyone.
+                </p>
+                <p
+                  v-else-if="radioPrivilege && !privilegeAssessment.active && channels.length > 0"
+                  class="truncate text-xs text-muted"
+                  title="Choose a license class for this grant in Preferences before privilege checks can run."
+                >
+                  Choose a license class for this grant in Preferences before privilege checks can run.
+                </p>
+                <p
+                  v-else-if="privilegeChoices === 0 && channels.length > 0"
+                  class="truncate text-xs text-muted"
+                  title="Add a person in Preferences to flag channels. Someone with no license can still use FRS."
+                >
+                  Add a person in Preferences to flag channels. Someone with no license can still use FRS.
+                </p>
+                <p
+                  v-else-if="privilegeChoices > 1 && !radioPrivilege && channels.length > 0"
+                  class="truncate text-xs text-muted"
+                  title="Select a license to flag channels outside that grant. FRS is allowed for everyone."
+                >
+                  Select a license to flag channels outside that grant. FRS is allowed for everyone.
+                </p>
+              </div>
             </div>
             <div class="flex shrink-0 items-center gap-1.5">
-              <UTooltip :text="memoryUndoLabel ? `Undo ${memoryUndoLabel}` : 'Undo'">
+              <UTooltip :text="memoryUndoTooltip">
                 <span class="inline-flex">
                   <UButton
                     icon="i-lucide-undo-2"
                     color="neutral"
                     variant="outline"
                     size="sm"
+                    class="v4-control-8"
                     aria-label="Undo memory edit"
                     :disabled="!canUndoMemory"
                     @click="undoMemoryEdit()"
                   />
                 </span>
               </UTooltip>
-              <UTooltip :text="memoryRedoLabel ? `Redo ${memoryRedoLabel}` : 'Redo'">
+              <UTooltip :text="memoryRedoTooltip">
                 <span class="inline-flex">
                   <UButton
                     icon="i-lucide-redo-2"
                     color="neutral"
                     variant="outline"
                     size="sm"
+                    class="v4-control-8"
                     aria-label="Redo memory edit"
                     :disabled="!canRedoMemory"
                     @click="redoMemoryEdit()"
@@ -1823,90 +2211,224 @@ async function onSaveSerialLog(): Promise<void> {
                 </span>
               </UTooltip>
               <USeparator orientation="vertical" class="h-5" />
-              <UTooltip :text="addChannelTooltip" :disabled="canAddChannel">
-                <span class="inline-flex">
-                  <UButton
-                    icon="i-lucide-plus"
-                    color="primary"
-                    size="sm"
-                    label="Add channel"
-                    :disabled="!canAddChannel"
-                    @click="openAddChannel"
-                  />
-                </span>
-              </UTooltip>
-              <UTooltip :text="addFromLibraryTooltip">
-                <span class="inline-flex">
-                  <UButton
+              <div class="flex items-center gap-1.5 @max-[760px]:hidden">
+                <UTooltip :text="addChannelTooltip" :disabled="canAddChannel">
+                  <span class="inline-flex">
+                    <UButton
+                      icon="i-lucide-plus"
+                      color="primary"
+                      size="sm"
+                      class="v4-accent-cta v4-control-8"
+                      label="Add channel"
+                      :disabled="!canAddChannel"
+                      @click="openAddChannel"
+                    />
+                  </span>
+                </UTooltip>
+                <UTooltip :text="addFromLibraryTooltip">
+                  <span class="inline-flex">
+                    <UButton
                     :icon="addFromLibrary.icon"
                     color="primary"
                     variant="soft"
                     size="sm"
-                    :label="addFromLibrary.label"
-                    :disabled="!canAddChannel"
-                    @click="libraryAddOpen = true"
-                  />
-                </span>
-              </UTooltip>
-              <UButton
-                icon="i-lucide-trash-2"
-                color="error"
-                variant="soft"
+                    class="v4-accent-soft v4-accent-outline-cta v4-control-8"
+                    label="Add from library"
+                      :disabled="!canAddChannel"
+                      @click="libraryAddOpen = true"
+                    />
+                  </span>
+                </UTooltip>
+              </div>
+              <UFieldGroup
                 size="sm"
-                label="Remove"
-                :disabled="selectedCount === 0"
-                @click="requestRemoveSelected"
-              />
-              <UButton
-                icon="i-lucide-arrow-right-left"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                label="Move to slot…"
-                :disabled="selectedCount === 0"
-                @click="requestMoveSelected"
-              />
-              <UTooltip :text="copyToAnotherRadioTooltip" :disabled="canCopyToAnotherRadio">
-                <span class="inline-flex">
+                role="group"
+                aria-label="Add channels"
+                class="hidden @max-[760px]:inline-flex"
+              >
+                <UTooltip :text="addChannelTooltip" :disabled="canAddChannel">
                   <UButton
-                    icon="i-lucide-copy"
+                    icon="i-lucide-plus"
                     color="primary"
-                    variant="soft"
                     size="sm"
-                    label="Copy to another radio"
-                    :disabled="!canCopyToAnotherRadio"
-                    @click="requestCopyToAnotherRadio"
+                    class="v4-accent-cta v4-control-8"
+                    label="Add"
+                    :disabled="!canAddChannel"
+                    @click="openAddChannel"
                   />
-                </span>
-              </UTooltip>
-              <UButton
-                :icon="saveToLibrary.icon"
-                color="primary"
-                variant="soft"
-                size="sm"
-                :label="saveToLibrary.label"
-                :disabled="selectedCount === 0 || isSavingToLibrary"
-                :loading="isSavingToLibrary"
-                @click="saveSelectedToLibrary"
-              />
-              <UButton
-                icon="i-lucide-printer"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                label="Print"
-                :disabled="radioPrintRows.length === 0"
-                @click="openRadioPrintDialog"
-              />
+                </UTooltip>
+                <UDropdownMenu :items="narrowAddMenuItems" :content="{ align: 'end' }">
+                  <UTooltip :text="addFromLibraryTooltip">
+                    <UButton
+                      color="primary"
+                      size="sm"
+                      square
+                      class="v4-accent-cta v4-control-8"
+                      icon="i-lucide-chevron-down"
+                      aria-label="More add actions"
+                      :disabled="!canAddChannel"
+                      :ui="{ base: 'border-s border-white/20' }"
+                    />
+                  </UTooltip>
+                </UDropdownMenu>
+              </UFieldGroup>
+              <UDropdownMenu :items="channelsOverflowMenuItems" :content="{ align: 'end' }">
+                <UButton
+                  icon="i-lucide-ellipsis"
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                  class="v4-control-8"
+                  aria-label="More channel actions"
+                />
+              </UDropdownMenu>
+            </div>
+          </div>
+          <div
+            v-if="privilegeAssessment.active && outOfClassCount > 0"
+            role="status"
+            class="v4-channel-warning-banner mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
+          >
+            <p class="flex min-w-0 items-center gap-2 text-xs text-warning">
+              <UIcon name="i-lucide-triangle-alert" class="size-4 shrink-0" aria-hidden="true" />
+              <span>
+                {{ outOfClassCount }} channel{{ outOfClassCount === 1 ? '' : 's' }} have transmit frequencies outside
+                {{ privilegeAssessment.label }} privileges.
+              </span>
+            </p>
+            <UButton
+              size="sm"
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-filter"
+              class="v4-warnings-filter-toggle v4-control-8 shrink-0"
+              :aria-pressed="warningsOnly"
+              @click="warningsOnly = !warningsOnly"
+            >
+              <span class="@max-[760px]:hidden">Show only warnings</span>
+              <span class="hidden tabular-nums @max-[760px]:inline">Warnings ({{ outOfClassCount }})</span>
+            </UButton>
+          </div>
+          <div
+            v-if="selectedCount > 0"
+            class="v4-channel-selection-bar mb-2 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5"
+          >
+            <span class="text-xs font-semibold tabular-nums">{{ selectedCount }} selected</span>
+            <UButton
+              icon="i-lucide-x"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              class="v4-selection-bar-secondary v4-control-8"
+              label="Clear"
+              @click="clearRowSelection"
+            />
+            <USeparator orientation="vertical" class="h-4" />
+            <UDropdownMenu
+              v-if="copyTargets.length > 0"
+              :items="crossRadioMenuItems('copy', selectedChannelNumbers)"
+            >
               <UButton
                 icon="i-lucide-copy"
                 color="neutral"
                 variant="outline"
-                size="sm"
-                label="Find duplicates"
-                @click="openRadioDuplicates"
+                size="xs"
+                class="v4-selection-bar-secondary"
+                label="Copy to radio ▾"
+                :disabled="selectedCount === 0"
               />
-            </div>
+            </UDropdownMenu>
+            <UDropdownMenu
+              v-if="copyTargets.length > 0"
+              :items="crossRadioMenuItems('move', selectedChannelNumbers)"
+            >
+              <UButton
+                icon="i-lucide-arrow-right-left"
+                color="neutral"
+                variant="outline"
+                size="xs"
+                class="v4-selection-bar-secondary"
+                label="Move to radio ▾"
+                :disabled="selectedCount === 0"
+              />
+            </UDropdownMenu>
+            <UButton
+              icon="i-lucide-arrow-right-left"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              class="v4-selection-bar-secondary @max-[760px]:hidden"
+              label="Move to slot…"
+              @click="requestMoveSelected"
+            />
+            <UButton
+              icon="i-lucide-arrow-right-left"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              class="v4-selection-bar-secondary hidden @max-[760px]:inline-flex"
+              label="Move…"
+              @click="requestMoveSelected"
+            />
+            <UTooltip :text="copyToAnotherRadioTooltip" :disabled="canCopyToAnotherRadio">
+              <span class="inline-flex">
+                <UButton
+                  icon="i-lucide-copy"
+                  color="neutral"
+                  variant="outline"
+                  size="xs"
+                  class="v4-selection-bar-secondary @max-[760px]:hidden"
+                  label="Copy to radio…"
+                  :disabled="!canCopyToAnotherRadio"
+                  @click="requestCopyToAnotherRadio"
+                />
+              </span>
+            </UTooltip>
+            <UTooltip :text="copyToAnotherRadioTooltip" :disabled="canCopyToAnotherRadio">
+              <span class="hidden @max-[760px]:inline-flex">
+                <UButton
+                  icon="i-lucide-copy"
+                  color="neutral"
+                  variant="outline"
+                  size="xs"
+                  class="v4-selection-bar-secondary"
+                  label="Copy…"
+                  :disabled="!canCopyToAnotherRadio"
+                  @click="requestCopyToAnotherRadio"
+                />
+              </span>
+            </UTooltip>
+            <UButton
+              :icon="saveToLibrary.icon"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              class="v4-selection-bar-secondary @max-[760px]:hidden"
+              :label="saveToLibrary.label"
+              :disabled="isSavingToLibrary"
+              :loading="isSavingToLibrary"
+              @click="saveSelectedToLibrary"
+            />
+            <UButton
+              :icon="saveToLibrary.icon"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              class="v4-selection-bar-secondary hidden @max-[760px]:inline-flex"
+              label="Save"
+              :disabled="isSavingToLibrary"
+              :loading="isSavingToLibrary"
+              @click="saveSelectedToLibrary"
+            />
+            <UButton
+              icon="i-lucide-trash-2"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              class="v4-remove-outline"
+              label="Remove"
+              @click="requestRemoveSelected"
+            />
           </div>
           <div ref="channelTableRoot" class="min-h-0 flex-1 overflow-hidden">
             <UTable
@@ -1931,9 +2453,10 @@ async function onSaveSerialLog(): Promise<void> {
             >
               <template #drag-cell="{ row }">
                 <span
-                  v-if="!row.original.baselineOnly && !channelSearchActive"
+                  v-if="!row.original.baselineOnly && !channelFilterActive"
                   class="channel-drag-handle inline-flex text-muted"
                   aria-label="Drag to reorder channel"
+                  @pointerdown="onDragHandlePointerDown($event, row.original)"
                   @click.stop
                 >
                   <UIcon name="i-lucide-grip-vertical" class="pointer-events-none size-3.5" />
@@ -1970,6 +2493,18 @@ async function onSaveSerialLog(): Promise<void> {
               </template>
               <template #actions-cell="{ row }">
                 <div v-if="!row.original.baselineOnly" class="flex items-center justify-end gap-0.5" @click.stop>
+                  <UDropdownMenu
+                    v-if="copyTargets.length > 0"
+                    :items="rowCrossRadioMenuItems(row.original.channelNumber)"
+                  >
+                    <UButton
+                      icon="i-lucide-more-horizontal"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      aria-label="Channel actions"
+                    />
+                  </UDropdownMenu>
                   <UButton
                     icon="i-lucide-pencil"
                     color="neutral"
@@ -1996,7 +2531,7 @@ async function onSaveSerialLog(): Promise<void> {
           >
             <div class="flex items-center justify-between gap-2 border-b border-default bg-muted/40 px-3 py-2">
               <h3 class="text-sm font-medium">Special channels</h3>
-              <p class="text-xs text-muted">Scan-edge and priority slots (not draggable)</p>
+              <p class="text-xs text-muted">Fixed slots (not draggable)</p>
             </div>
             <div class="min-h-0 max-h-72 overflow-auto">
               <UTable
@@ -2055,18 +2590,6 @@ async function onSaveSerialLog(): Promise<void> {
               </UTable>
             </div>
           </div>
-          <p class="mt-2 shrink-0 text-xs text-muted">
-            Search filters this memory table by slot, name, frequency, band, tone, or radio settings. Drag handles
-            pause while a search is active. Drag the handle to reorder channels or drop into a gap to take the first empty slot in that gap; dropping
-            between adjacent occupied slots reorders those memory positions. Open a channel to set its memory slot
-            directly (an empty slot moves it; an occupied slot inserts and shifts later slots to the first gap). Select
-            channels to save them to the library, move them to another slot, copy them to another open radio, or remove them from this radio. Shift-click selects a range, and
-            Command-click adds or removes one channel. Add a channel after the last programmed memory slot (wrapping to
-            the first free slot when the end is full), or choose Add from library to copy saved channels into unused
-            slots in that same order. You can also select saved channels on the Channels
-            page and choose Add to radio. Click a row to edit the loaded memory. While editing, Replace from library
-            copies a saved channel into that slot.
-          </p>
         </div>
       </template>
       <template #cat>
@@ -2176,6 +2699,17 @@ async function onSaveSerialLog(): Promise<void> {
       title="Add from library"
       @confirm="confirmLibraryFit"
     />
+    <ChannelFitDialog
+      v-model:open="channelDragFitOpen"
+      :channels="channelDragFitChannels"
+      :slot-numbers="channelDragFitSlots"
+      :radio="channelDragFitRadio"
+      :license="channelDragFitLicense"
+      :pending="channelDragFitPending"
+      clean-label="Apply"
+      @confirm="confirmDragFit"
+      @update:open="(open) => !open && cancelDragFit()"
+    />
     <RadioChannelEditor
       v-model:open="editorOpen"
       :channel="editingChannel"
@@ -2198,12 +2732,14 @@ async function onSaveSerialLog(): Promise<void> {
     >
       <template #body>
         <div class="space-y-3">
-          <UFormField :label="`Target slot (0–${Math.max(radioChannelCapacity - 1, 0)})`">
+          <UFormField
+            :label="`Target slot (${formatChannelSlotDisplay(0)}–${formatChannelSlotDisplay(Math.max(radioChannelCapacity - 1, 0))})`"
+          >
             <UInput
               v-model="moveTargetSlotText"
               type="number"
-              min="0"
-              :max="Math.max(radioChannelCapacity - 1, 0)"
+              :min="channelDisplayOffset"
+              :max="channelDisplayOffset + Math.max(radioChannelCapacity - 1, 0)"
               size="sm"
               class="w-32"
             />
@@ -2213,7 +2749,13 @@ async function onSaveSerialLog(): Promise<void> {
       </template>
       <template #footer="{ close }">
         <UButton color="neutral" variant="outline" label="Cancel" @click="close" />
-        <UButton color="primary" label="Move" :disabled="!canConfirmMove" @click="confirmMoveSelected" />
+        <UButton
+          color="primary"
+          class="v4-accent-cta"
+          label="Move"
+          :disabled="!canConfirmMove"
+          @click="confirmMoveSelected"
+        />
       </template>
     </UModal>
     <UModal

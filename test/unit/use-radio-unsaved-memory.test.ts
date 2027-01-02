@@ -26,7 +26,7 @@ vi.stubGlobal('useRadioBoard', () => ({
   focusCard: vi.fn(),
   beginTransfer: vi.fn(),
   clearTransfer: vi.fn(),
-  setLayout: vi.fn(),
+  setArrangement: vi.fn(),
 }));
 vi.stubGlobal('useSavedRadios', () => ({ radios: ref([]) }));
 vi.stubGlobal('navigator', { userAgent: 'vitest' });

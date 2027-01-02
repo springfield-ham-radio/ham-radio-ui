@@ -9,6 +9,7 @@ import {
 import type { SpectrumBand } from '@springfield/ham-radio-api';
 import bandsData from '../../node_modules/@springfield/ham-radio-utils/dist/db/bands.json' with { type: 'json' };
 import { defaultRepeaterOffsetHz, formatFrequencyMHz, memoryMapSupportsInvertedDcs } from '~/utils/channel-edit';
+import { memoryMapChannelDisplayLabel } from '~/utils/ham-radio-utils-shim';
 import { radioBandsFromConfig } from '~/utils/radio-bands';
 import { bandNameForFrequency, transmitPrivilegeWarning } from '~/utils/transmit-privileges';
 
@@ -412,6 +413,16 @@ function bandMembershipFindings(
   hz: number,
   windows: readonly AdifBandWindow[],
 ): ChannelValidationFinding[] {
+  const side = field === 'transmitFrequency' ? 'Transmit' : 'Receive';
+
+  if (side === 'Transmit' && hz <= 0) {
+    return [];
+  }
+
+  if (bandNameForFrequency(hz) === 'Weather Radio') {
+    return [];
+  }
+
   if (windows.length === 0 || frequencyInWindows(hz, windows)) {
     return [];
   }
@@ -419,7 +430,6 @@ function bandMembershipFindings(
   const bandList = windows.map((window) => window.label).join(', ');
   const code = field === 'transmitFrequency' ? 'transmit-outside-bands' : 'receive-outside-bands';
   const level = field === 'transmitFrequency' ? 'error' : 'warning';
-  const side = field === 'transmitFrequency' ? 'Transmit' : 'Receive';
 
   return [
     {
@@ -623,6 +633,7 @@ export function channelSchemaFromSettingsSchema(settingsSchema: unknown): unknow
 export interface AddToRadioValidationRow<TChannel extends Partial<RadioChannel> = Partial<RadioChannel>> {
   channel: TChannel;
   slotNumber: number;
+  slotLabel: string;
   findings: ChannelValidationFinding[];
 }
 
@@ -643,6 +654,7 @@ export function addToRadioValidationRows<TChannel extends Partial<RadioChannel>>
     rows.push({
       channel,
       slotNumber,
+      slotLabel: memoryMapChannelDisplayLabel(radio.memoryMap, slotNumber),
       findings: validateChannelForRadio(channel, radio, license),
     });
   }
@@ -682,16 +694,28 @@ export function channelFitsRadio(findings: readonly ChannelValidationFinding[]):
   return partitionChannelFindings(findings).errors.length === 0;
 }
 
-export function channelFitBadgeLabel(state: ChannelFitBadgeState): string {
+export function channelFitBadgeLabel(state: ChannelFitBadgeState, warningCount = 0): string {
   if (state === 'fits') {
     return 'Fits';
   }
 
   if (state === 'warnings') {
-    return 'Warnings';
+    return warningCount === 1 ? '1 warn' : `${Math.max(warningCount, 1)} warns`;
   }
 
-  return "Doesn't fit";
+  return 'Out of band';
+}
+
+export function channelFitBadgeIcon(state: ChannelFitBadgeState): string {
+  if (state === 'fits') {
+    return 'i-lucide-check';
+  }
+
+  if (state === 'warnings') {
+    return 'i-lucide-triangle-alert';
+  }
+
+  return 'i-lucide-x';
 }
 
 export function channelFitTooltip(findings: readonly ChannelValidationFinding[]): string {

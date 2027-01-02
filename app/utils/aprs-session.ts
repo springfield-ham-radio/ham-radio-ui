@@ -32,7 +32,8 @@ export interface AprsReceiveSession {
   /** Record a connect refusal without opening a port or clearing the log. */
   unavailable(message: string): void;
   /** Feed monitor text already received. Does not write to the port. */
-  receiveText(text: string): void;
+  /** `receivedAt` stamps these lines instead of the session clock (dev fixtures). */
+  receiveText(text: string, receivedAt?: string): void;
   /** Fold one KISS AX.25 UI payload. Does not open a port or write. */
   ingestAx25Ui(payload: Uint8Array, options?: { origin?: AprsFoldOrigin }): void;
   disconnect(): Promise<void>;
@@ -50,6 +51,7 @@ export interface AprsReceiveSession {
 export interface AprsReceiveSessionOptions {
   foldState?: AprsFoldState;
   onHeardStation?: (station: AprsStation) => void;
+  onDeletedStationKey?: (key: string) => void;
 }
 
 export function createAprsReceiveSession(
@@ -62,6 +64,7 @@ export function createAprsReceiveSession(
   let path: string | undefined;
   let error: string | undefined;
   let generation = 0;
+  let receivedAtOverride: string | undefined;
   const listeners = new Set<() => void>();
 
   function publish(): void {
@@ -89,10 +92,14 @@ export function createAprsReceiveSession(
           }
         : decodeAprsMonitorLine(line.text);
 
-      const heard = foldAprsLine(folded, line.text, packet, now());
+      const foldResult = foldAprsLine(folded, line.text, packet, receivedAtOverride ?? now());
 
-      if (heard) {
+      for (const heard of foldResult.heard) {
         options?.onHeardStation?.(heard);
+      }
+
+      for (const key of foldResult.deletedKeys) {
+        options?.onDeletedStationKey?.(key);
       }
     }
 
@@ -187,23 +194,33 @@ export function createAprsReceiveSession(
     }
 
     const packet = decodeAx25UiAprs(ax25);
-    const heard = foldAprsLine(folded, packet.raw, packet, now(), foldOptions);
+    const foldResult = foldAprsLine(folded, packet.raw, packet, now(), foldOptions);
 
-    if (heard) {
+    for (const heard of foldResult.heard) {
       options?.onHeardStation?.(heard);
+    }
+
+    for (const key of foldResult.deletedKeys) {
+      options?.onDeletedStationKey?.(key);
     }
 
     publish();
   }
 
-  function receiveText(text: string): void {
+  function receiveText(text: string, receivedAt?: string): void {
     const bytes = new Uint8Array(text.length);
 
     for (let index = 0; index < text.length; index += 1) {
       bytes[index] = text.charCodeAt(index) & 0xff;
     }
 
-    onData(bytes);
+    receivedAtOverride = receivedAt;
+
+    try {
+      onData(bytes);
+    } finally {
+      receivedAtOverride = undefined;
+    }
   }
 
   function unavailable(message: string): void {

@@ -1,4 +1,5 @@
 import type { TabsItem } from '@nuxt/ui';
+import { SECTION_SHORTCUT_INDEX } from '~/utils/app-keyboard-shortcuts';
 
 export type AppSectionId =
   | 'radio'
@@ -51,6 +52,41 @@ const MAIN_SECTION_IDS: readonly AppSectionId[] = [
   'wavebench',
   'reference',
 ];
+
+export interface AppShellNavGroup {
+  id: string;
+  label: string;
+  sectionIds: readonly AppSectionId[];
+}
+
+export const APP_SHELL_OPERATE_GROUP: AppShellNavGroup = {
+  id: 'operate',
+  label: 'Operate',
+  sectionIds: ['radio', 'channels', 'log', 'map'],
+};
+
+export const APP_SHELL_TOOLS_GROUP: AppShellNavGroup = {
+  id: 'tools',
+  label: 'Tools',
+  sectionIds: ['propagation', 'wavebench', 'reference'],
+};
+
+export const APP_SHELL_DEVELOPER_GROUP: AppShellNavGroup = {
+  id: 'developer',
+  label: 'Developer',
+  sectionIds: ['driver', 'sniffer'],
+};
+
+export function sectionShortcutLabel(sectionId: AppSectionId, mac: boolean): string | undefined {
+  const index = SECTION_SHORTCUT_INDEX.indexOf(sectionId);
+
+  if (index < 0) {
+    return undefined;
+  }
+
+  const prefix = mac ? '⌘' : 'Ctrl+';
+  return `${prefix}${index + 1}`;
+}
 
 /** Top app nav pills, shared by AppHeader. */
 export function appSectionNavItems(options: AppSectionNavOptions = {}): TabsItem[] {

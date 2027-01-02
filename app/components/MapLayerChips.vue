@@ -1,25 +1,63 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue';
+import MapLayerShapeIcon from '~/components/MapLayerShapeIcon.vue';
 import {
   MAP_PAGE_LAYER_CONTROLS,
-  mapLayerChipSwatch,
   type MapPageLayerControlKey,
   type MapPageSettings,
 } from '~/utils/map-page-settings';
+import { mapLayerShape, type MapMarkerShape } from '~/utils/map-marker-shapes';
+
+export interface MapLayerChipItem {
+  key: string;
+  label: string;
+  shape: MapMarkerShape;
+}
 
 const props = defineProps<{
-  settings: Pick<
+  ariaLabel?: string;
+  items?: readonly MapLayerChipItem[];
+  settings?: Pick<
     MapPageSettings,
     'repeaters' | 'channels' | 'log' | 'aprs' | 'stations' | 'trips'
   >;
+  counts: Record<string, number>;
+  pressed?: (key: string) => boolean;
+  compact?: boolean;
 }>();
 
 const emit = defineEmits<{
-  toggle: [key: MapPageLayerControlKey, enabled: boolean];
+  toggle: [key: string, enabled: boolean];
 }>();
+
+const resolvedItems = computed<readonly MapLayerChipItem[]>(() => {
+  if (props.items) {
+    return props.items;
+  }
+
+  return MAP_PAGE_LAYER_CONTROLS.map((control) => ({
+    key: control.key,
+    label: control.label,
+    shape: mapLayerShape(control.key),
+  }));
+});
+
+const toolbarLabel = computed(() => props.ariaLabel ?? (props.settings ? 'Map layers' : 'Station types'));
 
 const layerChipFocusIndex = ref(0);
 const layerChipButtonRef = useTemplateRef<Array<ComponentPublicInstance | HTMLElement>>('layerChipButton');
+
+function chipPressed(key: string): boolean {
+  if (props.pressed) {
+    return props.pressed(key);
+  }
+
+  if (props.settings) {
+    return props.settings[key as MapPageLayerControlKey] === true;
+  }
+
+  return true;
+}
 
 function focusLayerChip(index: number): void {
   const target = layerChipButtonRef.value?.[index];
@@ -40,7 +78,7 @@ function onLayerChipFocus(index: number): void {
 }
 
 function onLayerToolbarKeydown(event: KeyboardEvent): void {
-  const count = MAP_PAGE_LAYER_CONTROLS.length;
+  const count = resolvedItems.value.length;
 
   if (count === 0) {
     return;
@@ -61,63 +99,46 @@ function onLayerToolbarKeydown(event: KeyboardEvent): void {
   focusLayerChip(next);
 }
 
-function layerEnabled(key: MapPageLayerControlKey): boolean {
-  return props.settings[key];
-}
-
 function layerChipActionLabel(label: string, enabled: boolean): string {
   return enabled ? `Hide ${label}` : `Show ${label}`;
-}
-
-function layerChipOnStyle(layerColor: string): Record<string, string> {
-  return {
-    backgroundColor: `color-mix(in srgb, ${layerColor} 22%, var(--ui-bg))`,
-    borderColor: `color-mix(in srgb, ${layerColor} 48%, var(--ui-border))`,
-    color: 'var(--ui-text-highlighted)',
-  };
 }
 </script>
 
 <template>
   <div
     role="toolbar"
-    aria-label="Map layers"
-    class="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    :aria-label="toolbarLabel"
+    class="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     @keydown="onLayerToolbarKeydown"
   >
+    <slot name="leading" />
     <UTooltip
-      v-for="(control, index) in MAP_PAGE_LAYER_CONTROLS"
+      v-for="(control, index) in resolvedItems"
       :key="control.key"
-      :text="layerChipActionLabel(control.label, layerEnabled(control.key))"
+      :text="layerChipActionLabel(control.label, chipPressed(control.key))"
     >
-      <UButton
+      <button
         ref="layerChipButton"
-        color="neutral"
-        size="sm"
-        :variant="layerEnabled(control.key) ? 'soft' : 'outline'"
-        :label="control.label"
-        :aria-label="layerChipActionLabel(control.label, layerEnabled(control.key))"
-        :aria-pressed="layerEnabled(control.key)"
+        type="button"
+        class="v4-map-layer-chip"
+        :class="[
+          chipPressed(control.key) ? 'v4-map-layer-chip--on' : 'v4-map-layer-chip--off',
+          compact ? 'v4-map-layer-chip--compact' : '',
+        ]"
+        :aria-label="layerChipActionLabel(control.label, chipPressed(control.key))"
+        :aria-pressed="chipPressed(control.key)"
         :tabindex="layerChipFocusIndex === index ? 0 : -1"
-        :trailing-icon="layerEnabled(control.key) ? 'i-lucide-eye' : 'i-lucide-eye-off'"
-        :class="layerEnabled(control.key) ? undefined : 'text-muted'"
-        :style="layerEnabled(control.key) ? layerChipOnStyle(mapLayerChipSwatch(control.key)) : undefined"
         @focus="onLayerChipFocus(index)"
-        @click="emit('toggle', control.key, !layerEnabled(control.key))"
+        @click="emit('toggle', control.key, !chipPressed(control.key))"
       >
-        <template #leading>
-          <span
-            class="size-2 shrink-0 rounded-full"
-            :class="layerEnabled(control.key) ? '' : 'bg-transparent'"
-            :style="
-              layerEnabled(control.key)
-                ? { backgroundColor: mapLayerChipSwatch(control.key) }
-                : { boxShadow: `inset 0 0 0 2px ${mapLayerChipSwatch(control.key)}` }
-            "
-            aria-hidden="true"
-          />
-        </template>
-      </UButton>
+        <MapLayerShapeIcon
+          :shape="control.shape"
+          :hollow="!chipPressed(control.key)"
+          :size="compact ? 13 : 14"
+        />
+        <span>{{ control.label }}</span>
+        <span class="v4-map-layer-chip__count">{{ counts[control.key] ?? 0 }}</span>
+      </button>
     </UTooltip>
   </div>
 </template>

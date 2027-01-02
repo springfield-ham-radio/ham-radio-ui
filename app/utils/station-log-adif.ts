@@ -290,16 +290,10 @@ export function parseStationLogAdif(text: string): ParsedStationLogAdif {
 }
 
 /**
- * Serialize station-log QSOs to an ADI document with a HamBench header.
+ * Serialize station-log QSO records without the ADI header (clipboard / single-record copy).
  */
-export function serializeStationLogAdif(qsos: StationLogQso[]): string {
-  const lines: string[] = [
-    'ADIF export from HamBench',
-    emitField('ADIF_VER', '3.1.4'),
-    emitField('PROGRAMID', 'HamBench'),
-    '<EOH>',
-    '',
-  ];
+export function serializeStationLogAdifRecords(qsos: readonly StationLogQso[]): string {
+  const lines: string[] = [];
 
   for (const qso of qsos) {
     const fields: string[] = [
@@ -430,7 +424,32 @@ export function serializeStationLogAdif(qsos: StationLogQso[]): string {
     lines.push(fields.join(''));
   }
 
+  if (lines.length === 0) {
+    return '';
+  }
+
   return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Serialize station-log QSOs to an ADI document with a HamBench header.
+ */
+export function serializeStationLogAdif(qsos: StationLogQso[]): string {
+  const header = [
+    'ADIF export from HamBench',
+    emitField('ADIF_VER', '3.1.4'),
+    emitField('PROGRAMID', 'HamBench'),
+    '<EOH>',
+    '',
+  ].join('\n');
+
+  const body = serializeStationLogAdifRecords(qsos);
+
+  if (!body) {
+    return `${header}\n`;
+  }
+
+  return `${header}\n${body}`;
 }
 
 /**

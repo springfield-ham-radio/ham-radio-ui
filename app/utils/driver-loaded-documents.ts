@@ -8,12 +8,14 @@ import {
   createMemoryStruct,
   createMemorySubgroup,
   formatDriverAddress,
+  normalizeStructUiDraft,
   type DriverChannelSchemaDraft,
   type DriverMemoryFieldDraft,
   type DriverMemoryFieldKind,
   type DriverMemoryFieldType,
   type DriverMemoryGroupDraft,
   type DriverMemoryMapDraft,
+  type DriverMemoryMapSpecialsDraft,
   type DriverMemoryStructDraft,
   type DriverMemoryWidget,
 } from './driver-draft';
@@ -203,6 +205,13 @@ function draftStruct(value: unknown, warnings: string[]): DriverMemoryStructDraf
     return drafted ? [drafted] : [];
   }) : [];
 
+  const ui = isRecord(value.ui)
+    ? normalizeStructUiDraft({
+        label: textOf(value.ui.label) || undefined,
+        group: textOf(value.ui.group) || undefined,
+      })
+    : undefined;
+
   return createMemoryStruct({
     structId: value.id.trim(),
     seek: seekText(value.seek),
@@ -213,6 +222,7 @@ function draftStruct(value: unknown, warnings: string[]): DriverMemoryStructDraf
     emptyEquals: emptyWhen ? byteText(emptyWhen.equals) : '',
     clearEmpty: value.clearEmpty === true,
     fields,
+    ui,
   });
 }
 
@@ -247,6 +257,27 @@ function draftGroup(value: unknown, warnings: string[]): DriverMemoryGroupDraft 
   });
 }
 
+export function draftMemoryMapSpecials(value: unknown): DriverMemoryMapSpecialsDraft | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+
+  const start = textOf(value.start);
+  const labels = Array.isArray(value.labels)
+    ? value.labels.flatMap((label) => {
+        const text = textOf(label);
+
+        return text.length > 0 ? [text] : [];
+      })
+    : [];
+
+  if (!start || labels.length === 0) {
+    return undefined;
+  }
+
+  return { start, labels };
+}
+
 /**
  * Read a memory-map document into the Memory tab.
  * Returns undefined when the document has no struct list.
@@ -278,6 +309,7 @@ export function draftMemoryMap(value: unknown, warnings: string[]): DriverMemory
     receiveTone: bindings ? textOf(bindings.receiveTone) : '',
     transmitTone: bindings ? textOf(bindings.transmitTone) : '',
     extras: bindings ? textOf(bindings.extras) : '',
+    specials: bindings ? draftMemoryMapSpecials(bindings.specials) : undefined,
     groups,
     structs,
   };

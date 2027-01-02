@@ -31,6 +31,7 @@ import {
   type SavedRadio,
   type SavedRadioDraft,
 } from '~/utils/saved-radios';
+import { radioMemoryPortHint } from '~/utils/radio-dialog-message';
 
 const props = defineProps<{
   open: boolean;
@@ -114,6 +115,8 @@ const selectedConfig = computed(() => {
 
   return configurations.value.find((config) => String(config.id.model) === model.value);
 });
+
+const memorySerialPortDescription = computed(() => radioMemoryPortHint(selectedConfig.value));
 
 const aprsProfile = computed(() =>
   aprsReceiveProfile({
@@ -305,6 +308,18 @@ watch(
   },
 );
 
+async function applyFinderPortToMemory(path: string): Promise<void> {
+  await loadPorts();
+  serialPort.value = path;
+  portError.value = undefined;
+}
+
+async function applyFinderPortToAprs(path: string): Promise<void> {
+  await loadPorts();
+  aprsSerialPort.value = path;
+  aprsPortError.value = undefined;
+}
+
 async function loadPorts(): Promise<void> {
   loadingPorts.value = true;
 
@@ -468,7 +483,7 @@ function save(): void {
 
         <UFormField
           label="Memory serial port"
-          :description="aprsProfile ? 'Read, write, and CAT. Not the APRS COM port.' : 'Used when you connect. You can pick a different port at that time.'"
+          :description="memorySerialPortDescription"
           :error="portError"
           required
         >
@@ -491,6 +506,11 @@ function save(): void {
                 @click="loadPorts"
               />
             </UTooltip>
+            <SerialPortFinderOpenButton
+              mode="picker"
+              :disabled="loadingPorts"
+              @port-selected="applyFinderPortToMemory"
+            />
           </div>
           <SerialPortProlificHint :path="serialPort" :hardware-by-path="portHardwareByPath" />
         </UFormField>
@@ -543,6 +563,11 @@ function save(): void {
                   @click="loadPorts"
                 />
               </UTooltip>
+              <SerialPortFinderOpenButton
+                mode="picker"
+                :disabled="loadingPorts"
+                @port-selected="applyFinderPortToAprs"
+              />
             </div>
           </UFormField>
         </template>

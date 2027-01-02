@@ -11,22 +11,39 @@ import {
   aprsMapBounds,
   aprsMapClickResult,
   aprsMapFeatures,
+  ensureAprsMapMarkerImages,
+  aprsMapMarkerOutlineColor,
   aprsMapOwnBeaconFeature,
   aprsMapPopupLines,
-  aprsOwnBeaconCirclePaint,
-  aprsStationCirclePaint,
+  aprsOwnBeaconAmberRingPaint,
+  aprsOwnBeaconFillPaint,
+  aprsOwnBeaconThemeOutlinePaint,
+  aprsStationMarkerSymbolLayout,
+  aprsStationMarkerSymbolPaint,
+  aprsStationSelectedHaloPaint,
+  APRS_MAP_LABEL_PILL_FILTER,
+  APRS_MAP_LABEL_PLAIN_FILTER,
   aprsStationLabelLayout,
   aprsStationLabelPaint,
+  aprsStationLabelPillLayout,
+  aprsStationLabelPillPaint,
+  type AprsMapLabelResolver,
   type AprsMapOwnBeaconPosition,
 } from '~/utils/aprs-map';
+import { callsignNameHoverLine } from '~/utils/callsign-names-display';
+import { useCallsignNames } from '~/composables/useCallsignNames';
 import type { AprsStation } from '~/utils/aprs-stations';
 import { landingFixtureActiveOnClient } from '~/utils/landing-fixture-guard';
 
 const SOURCE_ID = 'aprs-stations';
-const CIRCLE_ID = 'aprs-stations-circle';
+const HALO_ID = 'aprs-stations-selected-halo';
+const MARKER_ID = 'aprs-stations-marker';
 const LABEL_ID = 'aprs-stations-label';
+const LABEL_PILL_ID = 'aprs-stations-label-pill';
 const OWN_SOURCE_ID = 'aprs-own-beacon';
-const OWN_CIRCLE_ID = 'aprs-own-beacon-circle';
+const OWN_FILL_ID = 'aprs-own-beacon-fill';
+const OWN_AMBER_ID = 'aprs-own-beacon-amber';
+const OWN_OUTLINE_ID = 'aprs-own-beacon-outline';
 const OWN_LABEL_ID = 'aprs-own-beacon-label';
 
 const props = defineProps<{
@@ -43,9 +60,40 @@ const emit = defineEmits<{
 }>();
 
 const mapCanvas = useTemplateRef('mapCanvas');
+const colorMode = useColorMode();
+const markerOutlineColor = computed(() => aprsMapMarkerOutlineColor(colorMode.value !== 'light'));
 const { settings: timeDisplay } = useTimeDisplay();
+const { settings: callsignSettings, entryFor, requestVisible } = useCallsignNames();
 const heardNowMs = computed(() => props.nowMs ?? Date.now());
-const collection = computed(() => aprsMapFeatures(props.stations, props.selectedCall, heardNowMs.value));
+
+const mapLabelResolver = computed((): AprsMapLabelResolver | undefined => {
+  if (!callsignSettings.value.enabled || !callsignSettings.value.mapLabels) {
+    return undefined;
+  }
+
+  return (station) => {
+    const entry = entryFor(station.callsign);
+    const name = entry?.name?.trim();
+
+    if (!name) {
+      return undefined;
+    }
+
+    return { operatorName: name, operatorKind: entry?.kind };
+  };
+});
+
+const collection = computed(() =>
+  aprsMapFeatures(props.stations, props.selectedCall, heardNowMs.value, mapLabelResolver.value),
+);
+
+watch(
+  () => props.stations.map((station) => station.callsign),
+  (calls) => {
+    requestVisible(calls);
+  },
+  { immediate: true },
+);
 const ownCollection = computed(() => {
   const feature = aprsMapOwnBeaconFeature(props.ownBeacon);
 
@@ -125,12 +173,22 @@ function ensureLayers(instance: MapLibreMap): void {
     });
   }
 
-  if (!instance.getLayer(CIRCLE_ID)) {
+  if (!instance.getLayer(HALO_ID)) {
     instance.addLayer({
-      id: CIRCLE_ID,
+      id: HALO_ID,
       type: 'circle',
       source: SOURCE_ID,
-      paint: aprsStationCirclePaint(),
+      paint: aprsStationSelectedHaloPaint(),
+    });
+  }
+
+  if (!instance.getLayer(MARKER_ID)) {
+    instance.addLayer({
+      id: MARKER_ID,
+      type: 'symbol',
+      source: SOURCE_ID,
+      layout: aprsStationMarkerSymbolLayout(),
+      paint: aprsStationMarkerSymbolPaint(markerOutlineColor.value),
     });
   }
 
@@ -139,8 +197,20 @@ function ensureLayers(instance: MapLibreMap): void {
       id: LABEL_ID,
       type: 'symbol',
       source: SOURCE_ID,
+      filter: APRS_MAP_LABEL_PLAIN_FILTER,
       layout: aprsStationLabelLayout(),
       paint: aprsStationLabelPaint(),
+    });
+  }
+
+  if (!instance.getLayer(LABEL_PILL_ID)) {
+    instance.addLayer({
+      id: LABEL_PILL_ID,
+      type: 'symbol',
+      source: SOURCE_ID,
+      filter: APRS_MAP_LABEL_PILL_FILTER,
+      layout: aprsStationLabelPillLayout(),
+      paint: aprsStationLabelPillPaint(),
     });
   }
 }
@@ -153,12 +223,30 @@ function ensureOwnLayers(instance: MapLibreMap): void {
     });
   }
 
-  if (!instance.getLayer(OWN_CIRCLE_ID)) {
+  if (!instance.getLayer(OWN_FILL_ID)) {
     instance.addLayer({
-      id: OWN_CIRCLE_ID,
+      id: OWN_FILL_ID,
       type: 'circle',
       source: OWN_SOURCE_ID,
-      paint: aprsOwnBeaconCirclePaint(),
+      paint: aprsOwnBeaconFillPaint(),
+    });
+  }
+
+  if (!instance.getLayer(OWN_AMBER_ID)) {
+    instance.addLayer({
+      id: OWN_AMBER_ID,
+      type: 'circle',
+      source: OWN_SOURCE_ID,
+      paint: aprsOwnBeaconAmberRingPaint(),
+    });
+  }
+
+  if (!instance.getLayer(OWN_OUTLINE_ID)) {
+    instance.addLayer({
+      id: OWN_OUTLINE_ID,
+      type: 'circle',
+      source: OWN_SOURCE_ID,
+      paint: aprsOwnBeaconThemeOutlinePaint(markerOutlineColor.value),
     });
   }
 
@@ -173,7 +261,28 @@ function ensureOwnLayers(instance: MapLibreMap): void {
   }
 }
 
+/** Style changes drop images, so this runs before the shape layers on every style load. */
+function ensureMarkerImages(instance: MapLibreMap): void {
+  ensureAprsMapMarkerImages(instance);
+}
+
+function syncHeardStationPaint(instance: MapLibreMap): void {
+  const outline = markerOutlineColor.value;
+  const markerPaint = aprsStationMarkerSymbolPaint(outline);
+
+  if (instance.getLayer(MARKER_ID)) {
+    for (const [key, value] of Object.entries(markerPaint)) {
+      instance.setPaintProperty(MARKER_ID, key, value);
+    }
+  }
+
+  if (instance.getLayer(OWN_OUTLINE_ID)) {
+    instance.setPaintProperty(OWN_OUTLINE_ID, 'circle-stroke-color', outline);
+  }
+}
+
 function setData(instance: MapLibreMap): void {
+  ensureMarkerImages(instance);
   ensureLayers(instance);
   ensureOwnLayers(instance);
   geoJsonSource(instance)?.setData(collection.value);
@@ -200,7 +309,13 @@ function buildPopupContent(station: AprsStation): HTMLDivElement {
   root.style.fontSize = '12px';
   root.style.lineHeight = '1.4';
 
-  for (const [index, line] of aprsMapPopupLines(station, timeDisplay.value, heardNowMs.value).entries()) {
+  const entry = entryFor(station.callsign);
+  const operatorName = callsignSettings.value.enabled ? entry?.name?.trim() : undefined;
+  const operatorLine = operatorName
+    ? callsignNameHoverLine(operatorName, entry?.city, entry?.state)
+    : undefined;
+
+  for (const [index, line] of aprsMapPopupLines(station, timeDisplay.value, heardNowMs.value, undefined, operatorLine).entries()) {
     const row = document.createElement('div');
 
     if (index === 0) {
@@ -307,8 +422,12 @@ function onMapClick(event: MapLayerMouseEvent): void {
     return;
   }
 
-  const heardHits = instance.queryRenderedFeatures(event.point, { layers: [CIRCLE_ID, LABEL_ID] });
-  const ownHits = instance.queryRenderedFeatures(event.point, { layers: [OWN_CIRCLE_ID, OWN_LABEL_ID] });
+  const heardHits = instance.queryRenderedFeatures(event.point, {
+    layers: [HALO_ID, MARKER_ID, LABEL_ID, LABEL_PILL_ID],
+  });
+  const ownHits = instance.queryRenderedFeatures(event.point, {
+    layers: [OWN_FILL_ID, OWN_AMBER_ID, OWN_OUTLINE_ID, OWN_LABEL_ID],
+  });
   const heardCallsign = heardHits[0]?.properties?.callsign;
   const click = aprsMapClickResult({
     heardCallsign: typeof heardCallsign === 'string' ? heardCallsign : undefined,
@@ -346,7 +465,16 @@ function unbindPointer(instance: MapLibreMap): void {
   instance.off('movestart', onMoveStart);
   instance.off('click', onMapClick);
 
-  for (const layerId of [CIRCLE_ID, LABEL_ID, OWN_CIRCLE_ID, OWN_LABEL_ID]) {
+  for (const layerId of [
+    HALO_ID,
+    MARKER_ID,
+    LABEL_ID,
+    LABEL_PILL_ID,
+    OWN_FILL_ID,
+    OWN_AMBER_ID,
+    OWN_OUTLINE_ID,
+    OWN_LABEL_ID,
+  ]) {
     instance.off('mouseenter', layerId, onPointerEnter);
     instance.off('mouseleave', layerId, onPointerLeave);
   }
@@ -378,7 +506,16 @@ function bindPointer(instance: MapLibreMap): void {
   instance.on('movestart', onMoveStart);
   instance.on('click', onMapClick);
 
-  for (const layerId of [CIRCLE_ID, LABEL_ID, OWN_CIRCLE_ID, OWN_LABEL_ID]) {
+  for (const layerId of [
+    HALO_ID,
+    MARKER_ID,
+    LABEL_ID,
+    LABEL_PILL_ID,
+    OWN_FILL_ID,
+    OWN_AMBER_ID,
+    OWN_OUTLINE_ID,
+    OWN_LABEL_ID,
+  ]) {
     instance.on('mouseenter', layerId, onPointerEnter);
     instance.on('mouseleave', layerId, onPointerLeave);
   }
@@ -427,6 +564,16 @@ function fit(): void {
 }
 
 defineExpose({ focus, fit });
+
+watch(markerOutlineColor, () => {
+  const instance = mapInstance();
+
+  if (!instance?.isStyleLoaded()) {
+    return;
+  }
+
+  syncHeardStationPaint(instance);
+});
 
 watch([collection, ownCollection], () => {
   const instance = mapInstance();

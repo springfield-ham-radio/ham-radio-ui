@@ -30,6 +30,9 @@ describe('RadioCard menu capture stop dialog mount', () => {
       },
     };
 
+    vi.stubGlobal('useRadioBoard', () => ({
+      moveCardInSidebarOrder: vi.fn(),
+    }));
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('watch', vi.fn());

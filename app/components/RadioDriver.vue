@@ -1,33 +1,36 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui';
 import type { RadioMemoryMap } from '@springfield/ham-radio-api';
-import { filterMemoryConfig, filterMemoryMap, formatCodecJson } from '~/utils/codec-display';
+import { filterMemoryConfig, filterMemoryMap } from '~/utils/codec-display';
 import { formatProtocolJson, formatSerialSummary } from '~/utils/protocol-display';
 import { memoryMapFromConfig } from '~/utils/radio-catalog-db';
+import { useDriverCodecImage } from '~/composables/useDriverCodecImage';
 
 const props = defineProps<{
   modelId?: string;
 }>();
 
-const { configurations, activeRadioId, driverFirmwareLine } = useRadio();
-const toast = useToast();
+const route = useRoute();
 
+const { configurations, activeRadioId, driverFirmwareLine } = useRadio();
 const resolvedModelId = computed(() => props.modelId ?? activeRadioId.value?.model);
 const hasRadio = computed(() => Boolean(resolvedModelId.value));
+const { selectedConfig, memoryConfig, contents, decoded, imageReady } = useDriverCodecImage(resolvedModelId);
 
 const driverTab = ref('read');
 const viewMode = ref<'diagram' | 'json'>('diagram');
 const copying = ref(false);
+const toast = useToast();
 
-const selectedConfig = computed(() => {
-  const modelId = resolvedModelId.value;
-
-  if (!modelId) {
-    return undefined;
-  }
-
-  return configurations.value.find((config) => String(config.id.model) === modelId);
-});
+watch(
+  () => route.query.driverTab,
+  (tab) => {
+    if (tab === 'read' || tab === 'write' || tab === 'channels' || tab === 'settings' || tab === 'menu-capture') {
+      driverTab.value = tab;
+    }
+  },
+  { immediate: true },
+);
 
 const driverItems = computed<TabsItem[]>(() => [
   { label: 'Read', icon: 'i-hambench-radio-read', slot: 'read' as const, value: 'read' },
@@ -36,6 +39,10 @@ const driverItems = computed<TabsItem[]>(() => [
   { label: 'Settings', icon: 'i-lucide-sliders-horizontal', slot: 'settings' as const, value: 'settings' },
   { label: 'Menu capture', icon: 'i-lucide-waypoints', slot: 'menu-capture' as const, value: 'menu-capture' },
 ]);
+
+const showProtocolViewToggle = computed(
+  () => driverTab.value === 'read' || driverTab.value === 'write',
+);
 
 const viewItems = computed<TabsItem[]>(() => [
   {
@@ -62,11 +69,11 @@ const settingsMemoryConfig = computed(() => filterMemoryConfig(selectedConfig.va
 
 const currentJson = computed(() => {
   if (driverTab.value === 'channels') {
-    return channelsMap.value ? formatCodecJson(channelsMap.value) : '';
+    return '';
   }
 
   if (driverTab.value === 'settings') {
-    return settingsMap.value ? formatCodecJson(settingsMap.value) : '';
+    return '';
   }
 
   const steps = driverTab.value === 'write' ? writeSteps.value : readSteps.value;
@@ -74,14 +81,6 @@ const currentJson = computed(() => {
 });
 
 const jsonEmpty = computed(() => {
-  if (driverTab.value === 'channels') {
-    return !channelsMap.value || channelsMap.value.structs.length === 0;
-  }
-
-  if (driverTab.value === 'settings') {
-    return !settingsMap.value || settingsMap.value.structs.length === 0;
-  }
-
   const steps = driverTab.value === 'write' ? writeSteps.value : readSteps.value;
   return steps.length === 0;
 });
@@ -132,7 +131,7 @@ async function copyJson(): Promise<void> {
             trigger: 'grow-0',
           }"
         />
-        <div v-if="driverTab !== 'menu-capture'" class="flex items-center gap-2">
+        <div v-if="driverTab !== 'menu-capture' && showProtocolViewToggle" class="flex items-center gap-2">
           <UTabs
             v-model="viewMode"
             :items="viewItems"
@@ -179,16 +178,23 @@ async function copyJson(): Promise<void> {
       <RadioDriverCodecPanel
         v-else-if="driverTab === 'channels'"
         :memory-map="channelsMap"
-        :memory-config="channelsMemoryConfig"
-        :view-mode="viewMode"
+        :model-id="resolvedModelId"
         scope="channels"
+        :decoded="decoded"
+        :contents="contents"
+        :memory-config="channelsMemoryConfig"
+        :image-ready="imageReady"
       />
       <RadioDriverCodecPanel
         v-else-if="driverTab === 'settings'"
         :memory-map="settingsMap"
-        :memory-config="settingsMemoryConfig"
-        :view-mode="viewMode"
+        :model-id="resolvedModelId"
         scope="settings"
+        :decoded="decoded"
+        :contents="contents"
+        :memory-config="settingsMemoryConfig"
+        :image-ready="imageReady"
+        @open-channels="driverTab = 'channels'"
       />
     </template>
   </div>

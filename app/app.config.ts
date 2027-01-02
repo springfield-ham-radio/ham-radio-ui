@@ -4,7 +4,7 @@ const selectDropdownContent =
 export default defineAppConfig({
   ui: {
     colors: {
-      primary: 'amber',
+      primary: 'blue',
       secondary: 'stone',
       success: 'emerald',
       info: 'sky',

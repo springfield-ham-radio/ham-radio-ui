@@ -1,13 +1,51 @@
 <template>
   <UApp>
-    <div class="flex h-dvh min-h-0 flex-col overflow-hidden bg-muted text-highlighted">
-      <AppHeader />
-      <DriverModuleUpdateAlert />
-      <EmptyCatalogBanner />
+    <div
+      v-if="isRadioPopout"
+      class="v4-radio-popout flex h-dvh min-h-0 flex-col overflow-hidden bg-muted text-highlighted"
+      :class="{ [V4_MACOS_OVERLAY_TITLEBAR_CLASS]: macOverlayTitlebar }"
+    >
       <main class="min-h-0 flex-1 overflow-hidden">
         <NuxtPage />
       </main>
     </div>
+    <div
+      v-else
+      class="v4-shell flex h-dvh min-h-0 overflow-hidden text-highlighted"
+      :class="{
+        'v4-sidebar-collapsed': sidebarCollapsed,
+        'v4-settings-mode': isSettingsMode,
+        [V4_MACOS_OVERLAY_TITLEBAR_CLASS]: macOverlayTitlebar,
+      }"
+    >
+      <AppPreferencesShell v-if="isSettingsMode" class="min-h-0 min-w-0 flex-1">
+        <main class="h-full min-h-0 overflow-hidden">
+          <NuxtPage />
+        </main>
+      </AppPreferencesShell>
+      <template v-else>
+        <AppShellSidebar />
+        <div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-tauri-drag-region>
+          <button
+            v-if="sidebarCollapsed"
+            type="button"
+            class="v4-collapsed-sidebar-expand v4-focus-ring v4-no-drag"
+            aria-label="Show sidebar"
+            @click="toggleSidebar"
+          >
+            <UIcon name="i-lucide-panel-left-open" class="size-[18px]" />
+          </button>
+          <div class="v4-no-drag shrink-0">
+            <DriverModuleUpdateAlert />
+            <EmptyCatalogBanner />
+          </div>
+          <main class="min-h-0 flex-1 overflow-hidden">
+            <NuxtPage />
+          </main>
+        </div>
+      </template>
+    </div>
+    <CommandPaletteModal />
     <RadioReadDialog />
     <RadioDirectReadDialog v-model:open="directReadOpen" @confirm="readIntoGuestCard" />
     <RadioWriteDialog />
@@ -27,6 +65,9 @@
 <script setup lang="ts">
 import { APP_NAME } from '~/utils/app-name';
 import { memoryFileDisplayName } from '~/utils/radio-memory-file';
+import { isMacOverlayTitlebarUi, V4_MACOS_OVERLAY_TITLEBAR_CLASS } from '~/utils/v4-macos-titlebar';
+import { isTauriRuntime } from '~/utils/radio-memory-file-io';
+import { runtimePlatform } from '~/utils/runtime-platform';
 
 const {
   initialize,
@@ -43,6 +84,21 @@ const { announceIfNeeded } = useWhatsNew();
 const { start: startAppUpdater } = useAppUpdater();
 const router = useRouter();
 const route = useRoute();
+const { collapsed: sidebarCollapsed, toggle: toggleSidebar } = useShellSidebar();
+useV4Accent();
+const isRadioPopout = computed(
+  () => route.path === '/' && typeof route.query.popout === 'string' && route.query.popout.length > 0,
+);
+
+const isSettingsMode = computed(() => route.path.startsWith('/preferences'));
+
+const macOverlayTitlebar = computed(() =>
+  isMacOverlayTitlebarUi({
+    platform: runtimePlatform(),
+    tauri: isTauriRuntime(),
+    navigatorPlatform: import.meta.client ? navigator.platform : undefined,
+  }),
+);
 
 const modulesDialogOpen = computed({
   get: () => {
@@ -109,12 +165,6 @@ useHead({
 
     return radioName ?? APP_NAME;
   }),
-});
-
-defineShortcuts({
-  'meta_,': () => {
-    void router.push('/preferences');
-  },
 });
 
 async function onModulesInstalled(): Promise<void> {

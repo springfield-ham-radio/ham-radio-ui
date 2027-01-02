@@ -17,6 +17,7 @@ import {
   rxToneMuteWarningMessage,
 } from '~/utils/channel-tone-summary';
 import { parseLinkedNode } from '~/utils/linked-nodes';
+import { formatChannelFrequencyOffset } from '~/utils/channel-frequency-offset';
 import { createBlankRadioChannel, type RepeaterUse, type SavedChannel } from '~/utils/saved-channels-db';
 
 const props = defineProps<{
@@ -87,6 +88,17 @@ const isSaving = ref(false);
 
 const toneItems = toneSelectItems();
 const dcsPolarityItems = dcsPolaritySelectItems;
+
+const frequencyOffsetLabel = computed(() => {
+  const receiveHz = parseFrequencyMHz(receiveMHz.value);
+  const transmitHz = parseFrequencyMHz(transmitMHz.value);
+
+  if (receiveHz === undefined || transmitHz === undefined) {
+    return undefined;
+  }
+
+  return formatChannelFrequencyOffset(receiveHz, transmitHz);
+});
 
 const tonePreview = computed(() => {
   const receiveHz = parseFrequencyMHz(receiveMHz.value);
@@ -336,6 +348,10 @@ async function save(): Promise<void> {
             <UInput v-model="transmitMHz" inputmode="decimal" class="w-full tabular-nums" />
           </UFormField>
         </div>
+        <p v-if="frequencyOffsetLabel" class="text-xs text-muted">
+          Offset:
+          <span class="font-medium text-highlighted tabular-nums">{{ frequencyOffsetLabel }}</span>
+        </p>
 
         <div class="grid gap-3 sm:grid-cols-2">
           <div class="space-y-2">

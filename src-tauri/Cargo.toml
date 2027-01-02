@@ -36,10 +36,11 @@ sqlx = { version = "0.9.0", features = ["sqlite", "runtime-tokio"] }
 tauri-plugin-process = "2.4.0"
 tauri-plugin-os = "2.4.0"
 tauri-plugin-updater = "=2.14.1"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking", "json"] }
 sha2 = "0.11"
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 url = "2"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
 tauri-plugin-window-state = "=2.5.1"
 
 [target.'cfg(unix)'.dependencies]

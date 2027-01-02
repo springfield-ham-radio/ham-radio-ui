@@ -110,7 +110,7 @@ describe('APRS station updates', () => {
     expect(station?.lastHeardAt).toBe('2026-01-01T00:00:05.000Z');
   });
 
-  it('does not replace the sender position with an object position', () => {
+  it('keeps the sender position and stores the object as its own entry', () => {
     const state = createAprsFoldState();
     foldAprsLine(state, 'pos', decodeAprsMonitorLine('N0CALL>APRS:!4903.50N/07201.75W-Test'), '2026-01-01T00:00:00.000Z');
     foldAprsLine(
@@ -120,9 +120,13 @@ describe('APRS station updates', () => {
       '2026-01-01T00:00:10.000Z',
     );
 
-    expect(state.stations[0]?.position?.value.label).toContain('49° 03.50′ N');
-    expect(state.stations[0]?.reportedName?.value).toBe('OBJECT');
-    expect(state.stations[0]?.reportedPosition?.value.label).toContain('36° 00.00′ N');
+    const sender = state.stationByCall.get('N0CALL');
+    const object = state.stationByCall.get('N0CALL>OBJECT');
+
+    expect(sender?.position?.value.label).toContain('49° 03.50′ N');
+    expect(sender?.reportedName).toBeUndefined();
+    expect(object?.position?.value.label).toContain('36° 00.00′ N');
+    expect(object?.object?.name).toBe('OBJECT');
   });
 
   it('decodes the K5KTF-4 position from an AX.25 UI frame without inventing weather', () => {

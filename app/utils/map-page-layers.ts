@@ -15,7 +15,7 @@ import {
   type StationAntenna,
 } from '~/utils/antenna-station';
 import { aprsHeardPopupLine } from '~/utils/aprs-heard';
-import { aprsMapFeatures, type AprsMapFeatureProperties, type MapPopupLine } from '~/utils/aprs-map';
+import { aprsMapFeatures, type AprsMapFeatureProperties, type AprsMapLabelResolver, type MapPopupLine } from '~/utils/aprs-map';
 import { mergeAprsStationHeardFields } from '~/utils/aprs-stations';
 import type { TimeDisplaySettings } from '~/utils/time-display';
 import { formatDateTime, tooltip } from '~/utils/time-format';
@@ -695,7 +695,7 @@ export function mapTripFeatures(
       },
     });
 
-    for (const stop of orderedStops) {
+    for (const [index, stop] of orderedStops.entries()) {
       const { label, city } = mapTripStopLabel(stop.channel);
 
       features.push({
@@ -711,6 +711,7 @@ export function mapTripFeatures(
           channelId: String(stop.channel.id),
           stopLabel: label,
           stopCity: city,
+          stopNumber: index + 1,
           lineColor,
         },
       });
@@ -776,20 +777,16 @@ export function mapAprsHeardStations(groups: readonly (readonly AprsStation[])[]
 /**
  * One point per heard station that has its own decoded position.
  *
- * Object reports and stations without a plottable position are omitted.
+ * Entries without a plottable position are omitted.
  * `lastHeardAt` is the station's latest packet, and `comment` is the decoded comment.
  */
-/** True when a background click should close an open APRS popup (no pin under the cursor). */
-export function mapAprsDismissPopupOnBackgroundClick(
-  aprsHitCount: number,
-  openAprsCallsign: string | undefined,
-): boolean {
-  return typeof openAprsCallsign === 'string' && openAprsCallsign.length > 0 && aprsHitCount === 0;
-}
-
-export function mapAprsFeatures(stations: readonly AprsStation[], nowMs: number = Date.now()): MapPageAprsFeatureCollection {
+export function mapAprsFeatures(
+  stations: readonly AprsStation[],
+  nowMs: number = Date.now(),
+  labelResolver?: AprsMapLabelResolver,
+): MapPageAprsFeatureCollection {
   const byCall = new Map(stations.map((station) => [station.callsign, station]));
-  const plotted = aprsMapFeatures(stations, undefined, nowMs);
+  const plotted = aprsMapFeatures(stations, undefined, nowMs, labelResolver);
 
   return {
     type: 'FeatureCollection',
@@ -802,9 +799,12 @@ export function mapAprsFeatures(stations: readonly AprsStation[], nowMs: number 
         properties: {
           callsign: feature.properties.callsign,
           label: feature.properties.label,
+          labelPill: feature.properties.labelPill,
           lastHeardAt: station?.lastHeardAt ?? feature.properties.lastHeardAt,
           selected: 0,
           heard: feature.properties.heard,
+          markerIcon: feature.properties.markerIcon,
+          stationType: feature.properties.stationType,
           stale: feature.properties.stale,
           comment: station?.comment?.value ?? '',
         },
@@ -822,8 +822,19 @@ export function mapAprsPopupLines(
   station?: AprsStation,
   nowMs: number = Date.now(),
   timeZone?: string,
+  operatorLine?: string,
 ): MapPopupLine[] {
-  const lines: MapPopupLine[] = [{ text: input.callsign }];
+  const title = station ? (station.object?.name ?? input.callsign) : input.callsign;
+  const lines: MapPopupLine[] = [{ text: title }];
+
+  if (station?.object) {
+    const kind = station.object.kind === 'item' ? 'Item' : 'Object';
+    lines.push({ text: `${kind} by ${station.object.sender}` });
+  }
+
+  if (operatorLine) {
+    lines.push({ text: operatorLine });
+  }
 
   if (station) {
     const heardLine = aprsHeardPopupLine(station, nowMs);

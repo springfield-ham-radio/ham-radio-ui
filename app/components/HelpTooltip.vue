@@ -5,6 +5,7 @@ const props = defineProps<{
   text?: string;
   menu?: string;
   constraint?: string;
+  class?: string;
 }>();
 
 const ariaLabel = computed(() => {
@@ -25,6 +26,7 @@ function onTriggerClick(event: MouseEvent): void {
 <template>
   <UTooltip
     v-model:open="open"
+    :class="props.class"
     :delay-duration="200"
     :disable-closing-trigger="true"
     :content="{ side: 'top', sideOffset: 8, collisionPadding: 8 }"
@@ -40,7 +42,7 @@ function onTriggerClick(event: MouseEvent): void {
       :aria-label="ariaLabel"
       @click="onTriggerClick"
     >
-      <UIcon name="i-lucide-circle-help" class="size-3.5" />
+      <UIcon name="i-lucide-circle-help" class="size-4" />
     </button>
 
     <template #content>

@@ -14,6 +14,8 @@ const props = defineProps<{
   help?: string | { menu?: string; text?: string; constraint?: string };
   tabs?: TabsItem[];
   scrolled?: boolean;
+  /** Hide the default status/help cluster (APRS uses KISS popover instead). */
+  hideStatusCluster?: boolean;
 }>();
 
 const tab = defineModel<string>('tab');
@@ -21,9 +23,9 @@ const slots = useSlots();
 
 const showSubTabs = computed(() => (props.tabs?.length ?? 0) >= 2);
 const hasStatusCluster = computed(
-  () => Boolean(props.status) || Boolean(props.help) || Boolean(slots.status),
+  () => !props.hideStatusCluster && (Boolean(props.status) || Boolean(props.help) || Boolean(slots.status)),
 );
-const showToolbar = computed(() => showSubTabs.value || hasStatusCluster.value);
+const showToolbar = computed(() => showSubTabs.value || hasStatusCluster.value || Boolean(slots['after-tabs']));
 
 const root = useTemplateRef<HTMLElement>('root');
 const { width } = useElementSize(root);
@@ -61,11 +63,19 @@ watch(tab, healActiveTab);
   <ContentToolbar
     v-if="showToolbar"
     ref="root"
+    variant="radio-subbar"
     :class="scrolled ? headerShadowClass : ''"
   >
-    <div v-if="showSubTabs" class="min-w-0 overflow-x-auto">
-      <UTabs v-model="tab" v-bind="radioSubTabsProps" :items="tabs" :ui="radioSubTabsUi" />
+    <div class="flex min-w-0 items-center gap-2">
+      <div v-if="showSubTabs" class="min-w-0 overflow-x-auto">
+        <UTabs v-model="tab" v-bind="radioSubTabsProps" :items="tabs" :ui="radioSubTabsUi" />
+      </div>
+      <slot name="after-tabs" />
     </div>
+
+    <template #identity>
+      <slot name="identity" />
+    </template>
 
     <template #end>
       <div
