@@ -34,15 +34,33 @@ import {
   settingsIntegerUsesDisplayUnits,
 } from '~/utils/settings-integer-display';
 import { memoryTableFieldAt, type SettingsMemoryTableCell } from '~/utils/settings-memory-table';
+import type { SettingsMenuLayoutRow } from '~/utils/settings-menu-layout';
 import { settingsSwitchCheckboxHelp, type SettingsSwitchGroup } from '~/utils/settings-switch-groups';
 
 const props = defineProps<{
   cells: SettingsLayoutCell[];
+  menuRows?: SettingsMenuLayoutRow[];
   settings: RadioSettings;
   memoryMap?: RadioMemoryMap;
   changedPaths: readonly string[];
   helpByPath: ReadonlyMap<string, SettingsFieldHelp>;
 }>();
+
+/** A menu-group field row, or an item row with no control of its own (label or placeholder). */
+type SettingsMenuCell =
+  | { kind: 'field'; key: string; field: RadioMemoryMapUiField; menuNumber?: number; child: boolean }
+  | { kind: 'menuItem'; key: string; number?: number; label: string; placeholder?: SettingsMenuLayoutRow['placeholder'] };
+type SettingsGridCell = SettingsLayoutCell | SettingsMenuCell;
+type SettingsGridFieldCell = Extract<SettingsGridCell, { kind: 'field' }>;
+
+function menuCells(rows: readonly SettingsMenuLayoutRow[]): SettingsMenuCell[] {
+  return rows.flatMap((row): SettingsMenuCell[] => [
+    row.field
+      ? { kind: 'field', key: row.field.path, field: row.field, menuNumber: row.number, child: false }
+      : { kind: 'menuItem', key: `menu-item:${row.number}`, number: row.number, label: row.label, placeholder: row.placeholder },
+    ...row.children.map((child): SettingsMenuCell => ({ kind: 'field', key: child.path, field: child, child: true })),
+  ]);
+}
 
 const emit = defineEmits<{
   'update:settings': [settings: RadioSettings];
@@ -51,6 +69,10 @@ const emit = defineEmits<{
 const EMPTY_SELECT_VALUE = '__empty__';
 
 const { settingsFieldsGridStyle, showMenuNumbers } = useAppearanceSettings();
+const gridStyle = computed(() =>
+  props.menuRows ? { ...settingsFieldsGridStyle.value, '--settings-columns': '1' } : settingsFieldsGridStyle.value,
+);
+const gridCells = computed<SettingsGridCell[]>(() => (props.menuRows ? menuCells(props.menuRows) : props.cells));
 const changedPathSet = computed(() => new Set(props.changedPaths));
 const selectedRecordTab = ref<Record<string, number>>({});
 const coordinateDraft = ref<Record<string, { degrees: number | null; minutes: number | null }>>({});
@@ -268,6 +290,31 @@ function visibleMenuNumber(field: RadioMemoryMapUiField): number | undefined {
   return settingsFieldMenuNumber(field);
 }
 
+function fieldCellNumber(cell: SettingsGridFieldCell): number | undefined {
+  return 'child' in cell ? cell.menuNumber : visibleMenuNumber(cell.field);
+}
+
+function fieldCellClass(cell: SettingsGridFieldCell): string[] | undefined {
+  if (!('child' in cell)) {
+    return undefined;
+  }
+
+  return [
+    ...(cell.child ? ['settings-menu-child', 'ps-6'] : []),
+    ...(cell.field.ui.widget === 'switch' ? ['settings-menu-switch'] : []),
+  ];
+}
+
+function fieldCellFormUi(cell: SettingsGridFieldCell) {
+  const ui = fieldFormUi(cell.field);
+
+  if (!('child' in cell) || cell.field.ui.widget === 'switch') {
+    return ui;
+  }
+
+  return { ...ui, container: [ui?.container, 'settings-menu-control'].filter(Boolean).join(' ') };
+}
+
 function visibleCoordinateMenu(cell: SettingsCoordinateCell): number | undefined {
   if (!showMenuNumbers.value) {
     return undefined;
@@ -432,15 +479,20 @@ function coordinateHelp(cell: SettingsCoordinateCell): SettingsFieldHelp | undef
 </script>
 
 <template>
-  <div class="settings-fields-grid" :style="settingsFieldsGridStyle">
-    <template v-for="cell in cells" :key="cell.key">
-      <UFormField v-if="cell.kind === 'field'" :label="recordFieldLabel(cell.field)" :ui="fieldFormUi(cell.field)">
-        <template v-if="fieldChanged(cell.field.path) || visibleMenuNumber(cell.field) !== undefined" #label>
+  <div class="settings-fields-grid" :style="gridStyle">
+    <template v-for="cell in gridCells" :key="cell.key">
+      <UFormField
+        v-if="cell.kind === 'field'"
+        :class="fieldCellClass(cell)"
+        :label="recordFieldLabel(cell.field)"
+        :ui="fieldCellFormUi(cell)"
+      >
+        <template v-if="fieldChanged(cell.field.path) || fieldCellNumber(cell) !== undefined" #label>
           <span class="inline-flex min-w-0 items-center gap-1.5">
             <span
-              v-if="visibleMenuNumber(cell.field) !== undefined"
+              v-if="fieldCellNumber(cell) !== undefined"
               class="shrink-0 font-mono text-xs tabular-nums text-muted"
-            >{{ visibleMenuNumber(cell.field) }}</span>
+            >{{ fieldCellNumber(cell) }}</span>
             <span>{{ recordFieldLabel(cell.field) }}</span>
             <UTooltip v-if="fieldChanged(cell.field.path)" text="Changed">
               <UBadge color="warning" variant="subtle" size="xs" class="size-1.5 rounded-full p-0" aria-label="Changed" />
@@ -504,6 +556,17 @@ function coordinateHelp(cell: SettingsCoordinateCell): SettingsFieldHelp | undef
           @update:model-value="updateField(cell.field, String($event ?? ''))"
         />
       </UFormField>
+
+      <div
+        v-else-if="cell.kind === 'menuItem'"
+        data-test="settings-menu-item"
+        class="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm"
+        :class="cell.placeholder ? 'text-muted' : 'font-medium text-default'"
+      >
+        <span class="shrink-0 font-mono text-xs font-normal tabular-nums text-muted">{{ cell.number }}</span>
+        <span v-if="cell.label">{{ cell.label }}</span>
+        <span v-if="cell.placeholder === 'notDecoded'" class="text-xs">Not decoded yet</span>
+      </div>
 
       <UFormField v-else-if="cell.kind === 'switches'" class="min-w-0" :label="cell.group.label" :ui="switchGroupFormUi(cell.group)">
         <template #label>

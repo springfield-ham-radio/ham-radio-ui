@@ -88,10 +88,14 @@ export function settingsFieldLabel(field: RadioMemoryMapUiField, showMenuNumbers
  * Help shown for a settings field. Returns undefined when the field has no description and no menu reference.
  * Range and short choice lists are added only when there is already something to explain.
  */
-export function settingsFieldHelp(field: RadioMemoryMapUiField): SettingsFieldHelp | undefined {
+export function settingsFieldHelp(
+  field: RadioMemoryMapUiField,
+  options?: { omitMenuLabel?: boolean },
+): SettingsFieldHelp | undefined {
   const menu = fieldMenu(field.ui);
   const description = field.ui.description?.trim() || undefined;
-  const menuLabel = menu ? `Menu ${menu.number}${menu.code ? ` · ${menu.code}` : ''}` : undefined;
+  const menuLabel =
+    menu && !options?.omitMenuLabel ? `Menu ${menu.number}${menu.code ? ` · ${menu.code}` : ''}` : undefined;
 
   if (!menuLabel && !description) {
     return undefined;

@@ -59,6 +59,16 @@ body {
   }
 }
 
+.settings-menu-control {
+  max-width: 20rem;
+}
+
+/* content-box keeps an indented switch flush with the capped controls under it. */
+.settings-menu-switch {
+  box-sizing: content-box;
+  max-width: 20rem;
+}
+
 .settings-memory-table tbody tr:nth-child(odd) {
   background-color: var(--ui-bg-elevated);
 }
