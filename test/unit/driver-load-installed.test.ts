@@ -160,10 +160,16 @@ const invoke = vi.fn(async (command: string, args: Record<string, unknown>) => {
     return JSON.stringify(files[args.path], null, 2);
   }
 
+  if (command === 'save_text_file') {
+    return undefined;
+  }
+
   throw new Error(`unexpected ${command} ${JSON.stringify(args)}`);
 });
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (command: string, args: Record<string, unknown>) => invoke(command, args) }));
+
+vi.mock('@tauri-apps/plugin-dialog', () => ({ save: async () => '/drivers/test-installed.json' }));
 
 vi.mock('../../app/utils/radio-catalog-db.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -187,27 +193,48 @@ function sortKeys(value: unknown): unknown {
   return value;
 }
 
+type MenuEntry = { label?: string; onSelect?: () => unknown; children?: MenuEntry[] };
+
+let capturedMenus: MenuEntry[][][] = [];
+
 describe('DriverEditor Load installed', () => {
   const draft = ref<DriverDraft>(createDriverDraft());
+  const document = ref({ origin: 'new' as const, savedSnapshot: compileDriverDraft(createDriverDraft()).json });
   const replaceDraft = vi.fn((next: DriverDraft) => {
     draft.value = next;
   });
 
+  const toastAdd = vi.fn();
+
   beforeEach(() => {
     draft.value = createDriverDraft();
+    document.value = { origin: 'new', savedSnapshot: compileDriverDraft(createDriverDraft()).json };
+    capturedMenus = [];
     replaceDraft.mockClear();
+    toastAdd.mockClear();
+    invoke.mockClear();
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    vi.stubGlobal('confirm', vi.fn(() => Promise.resolve(true)));
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('ref', ref);
     vi.stubGlobal('shallowRef', (value: unknown) => ref(value));
     vi.stubGlobal('watch', vi.fn());
-    vi.stubGlobal('useToast', () => ({ add: vi.fn() }));
+    vi.stubGlobal('onMounted', (fn: () => void) => fn());
+    vi.stubGlobal('onBeforeUnmount', vi.fn());
+    vi.stubGlobal('useToast', () => ({ add: toastAdd }));
+    vi.stubGlobal('useRouter', () => ({ push: vi.fn() }));
+    vi.stubGlobal('useConfirmDialog', () => ({ confirmDialog: vi.fn(async () => 'discard') }));
+    vi.stubGlobal('useDriverEditorActions', () => ({ register: vi.fn(), clear: vi.fn() }));
     vi.stubGlobal('useDriverDraft', () => ({
       draft,
+      document,
+      fileMissing: ref(false),
       compiled: computed(() => compileDriverDraft(draft.value)),
       section: ref('setup'),
       replaceDraft,
+      markSaved: vi.fn(),
+      markFileMissing: vi.fn(),
+      isDirty: () => false,
+      patch: vi.fn(),
     }));
     vi.stubGlobal('useRadio', () => ({ configurations: ref([runtimeResolved, packSecondResolved]) }));
     vi.stubGlobal('useDeveloperPanels', () => ({ panels: ref({ radioDebug: true, driverDevelopment: true }) }));
@@ -219,17 +246,28 @@ describe('DriverEditor Load installed', () => {
     vi.unstubAllGlobals();
   });
 
+  let wrapper: ReturnType<typeof mount>;
+
   async function loadInstalled(modelId = 'test-installed'): Promise<DriverDraft> {
-    const wrapper = mount(DriverEditor, {
+    wrapper = mount(DriverEditor, {
       global: {
         stubs: {
-          AppPage: { template: '<div><slot name="secondary" /><slot /></div>' },
+          AppPage: { template: '<div><slot name="primary" /><slot name="secondary" /><slot /></div>' },
+          DriverDocumentStatus: true,
           ContentToolbar: { template: '<div><slot /></div>' },
           UTabs: true,
           UAlert: true,
           USplitter: true,
-          UButton: true,
-          UDropdownMenu: true,
+          UButton: { emits: ['click'], template: '<button type="button" @click="$emit(\'click\')" />' },
+          UBadge: true,
+          UDropdownMenu: defineComponent({
+            name: 'UDropdownMenu',
+            props: ['items'],
+            setup(props) {
+              capturedMenus.push(props.items as MenuEntry[][]);
+              return () => h('div');
+            },
+          }),
           DriverSetupForm: true,
           DriverChannelSchemaForm: true,
           DriverMemoryMapForm: true,
@@ -237,22 +275,13 @@ describe('DriverEditor Load installed', () => {
           DriverInspector: true,
           DriverPaneHandle: true,
           DriverProtocolEditor: true,
-          USelectMenu: defineComponent({
-            emits: ['update:modelValue'],
-            setup(_props, { emit }) {
-              return () =>
-                h('button', {
-                  type: 'button',
-                  'data-test': 'load-installed',
-                  onClick: () => emit('update:modelValue', modelId),
-                });
-            },
-          }),
         },
       },
     });
 
-    await wrapper.find('[data-test="load-installed"]').trigger('click');
+    const label = modelId === 'pack-second' ? 'Example pack-second' : 'Example Test Installed';
+    const entries = capturedMenus.flat(2).flatMap((entry) => entry.children ?? [entry]);
+    await entries.find((entry) => entry.label === label)?.onSelect?.();
     await flushPromises();
 
     expect(replaceDraft).toHaveBeenCalledOnce();
@@ -375,5 +404,23 @@ describe('DriverEditor Load installed', () => {
     channelSchema.properties.receiveFrequency.maximum = 146000000;
 
     expect((output.settingsSchema as Record<string, unknown>).channelSchema).toEqual(channelSchema);
+  });
+
+  it('Save after opening an installed driver writes the compiled JSON and shows the inline notice', async () => {
+    await loadInstalled();
+    draft.value = { ...draft.value, memoryMap: { ...draft.value.memoryMap, description: 'Edited map' } };
+
+    await wrapper.find('[data-test="driver-save"]').trigger('click');
+    await flushPromises();
+
+    const saves = invoke.mock.calls.filter(([command]) => command === 'save_text_file');
+    expect(saves).toEqual([
+      ['save_text_file', { path: '/drivers/test-installed.json', contents: compileDriverDraft(draft.value).json }],
+    ]);
+    expect(toastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Memory map was edited, so it's saved inline instead of linking ../memory-map.json.",
+      }),
+    );
   });
 });

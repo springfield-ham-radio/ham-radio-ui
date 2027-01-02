@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  confirmUnsavedQuit,
   handleAppQuitRequested,
   handleWindowCloseRequested,
+  quitUnsavedDescription,
   registerBrowserBeforeUnload,
 } from '../../app/utils/close-guard.ts';
 
@@ -34,7 +36,7 @@ describe('close-guard helpers', () => {
     });
 
     expect(preventDefault).toHaveBeenCalledOnce();
-    expect(confirmQuit).toHaveBeenCalledWith(['UV-5R']);
+    expect(confirmQuit).toHaveBeenCalledWith({ cardNames: ['UV-5R'], driverName: undefined });
     expect(destroyWindow).not.toHaveBeenCalled();
   });
 
@@ -65,18 +67,37 @@ describe('close-guard helpers', () => {
     expect(exitApp).toHaveBeenCalledWith(0);
   });
 
-  it('lists both names on dirty app-quit and exits only after discard', async () => {
+  it('lists memory and driver text together on dirty app-quit', async () => {
     const exitApp = vi.fn(async () => {});
     const confirmQuit = vi.fn(async () => true);
 
     await handleAppQuitRequested({
       unsavedCardNames: ['UV-5R', 'D710'],
+      driverName: 'Kenwood TM-D710A',
       confirmQuit,
       exitApp,
     });
 
-    expect(confirmQuit).toHaveBeenCalledWith(['UV-5R', 'D710']);
+    expect(confirmQuit).toHaveBeenCalledWith({
+      cardNames: ['UV-5R', 'D710'],
+      driverName: 'Kenwood TM-D710A',
+    });
     expect(exitApp).toHaveBeenCalledWith(0);
+  });
+
+  it('prompts when only the driver is dirty', async () => {
+    const exitApp = vi.fn(async () => {});
+    const confirmQuit = vi.fn(async () => false);
+
+    await handleAppQuitRequested({
+      unsavedCardNames: [],
+      driverName: 'UV-5R',
+      confirmQuit,
+      exitApp,
+    });
+
+    expect(confirmQuit).toHaveBeenCalledWith({ cardNames: [], driverName: 'UV-5R' });
+    expect(exitApp).not.toHaveBeenCalled();
   });
 
   it('does not exit when dirty app-quit is canceled', async () => {
@@ -89,6 +110,42 @@ describe('close-guard helpers', () => {
     });
 
     expect(exitApp).not.toHaveBeenCalled();
+  });
+
+  it('keeps the memory modal for memory-only quits', async () => {
+    const confirmMemoryQuit = vi.fn(async () => true);
+    const confirmDialog = vi.fn();
+
+    expect(await confirmUnsavedQuit({ cardNames: ['UV-5R'] }, { confirmMemoryQuit, confirmDialog })).toBe(true);
+    expect(confirmMemoryQuit).toHaveBeenCalledWith(['UV-5R']);
+    expect(confirmDialog).not.toHaveBeenCalled();
+  });
+
+  it('asks once with Discard and quit when the driver is dirty, focusing Cancel', async () => {
+    const confirmMemoryQuit = vi.fn();
+    const confirmDialog = vi.fn(async () => 'cancel');
+    const quit = { cardNames: ['UV-5R'], driverName: 'Kenwood TM-D710A' };
+
+    expect(await confirmUnsavedQuit(quit, { confirmMemoryQuit, confirmDialog })).toBe(false);
+    expect(confirmMemoryQuit).not.toHaveBeenCalled();
+    expect(confirmDialog).toHaveBeenCalledWith({
+      title: 'Quit and discard unsaved changes?',
+      description: quitUnsavedDescription(quit),
+      actions: [{ id: 'quit', label: 'Discard and quit', color: 'error' }],
+      initialFocus: 'cancel',
+    });
+
+    confirmDialog.mockResolvedValue('quit');
+    expect(await confirmUnsavedQuit(quit, { confirmMemoryQuit, confirmDialog })).toBe(true);
+  });
+
+  it('describes a driver-only quit and a combined quit', () => {
+    expect(quitUnsavedDescription({ cardNames: [], driverName: 'UV-5R' })).toBe(
+      'The driver UV-5R in the Driver editor has unsaved changes.',
+    );
+    expect(quitUnsavedDescription({ cardNames: ['D710'], driverName: 'UV-5R' })).toMatch(
+      /^.*D710.*\. The driver UV-5R in the Driver editor has unsaved changes\.$/,
+    );
   });
 
   it('registers beforeunload only outside Tauri', () => {

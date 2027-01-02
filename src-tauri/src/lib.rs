@@ -61,7 +61,7 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
     let open_memory = MenuItem::with_id(
         app,
         "open-memory",
-        "Open Memory...",
+        OPEN_MEMORY_LABEL,
         true,
         Some("CmdOrCtrl+O"),
     )?;
@@ -306,9 +306,85 @@ fn set_radio_memory_menu_state(
     Ok(())
 }
 
+/// The file a save should replace: symlinks resolved, so the link survives and the temp file lands
+/// on the same volume as its target. A path that does not exist yet is used as given.
+fn resolve_text_save_path(path: &str) -> Result<std::path::PathBuf, String> {
+    let path = std::path::Path::new(path);
+
+    match std::fs::canonicalize(path) {
+        Ok(target) if target.is_dir() => Err("The path is a directory".into()),
+        Ok(target) => Ok(target),
+        Err(_) if path.symlink_metadata().is_ok() => Err("The link points to a file that does not exist".into()),
+        Err(_) => Ok(path.to_path_buf()),
+    }
+}
+
+/// Write to a temp file beside the target, then rename over it, so a failed save never leaves a
+/// half-written file. An existing target must be writable and keeps its permissions.
+fn write_text_file_atomic(path: &str, contents: &str) -> Result<(), String> {
+    use std::io::Write;
+
+    let target = resolve_text_save_path(path)?;
+    let file_name = target
+        .file_name()
+        .ok_or_else(|| "Invalid file path".to_string())?;
+    let temp_path = target.with_file_name(format!("{}.tmp-{}", file_name.to_string_lossy(), std::process::id()));
+    let existing = std::fs::metadata(&target).ok().map(|metadata| metadata.permissions());
+
+    if existing.as_ref().is_some_and(|permissions| permissions.readonly()) {
+        return Err("The file is read-only".into());
+    }
+
+    remove_temp_on_error(&temp_path, || {
+        let mut file = std::fs::File::create(&temp_path)?;
+        file.write_all(contents.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+
+        if let Some(permissions) = existing {
+            std::fs::set_permissions(&temp_path, permissions)?;
+        }
+
+        std::fs::rename(&temp_path, &target)
+    })
+}
+
+fn remove_temp_on_error(
+    temp_path: &std::path::Path,
+    write: impl FnOnce() -> std::io::Result<()>,
+) -> Result<(), String> {
+    write().map_err(|error| {
+        let _ = std::fs::remove_file(temp_path);
+        error.to_string()
+    })
+}
+
 #[tauri::command]
 fn save_text_file(path: String, contents: String) -> Result<(), String> {
-    std::fs::write(&path, contents).map_err(|error| error.to_string())
+    write_text_file_atomic(&path, &contents)
+}
+
+const OPEN_MEMORY_LABEL: &str = "Open Memory...";
+const OPEN_DRIVER_LABEL: &str = "Open Driver...";
+
+/// File → Open label for the webview's file menu mode: `memory` everywhere, `driver` on /driver.
+fn open_menu_label(mode: &str) -> Result<&'static str, String> {
+    match mode {
+        "memory" => Ok(OPEN_MEMORY_LABEL),
+        "driver" => Ok(OPEN_DRIVER_LABEL),
+        other => Err(format!("Unknown file menu mode: {other}")),
+    }
+}
+
+#[tauri::command]
+fn set_open_memory_menu_label(app: tauri::AppHandle, mode: String) -> Result<(), String> {
+    let label = open_menu_label(&mode)?;
+    let menu = app
+        .menu()
+        .ok_or_else(|| "Application menu is not available".to_string())?;
+    let item = find_menu_item(&menu, "open-memory")
+        .ok_or_else(|| "Open Memory menu item is missing".to_string())?;
+    item.set_text(label).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -734,6 +810,7 @@ CREATE TABLE callsign_names (
         .manage(sniffer_local::SnifferLocalState::default())
         .invoke_handler(tauri::generate_handler![
             set_radio_memory_menu_state,
+            set_open_memory_menu_label,
             zoom::zoom_in_command,
             zoom::zoom_out_command,
             zoom::zoom_reset_command,
@@ -865,7 +942,155 @@ CREATE TABLE callsign_names (
 
 #[cfg(test)]
 mod tests {
-    use super::{repeaterbook_client, repeaterbook_user_agent};
+    use super::{open_menu_label, remove_temp_on_error, repeaterbook_client, repeaterbook_user_agent, write_text_file_atomic};
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn temp_fixture_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("hambench-save-text-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("temp dir");
+        dir
+    }
+
+    #[test]
+    fn save_text_file_replaces_content_and_leaves_no_temp_file() {
+        let dir = temp_fixture_dir("replace");
+        let target = dir.join("driver.json");
+        fs::write(&target, "original").expect("seed");
+
+        write_text_file_atomic(target.to_str().unwrap(), "updated").expect("save");
+
+        assert_eq!(fs::read_to_string(&target).expect("read"), "updated");
+        assert!(temp_files_in(&dir).is_empty());
+    }
+
+    fn temp_files_in(dir: &PathBuf) -> Vec<String> {
+        fs::read_dir(dir)
+            .unwrap()
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .filter(|name| name.contains(".tmp-"))
+            .collect()
+    }
+
+    #[test]
+    fn save_text_file_refuses_read_only_target() {
+        let dir = temp_fixture_dir("readonly");
+        let target = dir.join("driver.json");
+        fs::write(&target, "keep me").expect("seed");
+        let mut permissions = fs::metadata(&target).expect("meta").permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&target, permissions.clone()).expect("chmod");
+
+        let error = write_text_file_atomic(target.to_str().unwrap(), "new").expect_err("readonly");
+
+        assert_eq!(error, "The file is read-only");
+        assert_eq!(fs::read_to_string(&target).expect("read"), "keep me");
+        assert!(temp_files_in(&dir).is_empty());
+
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        fs::set_permissions(&target, permissions).expect("restore");
+    }
+
+    #[test]
+    fn save_text_file_creates_a_new_file() {
+        let dir = temp_fixture_dir("create");
+        let target = dir.join("new.json");
+
+        write_text_file_atomic(target.to_str().unwrap(), "{}").expect("save");
+
+        assert_eq!(fs::read_to_string(&target).expect("read"), "{}");
+        assert!(temp_files_in(&dir).is_empty());
+    }
+
+    #[test]
+    fn save_text_file_fails_cleanly_when_the_folder_is_missing() {
+        let dir = temp_fixture_dir("write-fails");
+        let missing_parent = dir.join("gone").join("driver.json");
+
+        write_text_file_atomic(missing_parent.to_str().unwrap(), "{}").expect_err("no parent");
+
+        assert!(temp_files_in(&dir).is_empty());
+    }
+
+    #[test]
+    fn save_text_file_removes_the_temp_file_when_a_later_step_fails() {
+        let dir = temp_fixture_dir("late-failure");
+        let temp = dir.join("driver.json.tmp-1");
+
+        let error = remove_temp_on_error(&temp, || {
+            fs::write(&temp, "partial")?;
+            Err(std::io::Error::other("rename failed"))
+        })
+        .expect_err("fails");
+
+        assert_eq!(error, "rename failed");
+        assert!(temp_files_in(&dir).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_text_file_writes_through_a_symlink() {
+        let dir = temp_fixture_dir("symlink");
+        let real = dir.join("real").join("driver.json");
+        fs::create_dir_all(real.parent().unwrap()).expect("real dir");
+        fs::write(&real, "old").expect("seed");
+        let link = dir.join("link.json");
+        std::os::unix::fs::symlink(&real, &link).expect("symlink");
+
+        write_text_file_atomic(link.to_str().unwrap(), "new").expect("save");
+
+        assert!(fs::symlink_metadata(&link).expect("link").file_type().is_symlink());
+        assert_eq!(fs::read_to_string(&real).expect("read"), "new");
+        assert!(temp_files_in(&dir).is_empty());
+        assert!(temp_files_in(&real.parent().unwrap().to_path_buf()).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_text_file_refuses_a_broken_symlink() {
+        let dir = temp_fixture_dir("broken-link");
+        let link = dir.join("link.json");
+        std::os::unix::fs::symlink(dir.join("missing.json"), &link).expect("symlink");
+
+        write_text_file_atomic(link.to_str().unwrap(), "new").expect_err("broken link");
+
+        assert!(fs::symlink_metadata(&link).expect("link").file_type().is_symlink());
+    }
+
+    #[test]
+    fn save_text_file_refuses_directory_target() {
+        let dir = temp_fixture_dir("directory");
+        let error = write_text_file_atomic(dir.to_str().unwrap(), "nope").expect_err("dir");
+
+        assert!(error.to_lowercase().contains("directory"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_text_file_keeps_target_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = temp_fixture_dir("perms");
+        let target = dir.join("driver.json");
+        fs::write(&target, "seed").expect("seed");
+        let mut permissions = fs::metadata(&target).expect("meta").permissions();
+        permissions.set_mode(0o640);
+        fs::set_permissions(&target, permissions).expect("chmod");
+
+        write_text_file_atomic(target.to_str().unwrap(), "next").expect("save");
+
+        let mode = fs::metadata(&target).expect("meta").permissions().mode() & 0o777;
+        assert_eq!(mode, 0o640);
+    }
+
+    #[test]
+    fn open_menu_label_maps_modes_and_rejects_free_text() {
+        assert_eq!(open_menu_label("memory"), Ok("Open Memory..."));
+        assert_eq!(open_menu_label("driver"), Ok("Open Driver..."));
+        assert!(open_menu_label("Open Anything...").is_err());
+    }
 
     #[test]
     fn repeaterbook_user_agent_identifies_hambench() {

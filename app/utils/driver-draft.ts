@@ -1355,33 +1355,3 @@ export function coerceDriverDraft(value: unknown): DriverDraft {
   const nested = record.version === 1 ? asRecord(record.draft) : record;
   return coerceDraftRecord(nested ?? {});
 }
-
-/** Read the in-progress driver from localStorage. */
-export function readStoredDriverDraft(): DriverDraft {
-  if (typeof localStorage === 'undefined') {
-    return createDriverDraft();
-  }
-
-  const raw = localStorage.getItem(DRIVER_DRAFT_STORAGE_KEY);
-
-  if (!raw) {
-    return createDriverDraft();
-  }
-
-  try {
-    return coerceDriverDraft(JSON.parse(raw) as unknown);
-  } catch {
-    return createDriverDraft();
-  }
-}
-
-/** Persist the in-progress driver. */
-export function writeStoredDriverDraft(draft: DriverDraft): void {
-  localStorage.setItem(
-    DRIVER_DRAFT_STORAGE_KEY,
-    JSON.stringify({
-      version: 1,
-      draft,
-    }),
-  );
-}

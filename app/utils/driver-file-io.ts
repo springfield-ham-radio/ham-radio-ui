@@ -1,6 +1,10 @@
 import { getRadioCatalogRecord } from '~/utils/radio-catalog-db';
 import { parseModuleInstallPath } from '~/utils/radio-module-install';
-import { saveJsonFileWithPicker, isTauriRuntime } from '~/utils/radio-memory-file-io';
+import {
+  type PickedTextFile,
+  saveJsonFileWithPicker,
+  isTauriRuntime,
+} from '~/utils/radio-memory-file-io';
 
 /**
  * The installed config file for a catalog model, as written: `$ref`s and `metadata` unchanged.
@@ -48,7 +52,7 @@ export async function readInstalledDriverJson(modelId: string): Promise<Record<s
 /**
  * Open a driver JSON file without touching the radio-memory file handle.
  */
-export async function openDriverJsonFile(): Promise<string | undefined> {
+export async function openDriverJsonFile(): Promise<PickedTextFile | undefined> {
   if (!isTauriRuntime()) {
     return openDriverJsonInBrowser();
   }
@@ -66,7 +70,8 @@ export async function openDriverJsonFile(): Promise<string | undefined> {
     return undefined;
   }
 
-  return invoke<string>('load_text_file', { path });
+  const text = await invoke<string>('load_text_file', { path });
+  return { text, path };
 }
 
 /**
@@ -79,7 +84,7 @@ export async function saveDriverJsonFile(contents: string, defaultPath: string):
   });
 }
 
-function openDriverJsonInBrowser(): Promise<string | undefined> {
+function openDriverJsonInBrowser(): Promise<PickedTextFile | undefined> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -94,7 +99,7 @@ function openDriverJsonInBrowser(): Promise<string | undefined> {
       }
 
       void file.text().then((text) => {
-        resolve(text);
+        resolve({ text, path: file.name });
       });
     });
 
