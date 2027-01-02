@@ -16,6 +16,7 @@ import {
 import { isOverlayOpenInDocument } from '~/utils/keyboard-typing-target';
 import { driverPageShortcutAction } from '~/utils/driver-page-shortcuts';
 import { radioMenuLabel } from '~/utils/radio-module-listing';
+import { loadRadioConfigFromFile } from '~/utils/load-radio-config';
 import { isTauriRuntime, writeTextFile } from '~/utils/radio-memory-file-io';
 
 const {
@@ -228,7 +229,17 @@ async function openDriverFile(): Promise<void> {
     return;
   }
 
-  const result = importDriverModule(parsed);
+  let resolved: unknown;
+
+  if (isTauriRuntime()) {
+    try {
+      resolved = await loadRadioConfigFromFile(picked.path, picked.text);
+    } catch {
+      resolved = undefined;
+    }
+  }
+
+  const result = importDriverModule(parsed, resolved);
 
   if (result.error || !result.draft) {
     await showInvalidFileDialog(picked.path, { title: result.error ?? 'The file was not a driver.' });
